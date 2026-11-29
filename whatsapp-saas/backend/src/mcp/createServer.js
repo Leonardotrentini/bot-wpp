@@ -89,18 +89,37 @@ function createCrmMcpServer(userId) {
     {
       title: "Exportar contatos",
       description:
-        "Exportação compacta paginada de conversas 1:1 (somente leitura). Campos: nome, telefone, etapa, tags, createdAt, total_msgs, msgs_do_lead, ultima_msg_do_lead_em (ignora sync/import), primeira_resposta_do_lead (prévia 150), teve_audio. Retorna total e proximo_offset. Sem corpo completo das mensagens.",
+        "Exportação compacta de conversas 1:1 (somente leitura). modo=lista (padrão): nome, telefone, etapa, tags, createdAt, primeira_msg_em, totais, ultima_msg_do_lead_em (sem import), primeira_resposta_do_lead, teve_audio + paginação. modo=contagem: só agregados (nunca_responderam, faixas de resposta, com_audio, por_etapa, por_tag). lead_respondeu ignora icebreakers de anúncio (ex.: Quero aumentar as vendas...).",
       inputSchema: {
-        antes_de: z.string().optional().describe("ISO — só conversas com createdAt <= esta data"),
-        depois_de: z.string().optional().describe("ISO — só conversas com createdAt >= esta data"),
-        offset: z.number().int().min(0).optional().describe("Offset da paginação (padrão 0)"),
+        modo: z.enum(["lista", "contagem"]).optional().describe("lista (padrão) ou contagem agregada"),
+        antes_de: z.string().optional().describe("ISO — createdAt da conversa <="),
+        depois_de: z.string().optional().describe("ISO — createdAt da conversa >="),
+        primeira_msg_antes_de: z
+          .string()
+          .optional()
+          .describe("ISO — timestamp da primeira mensagem da conversa <="),
+        primeira_msg_depois_de: z
+          .string()
+          .optional()
+          .describe("ISO — timestamp da primeira mensagem da conversa >="),
+        lead_respondeu: z
+          .boolean()
+          .optional()
+          .describe("true = pelo menos 1 msg real do lead (texto/áudio; ignora icebreaker de anúncio)"),
+        min_msgs_do_lead: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe("Mínimo de mensagens reais do lead"),
+        offset: z.number().int().min(0).optional().describe("Offset (modo lista, padrão 0)"),
         limite: z
           .number()
           .int()
           .positive()
           .max(500)
           .optional()
-          .describe("Máximo por página (padrão 100, máx 500)"),
+          .describe("Máximo por página no modo lista (padrão 100, máx 500)"),
       },
     },
     async (args) => {

@@ -392,45 +392,424 @@ async function listarEtapasETags(userId) {
   return { etapas, tags }
 }
 
+/** SQL: mensagem inbound "real" (texto/áudio), excluindo icebreakers típicos de anúncio. */
+function sqlRealLeadMessagePredicate(alias = "m") {
+  const a = alias
+  return Prisma.sql`(
+    ${Prisma.raw(`"${a}"`)}."fromMe" = false
+    AND (
+      ${Prisma.raw(`"${a}"`)}."type" ILIKE '%audio%'
+      OR ${Prisma.raw(`"${a}"`)}."type" ILIKE '%ptt%'
+      OR (
+        NULLIF(BTRIM(COALESCE(${Prisma.raw(`"${a}"`)}.body, '')), '') IS NOT NULL
+        AND LOWER(BTRIM(${Prisma.raw(`"${a}"`)}.body)) NOT LIKE 'quero aumentar as vendas%'
+        AND LOWER(BTRIM(${Prisma.raw(`"${a}"`)}.body)) NOT LIKE 'vi o anúncio%'
+        AND LOWER(BTRIM(${Prisma.raw(`"${a}"`)}.body)) NOT LIKE 'vi o anuncio%'
+        AND LOWER(BTRIM(${Prisma.raw(`"${a}"`)}.body)) NOT LIKE 'vim pelo anúncio%'
+        AND LOWER(BTRIM(${Prisma.raw(`"${a}"`)}.body)) NOT LIKE 'vim pelo anuncio%'
+        AND LOWER(BTRIM(${Prisma.raw(`"${a}"`)}.body)) NOT LIKE 'tenho interesse no anúncio%'
+        AND LOWER(BTRIM(${Prisma.raw(`"${a}"`)}.body)) NOT LIKE 'tenho interesse no anuncio%'
+      )
+    )
+  )`
+}
+
+function parseExportFilters(args = {}) {
+  const depoisDe = parseOptionalDate(args.depois_de || args.depoisDe)
+  const antesDe = parseOptionalDate(args.antes_de || args.antesDe)
+  const primeiraDepois = parseOptionalDate(args.primeira_msg_depois_de || args.primeiraMsgDepoisDe)
+  const primeiraAntes = parseOptionalDate(args.primeira_msg_antes_de || args.primeiraMsgAntesDe)
+
+  if ((args.depois_de || args.depoisDe) && !depoisDe) return { erro: "depois_de inválido (use ISO)." }
+  if ((args.antes_de || args.antesDe) && !antesDe) return { erro: "antes_de inválido (use ISO)." }
+  if ((args.primeira_msg_depois_de || args.primeiraMsgDepoisDe) && !primeiraDepois) {
+    return { erro: "primeira_msg_depois_de inválido (use ISO)." }
+  }
+  if ((args.primeira_msg_antes_de || args.primeiraMsgAntesDe) && !primeiraAntes) {
+    return { erro: "primeira_msg_antes_de inválido (use ISO)." }
+  }
+
+  let leadRespondeu = null
+  if (typeof args.lead_respondeu === "boolean") leadRespondeu = args.lead_respondeu
+  else if (typeof args.leadRespondeu === "boolean") leadRespondeu = args.leadRespondeu
+
+  let minMsgs = null
+  if (args.min_msgs_do_lead != null || args.minMsgsDoLead != null) {
+    const n = Number(args.min_msgs_do_lead ?? args.minMsgsDoLead)
+    if (!Number.isFinite(n) || n < 0) return { erro: "min_msgs_do_lead inválido." }
+    minMsgs = Math.floor(n)
+  }
+
+  const modo = String(args.modo || "lista").toLowerCase() === "contagem" ? "contagem" : "lista"
+
+  return {
+    depoisDe,
+    antesDe,
+    primeiraDepois,
+    primeiraAntes,
+    leadRespondeu,
+    minMsgs,
+    modo,
+  }
+}
+
+/**
+ * IDs de conversas 1:1 filtradas (createdAt + primeira_msg + resposta real do lead).
+ * Ordenadas por createdAt desc.
+ */
+async function queryExportConversationIds(userId, filters, { offset = 0, limite = null } = {}) {
+  const realPred = sqlRealLeadMessagePredicate("m")
+  const limitSql = limite != null ? Prisma.sql`LIMIT ${limite} OFFSET ${offset}` : Prisma.empty
+
+  const rows = await prisma.$queryRaw`
+    WITH convos AS (
+      SELECT c.id, c."createdAt"
+      FROM "CrmConversation" c
+      WHERE c."userId" = ${userId}
+        AND c.status <> 'archived'
+        AND c."remoteJid" NOT LIKE '%@g.us'
+        AND (${filters.depoisDe}::timestamptz IS NULL OR c."createdAt" >= ${filters.depoisDe})
+        AND (${filters.antesDe}::timestamptz IS NULL OR c."createdAt" <= ${filters.antesDe})
+    ),
+    first_msg AS (
+      SELECT m."conversationId", MIN(m."timestamp") AS first_ts
+      FROM "CrmMessage" m
+      INNER JOIN convos c ON c.id = m."conversationId"
+      WHERE m."userId" = ${userId}
+      GROUP BY m."conversationId"
+    ),
+    lead_real AS (
+      SELECT m."conversationId", COUNT(*)::int AS real_lead_msgs
+      FROM "CrmMessage" m
+      INNER JOIN convos c ON c.id = m."conversationId"
+      WHERE m."userId" = ${userId}
+        AND ${realPred}
+      GROUP BY m."conversationId"
+    ),
+    filtered AS (
+      SELECT c.id, c."createdAt", COALESCE(lr.real_lead_msgs, 0)::int AS real_lead_msgs
+      FROM convos c
+      LEFT JOIN first_msg fm ON fm."conversationId" = c.id
+      LEFT JOIN lead_real lr ON lr."conversationId" = c.id
+      WHERE (${filters.primeiraDepois}::timestamptz IS NULL OR fm.first_ts >= ${filters.primeiraDepois})
+        AND (${filters.primeiraAntes}::timestamptz IS NULL OR fm.first_ts <= ${filters.primeiraAntes})
+        AND (
+          ${filters.primeiraDepois}::timestamptz IS NULL
+          AND ${filters.primeiraAntes}::timestamptz IS NULL
+          OR fm.first_ts IS NOT NULL
+        )
+        AND (
+          ${filters.leadRespondeu}::boolean IS NULL
+          OR (
+            ${filters.leadRespondeu}::boolean = true AND COALESCE(lr.real_lead_msgs, 0) >= 1
+          )
+          OR (
+            ${filters.leadRespondeu}::boolean = false AND COALESCE(lr.real_lead_msgs, 0) = 0
+          )
+        )
+        AND (
+          ${filters.minMsgs}::int IS NULL
+          OR COALESCE(lr.real_lead_msgs, 0) >= ${filters.minMsgs}
+        )
+    )
+    SELECT id, real_lead_msgs
+    FROM filtered
+    ORDER BY "createdAt" DESC, id DESC
+    ${limitSql}
+  `
+  return rows || []
+}
+
+async function countExportConversationIds(userId, filters) {
+  const realPred = sqlRealLeadMessagePredicate("m")
+  const rows = await prisma.$queryRaw`
+    WITH convos AS (
+      SELECT c.id
+      FROM "CrmConversation" c
+      WHERE c."userId" = ${userId}
+        AND c.status <> 'archived'
+        AND c."remoteJid" NOT LIKE '%@g.us'
+        AND (${filters.depoisDe}::timestamptz IS NULL OR c."createdAt" >= ${filters.depoisDe})
+        AND (${filters.antesDe}::timestamptz IS NULL OR c."createdAt" <= ${filters.antesDe})
+    ),
+    first_msg AS (
+      SELECT m."conversationId", MIN(m."timestamp") AS first_ts
+      FROM "CrmMessage" m
+      INNER JOIN convos c ON c.id = m."conversationId"
+      WHERE m."userId" = ${userId}
+      GROUP BY m."conversationId"
+    ),
+    lead_real AS (
+      SELECT m."conversationId", COUNT(*)::int AS real_lead_msgs
+      FROM "CrmMessage" m
+      INNER JOIN convos c ON c.id = m."conversationId"
+      WHERE m."userId" = ${userId}
+        AND ${realPred}
+      GROUP BY m."conversationId"
+    )
+    SELECT COUNT(*)::int AS total
+    FROM convos c
+    LEFT JOIN first_msg fm ON fm."conversationId" = c.id
+    LEFT JOIN lead_real lr ON lr."conversationId" = c.id
+    WHERE (${filters.primeiraDepois}::timestamptz IS NULL OR fm.first_ts >= ${filters.primeiraDepois})
+      AND (${filters.primeiraAntes}::timestamptz IS NULL OR fm.first_ts <= ${filters.primeiraAntes})
+      AND (
+        ${filters.primeiraDepois}::timestamptz IS NULL
+        AND ${filters.primeiraAntes}::timestamptz IS NULL
+        OR fm.first_ts IS NOT NULL
+      )
+      AND (
+        ${filters.leadRespondeu}::boolean IS NULL
+        OR (
+          ${filters.leadRespondeu}::boolean = true AND COALESCE(lr.real_lead_msgs, 0) >= 1
+        )
+        OR (
+          ${filters.leadRespondeu}::boolean = false AND COALESCE(lr.real_lead_msgs, 0) = 0
+        )
+      )
+      AND (
+        ${filters.minMsgs}::int IS NULL
+        OR COALESCE(lr.real_lead_msgs, 0) >= ${filters.minMsgs}
+      )
+  `
+  return Number(rows?.[0]?.total || 0)
+}
+
+async function exportarContatosContagem(userId, filters) {
+  const realPred = sqlRealLeadMessagePredicate("m")
+  const [aggRows, etapaRows, tagRows] = await Promise.all([
+    prisma.$queryRaw`
+      WITH convos AS (
+        SELECT c.id, c."kanbanStageId"
+        FROM "CrmConversation" c
+        WHERE c."userId" = ${userId}
+          AND c.status <> 'archived'
+          AND c."remoteJid" NOT LIKE '%@g.us'
+          AND (${filters.depoisDe}::timestamptz IS NULL OR c."createdAt" >= ${filters.depoisDe})
+          AND (${filters.antesDe}::timestamptz IS NULL OR c."createdAt" <= ${filters.antesDe})
+      ),
+      first_msg AS (
+        SELECT m."conversationId", MIN(m."timestamp") AS first_ts
+        FROM "CrmMessage" m
+        INNER JOIN convos c ON c.id = m."conversationId"
+        WHERE m."userId" = ${userId}
+        GROUP BY m."conversationId"
+      ),
+      lead_real AS (
+        SELECT m."conversationId", COUNT(*)::int AS real_lead_msgs
+        FROM "CrmMessage" m
+        INNER JOIN convos c ON c.id = m."conversationId"
+        WHERE m."userId" = ${userId}
+          AND ${realPred}
+        GROUP BY m."conversationId"
+      ),
+      audio AS (
+        SELECT DISTINCT m."conversationId"
+        FROM "CrmMessage" m
+        INNER JOIN convos c ON c.id = m."conversationId"
+        WHERE m."userId" = ${userId}
+          AND (m."type" ILIKE '%audio%' OR m."type" ILIKE '%ptt%')
+      ),
+      filtered AS (
+        SELECT
+          c.id,
+          c."kanbanStageId",
+          COALESCE(lr.real_lead_msgs, 0)::int AS real_lead_msgs,
+          (a."conversationId" IS NOT NULL) AS com_audio
+        FROM convos c
+        LEFT JOIN first_msg fm ON fm."conversationId" = c.id
+        LEFT JOIN lead_real lr ON lr."conversationId" = c.id
+        LEFT JOIN audio a ON a."conversationId" = c.id
+        WHERE (${filters.primeiraDepois}::timestamptz IS NULL OR fm.first_ts >= ${filters.primeiraDepois})
+          AND (${filters.primeiraAntes}::timestamptz IS NULL OR fm.first_ts <= ${filters.primeiraAntes})
+          AND (
+            ${filters.primeiraDepois}::timestamptz IS NULL
+            AND ${filters.primeiraAntes}::timestamptz IS NULL
+            OR fm.first_ts IS NOT NULL
+          )
+          AND (
+            ${filters.leadRespondeu}::boolean IS NULL
+            OR (
+              ${filters.leadRespondeu}::boolean = true AND COALESCE(lr.real_lead_msgs, 0) >= 1
+            )
+            OR (
+              ${filters.leadRespondeu}::boolean = false AND COALESCE(lr.real_lead_msgs, 0) = 0
+            )
+          )
+          AND (
+            ${filters.minMsgs}::int IS NULL
+            OR COALESCE(lr.real_lead_msgs, 0) >= ${filters.minMsgs}
+          )
+      )
+      SELECT
+        COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE real_lead_msgs = 0)::int AS nunca_responderam,
+        COUNT(*) FILTER (WHERE real_lead_msgs = 1)::int AS responderam_1_msg,
+        COUNT(*) FILTER (WHERE real_lead_msgs BETWEEN 2 AND 5)::int AS responderam_2_a_5,
+        COUNT(*) FILTER (WHERE real_lead_msgs >= 6)::int AS responderam_6_mais,
+        COUNT(*) FILTER (WHERE com_audio)::int AS com_audio
+      FROM filtered
+    `,
+    prisma.$queryRaw`
+      WITH convos AS (
+        SELECT c.id, c."kanbanStageId"
+        FROM "CrmConversation" c
+        WHERE c."userId" = ${userId}
+          AND c.status <> 'archived'
+          AND c."remoteJid" NOT LIKE '%@g.us'
+          AND (${filters.depoisDe}::timestamptz IS NULL OR c."createdAt" >= ${filters.depoisDe})
+          AND (${filters.antesDe}::timestamptz IS NULL OR c."createdAt" <= ${filters.antesDe})
+      ),
+      first_msg AS (
+        SELECT m."conversationId", MIN(m."timestamp") AS first_ts
+        FROM "CrmMessage" m
+        INNER JOIN convos c ON c.id = m."conversationId"
+        WHERE m."userId" = ${userId}
+        GROUP BY m."conversationId"
+      ),
+      lead_real AS (
+        SELECT m."conversationId", COUNT(*)::int AS real_lead_msgs
+        FROM "CrmMessage" m
+        INNER JOIN convos c ON c.id = m."conversationId"
+        WHERE m."userId" = ${userId}
+          AND ${realPred}
+        GROUP BY m."conversationId"
+      ),
+      filtered AS (
+        SELECT c.id, c."kanbanStageId"
+        FROM convos c
+        LEFT JOIN first_msg fm ON fm."conversationId" = c.id
+        LEFT JOIN lead_real lr ON lr."conversationId" = c.id
+        WHERE (${filters.primeiraDepois}::timestamptz IS NULL OR fm.first_ts >= ${filters.primeiraDepois})
+          AND (${filters.primeiraAntes}::timestamptz IS NULL OR fm.first_ts <= ${filters.primeiraAntes})
+          AND (
+            ${filters.primeiraDepois}::timestamptz IS NULL
+            AND ${filters.primeiraAntes}::timestamptz IS NULL
+            OR fm.first_ts IS NOT NULL
+          )
+          AND (
+            ${filters.leadRespondeu}::boolean IS NULL
+            OR (
+              ${filters.leadRespondeu}::boolean = true AND COALESCE(lr.real_lead_msgs, 0) >= 1
+            )
+            OR (
+              ${filters.leadRespondeu}::boolean = false AND COALESCE(lr.real_lead_msgs, 0) = 0
+            )
+          )
+          AND (
+            ${filters.minMsgs}::int IS NULL
+            OR COALESCE(lr.real_lead_msgs, 0) >= ${filters.minMsgs}
+          )
+      )
+      SELECT COALESCE(s.name, '(sem etapa)') AS etapa, COUNT(*)::int AS quantidade
+      FROM filtered f
+      LEFT JOIN "CrmKanbanStage" s ON s.id = f."kanbanStageId"
+      GROUP BY COALESCE(s.name, '(sem etapa)')
+      ORDER BY quantidade DESC, etapa ASC
+    `,
+    prisma.$queryRaw`
+      WITH convos AS (
+        SELECT c.id, c."contactId"
+        FROM "CrmConversation" c
+        WHERE c."userId" = ${userId}
+          AND c.status <> 'archived'
+          AND c."remoteJid" NOT LIKE '%@g.us'
+          AND (${filters.depoisDe}::timestamptz IS NULL OR c."createdAt" >= ${filters.depoisDe})
+          AND (${filters.antesDe}::timestamptz IS NULL OR c."createdAt" <= ${filters.antesDe})
+      ),
+      first_msg AS (
+        SELECT m."conversationId", MIN(m."timestamp") AS first_ts
+        FROM "CrmMessage" m
+        INNER JOIN convos c ON c.id = m."conversationId"
+        WHERE m."userId" = ${userId}
+        GROUP BY m."conversationId"
+      ),
+      lead_real AS (
+        SELECT m."conversationId", COUNT(*)::int AS real_lead_msgs
+        FROM "CrmMessage" m
+        INNER JOIN convos c ON c.id = m."conversationId"
+        WHERE m."userId" = ${userId}
+          AND ${realPred}
+        GROUP BY m."conversationId"
+      ),
+      filtered AS (
+        SELECT c.id, c."contactId"
+        FROM convos c
+        LEFT JOIN first_msg fm ON fm."conversationId" = c.id
+        LEFT JOIN lead_real lr ON lr."conversationId" = c.id
+        WHERE (${filters.primeiraDepois}::timestamptz IS NULL OR fm.first_ts >= ${filters.primeiraDepois})
+          AND (${filters.primeiraAntes}::timestamptz IS NULL OR fm.first_ts <= ${filters.primeiraAntes})
+          AND (
+            ${filters.primeiraDepois}::timestamptz IS NULL
+            AND ${filters.primeiraAntes}::timestamptz IS NULL
+            OR fm.first_ts IS NOT NULL
+          )
+          AND (
+            ${filters.leadRespondeu}::boolean IS NULL
+            OR (
+              ${filters.leadRespondeu}::boolean = true AND COALESCE(lr.real_lead_msgs, 0) >= 1
+            )
+            OR (
+              ${filters.leadRespondeu}::boolean = false AND COALESCE(lr.real_lead_msgs, 0) = 0
+            )
+          )
+          AND (
+            ${filters.minMsgs}::int IS NULL
+            OR COALESCE(lr.real_lead_msgs, 0) >= ${filters.minMsgs}
+          )
+      )
+      SELECT t.name AS tag, COUNT(DISTINCT f.id)::int AS quantidade
+      FROM filtered f
+      INNER JOIN "CrmContactTag" ct ON ct."contactId" = f."contactId"
+      INNER JOIN "CrmTag" t ON t.id = ct."tagId"
+      GROUP BY t.name
+      ORDER BY quantidade DESC, tag ASC
+    `,
+  ])
+
+  const agg = aggRows?.[0] || {}
+  return {
+    modo: "contagem",
+    total: Number(agg.total || 0),
+    nunca_responderam: Number(agg.nunca_responderam || 0),
+    responderam_1_msg: Number(agg.responderam_1_msg || 0),
+    responderam_2_a_5: Number(agg.responderam_2_a_5 || 0),
+    responderam_6_mais: Number(agg.responderam_6_mais || 0),
+    com_audio: Number(agg.com_audio || 0),
+    por_etapa: (etapaRows || []).map((r) => ({
+      etapa: r.etapa,
+      quantidade: Number(r.quantidade || 0),
+    })),
+    por_tag: (tagRows || []).map((r) => ({
+      tag: r.tag,
+      quantidade: Number(r.quantidade || 0),
+    })),
+  }
+}
+
 /**
  * Exportação compacta paginada de contatos 1:1 (somente leitura).
  * ultima_msg_do_lead_em ignora source=import (sincronização).
  */
 async function exportarContatos(userId, args = {}) {
+  const parsed = parseExportFilters(args)
+  if (parsed.erro) return { erro: parsed.erro }
+
+  if (parsed.modo === "contagem") {
+    return exportarContatosContagem(userId, parsed)
+  }
+
   const offset = Math.max(0, Math.floor(Number(args.offset) || 0))
   const limite = clampExportLimit(args.limite)
-  const depoisDe = parseOptionalDate(args.depois_de || args.depoisDe)
-  const antesDe = parseOptionalDate(args.antes_de || args.antesDe)
 
-  if ((args.depois_de || args.depoisDe) && !depoisDe) {
-    return { erro: "depois_de inválido (use ISO)." }
-  }
-  if ((args.antes_de || args.antesDe) && !antesDe) {
-    return { erro: "antes_de inválido (use ISO)." }
-  }
-
-  const where = {
-    ...baseConversationWhere(userId),
-  }
-  if (depoisDe || antesDe) {
-    where.createdAt = {}
-    if (depoisDe) where.createdAt.gte = depoisDe
-    if (antesDe) where.createdAt.lte = antesDe
-  }
-
-  const [total, rows] = await prisma.$transaction([
-    prisma.crmConversation.count({ where }),
-    prisma.crmConversation.findMany({
-      where,
-      include: conversationInclude(),
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      skip: offset,
-      take: limite,
-    }),
+  const [total, idRows] = await Promise.all([
+    countExportConversationIds(userId, parsed),
+    queryExportConversationIds(userId, parsed, { offset, limite }),
   ])
 
-  if (!rows.length) {
+  if (!idRows.length) {
     return {
+      modo: "lista",
       total,
       offset,
       limite,
@@ -440,10 +819,14 @@ async function exportarContatos(userId, args = {}) {
     }
   }
 
-  const ids = rows.map((r) => r.id)
+  const ids = idRows.map((r) => r.id)
   const idList = Prisma.join(ids)
 
-  const [totals, leadTotals, lastLeadRows, firstLeadRows, audioRows] = await Promise.all([
+  const [rows, totals, leadTotals, lastLeadRows, firstLeadRows, firstAnyRows, audioRows] = await Promise.all([
+    prisma.crmConversation.findMany({
+      where: { id: { in: ids }, userId },
+      include: conversationInclude(),
+    }),
     prisma.crmMessage.groupBy({
       by: ["conversationId"],
       where: { userId, conversationId: { in: ids } },
@@ -478,6 +861,15 @@ async function exportarContatos(userId, args = {}) {
       ORDER BY "conversationId", "timestamp" ASC
     `,
     prisma.$queryRaw`
+      SELECT DISTINCT ON ("conversationId")
+        "conversationId",
+        "timestamp"
+      FROM "CrmMessage"
+      WHERE "userId" = ${userId}
+        AND "conversationId" IN (${idList})
+      ORDER BY "conversationId", "timestamp" ASC
+    `,
+    prisma.$queryRaw`
       SELECT DISTINCT "conversationId"
       FROM "CrmMessage"
       WHERE "userId" = ${userId}
@@ -489,37 +881,45 @@ async function exportarContatos(userId, args = {}) {
     `,
   ])
 
+  const byId = new Map(rows.map((r) => [r.id, r]))
   const totalById = new Map(totals.map((r) => [r.conversationId, r._count._all]))
   const leadById = new Map(leadTotals.map((r) => [r.conversationId, r._count._all]))
   const lastLeadById = new Map(
     (lastLeadRows || []).map((r) => [r.conversationId, r.timestamp ? new Date(r.timestamp).toISOString() : null]),
   )
   const firstLeadById = new Map(
-    (firstLeadRows || []).map((r) => [
-      r.conversationId,
-      previewLeadBody(r.body, r.type),
-    ]),
+    (firstLeadRows || []).map((r) => [r.conversationId, previewLeadBody(r.body, r.type)]),
+  )
+  const firstAnyById = new Map(
+    (firstAnyRows || []).map((r) => [r.conversationId, r.timestamp ? new Date(r.timestamp).toISOString() : null]),
   )
   const audioSet = new Set((audioRows || []).map((r) => r.conversationId))
 
-  const contatos = rows.map((row) => {
-    const contact = formatContactRow(row.contact)
-    return {
-      nome: contact?.name || contactDisplayName(row.contact),
-      telefone: contact?.phone || null,
-      etapa: row.kanbanStage?.name || null,
-      tags: (contact?.tags || []).map((t) => t.name),
-      createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : null,
-      total_msgs: totalById.get(row.id) || 0,
-      msgs_do_lead: leadById.get(row.id) || 0,
-      ultima_msg_do_lead_em: lastLeadById.get(row.id) || null,
-      primeira_resposta_do_lead: firstLeadById.get(row.id) || null,
-      teve_audio: audioSet.has(row.id),
-    }
-  })
+  // Preserva ordem do SQL (createdAt desc)
+  const contatos = ids
+    .map((id) => {
+      const row = byId.get(id)
+      if (!row) return null
+      const contact = formatContactRow(row.contact)
+      return {
+        nome: contact?.name || contactDisplayName(row.contact),
+        telefone: contact?.phone || null,
+        etapa: row.kanbanStage?.name || null,
+        tags: (contact?.tags || []).map((t) => t.name),
+        createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : null,
+        primeira_msg_em: firstAnyById.get(row.id) || null,
+        total_msgs: totalById.get(row.id) || 0,
+        msgs_do_lead: leadById.get(row.id) || 0,
+        ultima_msg_do_lead_em: lastLeadById.get(row.id) || null,
+        primeira_resposta_do_lead: firstLeadById.get(row.id) || null,
+        teve_audio: audioSet.has(row.id),
+      }
+    })
+    .filter(Boolean)
 
   const next = offset + contatos.length
   return {
+    modo: "lista",
     total,
     offset,
     limite,
