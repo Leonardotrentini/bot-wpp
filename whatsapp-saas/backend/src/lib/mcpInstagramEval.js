@@ -40,7 +40,16 @@ const SIGNAL_KEYWORDS = [
 let cachedIgBusinessAccountId = null
 
 function readIgToken() {
-  const token = String(process.env.META_IG_TOKEN || "").trim()
+  // Só META_IG_TOKEN. Trim + remove aspas/quebras acidentais do painel Railway.
+  let token = String(process.env.META_IG_TOKEN || "")
+  token = token.replace(/^\uFEFF/, "").trim()
+  if (
+    (token.startsWith('"') && token.endsWith('"')) ||
+    (token.startsWith("'") && token.endsWith("'"))
+  ) {
+    token = token.slice(1, -1).trim()
+  }
+  token = token.replace(/[\r\n]+/g, "").trim()
   return token || null
 }
 
