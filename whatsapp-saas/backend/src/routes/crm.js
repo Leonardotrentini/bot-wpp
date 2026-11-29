@@ -3569,12 +3569,13 @@ function createCrmRouter({ io }) {
 
   router.get("/overview", async (req, res) => {
     const uf = readUserFilter(req.dataScope)
+    const active = { ...uf, contact: { archived: false } }
     const [open, pending, resolved, unread, contacts] = await prisma.$transaction([
-      prisma.crmConversation.count({ where: { ...uf, status: "open" } }),
-      prisma.crmConversation.count({ where: { ...uf, status: "pending" } }),
-      prisma.crmConversation.count({ where: { ...uf, status: "resolved" } }),
-      prisma.crmConversation.count({ where: { ...uf, unreadCount: { gt: 0 } } }),
-      prisma.crmContact.count({ where: uf }),
+      prisma.crmConversation.count({ where: { ...active, status: "open" } }),
+      prisma.crmConversation.count({ where: { ...active, status: "pending" } }),
+      prisma.crmConversation.count({ where: { ...active, status: "resolved" } }),
+      prisma.crmConversation.count({ where: { ...active, unreadCount: { gt: 0 } } }),
+      prisma.crmContact.count({ where: { ...uf, archived: false } }),
     ])
     const aiRow = req.dataScope?.orgId
       ? await prisma.organizationAiConfig.findUnique({ where: { organizationId: req.dataScope.orgId } })
