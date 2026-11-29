@@ -1667,6 +1667,48 @@ async function main() {
     `sent=${JSON.stringify(finalD?.sent || [])}`,
   )
 
+  // ---------- 6.5 VESTO day-1 lead alert / parser ----------
+  try {
+    const {
+      parseAnswerFields,
+      isAdEcho,
+      isAutoReplyMessage,
+      detectBuyer,
+      detectOutOfNiche,
+      canClassifyLead,
+      slugFromStoreName,
+    } = require("../src/lib/leadAlertParse")
+    const { classifyMetaFailure } = require("../src/lib/mcpInstagramEval")
+    const thaty = parseAnswerFields(["Como funciona seu tráfego?"])
+    record(
+      "VESTO day1 Thaty sem atacado fantasma",
+      thaty.atacado_varejo == null && thaty.perguntas_do_lead.includes("como funciona") && !canClassifyLead(thaty),
+      JSON.stringify(thaty),
+    )
+    record(
+      "VESTO day1 eco anúncio / auto-resposta / comprador / nicho",
+      isAdEcho("Quero aumentar as vendas da minha empresa! 💰") &&
+        isAutoReplyMessage("Bem-vindo ao atendimento automático. Digite 1", 2000) &&
+        detectBuyer("procurando fornecedor") &&
+        detectOutOfNiche("clínica de estética"),
+      "adEcho+autoReply+buyer+nicho",
+    )
+    record(
+      "VESTO day1 slug loja + ovalou 2207013=nao_existe",
+      slugFromStoreName("Cajuí conceito") === "cajuiconceito" &&
+        classifyMetaFailure({ code: 110, error_subcode: 2207013, message: "Invalid user id" }).status ===
+          "nao_existe",
+      "slug+classify",
+    )
+    record(
+      "VESTO day1 new_conversation triggerKey permanente",
+      buildTriggerKey({ cooldownPerContactHours: 24 }, "new_conversation") === "new_conversation:once",
+      buildTriggerKey({ cooldownPerContactHours: 24 }, "new_conversation"),
+    )
+  } catch (err) {
+    record("VESTO day1 parser suite", false, err?.message || String(err))
+  }
+
   // ---------- 7. Métricas ----------
   record(
     "7 CrmFlowRun tem variantIndex/deliveryId/stageBefore/After/triggerKey",

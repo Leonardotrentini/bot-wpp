@@ -110,6 +110,7 @@ async function countSentLastHour(prisma, userId) {
 }
 
 function recentOutboundCooldown(conversation) {
+  // Se a última msg da conversa é do lead, cooldown NÃO bloqueia (Claude/manual pode responder).
   if (!conversation?.lastMessageFromMe) return null
   const at = conversation.lastMessageAt ? new Date(conversation.lastMessageAt).getTime() : 0
   if (!at) return null

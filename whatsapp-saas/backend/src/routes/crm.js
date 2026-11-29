@@ -2755,8 +2755,9 @@ function createCrmRouter({ io }) {
             "keyword_in_last",
             "has_any_tag",
             "no_reply_minutes",
+            "respostas_incompletas",
           ]),
-          value: z.string(),
+          value: z.string().optional().default(""),
         }),
       )
       .max(10)

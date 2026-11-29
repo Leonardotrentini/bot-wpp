@@ -11,6 +11,7 @@ const MAX_USERNAMES = 10
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const MEDIA_LIMIT = 12
 const MAX_VARIATIONS = 6
+const MAX_VARIATIONS_SLUG = 3
 const DEFAULT_ALLOWED_ORG_ID = "cmwehh30r0rbomt01nbgz19zm" // VESTO OFICIAL
 
 /** Forma canônica dos sinais (com acento quando fizer sentido). */
@@ -188,14 +189,14 @@ function classifyMetaFailure(meta) {
       erro: "sem permissão na Meta (falta instagram_manage_insights ou Advanced Access no app)",
     }
   }
-  // 2207013 = Invalid user id / "Não foi possível encontrar o usuário" (NÃO é "pessoal")
+  // 2207013 = Invalid user id — SEMPRE nao_existe (nunca "pessoal"), mesmo com code 110.
+  if (sub === 2207013 || sub === 2207004 || sub === 2207018) {
+    return { status: STATUS_NAO_EXISTE, erro: ERR_USER_MISSING }
+  }
   if (
     /n[aã]o foi poss[ií]vel encontrar o usu[aá]rio|invalid user id|does not exist|unknown user|no user found|user not found|cannot find user/i.test(
       all,
-    ) ||
-    sub === 2207004 ||
-    sub === 2207018 ||
-    sub === 2207013
+    )
   ) {
     return { status: STATUS_NAO_EXISTE, erro: ERR_USER_MISSING }
   }
@@ -208,7 +209,7 @@ function classifyMetaFailure(meta) {
     return { status: STATUS_PESSOAL, erro: ERR_PERSONAL }
   }
   if (code === 100 || code === 110 || /business discovery|unsupported get request/i.test(all)) {
-    return { status: STATUS_NAO_EXISTE, erro: ERR_NOT_COMMERCIAL }
+    return { status: STATUS_NAO_EXISTE, erro: ERR_USER_MISSING }
   }
   return { status: STATUS_ERRO_API, erro: ERR_NOT_COMMERCIAL }
 }
@@ -264,9 +265,10 @@ function adjacentLetterSwaps(base) {
 /**
  * Gera até 6 variações comuns de username (sem repetir o original).
  */
-function buildUsernameVariations(username) {
+function buildUsernameVariations(username, max = MAX_VARIATIONS) {
   const base = String(username || "").toLowerCase()
   if (!base) return []
+  const limit = Math.max(1, Math.min(MAX_VARIATIONS, Number(max) || MAX_VARIATIONS))
   const out = []
   const seen = new Set([base])
   const push = (v) => {
@@ -322,7 +324,7 @@ function buildUsernameVariations(username) {
     push(base + base[base.length - 1])
   }
 
-  return out.slice(0, MAX_VARIATIONS)
+  return out.slice(0, limit)
 }
 
 async function graphGet(path, params = {}) {
@@ -611,10 +613,11 @@ async function findFirstVariationHit(igBusinessId, orgId, username, variations, 
   return null
 }
 
-async function avaliarUmPerfil(igBusinessId, orgId, username, { tentarVariacoes }) {
+async function avaliarUmPerfil(igBusinessId, orgId, username, { tentarVariacoes, maxVariacoes }) {
   const apiCallsRef = { n: 0 }
   const tried = [username]
-  const variations = tentarVariacoes ? buildUsernameVariations(username) : []
+  const maxV = maxVariacoes != null ? Number(maxVariacoes) : MAX_VARIATIONS
+  const variations = tentarVariacoes ? buildUsernameVariations(username, maxV) : []
 
   // cache hit positivo do original
   const cached = await readCache(orgId, username)
@@ -663,12 +666,16 @@ async function avaliarUmPerfil(igBusinessId, orgId, username, { tentarVariacoes 
     })
   }
 
-  // Se o @ original parece existir (pessoal/privado), NÃO substitui — variação só como sugestão
+  // Se o @ original parece existir (pessoal/privado), NÃO substitui — variação só como sugestão.
+  // EXCEÇÃO: subcode 2207013/2207004/2207018 = Invalid user id → SEMPRE nao_existe (nunca "pessoal").
   let status = originalErr?.status || STATUS_ERRO_API
-  if (status === STATUS_NAO_EXISTE) {
+  const sub = Number(originalErr?.metaSubcode ?? originalErr?.meta?.error_subcode)
+  const hardMissing = sub === 2207013 || sub === 2207004 || sub === 2207018
+  if (status === STATUS_NAO_EXISTE && !hardMissing) {
     const existsPublic = await probePublicProfileExists(username)
     if (existsPublic === true) status = STATUS_PESSOAL
   }
+  if (hardMissing) status = STATUS_NAO_EXISTE
 
   if (status === STATUS_PESSOAL) {
     let sugestao = null
@@ -765,6 +772,12 @@ async function avaliarInstagram(userId, args = {}) {
 
   const tentarVariacoes = args.tentar_variacoes !== false && args.tentarVariacoes !== false
   const salvarNoContato = args.salvar_no_contato || args.salvarNoContato || null
+  const maxVariacoesArg =
+    args.max_variacoes != null
+      ? Number(args.max_variacoes)
+      : args.maxVariacoes != null
+        ? Number(args.maxVariacoes)
+        : null
 
   const orgId = gate.orgId
   let igBusinessId
@@ -782,16 +795,26 @@ async function avaliarInstagram(userId, args = {}) {
   const perfis = []
   let totalApiCalls = 0
   for (const raw of rawList) {
+    const hadAt = /@/.test(String(raw || "")) || /instagram\.com\//i.test(String(raw || ""))
     const username = normalizeUsername(raw)
     if (!username) {
       perfis.push({ input: raw, erro: "username inválido", status: STATUS_ERRO_API })
       continue
     }
 
+    // Nome de loja (sem @): no máx. 3 variações; para na 1ª que existir (findFirstVariationHit).
+    const maxVariacoes =
+      maxVariacoesArg != null && Number.isFinite(maxVariacoesArg)
+        ? maxVariacoesArg
+        : hadAt
+          ? MAX_VARIATIONS
+          : MAX_VARIATIONS_SLUG
+
     try {
       // eslint-disable-next-line no-await-in-loop
       const { profile, apiCalls, fromVariation } = await avaliarUmPerfil(igBusinessId, orgId, username, {
         tentarVariacoes,
+        maxVariacoes,
       })
       totalApiCalls += apiCalls
 

@@ -1497,6 +1497,27 @@ async function trackContactEvent(prisma, { userId, contact }) {
       integration,
       mode: crmMode,
     })
+    if (isEventTimeExpired(payload?.event_time)) {
+      const ageDays = Math.round((Date.now() / 1000 - Number(payload.event_time)) / 86400)
+      await recordMetaEventDelivery(prisma, {
+        userId: recordUserId,
+        contactId: contact?.id,
+        eventName: CONTACT_EVENT,
+        eventId,
+        pixelId: integration.pixelId,
+        actionSource: payload?.action_source || null,
+        eventTime: payload?.event_time ?? null,
+        hasFbc: Boolean(payload?.user_data?.fbc),
+        hasFbp: Boolean(payload?.user_data?.fbp),
+        hasAdsAttribution: contactHasAdsAttribution(contact),
+        httpOk: false,
+        eventsReceived: 0,
+        error: `expirado: event_time com ${ageDays}d (>7d)`,
+        metaMessages: { reason: "expirado", ageDays },
+        testMode: false,
+      }).catch(() => {})
+      return { sent: false, skipped: true, reason: "expirado", eventName: CONTACT_EVENT, ageDays }
+    }
     // Contact não é evento de funil contável — envia sem assert de content_category do funil
     const eventTargetId = await resolveEventTargetId(integration, crmMode)
     const result = await sendMetaEvent(integration, payload, { eventTargetId })

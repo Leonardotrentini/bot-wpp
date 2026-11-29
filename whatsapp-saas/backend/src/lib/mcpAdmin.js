@@ -187,8 +187,9 @@ const flowSchema = z.object({
           "keyword_in_last",
           "has_any_tag",
           "no_reply_minutes",
+          "respostas_incompletas",
         ]),
-        value: z.string(),
+        value: z.string().optional().default(""),
       }),
     )
     .max(10)
@@ -2425,6 +2426,10 @@ async function metricasFluxos(userId, args = {}) {
             AND cm."source" NOT IN ('flow', 'ai', 'import')
             AND cm."timestamp" > m."sentAt"
             AND cm."timestamp" <= m."sentAt" + interval '24 hours'
+            AND NOT (
+              cm."timestamp" <= m."sentAt" + interval '10 seconds'
+              AND COALESCE(cm.body, '') ~* '(atendimento\\s+autom[aá]tico|nos\\s+envie\\s+(seu|o)\\s+nome|bem-?vind|boas?\\s+vindas|menu\\s|digite\\s+\\d|escolha\\s+(uma\\s+)?op[cç][aã]o)'
+            )
         ))::int AS responderam_24h,
         ROUND(AVG(
           EXTRACT(EPOCH FROM (
@@ -2433,7 +2438,11 @@ async function metricasFluxos(userId, args = {}) {
                AND cm."fromMe" = false
                AND cm."source" NOT IN ('flow', 'ai', 'import')
                AND cm."timestamp" > m."sentAt"
-               AND cm."timestamp" <= m."sentAt" + interval '24 hours')
+               AND cm."timestamp" <= m."sentAt" + interval '24 hours'
+               AND NOT (
+                 cm."timestamp" <= m."sentAt" + interval '10 seconds'
+                 AND COALESCE(cm.body, '') ~* '(atendimento\\s+autom[aá]tico|nos\\s+envie\\s+(seu|o)\\s+nome|bem-?vind|boas?\\s+vindas|menu\\s|digite\\s+\\d|escolha\\s+(uma\\s+)?op[cç][aã]o)'
+               ))
             - m."sentAt"
           ))
         ) FILTER (WHERE EXISTS (
@@ -2443,6 +2452,10 @@ async function metricasFluxos(userId, args = {}) {
             AND cm."source" NOT IN ('flow', 'ai', 'import')
             AND cm."timestamp" > m."sentAt"
             AND cm."timestamp" <= m."sentAt" + interval '24 hours'
+            AND NOT (
+              cm."timestamp" <= m."sentAt" + interval '10 seconds'
+              AND COALESCE(cm.body, '') ~* '(atendimento\\s+autom[aá]tico|nos\\s+envie\\s+(seu|o)\\s+nome|bem-?vind|boas?\\s+vindas|menu\\s|digite\\s+\\d|escolha\\s+(uma\\s+)?op[cç][aã]o)'
+            )
         )))::int AS latencia_media_sec,
         COUNT(*) FILTER (WHERE m."contactId" IS NOT NULL AND EXISTS (
           SELECT 1 FROM "CrmContactActivity" a

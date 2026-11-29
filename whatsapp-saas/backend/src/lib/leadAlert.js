@@ -1,33 +1,38 @@
 /**
- * Alerta de lead em tempo real — exclusivo VESTO OFICIAL → WhatsApp do Leo.
- *
- * Gatilho: lead em Qualificando envia msg → debounce 3min → score → alerta.
- * Nunca envia nada ao lead por causa deste módulo.
+ * Alerta de lead Qualificando → WhatsApp do Leo (VESTO OFICIAL).
+ * Nunca envia nada ao lead. Parser determinístico pós-4Q (sem alucinação LLM).
  */
 
 const crypto = require("crypto")
 const { prisma } = require("./prisma")
-const { assertVestoOrgAllowed } = require("./mcpInstagramEval")
-const { avaliarInstagram, normalizeUsername } = require("./mcpInstagramEval")
+const { assertVestoOrgAllowed, avaliarInstagram, normalizeUsername } = require("./mcpInstagramEval")
 const { transcreverAudios, isAudioMessage, extractAudioDurationSec } = require("./mcpAudioTranscript")
-const { callChatCompletion } = require("./crmAiAgent")
-const { resolveOrgAiClient } = require("./crmAiCredentials")
 const { ensureWhatsAppConnected } = require("./whatsappConnection")
 const { formatPhoneBr } = require("./participantIdentity")
+const { isInternalNotifyPhone, listInternalNotifyNumbers, normalizeNotifyDigits } = require("./internalNotify")
 const {
-  isInternalNotifyPhone,
-  listInternalNotifyNumbers,
-  normalizeNotifyDigits,
-} = require("./internalNotify")
+  isFourQuestionsMessage,
+  slugFromStoreName,
+  extractInstagramCandidates,
+  parseAnswerFields,
+  isAdEcho,
+  isAutoReplyMessage,
+  detectOutOfNiche,
+  detectBuyer,
+  canClassifyLead,
+  normalizeText,
+} = require("./leadAlertParse")
+
 const VESTO_USER_ID = process.env.LEAD_ALERT_USER_ID || "cmwehh3490rbpmt01rfyypirl"
 const LEO_PHONE = normalizeNotifyDigits(process.env.LEAD_ALERT_TO || "5545999049134")
-const DEBOUNCE_MS = Math.max(30_000, Number(process.env.LEAD_ALERT_DEBOUNCE_MS || 3 * 60 * 1000))
+const DEBOUNCE_MS = Math.max(30_000, Number(process.env.LEAD_ALERT_DEBOUNCE_MS || 90_000))
+const WAITING_15_MS = 15 * 60 * 1000
+const WAITING_60_MS = 60 * 60 * 1000
 const ALERT_WINDOW_START = Number(process.env.LEAD_ALERT_WINDOW_START || 7)
 const ALERT_WINDOW_END = Number(process.env.LEAD_ALERT_WINDOW_END || 23)
 const MAX_AUDIOS = 3
 const MAX_AUDIO_ALERT_SEC = 60
 const SP_TZ = "America/Sao_Paulo"
-
 const POLO_RE =
   /moda\s*center|buraco\s*da\s*gia|br[aá]s|toritama|santa\s*cruz|parque\s*das\s*feiras|setor\s*\d+|box\s*\d+/i
 const FABRICA_RE = /f[aá]brica|fabrica[cç][aã]o\s*pr[oó]pria|atacado\s+(para\s+)?lojistas|sou\s+atacadista/i
@@ -69,13 +74,65 @@ async function isVestoOfficialUser(userId) {
 async function resolveQualificandoStageId(userId) {
   const stage = await prisma.crmKanbanStage.findFirst({
     where: { userId, name: { equals: "Qualificando", mode: "insensitive" } },
-    select: { id: true, name: true },
+    select: { id: true },
   })
   return stage?.id || null
 }
 
+function isInternalNotifyContactSafe(contact) {
+  try {
+    return isInternalNotifyPhone(contact?.phone)
+  } catch {
+    return false
+  }
+}
+
+async function ensureTag(userId, name, color = "#94a3b8") {
+  let tag = await prisma.crmTag.findFirst({ where: { userId, name } })
+  if (!tag) tag = await prisma.crmTag.create({ data: { userId, name, color } })
+  return tag
+}
+
+async function applyExclusiveLeadClassTags(userId, contactId, classe) {
+  if (!classe || !["A", "B", "C"].includes(classe)) return
+  const wanted = `LEAD ${classe}`
+  for (const name of ["LEAD A", "LEAD B", "LEAD C"]) {
+    const tag = await ensureTag(userId, name, name === "LEAD A" ? "#22c55e" : name === "LEAD B" ? "#eab308" : "#94a3b8")
+    if (name === wanted) {
+      await prisma.crmContactTag.upsert({
+        where: { contactId_tagId: { contactId, tagId: tag.id } },
+        create: { contactId, tagId: tag.id },
+        update: {},
+      })
+    } else {
+      await prisma.crmContactTag.deleteMany({ where: { contactId, tagId: tag.id } })
+    }
+  }
+}
+
+async function addTagByName(userId, contactId, name, color) {
+  const tag = await ensureTag(userId, name, color)
+  await prisma.crmContactTag.upsert({
+    where: { contactId_tagId: { contactId, tagId: tag.id } },
+    create: { contactId, tagId: tag.id },
+    update: {},
+  })
+  return tag
+}
+
+async function pauseFollowUps(contactId) {
+  const contact = await prisma.crmContact.findUnique({ where: { id: contactId }, select: { customFields: true } })
+  const custom = contact?.customFields && typeof contact.customFields === "object" ? { ...contact.customFields } : {}
+  custom.flowsStopped = true
+  custom.flowsStoppedReason = "lead_alert"
+  await prisma.crmContact.update({
+    where: { id: contactId },
+    data: { customFields: custom, flowsStoppedAt: new Date() },
+  })
+}
+
 /**
- * Agenda debounce de 3min após inbound do lead em Qualificando.
+ * Agenda debounce 90s após inbound em Qualificando (VESTO only).
  */
 async function onLeadInboundForAlert(deps, { userId, conversation, message }) {
   if (!conversation?.id || !message || message.fromMe) return null
@@ -84,10 +141,10 @@ async function onLeadInboundForAlert(deps, { userId, conversation, message }) {
 
   const stageId = await resolveQualificandoStageId(userId)
   if (!stageId || conversation.kanbanStageId !== stageId) return null
-
-  // Não alertar sobre o próprio número do Leo
   if (isInternalNotifyContactSafe(conversation.contact)) return null
 
+  const body = String(message.body || "").trim()
+  // Eco de anúncio: agenda mesmo assim (debounce), mas processOne filtrará
   const debounceUntil = new Date(Date.now() + DEBOUNCE_MS)
   const existing = await prisma.leadAlert.findFirst({
     where: {
@@ -101,11 +158,7 @@ async function onLeadInboundForAlert(deps, { userId, conversation, message }) {
   if (existing) {
     return prisma.leadAlert.update({
       where: { id: existing.id },
-      data: {
-        status: "pending",
-        debounceUntil,
-        triggerMessageId: message.id,
-      },
+      data: { status: "pending", debounceUntil, triggerMessageId: message.id },
     })
   }
 
@@ -117,56 +170,625 @@ async function onLeadInboundForAlert(deps, { userId, conversation, message }) {
       status: "pending",
       debounceUntil,
       triggerMessageId: message.id,
-      anchorAt: new Date(),
+      anchorAt: message.timestamp || new Date(),
+      payload: { triggerPreview: body.slice(0, 120) },
     },
   })
 }
 
-function isInternalNotifyContactSafe(contact) {
-  try {
-    return isInternalNotifyPhone(contact?.phone)
-  } catch {
-    return false
+async function findFourQuestionsMessage(conversationId) {
+  const outs = await prisma.crmMessage.findMany({
+    where: { conversationId, fromMe: true },
+    orderBy: { timestamp: "asc" },
+    take: 80,
+    select: { id: true, body: true, timestamp: true, source: true },
+  })
+  for (let i = outs.length - 1; i >= 0; i -= 1) {
+    if (isFourQuestionsMessage(outs[i].body)) return outs[i]
   }
+  return null
 }
 
-async function processDueLeadAlerts(deps, { now = new Date(), send = true } = {}) {
-  if (!(await isVestoOfficialUser(VESTO_USER_ID))) return { processed: 0 }
-
-  const due = await prisma.leadAlert.findMany({
+async function collectLeadTextsAfter(conversationId, afterAt, { excludeEchoes = true } = {}) {
+  const msgs = await prisma.crmMessage.findMany({
     where: {
-      userId: VESTO_USER_ID,
-      status: "pending",
-      debounceUntil: { lte: now },
+      conversationId,
+      fromMe: false,
+      timestamp: { gt: afterAt },
+      source: { notIn: ["flow", "ai", "import"] },
     },
-    orderBy: { debounceUntil: "asc" },
-    take: 20,
+    orderBy: { timestamp: "asc" },
+    take: 80,
   })
 
-  let processed = 0
-  for (const row of due) {
-    try {
-      // eslint-disable-next-line no-await-in-loop
-      await processOneLeadAlert(deps, row, { now, send })
-      processed += 1
-    } catch (err) {
-      console.error("[lead-alert] process:", row.id, err?.message || err)
-      await prisma.leadAlert
-        .update({
-          where: { id: row.id },
-          data: { status: "error", error: String(err?.message || err).slice(0, 500) },
-        })
-        .catch(() => {})
+  // Msgs do lead antes das 4Q (pra detectar eco de anúncio)
+  const before = await prisma.crmMessage.findMany({
+    where: {
+      conversationId,
+      fromMe: false,
+      timestamp: { lte: afterAt },
+      source: { notIn: ["flow", "ai", "import"] },
+    },
+    orderBy: { timestamp: "asc" },
+    take: 20,
+    select: { body: true },
+  })
+  const prevBodies = before.map((m) => m.body)
+
+  const textParts = []
+  const audioIds = []
+  const mediaEvents = []
+  const keptMsgs = []
+
+  for (const m of msgs) {
+    const body = String(m.body || "").trim()
+    if (excludeEchoes && body && isAdEcho(body, prevBodies)) continue
+
+    if (isAudioMessage(m) || /audio|ptt/i.test(String(m.type || ""))) {
+      const sec = extractAudioDurationSec?.(m) || 0
+      if (audioIds.length < MAX_AUDIOS && (!sec || sec <= MAX_AUDIO_ALERT_SEC)) {
+        audioIds.push(m.id)
+        mediaEvents.push({ kind: "audio", messageId: m.id, durationSec: sec || null })
+      }
+      keptMsgs.push(m)
+      continue
+    }
+    if (/image|img|sticker/i.test(String(m.type || ""))) {
+      mediaEvents.push({ kind: "image", messageId: m.id })
+      keptMsgs.push(m)
+      continue
+    }
+    if (body) {
+      textParts.push(body)
+      prevBodies.push(body)
+      keptMsgs.push(m)
     }
   }
 
-  if (isMorningDigestHour(now)) {
-    await flushOvernightDigest(deps, { now, send }).catch((err) =>
-      console.error("[lead-alert] digest:", err?.message || err),
-    )
+  return { textParts, audioIds, mediaEvents, msgs: keptMsgs, prevBodies }
+}
+
+async function findLastOutboundBefore(conversationId, beforeAt) {
+  return prisma.crmMessage.findFirst({
+    where: {
+      conversationId,
+      fromMe: true,
+      timestamp: { lte: beforeAt },
+      source: { notIn: ["import"] },
+    },
+    orderBy: { timestamp: "desc" },
+    select: { id: true, timestamp: true, body: true },
+  })
+}
+
+async function resolveIgForContact(userId, contact, textParts) {
+  const custom = contact.customFields && typeof contact.customFields === "object" ? contact.customFields : {}
+  const saved = normalizeUsername(custom.instagram || custom.custom?.instagram || "")
+  const candidates = []
+  for (const t of textParts) {
+    for (const c of extractInstagramCandidates(t)) candidates.push(c)
+  }
+  // Nome da loja (linha curta sem ?)
+  for (const t of textParts) {
+    if (/[?]/.test(t)) continue
+    if (extractInstagramCandidates(t).length) continue
+    if (t.length > 40) continue
+    const slug = slugFromStoreName(t)
+    if (slug) candidates.push({ username: slug, strength: "slug" })
   }
 
-  return { processed }
+  if (saved) {
+    return { username: saved, confirmado: true, precisa_confirmar: false, source: "saved", ig: null }
+  }
+
+  if (!candidates.length) return null
+
+  // Prefer @ / link
+  candidates.sort((a, b) => {
+    const rank = { at: 0, link: 1, slug: 2 }
+    return (rank[a.strength] ?? 9) - (rank[b.strength] ?? 9)
+  })
+
+  const phoneDigits = String(contact.phone || "").replace(/\D/g, "")
+  for (const c of candidates.slice(0, 3)) {
+    const user = normalizeUsername(c.username)
+    if (!user) continue
+    try {
+      const igRes = await avaliarInstagram(userId, {
+        usernames: [user],
+        tentar_variacoes: c.strength === "slug",
+        max_variacoes: c.strength === "slug" ? 3 : 6,
+        salvar_no_contato: false,
+      })
+      const ig = igRes?.perfis?.[0] || null
+      if (!ig || ig.status === "nao_existe" || ig.erro) continue
+
+      const bio = [
+        ig.biography || ig.bio || "",
+        ig.website || ig.site || "",
+        (ig.sinais || []).join(" "),
+      ].join(" ")
+      const phoneVariants = phoneDigits
+        ? [...new Set([phoneDigits, phoneDigits.slice(-11), phoneDigits.slice(-10)].filter((p) => p && p.length >= 10))]
+        : []
+      const waMatch =
+        phoneVariants.length > 0 &&
+        phoneVariants.some((p) => {
+          const local = p.replace(/^55/, "")
+          return new RegExp(`wa\\.me\\/${p}|wa\\.me\\/55${local}|wa\\.me\\/${local}|${p}`).test(bio)
+        })
+      const confirmado =
+        (c.strength === "at" || c.strength === "link") && !ig.precisa_confirmar && !ig.via_variacao
+          ? true
+          : Boolean(waMatch)
+
+      return {
+        username: ig.encontrado_como || ig.username || user,
+        confirmado,
+        precisa_confirmar: !confirmado,
+        source: c.strength,
+        ig,
+        waMatch,
+      }
+    } catch (err) {
+      console.warn("[lead-alert] ig candidate:", user, err?.message || err)
+    }
+  }
+  return { username: null, confirmado: false, precisa_confirmar: false, source: "none", ig: null, notFound: true }
+}
+
+function scoreLead({ answers, ig, transcript, repliedFast }) {
+  const breakdown = {}
+  let score = 0
+  const fat = Number(answers?.faturamento_mensal) || 0
+  if (fat >= 100000) breakdown.faturamento = 40
+  else if (fat >= 50000) breakdown.faturamento = 30
+  else if (fat >= 20000) breakdown.faturamento = 20
+  else if (fat >= 10000) breakdown.faturamento = 10
+  else breakdown.faturamento = 0
+  score += breakdown.faturamento
+
+  const blob = `${transcript || ""} ${ig?.biography || ""} ${(ig?.sinais || []).join(" ")}`
+  // +20 só com sinal real de fábrica/polo — NÃO só porque respondeu "atacado"
+  if (FABRICA_RE.test(blob) || /f[aá]brica|fabrica[cç][aã]o/.test(String(ig?.biography || ""))) {
+    breakdown.fabrica_atacado = 20
+  } else breakdown.fabrica_atacado = 0
+  score += breakdown.fabrica_atacado
+
+  if (POLO_RE.test(blob)) breakdown.polo = 15
+  else breakdown.polo = 0
+  score += breakdown.polo
+
+  const lastPost = ig?.ultimo_post_em ? new Date(ig.ultimo_post_em) : null
+  const days = lastPost ? (Date.now() - lastPost.getTime()) / 86400000 : null
+  breakdown.ig_recente = days != null && days <= 30 ? 7 : 0
+  breakdown.ig_seguidores = Number(ig?.seguidores) >= 10000 ? 8 : 0
+  score += breakdown.ig_recente + breakdown.ig_seguidores
+
+  const asked = (answers?.perguntas_do_lead || []).length > 0
+  breakdown.interesse = asked || repliedFast ? 10 : 0
+  score += breakdown.interesse
+
+  // Completou ≥3 respostas das 4 → +20 (base para A/B sem depender de fantasma atacado)
+  breakdown.respostas = Number(answers?.answeredCount) >= 3 ? 20 : 0
+  score += breakdown.respostas
+
+  score = Math.max(0, Math.min(100, score))
+  const classe = score >= 70 ? "A" : score >= 40 ? "B" : "C"
+  return { score, classe, breakdown }
+}
+
+function dash(v) {
+  return v == null || v === "" ? "—" : String(v)
+}
+
+function formatAlertMessage({ kind, contact, answers, ig, igMeta, score, classe, media, questionText, forceTest }) {
+  const nome = contact?.name || contact?.pushName || "Lead"
+  const tel = formatPhoneBr(contact?.phone) || contact?.phone || ""
+  const prefix = forceTest === true || forceTest === "TESTE" ? "🧪 TESTE — " : ""
+
+  if (kind === "profile") {
+    const user = igMeta?.username || ig?.username
+    const lastPost = ig?.ultimo_post_em
+      ? new Date(ig.ultimo_post_em).toLocaleDateString("pt-BR", { timeZone: SP_TZ })
+      : "n/d"
+    const sinais = Array.isArray(ig?.sinais) ? ig.sinais.slice(0, 4).join(", ") : ""
+    const conf = igMeta?.precisa_confirmar ? " (⚠️ confirmar @)" : ""
+    return `${prefix}📸 Perfil avaliado
+${nome} · ${tel}
+IG: @${user}${conf} · ${ig?.seguidores ?? "?"} seg. · último post ${lastPost}${sinais ? ` · ${sinais}` : ""}`
+  }
+
+  if (kind === "question") {
+    return `${prefix}💬 Lead perguntou: ${questionText || (answers?.perguntas_do_lead || []).join(" / ")}
+${nome} · ${tel}`
+  }
+
+  if (kind === "media") {
+    const bits = (media || []).map((m) =>
+      m.kind === "audio" ? `áudio${m.durationSec ? ` ${m.durationSec}s` : ""}` : "imagem",
+    )
+    return `${prefix}📎 Lead mandou ${bits.join(" + ")}
+${nome} · ${tel}
+👉 Abrir conversa no CRM`
+  }
+
+  if (kind === "waiting") {
+    return `${prefix}⏰ Lead ${classe || "?"} esperando há ${media?.minutes || 15} min
+${nome} · ${tel} · ${score ?? "?"} pts`
+  }
+
+  if (kind === "robot") {
+    return `${prefix}🤖 Lead respondeu com robô (auto-resposta)
+${nome} · ${tel}`
+  }
+
+  if (kind === "nicho") {
+    return `${prefix}⚠️ FORA DO NICHO? — confirme antes de seguir
+${nome} · ${tel}
+Follow-ups pausados.`
+  }
+
+  if (kind === "comprador") {
+    return `${prefix}🛒 COMPRADOR? — parece procurar fornecedor
+${nome} · ${tel}
+Follow-ups pausados.`
+  }
+
+  if (kind === "ask_ig") {
+    return `${prefix}📸 Pedir @ do Instagram
+${nome} · ${tel}
+Não encontrei perfil a partir do que o lead mandou.`
+  }
+
+  if (kind === "update") {
+    return `${prefix}🔄 Atualização — LEAD ${classe} — ${score} pts
+${nome} · ${tel}
+📋 ${dash(answers?.atacado_varejo)} · ${dash(answers?.fisica_online)} · ${dash(answers?.faturamento)} · ${dash(answers?.trafego_antes)}`
+  }
+
+  // classified
+  const respostas = [
+    dash(answers?.atacado_varejo),
+    dash(answers?.fisica_online),
+    dash(answers?.faturamento || (answers?.faturamento_ambiguo ? "ambíguo" : null)),
+    dash(answers?.trafego_antes),
+  ].join(" · ")
+  const igUser = igMeta?.username || ig?.username
+  const igLine = igUser
+    ? `📸 IG: @${igUser} · ${ig?.seguidores ?? "?"} seg.${igMeta?.precisa_confirmar ? " (⚠️ confirmar @)" : ""}`
+    : "📸 IG: —"
+  const perguntou = (answers?.perguntas_do_lead || []).length
+    ? `💬 Perguntou: ${(answers.perguntas_do_lead || []).join(" / ")}`
+    : ""
+
+  const header = `${prefix}🔥 LEAD ${classe} — ${score} pts
+${nome} · ${tel}
+📋 Respostas: ${respostas}
+${igLine}${perguntou ? `\n${perguntou}` : ""}`
+
+  if (classe === "C") {
+    return `${header}\n👉 Ação: oferta de entrada (nurturing)`
+  }
+
+  const missing = []
+  if (!answers?.faturamento_mensal) missing.push("quanto vocês faturam por mês?")
+  if (!answers?.trafego_antes) missing.push("já investiram em tráfego pago?")
+  if (!answers?.fisica_online) missing.push("vendem mais na loja física ou online?")
+  if (!missing.length) missing.push("quem responde o WhatsApp comercial hoje?")
+
+  const followers = Number(ig?.seguidores) || 0
+  const gancho =
+    followers >= 10000
+      ? `${followers.toLocaleString("pt-BR")} seguidores no IG: o orgânico raramente vende sozinho — escala com tráfego pro WhatsApp.`
+      : answers?.faturamento_mensal
+        ? `Com ~R$ ${Number(answers.faturamento_mensal).toLocaleString("pt-BR")}/mês dá pra montar aquisição previsível no WhatsApp.`
+        : "O próximo passo é transformar o WhatsApp num canal de venda previsível."
+
+  return `${header}
+📞 Script:
+1) Abertura: "Oi, aqui é o Leo da Vesto, vi teu Instagram — tens 5 minutinhos?"
+2) Diagnóstico: ${missing.slice(0, 2).map((q) => `"${q}"`).join(" / ")}
+3) Gancho: "${gancho}"
+4) Fechamento: "Faço um diagnóstico de 30 min com você. Amanhã 10h ou 15h?"
+👉 Ação: ${classe === "A" ? "ligar agora" : "seguir por mensagem e convidar pra call"}`
+}
+
+function fingerprintOf(kind, answers, igUser) {
+  const key = [
+    kind || "",
+    answers?.atacado_varejo || "",
+    answers?.fisica_online || "",
+    answers?.faturamento_mensal ?? "",
+    answers?.trafego_antes || "",
+    (answers?.perguntas_do_lead || []).join(","),
+    igUser || "",
+  ].join("|")
+  return crypto.createHash("sha256").update(key).digest("hex").slice(0, 32)
+}
+
+async function buildLeadAlertPayload(deps, { userId, conversation, contact, forceTest = false }) {
+  if (forceTest) {
+    const answers =
+      forceTest === "A" || forceTest === "TESTE" || forceTest === true
+        ? {
+            atacado_varejo: "atacado",
+            fisica_online: "os dois",
+            faturamento: "R$ 120.000",
+            faturamento_mensal: 120000,
+            trafego_antes: "sim",
+            answeredCount: 4,
+            perguntas_do_lead: ["preço"],
+          }
+        : forceTest === "B"
+          ? {
+              atacado_varejo: "varejo",
+              fisica_online: "online",
+              faturamento: "R$ 35.000",
+              faturamento_mensal: 35000,
+              trafego_antes: "não",
+              answeredCount: 4,
+              perguntas_do_lead: ["preço"],
+            }
+          : {
+              atacado_varejo: "varejo",
+              fisica_online: "física",
+              faturamento: null,
+              faturamento_mensal: null,
+              faturamento_ambiguo: true,
+              trafego_antes: null,
+              answeredCount: 2,
+              perguntas_do_lead: [],
+            }
+    const ig =
+      forceTest === "C"
+        ? null
+        : {
+            username: forceTest === "B" ? "lojaexemplo" : "modacenteroficial",
+            seguidores: forceTest === "B" ? 12000 : 31000,
+            ultimo_post_em: new Date(Date.now() - 3 * 86400000).toISOString(),
+            sinais: forceTest === "A" || forceTest === "TESTE" ? ["fábrica", "Moda Center"] : ["loja online"],
+            biography: forceTest === "A" || forceTest === "TESTE" ? "fabricação própria Moda Center" : "",
+          }
+    const scoreBundle = canClassifyLead(answers)
+      ? scoreLead({ answers, ig, transcript: "", repliedFast: true })
+      : { score: 0, classe: "C", breakdown: {} }
+    const kind = canClassifyLead(answers) ? "classified" : "ask_ig"
+    return {
+      kind,
+      answers,
+      ig,
+      igMeta: ig ? { username: ig.username, precisa_confirmar: forceTest === "B", confirmado: forceTest !== "B" } : null,
+      score: scoreBundle.score,
+      classe: scoreBundle.classe,
+      messageText: formatAlertMessage({
+        kind: canClassifyLead(answers) ? "classified" : "ask_ig",
+        contact,
+        answers,
+        ig,
+        igMeta: ig ? { username: ig.username, precisa_confirmar: forceTest === "B" } : null,
+        score: scoreBundle.score,
+        classe: scoreBundle.classe,
+        forceTest,
+      }),
+      payload: { nome: contact.name, telefone: contact.phone, kind, teste: true },
+      events: [],
+    }
+  }
+
+  const fourQ = await findFourQuestionsMessage(conversation.id)
+  const events = []
+
+  // Sem 4Q ainda: só alertas leves (pergunta / @ / mídia / robô) a partir do inbound recente
+  const since = fourQ?.timestamp || new Date(0)
+  const collected = await collectLeadTextsAfter(conversation.id, since, { excludeEchoes: true })
+
+  // Também olhar msgs imediatamente antes das 4Q para @ / pergunta / robô (nome da loja)
+  let preTexts = []
+  if (fourQ) {
+    const pre = await prisma.crmMessage.findMany({
+      where: {
+        conversationId: conversation.id,
+        fromMe: false,
+        timestamp: { lte: fourQ.timestamp },
+        source: { notIn: ["flow", "ai", "import"] },
+      },
+      orderBy: { timestamp: "desc" },
+      take: 5,
+    })
+    preTexts = pre.map((m) => String(m.body || "").trim()).filter(Boolean).reverse()
+  }
+
+  const allCandidateTexts = [...preTexts, ...collected.textParts]
+
+  // Auto-resposta
+  if (collected.msgs.length) {
+    const first = collected.msgs[0]
+    const lastOut = await findLastOutboundBefore(conversation.id, first.timestamp)
+    const delta = lastOut ? new Date(first.timestamp) - new Date(lastOut.timestamp) : null
+    if (isAutoReplyMessage(first.body, delta)) {
+      events.push({ kind: "robot", text: first.body })
+    }
+  }
+
+  // Transcribe audios (só com deps completas / não em dry-run de ops)
+  if (collected.audioIds.length && deps?.prisma && typeof deps?.getMediaBuffer === "function") {
+    try {
+      const tr = await transcreverAudios(deps, userId, collected.audioIds)
+      for (const r of tr?.resultados || []) {
+        if (r?.ok && r.texto) collected.textParts.push(`[áudio] ${r.texto}`)
+      }
+    } catch (err) {
+      console.warn("[lead-alert] transcribe:", err?.message || err)
+    }
+  } else if (collected.audioIds.length) {
+    // Sem transcricão: ainda sinaliza mídia para alerta 📎
+    for (const a of collected.audioIds) {
+      if (!collected.textParts.some((t) => /\[áudio\]/i.test(t))) {
+        /* mediaEvents já carregados */
+      }
+    }
+  }
+
+  const answers = fourQ ? parseAnswerFields(collected.textParts) : parseAnswerFields([])
+  // Perguntas do lead (podem vir antes das 4Q)
+  const preAnswers = parseAnswerFields(preTexts)
+  for (const p of preAnswers.perguntas_do_lead || []) {
+    if (!answers.perguntas_do_lead.includes(p)) answers.perguntas_do_lead.push(p)
+  }
+
+  if (collected.mediaEvents.length) {
+    events.push({ kind: "media", media: collected.mediaEvents })
+  }
+  if (answers.perguntas_do_lead.length) {
+    events.push({
+      kind: "question",
+      questionText: answers.perguntas_do_lead.join(" / "),
+    })
+  }
+
+  const igMeta = await resolveIgForContact(userId, contact, allCandidateTexts)
+  if (igMeta?.username && igMeta.ig) {
+    events.push({ kind: "profile", igMeta, ig: igMeta.ig })
+  } else if (igMeta?.username && igMeta.source === "saved") {
+    // já salvo — sem re-alertar perfil
+  } else if (igMeta?.notFound && allCandidateTexts.length) {
+    events.push({ kind: "ask_ig" })
+  }
+
+  const transcript = collected.textParts.join("\n")
+  const buyer = detectBuyer(transcript) || preTexts.some((t) => detectBuyer(t))
+  const nicho =
+    detectOutOfNiche(transcript, igMeta?.ig?.biography || igMeta?.ig?.bio) ||
+    preTexts.some((t) => detectOutOfNiche(t))
+
+  if (buyer) events.push({ kind: "comprador" })
+  if (nicho) events.push({ kind: "nicho" })
+
+  let scoreBundle = { score: null, classe: null, breakdown: {} }
+  let kind = "skip"
+  // COMPRADOR / FORA DO NICHO: não classifica LEAD (confirmação humana primeiro)
+  if (fourQ && canClassifyLead(answers) && !buyer && !nicho) {
+    const repliedFast =
+      collected.msgs[0] && fourQ
+        ? (new Date(collected.msgs[0].timestamp) - new Date(fourQ.timestamp)) / 60000 < 10
+        : false
+    scoreBundle = scoreLead({
+      answers,
+      ig: igMeta?.ig,
+      transcript,
+      repliedFast,
+    })
+    kind = "classified"
+    events.push({ kind: "classified", score: scoreBundle.score, classe: scoreBundle.classe })
+  }
+
+  // Persist custom fields (answers + ig)
+  const custom = contact.customFields && typeof contact.customFields === "object" ? { ...contact.customFields } : {}
+  custom.custom = { ...(custom.custom || {}) }
+  if (answers.atacado_varejo) custom.custom.atacado_varejo = answers.atacado_varejo
+  if (answers.fisica_online) custom.custom.fisica_online = answers.fisica_online
+  if (answers.faturamento) custom.custom.faturamento = answers.faturamento
+  if (answers.faturamento_mensal != null) custom.custom.faturamento_mensal = answers.faturamento_mensal
+  if (answers.trafego_antes) custom.custom.trafego_antes = answers.trafego_antes
+  if (answers.trafego_obs) custom.custom.trafego_obs = answers.trafego_obs
+  custom.custom.respostas_completas = answers.answeredCount >= 3
+  custom.custom.respostas_count = answers.answeredCount
+  if (scoreBundle.score != null) {
+    custom.custom.lead_score = scoreBundle.score
+    custom.custom.classe_lead = scoreBundle.classe
+  }
+  if (igMeta?.username) {
+    if (igMeta.confirmado) custom.instagram = igMeta.username
+    else custom.instagram_sugerido = igMeta.username
+    custom.instagram_resumo = {
+      seguidores: igMeta.ig?.seguidores ?? null,
+      ultimo_post: igMeta.ig?.ultimo_post_em ?? null,
+      sinais: igMeta.ig?.sinais || [],
+      precisa_confirmar: igMeta.precisa_confirmar,
+    }
+  }
+  await prisma.crmContact.update({ where: { id: contact.id }, data: { customFields: custom } }).catch(() => {})
+
+  const primary =
+    events.find((e) => e.kind === "comprador") ||
+    events.find((e) => e.kind === "nicho") ||
+    events.find((e) => e.kind === "classified") ||
+    events.find((e) => e.kind === "profile") ||
+    events.find((e) => e.kind === "question") ||
+    events.find((e) => e.kind === "media") ||
+    events.find((e) => e.kind === "robot") ||
+    events.find((e) => e.kind === "ask_ig")
+
+  const messageText = primary
+    ? formatAlertMessage({
+        kind: primary.kind,
+        contact,
+        answers,
+        ig: igMeta?.ig,
+        igMeta,
+        score: scoreBundle.score,
+        classe: scoreBundle.classe,
+        media: primary.media || collected.mediaEvents,
+        questionText: primary.questionText,
+      })
+    : null
+
+  return {
+    kind: primary?.kind || kind,
+    answers,
+    ig: igMeta?.ig || null,
+    igMeta,
+    score: scoreBundle.score,
+    classe: scoreBundle.classe,
+    breakdown: scoreBundle.breakdown,
+    messageText,
+    events,
+    fourQ: Boolean(fourQ),
+    payload: {
+      nome: contact.name || contact.pushName || "Lead",
+      telefone: formatPhoneBr(contact.phone) || contact.phone,
+      kind: primary?.kind || kind,
+      answers,
+    },
+  }
+}
+
+async function sendAlertToLeo(deps, { userId, text, test = false }) {
+  const body = String(text || "").trim()
+  if (!body) return { ok: false, error: "texto vazio" }
+  if (!isInternalNotifyPhone(LEO_PHONE)) {
+    return { ok: false, error: "LEAD_ALERT_TO não está em INTERNAL_NOTIFY_NUMBERS" }
+  }
+  const conn = await ensureWhatsAppConnected(deps.prisma || prisma, userId)
+  if (!conn) return { ok: false, error: "WhatsApp desconectado" }
+  const sendText = deps.sendText
+  if (typeof sendText !== "function") return { ok: false, error: "sendText indisponível" }
+  try {
+    const resp = await sendText(conn.instanceName, LEO_PHONE, body)
+    const messageId = resp?.key?.id || resp?.messageId || resp?.data?.key?.id || resp?.id || null
+    return { ok: true, messageId }
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) }
+  }
+}
+
+async function alreadySentKind(userId, contactId, kind, fingerprint) {
+  const rows = await prisma.leadAlert.findMany({
+    where: { userId, contactId, status: "sent" },
+    orderBy: { sentAt: "desc" },
+    take: 20,
+  })
+  for (const r of rows) {
+    const k = r.payload?.kind || (r.classe ? "classified" : null)
+    if (kind === "classified" || kind === "update") {
+      if ((k === "classified" || k === "update") && r.fingerprint === fingerprint) return "duplicate"
+      if (k === "classified" || k === "update") return "update"
+    } else if (k === kind && r.fingerprint === fingerprint) {
+      return "duplicate"
+    }
+  }
+  return null
 }
 
 async function processOneLeadAlert(deps, alertRow, { now = new Date(), send = true, forceTest = false } = {}) {
@@ -198,53 +820,91 @@ async function processOneLeadAlert(deps, alertRow, { now = new Date(), send = tr
     userId: alertRow.userId,
     conversation,
     contact: conversation.contact,
-    since: alertRow.anchorAt || alertRow.createdAt,
     forceTest,
   })
 
-  const fingerprint = fingerprintFromExtraction(built.extraction)
-  const lastSent = await prisma.leadAlert.findFirst({
-    where: {
-      userId: alertRow.userId,
-      contactId: alertRow.contactId,
-      status: "sent",
-    },
-    orderBy: { sentAt: "desc" },
-  })
-  if (lastSent?.fingerprint && lastSent.fingerprint === fingerprint && !forceTest) {
+  if (!built.messageText || built.kind === "skip") {
     await prisma.leadAlert.update({
       where: { id: alertRow.id },
       data: {
         status: "skipped",
-        error: "sem informação nova relevante",
-        fingerprint,
-        score: built.score,
-        classe: built.classe,
+        error: built.fourQ ? "sem evento novo / respostas incompletas" : "aguardando 4 perguntas ou sinal leve",
+        extraction: built.answers || null,
+        igSnapshot: built.ig || null,
         payload: built.payload,
-        messageText: built.messageText,
       },
     })
-    return { skipped: true, reason: "duplicate_fingerprint" }
+    return { skipped: true }
   }
 
-  // Persistir score/tags no contato
-  await applyLeadScoreToContact(alertRow.userId, conversation.contact, built).catch((err) =>
-    console.warn("[lead-alert] score persist:", err?.message || err),
-  )
+  const fp = fingerprintOf(built.kind, built.answers, built.igMeta?.username)
+  const prior = await alreadySentKind(alertRow.userId, alertRow.contactId, built.kind, fp)
+  let kind = built.kind
+  let messageText = built.messageText
+  if (prior === "duplicate") {
+    await prisma.leadAlert.update({
+      where: { id: alertRow.id },
+      data: { status: "skipped", error: "sem informação nova relevante", fingerprint: fp },
+    })
+    return { skipped: true, reason: "duplicate" }
+  }
+  if (prior === "update" && (built.kind === "classified" || built.kind === "update")) {
+    kind = "update"
+    messageText = formatAlertMessage({
+      kind: "update",
+      contact: conversation.contact,
+      answers: built.answers,
+      ig: built.ig,
+      igMeta: built.igMeta,
+      score: built.score,
+      classe: built.classe,
+    })
+  }
 
-  const within = isWithinAlertWindow(now)
-  if (!within && !forceTest) {
+  // Side-effects: tags / pause
+  if (kind === "robot") {
+    await addTagByName(alertRow.userId, alertRow.contactId, "AUTO-RESPOSTA", "#a78bfa")
+  }
+  if (kind === "nicho" || built.events.some((e) => e.kind === "nicho")) {
+    await addTagByName(alertRow.userId, alertRow.contactId, "FORA DO NICHO?", "#f97316")
+    await pauseFollowUps(alertRow.contactId)
+  }
+  if (kind === "comprador" || built.events.some((e) => e.kind === "comprador")) {
+    await addTagByName(alertRow.userId, alertRow.contactId, "COMPRADOR?", "#38bdf8")
+    await pauseFollowUps(alertRow.contactId)
+  }
+
+  if ((kind === "classified" || kind === "update") && built.classe) {
+    await applyExclusiveLeadClassTags(alertRow.userId, alertRow.contactId, built.classe)
+    // A/B → Qualificado + QUALIFICADO; C → REVISAR C
+    if (built.classe === "A" || built.classe === "B") {
+      const qualStage = await prisma.crmKanbanStage.findFirst({
+        where: { userId: alertRow.userId, name: { equals: "Qualificado", mode: "insensitive" } },
+      })
+      if (qualStage) {
+        await prisma.crmConversation.update({
+          where: { id: conversation.id },
+          data: { kanbanStageId: qualStage.id },
+        })
+      }
+      await addTagByName(alertRow.userId, alertRow.contactId, "QUALIFICADO", "#22c55e")
+    } else if (built.classe === "C") {
+      await addTagByName(alertRow.userId, alertRow.contactId, "REVISAR C", "#94a3b8")
+    }
+  }
+
+  if (!isWithinAlertWindow(now) && !forceTest) {
     await prisma.leadAlert.update({
       where: { id: alertRow.id },
       data: {
         status: "held_overnight",
-        fingerprint,
+        fingerprint: fp,
         score: built.score,
         classe: built.classe,
-        payload: built.payload,
-        messageText: built.messageText,
-        extraction: built.extraction,
-        igSnapshot: built.ig || null,
+        payload: { ...built.payload, kind },
+        messageText,
+        extraction: built.answers,
+        igSnapshot: built.ig,
       },
     })
     return { held: true }
@@ -254,8 +914,8 @@ async function processOneLeadAlert(deps, alertRow, { now = new Date(), send = tr
   if (send) {
     sendResult = await sendAlertToLeo(deps, {
       userId: alertRow.userId,
-      text: built.messageText,
-      test: forceTest,
+      text: messageText,
+      test: Boolean(forceTest),
     })
   }
 
@@ -264,575 +924,175 @@ async function processOneLeadAlert(deps, alertRow, { now = new Date(), send = tr
     data: {
       status: sendResult.ok ? "sent" : "error",
       error: sendResult.ok ? null : String(sendResult.error || "send_failed").slice(0, 500),
-      fingerprint,
+      fingerprint: fp,
       score: built.score,
       classe: built.classe,
-      payload: built.payload,
-      messageText: built.messageText,
-      extraction: built.extraction,
-      igSnapshot: built.ig || null,
+      payload: { ...built.payload, kind },
+      messageText,
+      extraction: built.answers,
+      igSnapshot: built.ig,
       sentAt: sendResult.ok ? new Date() : null,
       providerMessageId: sendResult.messageId || null,
     },
   })
 
-  return { ok: sendResult.ok, built, sendResult }
+  // Schedule waiting reminders for A/B
+  if (sendResult.ok && (kind === "classified" || kind === "update") && (built.classe === "A" || built.classe === "B")) {
+    await prisma.leadAlert.create({
+      data: {
+        userId: alertRow.userId,
+        contactId: alertRow.contactId,
+        conversationId: alertRow.conversationId,
+        status: "pending",
+        debounceUntil: new Date(Date.now() + WAITING_15_MS),
+        fingerprint: `waiting:15:${alertRow.contactId}`,
+        payload: { kind: "waiting", minutes: 15, classe: built.classe, score: built.score },
+        score: built.score,
+        classe: built.classe,
+      },
+    }).catch(() => {})
+  }
+
+  return { ok: sendResult.ok, built, sendResult, kind }
 }
 
-async function flushOvernightDigest(deps, { now = new Date(), send = true } = {}) {
-  const dayKey = `${getSaoPauloParts(now).year}-${getSaoPauloParts(now).month}-${getSaoPauloParts(now).day}`
-  const held = await prisma.leadAlert.findMany({
-    where: { userId: VESTO_USER_ID, status: "held_overnight" },
-    orderBy: { createdAt: "asc" },
-    take: 40,
-  })
-  if (!held.length) return { sent: 0 }
-
-  // Evita digests duplicados no mesmo dia (tick 30s)
-  const already = await prisma.leadAlert.findFirst({
+async function processWaitingAlerts(deps, { now = new Date(), send = true } = {}) {
+  const due = await prisma.leadAlert.findMany({
     where: {
       userId: VESTO_USER_ID,
-      status: "digest_sent",
-      fingerprint: `digest:${dayKey}`,
+      status: "pending",
+      debounceUntil: { lte: now },
+      fingerprint: { startsWith: "waiting:" },
     },
+    take: 20,
   })
-  if (already) return { sent: 0, skipped: true }
-
-  const lines = held.map((h, i) => {
-    const p = h.payload || {}
-    return `${i + 1}. ${h.classe || "?"} ${h.score ?? "?"}pts — ${p.nome || h.contactId} · ${p.telefone || ""}`
-  })
-  const text = `☀️ Resumo noturno — ${held.length} lead(s) Qualificando\n\n${lines.join("\n")}\n\n(Detalhes nos alertas individuais a seguir)`
-
-  if (send) {
-    await sendAlertToLeo(deps, { userId: VESTO_USER_ID, text, test: false })
-  }
-
-  for (const h of held) {
-    if (send) {
-      // eslint-disable-next-line no-await-in-loop
-      await sendAlertToLeo(deps, { userId: VESTO_USER_ID, text: h.messageText || "(sem texto)", test: false })
-    }
-    // eslint-disable-next-line no-await-in-loop
-    await prisma.leadAlert.update({
-      where: { id: h.id },
-      data: { status: "sent", sentAt: new Date() },
+  for (const row of due) {
+    const convo = await prisma.crmConversation.findUnique({
+      where: { id: row.conversationId },
+      include: { contact: true },
     })
-  }
-
-  await prisma.leadAlert.create({
-    data: {
-      userId: VESTO_USER_ID,
-      contactId: held[0].contactId,
-      conversationId: held[0].conversationId,
-      status: "digest_sent",
-      fingerprint: `digest:${dayKey}`,
-      messageText: text,
-      sentAt: new Date(),
-      score: null,
-      classe: null,
-    },
-  })
-
-  return { sent: held.length }
-}
-
-function fingerprintFromExtraction(ex) {
-  const key = [
-    ex?.atacado_ou_varejo || "",
-    ex?.fisica_ou_online || "",
-    ex?.faturamento_mensal ?? "",
-    ex?.faturamento_ambiguo ? "amb" : "",
-    ex?.ja_investiu_trafego || "",
-    ex?.instagram || "",
-    (ex?.perguntas_do_lead || []).slice().sort().join(","),
-  ].join("|")
-  return crypto.createHash("sha256").update(key).digest("hex").slice(0, 32)
-}
-
-function mockIgForTest(kind, extraction) {
-  const user = normalizeUsername(extraction?.instagram) || null
-  if (!user) return null
-  if (kind === "A" || kind === "TESTE" || kind === true) {
-    return {
-      username: user,
-      encontrado_como: user,
-      seguidores: 31000,
-      ultimo_post_em: new Date(Date.now() - 3 * 86400000).toISOString(),
-      sinais: ["fábrica", "Moda Center", "baixo engajamento"],
-      biography: "Atacado Moda Center · fabricação própria",
-      precisa_confirmar: false,
+    if (!convo) {
+      await prisma.leadAlert.update({ where: { id: row.id }, data: { status: "skipped", error: "sem conversa" } })
+      continue
     }
-  }
-  if (kind === "B") {
-    return {
-      username: user,
-      encontrado_como: user,
-      seguidores: 12000,
-      ultimo_post_em: new Date(Date.now() - 10 * 86400000).toISOString(),
-      sinais: ["loja online"],
-      biography: "Moda feminina",
-      precisa_confirmar: true,
-    }
-  }
-  return {
-    username: user,
-    encontrado_como: user,
-    seguidores: 400,
-    ultimo_post_em: new Date(Date.now() - 90 * 86400000).toISOString(),
-    sinais: [],
-    biography: "",
-    precisa_confirmar: false,
-  }
-}
-
-async function buildLeadAlertPayload(deps, { userId, conversation, contact, since, forceTest = false }) {
-  const isSim = Boolean(forceTest)
-  let msgs = []
-  let transcript = ""
-
-  if (!isSim) {
-    msgs = await prisma.crmMessage.findMany({
+    // Humano respondeu? (outbound não-flow após o alerta classificado)
+    const human = await prisma.crmMessage.findFirst({
       where: {
-        conversationId: conversation.id,
-        fromMe: false,
-        timestamp: { gte: since },
+        conversationId: row.conversationId,
+        fromMe: true,
         source: { notIn: ["flow", "ai"] },
+        timestamp: { gte: row.createdAt },
       },
-      orderBy: { timestamp: "asc" },
-      take: 80,
     })
-
-    const textParts = []
-    const audioIds = []
-    for (const m of msgs) {
-      if (isAudioMessage(m) || /audio|ptt/i.test(String(m.type || ""))) {
-        const sec = extractAudioDurationSec?.(m) || Number(m?.raw?.duration) || 0
-        if (audioIds.length < MAX_AUDIOS && (!sec || sec <= MAX_AUDIO_ALERT_SEC)) {
-          audioIds.push(m.id)
-        }
-        continue
-      }
-      const body = String(m.body || "").trim()
-      if (body) textParts.push(body)
+    if (human) {
+      await prisma.leadAlert.update({ where: { id: row.id }, data: { status: "skipped", error: "humano respondeu" } })
+      continue
     }
-
-    if (audioIds.length && deps) {
-      try {
-        const tr = await transcreverAudios(deps, userId, audioIds)
-        for (const r of tr?.resultados || []) {
-          if (r?.ok && r.texto) textParts.push(`[áudio] ${r.texto}`)
-        }
-      } catch (err) {
-        console.warn("[lead-alert] transcribe:", err?.message || err)
-      }
+    const minutes = row.payload?.minutes || 15
+    const text = formatAlertMessage({
+      kind: "waiting",
+      contact: convo.contact,
+      score: row.score,
+      classe: row.classe,
+      media: { minutes },
+    })
+    let sendResult = { ok: true }
+    if (send && isWithinAlertWindow(now)) {
+      sendResult = await sendAlertToLeo(deps, { userId: VESTO_USER_ID, text })
     }
-    transcript = textParts.join("\n").slice(0, 8000)
-  }
-
-  const extraction = isSim
-    ? forceTestExtraction(forceTest)
-    : await extractLeadFieldsWithAi(userId, transcript, contact)
-
-  let ig = null
-  if (isSim) {
-    ig = mockIgForTest(forceTest, extraction)
-  } else {
-    const igUser = normalizeUsername(extraction.instagram || contact?.customFields?.instagram || "")
-    if (igUser) {
-      try {
-        const igRes = await avaliarInstagram(userId, {
-          usernames: [igUser],
-          tentar_variacoes: true,
-          salvar_no_contato: false,
-        })
-        ig = igRes?.perfis?.[0] || null
-        if (ig?.encontrado_como) extraction.instagram = ig.encontrado_como
-      } catch (err) {
-        console.warn("[lead-alert] ig:", err?.message || err)
-      }
+    await prisma.leadAlert.update({
+      where: { id: row.id },
+      data: {
+        status: sendResult.ok ? "sent" : "error",
+        messageText: text,
+        sentAt: sendResult.ok ? new Date() : null,
+        error: sendResult.ok ? null : String(sendResult.error || "").slice(0, 500),
+      },
+    })
+    if (minutes === 15 && sendResult.ok) {
+      await prisma.leadAlert.create({
+        data: {
+          userId: row.userId,
+          contactId: row.contactId,
+          conversationId: row.conversationId,
+          status: "pending",
+          debounceUntil: new Date(Date.now() + WAITING_60_MS - WAITING_15_MS),
+          fingerprint: `waiting:60:${row.contactId}`,
+          payload: { kind: "waiting", minutes: 60, classe: row.classe, score: row.score },
+          score: row.score,
+          classe: row.classe,
+        },
+      }).catch(() => {})
     }
   }
+}
 
-  const scoreBundle = scoreLead({ extraction, ig, transcript, msgs, since })
-  const messageText = formatAlertMessage({
-    contact,
-    extraction,
-    ig,
-    score: scoreBundle.score,
-    classe: scoreBundle.classe,
-    breakdown: scoreBundle.breakdown,
-    forceTest: forceTest === "TESTE" || forceTest === true ? "TESTE" : forceTest,
-  })
+async function processDueLeadAlerts(deps, { now = new Date(), send = true } = {}) {
+  if (!(await isVestoOfficialUser(VESTO_USER_ID))) return { processed: 0 }
 
-  return {
-    extraction,
-    ig,
-    score: scoreBundle.score,
-    classe: scoreBundle.classe,
-    breakdown: scoreBundle.breakdown,
-    messageText,
-    payload: {
-      nome: contact.name || contact.pushName || "Lead",
-      telefone: formatPhoneBr(contact.phone) || contact.phone,
-      teste: Boolean(forceTest),
+  const due = await prisma.leadAlert.findMany({
+    where: {
+      userId: VESTO_USER_ID,
+      status: "pending",
+      debounceUntil: { lte: now },
+      NOT: { fingerprint: { startsWith: "waiting:" } },
     },
-    transcript,
-  }
-}
-
-function forceTestExtraction(kind) {
-  if (kind === "A" || kind === true || kind === "TESTE") {
-    return {
-      atacado_ou_varejo: "atacado",
-      fisica_ou_online: "física + online",
-      faturamento_mensal: 120000,
-      faturamento_ambiguo: false,
-      ja_investiu_trafego: "sim",
-      perguntas_do_lead: ["preço", "como funciona"],
-      instagram: "modacenteroficial",
-      polo: "Moda Center",
-      fabrica: true,
-    }
-  }
-  if (kind === "B") {
-    return {
-      atacado_ou_varejo: "varejo",
-      fisica_ou_online: "online",
-      faturamento_mensal: 35000,
-      faturamento_ambiguo: false,
-      ja_investiu_trafego: "não",
-      perguntas_do_lead: ["preço"],
-      instagram: "lojaexemplo",
-      polo: null,
-      fabrica: false,
-    }
-  }
-  return {
-    atacado_ou_varejo: "varejo",
-    fisica_ou_online: "física",
-    faturamento_mensal: null,
-    faturamento_ambiguo: true,
-    ja_investiu_trafego: "não sei",
-    perguntas_do_lead: [],
-    instagram: null,
-    polo: null,
-    fabrica: false,
-  }
-}
-
-async function extractLeadFieldsWithAi(userId, transcript, contact) {
-  const fallback = {
-    atacado_ou_varejo: null,
-    fisica_ou_online: null,
-    faturamento_mensal: null,
-    faturamento_ambiguo: false,
-    ja_investiu_trafego: null,
-    perguntas_do_lead: [],
-    instagram: null,
-    polo: null,
-    fabrica: false,
-  }
-  if (!transcript.trim()) return fallback
-
-  let apiKey = process.env.OPENAI_API_KEY
-  let baseUrl = process.env.OPENAI_BASE_URL || "https://api.openai.com/v1"
-  try {
-    const member = await prisma.organizationMember.findUnique({
-      where: { userId },
-      select: { organizationId: true },
-    })
-    if (member?.organizationId) {
-      const org = await resolveOrgAiClient(prisma, member.organizationId)
-      if (org?.apiKey) {
-        apiKey = org.apiKey
-        baseUrl = org.baseUrl || baseUrl
-      }
-    }
-  } catch {
-    /* env fallback */
-  }
-  if (!apiKey) return heuristicExtract(transcript, fallback)
-
-  try {
-    const res = await callChatCompletion({
-      apiKey,
-      baseUrl,
-      model: process.env.LEAD_ALERT_MODEL || "gpt-4o-mini",
-      temperature: 0.1,
-      maxTokens: 500,
-      responseFormat: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content:
-            "Extraia dados de qualificação de um lead atacadista/moda BR. Responda só JSON com: atacado_ou_varejo, fisica_ou_online, faturamento_mensal (número R$ ou null), faturamento_ambiguo (bool se 'peças' ou ambíguo), ja_investiu_trafego, perguntas_do_lead (array: preço|como funciona), instagram (@ ou null), polo (string ou null), fabrica (bool).",
-        },
-        {
-          role: "user",
-          content: `Contato: ${contact?.name || ""} / ${contact?.phone || ""}\n\nMensagens:\n${transcript}`,
-        },
-      ],
-    })
-    const parsed = JSON.parse(res.content || "{}")
-    return {
-      ...fallback,
-      ...parsed,
-      faturamento_mensal:
-        parsed.faturamento_mensal == null || parsed.faturamento_ambiguo
-          ? parsed.faturamento_ambiguo
-            ? null
-            : Number(parsed.faturamento_mensal) || null
-          : Number(parsed.faturamento_mensal) || null,
-      perguntas_do_lead: Array.isArray(parsed.perguntas_do_lead) ? parsed.perguntas_do_lead : [],
-    }
-  } catch (err) {
-    console.warn("[lead-alert] ai extract:", err?.message || err)
-    return heuristicExtract(transcript, fallback)
-  }
-}
-
-function heuristicExtract(transcript, fallback) {
-  const t = String(transcript || "")
-  const ig = t.match(/@([a-zA-Z0-9._]{2,30})/)
-  const fat = t.match(/(\d[\d.\s]{0,12})\s*(mil|k|reais|r\$)?/i)
-  let faturamento = null
-  if (fat) {
-    let n = Number(String(fat[1]).replace(/[^\d]/g, ""))
-    if (/mil|\bk\b/i.test(fat[2] || "") && n < 10000) n *= 1000
-    faturamento = n || null
-  }
-  return {
-    ...fallback,
-    atacado_ou_varejo: /atacado/i.test(t) ? "atacado" : /varejo/i.test(t) ? "varejo" : null,
-    fisica_ou_online: /online|e-?commerce|instagram/i.test(t)
-      ? "online"
-      : /loja\s*f[ií]sica|presencial/i.test(t)
-        ? "física"
-        : null,
-    faturamento_mensal: /pe[cç]as/i.test(t) ? null : faturamento,
-    faturamento_ambiguo: /pe[cç]as/i.test(t),
-    ja_investiu_trafego: /tr[aá]fego|an[uú]ncio|meta ads|facebook ads/i.test(t) ? "mencionado" : null,
-    perguntas_do_lead: [
-      ...(/pre[cç]o|valor|quanto custa/i.test(t) ? ["preço"] : []),
-      ...(/como funciona|como [eé] o servi[cç]o/i.test(t) ? ["como funciona"] : []),
-    ],
-    instagram: ig ? ig[1] : null,
-    polo: POLO_RE.test(t) ? t.match(POLO_RE)?.[0] : null,
-    fabrica: FABRICA_RE.test(t),
-  }
-}
-
-function scoreLead({ extraction, ig, transcript, msgs, since }) {
-  const breakdown = {}
-  let score = 0
-  const fat = Number(extraction?.faturamento_mensal) || 0
-  if (fat >= 100000) breakdown.faturamento = 40
-  else if (fat >= 50000) breakdown.faturamento = 30
-  else if (fat >= 20000) breakdown.faturamento = 20
-  else if (fat >= 10000) breakdown.faturamento = 10
-  else breakdown.faturamento = 0
-  score += breakdown.faturamento
-
-  const blob = `${transcript || ""} ${extraction?.polo || ""} ${ig?.biography || ""} ${(ig?.sinais || []).join(" ")}`
-  if (extraction?.fabrica || FABRICA_RE.test(blob) || /atacado/i.test(extraction?.atacado_ou_varejo || "")) {
-    breakdown.fabrica_atacado = 20
-  } else breakdown.fabrica_atacado = 0
-  score += breakdown.fabrica_atacado
-
-  if (extraction?.polo || POLO_RE.test(blob)) breakdown.polo = 15
-  else breakdown.polo = 0
-  score += breakdown.polo
-
-  const lastPost = ig?.ultimo_post_em ? new Date(ig.ultimo_post_em) : null
-  const days = lastPost ? (Date.now() - lastPost.getTime()) / 86400000 : null
-  breakdown.ig_recente = days != null && days <= 30 ? 7 : 0
-  breakdown.ig_seguidores = Number(ig?.seguidores) >= 10000 ? 8 : 0
-  score += breakdown.ig_recente + breakdown.ig_seguidores
-
-  const asked = (extraction?.perguntas_do_lead || []).length > 0
-  const firstMsg = msgs?.[0]?.timestamp ? new Date(msgs[0].timestamp) : null
-  const repliedFast =
-    firstMsg && since ? (firstMsg.getTime() - new Date(since).getTime()) / 60000 < 10 : false
-  breakdown.interesse = asked || repliedFast ? 10 : 0
-  score += breakdown.interesse
-
-  score = Math.max(0, Math.min(100, score))
-  const classe = score >= 70 ? "A" : score >= 40 ? "B" : "C"
-  return { score, classe, breakdown }
-}
-
-function formatAlertMessage({ contact, extraction, ig, score, classe, forceTest }) {
-  const nome = contact?.name || contact?.pushName || "Lead"
-  const tel = formatPhoneBr(contact?.phone) || contact?.phone || ""
-  const ex = extraction || {}
-  const fatLabel = ex.faturamento_ambiguo
-    ? "faturamento ambíguo"
-    : ex.faturamento_mensal
-      ? `R$ ${Number(ex.faturamento_mensal).toLocaleString("pt-BR")}`
-      : "faturamento n/d"
-  const respostas = [ex.atacado_ou_varejo || "?", ex.fisica_ou_online || "?", fatLabel, ex.ja_investiu_trafego || "tráfego n/d"]
-    .join(" · ")
-
-  const igUser = ig?.username || ig?.encontrado_como || ex.instagram
-  const confirmar = ig?.precisa_confirmar ? " (⚠️ confirmar @)" : ""
-  const lastPost = ig?.ultimo_post_em
-    ? new Date(ig.ultimo_post_em).toLocaleDateString("pt-BR", { timeZone: SP_TZ })
-    : "n/d"
-  const sinais = Array.isArray(ig?.sinais) ? ig.sinais.slice(0, 3).join(", ") : ""
-  const igLine = igUser
-    ? `📸 IG: @${igUser} · ${ig?.seguidores ?? "?"} seg. · último post ${lastPost}${sinais ? ` · ${sinais}` : ""}${confirmar}`
-    : "📸 IG: não informado"
-
-  const perguntou = (ex.perguntas_do_lead || []).length
-    ? `💬 Perguntou: ${(ex.perguntas_do_lead || []).join(" / ")}`
-    : ""
-
-  const testPrefix = forceTest === true || forceTest === "TESTE" ? "🧪 TESTE — " : ""
-  const header = `${testPrefix}🔥 LEAD ${classe} — ${score} pts\n${nome} · ${tel}\n📋 Respostas: ${respostas}\n${igLine}${perguntou ? `\n${perguntou}` : ""}`
-
-  if (classe === "C") {
-    return `${header}\n👉 Ação: oferta de entrada (nurturing)`
-  }
-
-  const missing = []
-  if (!ex.faturamento_mensal) missing.push('quanto vocês faturam por mês?')
-  if (!ex.ja_investiu_trafego) missing.push("já investiram em tráfego pago?")
-  if (!ex.fisica_ou_online) missing.push("vendem mais na loja física ou online?")
-  if (!missing.length) missing.push("quem responde o WhatsApp comercial hoje?")
-
-  const followers = Number(ig?.seguidores) || 0
-  const gancho =
-    followers >= 10000
-      ? `${followers.toLocaleString("pt-BR")} seguidores no IG: o alcance orgânico raramente vende sozinho — o que escala é tráfego direto pro WhatsApp.`
-      : ex.faturamento_mensal
-        ? `Com ~R$ ${Number(ex.faturamento_mensal).toLocaleString("pt-BR")}/mês, dá pra montar um funil de aquisição previsível no WhatsApp.`
-        : "Pelo que você descreveu, o próximo passo é transformar o WhatsApp num canal de venda previsível."
-
-  const acao = classe === "A" ? "ligar agora" : "seguir por mensagem e convidar pra call"
-
-  return `${header}
-📞 Script:
-1) Abertura: "Oi, aqui é o Leo da Vesto, vi teu Instagram — tens 5 minutinhos?"
-2) Diagnóstico: ${missing.slice(0, 2).map((q) => `"${q}"`).join(" / ")}
-3) Gancho: "${gancho}"
-4) Fechamento: "Faço um diagnóstico de 30 min com você. Amanhã 10h ou 15h?"
-👉 Ação: ${acao}`
-}
-
-async function applyLeadScoreToContact(userId, contact, built) {
-  const custom = contact.customFields && typeof contact.customFields === "object" ? { ...contact.customFields } : {}
-  custom.custom = { ...(custom.custom || {}) }
-  custom.custom.lead_score = built.score
-  custom.custom.classe_lead = built.classe
-  await prisma.crmContact.update({
-    where: { id: contact.id },
-    data: { customFields: custom },
+    orderBy: { debounceUntil: "asc" },
+    take: 20,
   })
 
-  // Tags LEAD A/B/C
-  const wanted = `LEAD ${built.classe}`
-  const tags = await prisma.crmTag.findMany({
-    where: { userId, name: { in: ["LEAD A", "LEAD B", "LEAD C", wanted] } },
-  })
-  const byName = Object.fromEntries(tags.map((t) => [t.name, t]))
-  for (const name of ["LEAD A", "LEAD B", "LEAD C"]) {
-    if (!byName[name]) {
+  let processed = 0
+  for (const row of due) {
+    try {
       // eslint-disable-next-line no-await-in-loop
-      byName[name] = await prisma.crmTag.create({
-        data: { userId, name, color: name === "LEAD A" ? "#22c55e" : name === "LEAD B" ? "#eab308" : "#94a3b8" },
-      })
+      await processOneLeadAlert(deps, row, { now, send })
+      processed += 1
+    } catch (err) {
+      console.error("[lead-alert] process:", row.id, err?.message || err)
+      await prisma.leadAlert
+        .update({
+          where: { id: row.id },
+          data: { status: "error", error: String(err?.message || err).slice(0, 500) },
+        })
+        .catch(() => {})
     }
   }
-  for (const name of ["LEAD A", "LEAD B", "LEAD C"]) {
-    if (name === wanted) continue
-    // eslint-disable-next-line no-await-in-loop
-    await prisma.crmContactTag.deleteMany({
-      where: { contactId: contact.id, tagId: byName[name].id },
+
+  await processWaitingAlerts(deps, { now, send }).catch((err) =>
+    console.error("[lead-alert] waiting:", err?.message || err),
+  )
+
+  if (isMorningDigestHour(now)) {
+    // digest held_overnight — keep simple
+    const held = await prisma.leadAlert.findMany({
+      where: { userId: VESTO_USER_ID, status: "held_overnight" },
+      take: 40,
     })
+    if (held.length && send) {
+      const lines = held.map((h, i) => `${i + 1}. ${h.classe || h.payload?.kind || "?"} — ${h.payload?.nome || h.contactId}`)
+      await sendAlertToLeo(deps, {
+        userId: VESTO_USER_ID,
+        text: `☀️ Resumo noturno — ${held.length} alerta(s)\n\n${lines.join("\n")}`,
+      })
+      for (const h of held) {
+        if (h.messageText) {
+          // eslint-disable-next-line no-await-in-loop
+          await sendAlertToLeo(deps, { userId: VESTO_USER_ID, text: h.messageText })
+        }
+        // eslint-disable-next-line no-await-in-loop
+        await prisma.leadAlert.update({ where: { id: h.id }, data: { status: "sent", sentAt: new Date() } })
+      }
+    }
   }
-  await prisma.crmContactTag.upsert({
-    where: { contactId_tagId: { contactId: contact.id, tagId: byName[wanted].id } },
-    create: { contactId: contact.id, tagId: byName[wanted].id },
-    update: {},
-  })
-}
 
-/**
- * Envio direto ao Leo — isento de cooldown/limite; source lead_alert.
- */
-async function sendAlertToLeo(deps, { userId, text, test = false }) {
-  const body = String(text || "").trim()
-  if (!body) return { ok: false, error: "texto vazio" }
-  if (!isInternalNotifyPhone(LEO_PHONE)) {
-    return { ok: false, error: "LEAD_ALERT_TO não está em INTERNAL_NOTIFY_NUMBERS" }
-  }
-
-  const conn = await ensureWhatsAppConnected(deps.prisma || prisma, userId)
-  if (!conn) return { ok: false, error: "WhatsApp desconectado" }
-
-  const sendText = deps.sendText
-  if (typeof sendText !== "function") return { ok: false, error: "sendText indisponível" }
-
-  try {
-    const resp = await sendText(conn.instanceName, LEO_PHONE, body)
-    const messageId =
-      resp?.key?.id || resp?.messageId || resp?.data?.key?.id || resp?.id || null
-
-    // Persistir no CRM da conversa do Leo (best-effort) sem Meta/fluxos
-    await persistNotifyOutbound(deps, {
-      userId,
-      phone: LEO_PHONE,
-      body,
-      messageId,
-      source: test ? "lead_alert_test" : "lead_alert",
-    }).catch((err) => console.warn("[lead-alert] persist:", err?.message || err))
-
-    return { ok: true, messageId }
-  } catch (err) {
-    return { ok: false, error: err?.message || String(err) }
-  }
-}
-
-async function persistNotifyOutbound(deps, { userId, phone, body, messageId, source }) {
-  const { ensureContactAndConversation } = require("./crmCore")
-  const db = deps.prisma || prisma
-  const jid = `${phone}@s.whatsapp.net`
-  const { conversation } = await ensureContactAndConversation(db, userId, jid, { phone })
-  if (!conversation) return
-  const mid = messageId || `lead-alert-${Date.now()}`
-  await db.crmMessage.upsert({
-    where: { conversationId_messageId: { conversationId: conversation.id, messageId: mid } },
-    create: {
-      userId,
-      conversationId: conversation.id,
-      messageId: mid,
-      fromMe: true,
-      type: "text",
-      body,
-      source,
-      timestamp: new Date(),
-      status: "sent",
-    },
-    update: { body, source },
-  })
-  await db.crmConversation.update({
-    where: { id: conversation.id },
-    data: {
-      lastMessageAt: new Date(),
-      lastMessageFromMe: true,
-      lastMessagePreview: body.slice(0, 160),
-    },
-  })
+  return { processed }
 }
 
 async function listarAlertas(userId, args = {}) {
   const gate = await assertVestoOrgAllowed(userId)
   if (!gate.ok) return { erro: gate.erro || "recurso não habilitado para esta conta" }
-
   const desde = args.desde ? new Date(args.desde) : new Date(Date.now() - 7 * 86400000)
   if (Number.isNaN(desde.getTime())) return { erro: "desde inválido" }
-
   const rows = await prisma.leadAlert.findMany({
     where: {
       userId,
@@ -842,13 +1102,13 @@ async function listarAlertas(userId, args = {}) {
     orderBy: { createdAt: "desc" },
     take: 100,
   })
-
   return {
     desde: desde.toISOString(),
     total: rows.length,
     alertas: rows.map((r) => ({
       id: r.id,
       status: r.status,
+      kind: r.payload?.kind || null,
       classe: r.classe,
       score: r.score,
       contactId: r.contactId,
@@ -860,7 +1120,6 @@ async function listarAlertas(userId, args = {}) {
   }
 }
 
-/** Simulação A/B/C sem WhatsApp real. */
 async function simulateLeadAlerts(deps, { kinds = ["A", "B", "C"] } = {}) {
   const out = []
   for (const kind of kinds) {
@@ -875,17 +1134,26 @@ async function simulateLeadAlerts(deps, { kinds = ["A", "B", "C"] } = {}) {
       userId: VESTO_USER_ID,
       conversation: { id: `sim-cv-${kind}`, contactId: fakeContact.id },
       contact: fakeContact,
-      since: new Date(Date.now() - 3600000),
       forceTest: kind,
     })
-    out.push({
-      kind,
-      classe: built.classe,
-      score: built.score,
-      message: built.messageText,
-    })
+    out.push({ kind, classe: built.classe, score: built.score, message: built.messageText, alertKind: built.kind })
   }
   return out
+}
+
+/** Abertura contextual da msg das 4 perguntas (só VESTO QUALIFICANDO). */
+function resolveQualificandoOpening(contact, lastLeadTexts = []) {
+  const blob = lastLeadTexts.join("\n")
+  if (extractInstagramCandidates(blob).length || normalizeUsername(contact?.customFields?.instagram)) {
+    return "show, dei uma olhada no teu perfil 👀"
+  }
+  if (/pre[cç]o|valor(es)?|quanto|como\s+funciona|\?/i.test(blob)) {
+    return "boa pergunta, já te explico direitinho 🙂"
+  }
+  if (/\[áudio\]|imagem|📷|foto/i.test(blob)) {
+    return "recebi aqui 🙂"
+  }
+  return "show 👀"
 }
 
 module.exports = {
@@ -903,4 +1171,8 @@ module.exports = {
   sendAlertToLeo,
   isWithinAlertWindow,
   listInternalNotifyNumbers,
+  resolveQualificandoOpening,
+  findFourQuestionsMessage,
+  parseAnswerFields,
+  canClassifyLead,
 }

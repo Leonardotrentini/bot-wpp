@@ -226,6 +226,18 @@ async function conditionsPass(prisma, flow, conversation) {
       if (!conversation.lastMessageFromMe) return false
       const anchor = conversation.noReplySinceAt || conversation.lastMessageAt
       if (!anchor || new Date(anchor) >= threshold) return false
+    } else if (type === "respostas_incompletas") {
+      // VESTO QUALIFICANDO: FU QUAL só se <3 das 4 respostas salvas no contato.
+      const contact = await prisma.crmContact.findUnique({
+        where: { id: conversation.contactId },
+        select: { customFields: true },
+      })
+      const custom =
+        contact?.customFields && typeof contact.customFields === "object" ? contact.customFields : {}
+      const bucket = custom.custom && typeof custom.custom === "object" ? custom.custom : custom
+      if (bucket.respostas_completas === true) return false
+      const count = Number(bucket.respostas_count)
+      if (Number.isFinite(count) && count >= 3) return false
     }
   }
   return true
@@ -280,13 +292,16 @@ async function getFlowBlockReason(prisma, flow, conversation) {
   return null
 }
 
-/** Chave de exactly-once: reason + bucket da janela de cooldown. */
+/** Chave de exactly-once: reason + bucket da janela de cooldown.
+ * new_conversation: chave permanente por conversa (BOAS VINDAS 1x). */
 function buildTriggerKey(flow, reason, nowMs = Date.now()) {
+  const r = String(reason || "run")
+  if (r === "new_conversation") return "new_conversation:once"
   const raw = Number(flow?.cooldownPerContactHours ?? CRM_FLOW_DEFAULT_COOLDOWN_HOURS)
   const cooldownHours = Number.isFinite(raw) ? Math.min(720, Math.max(0, Math.round(raw))) : CRM_FLOW_DEFAULT_COOLDOWN_HOURS
   const windowMs = Math.max(1, cooldownHours || 24) * 3600 * 1000
   const bucket = Math.floor(Number(nowMs) / windowMs)
-  return `${String(reason || "run")}:${bucket}`
+  return `${r}:${bucket}`
 }
 
 /**
@@ -458,10 +473,11 @@ async function executeActions(deps, flow, conversation, options = {}) {
     )
   }
 
-  async function queueDelayedAction(action, delayMs) {
+  async function queueDelayedAction(action, delayMs, { requiresPreviousSent = false } = {}) {
     const type = String(action?.type || "")
     if (!type || type === "send_message") return
     // Wall-clock absoluto (como o antigo setTimeout): NÃO depende da cadeia de mensagens.
+    // Exceção: requiresPreviousSent=true (ex.: add_tag FU QUAL após envio real).
     let scheduledAt = new Date(Date.now() + Math.max(0, Number(delayMs) || 0))
     scheduledAt = bumpScheduledAtPastQuietHours(flow.quietHours, scheduledAt)
     const row = await prisma.crmDelivery.create({
@@ -476,8 +492,8 @@ async function executeActions(deps, flow, conversation, options = {}) {
         actionType: type,
         actionPayload: action,
         flowRunId: flowRunId || null,
-        delayAfterPreviousMs: 0,
-        requiresPreviousSent: false,
+        delayAfterPreviousMs: requiresPreviousSent ? Math.max(500, Number(delayMs) || 500) : 0,
+        requiresPreviousSent: Boolean(requiresPreviousSent),
         scheduledAt,
       },
     })
@@ -520,8 +536,46 @@ async function executeActions(deps, flow, conversation, options = {}) {
     const type = String(action?.type || "")
     try {
       if (type === "send_message") {
-        const { body, variantIndex } = resolveSendMessageBodyWithMeta(action, conversation.contact)
+        let { body, variantIndex } = resolveSendMessageBodyWithMeta(action, conversation.contact)
         lastVariantIndex = variantIndex
+        // VESTO QUALIFICANDO: 1ª linha contextual (nunca responde preço).
+        if (
+          body &&
+          /qualificando/i.test(String(flow?.name || "")) &&
+          String(conversation.userId) === "cmwehh3490rbpmt01rfyypirl"
+        ) {
+          try {
+            const { resolveQualificandoOpening } = require("./leadAlert")
+            const recent = await prisma.crmMessage.findMany({
+              where: {
+                conversationId: conversation.id,
+                fromMe: false,
+                source: { notIn: ["flow", "ai", "import"] },
+              },
+              orderBy: { timestamp: "desc" },
+              take: 5,
+              select: { body: true, type: true },
+            })
+            const texts = recent
+              .reverse()
+              .map((m) => {
+                if (/image|audio|ptt/i.test(String(m.type || ""))) return "[áudio]"
+                return String(m.body || "")
+              })
+              .filter(Boolean)
+            const opening = resolveQualificandoOpening(conversation.contact, texts)
+            // Troca só a 1ª linha se parecer saudação genérica; senão prefixa.
+            const lines = String(body).split("\n")
+            if (lines.length >= 2 && /^(oi|ol[aá]|show|e a[ií])/i.test(lines[0].trim())) {
+              lines[0] = opening
+              body = lines.join("\n")
+            } else {
+              body = `${opening}\n\n${body}`
+            }
+          } catch (err) {
+            console.warn("[crm-flow] abertura QUALIFICANDO:", err?.message || err)
+          }
+        }
         const mediaType = action.mediaType && action.mediaType !== "none" ? String(action.mediaType) : "none"
         const hasMedia = ["image", "video", "audio", "document"].includes(mediaType)
         if (!body && !hasMedia) return false
@@ -652,12 +706,29 @@ async function executeActions(deps, flow, conversation, options = {}) {
     return false
   }
 
+  let queuedSendInRun = false
+  const pendingTagsAfterSend = []
   for (let actionIndex = 0; actionIndex < actions.length; actionIndex += 1) {
     const action = actions[actionIndex]
     if (flowsStopped) break
     const stepDelayMs = immediate ? 0 : resolveActionDelayMs(action)
     cumulativeDelayMs += stepDelayMs
     const type = String(action?.type || "")
+
+    // add_tag amarrado ao envio WhatsApp (não no agendamento / quiet hours).
+    if (!immediate && type === "add_tag") {
+      const hasLaterSend = actions
+        .slice(actionIndex + 1)
+        .some((a) => String(a?.type || "") === "send_message")
+      if (queuedSendInRun) {
+        await queueDelayedAction(action, Math.max(cumulativeDelayMs, 800), { requiresPreviousSent: true })
+        continue
+      }
+      if (hasLaterSend) {
+        pendingTagsAfterSend.push(action)
+        continue
+      }
+    }
 
     // Ações não-send com delay: mesma fila persistente (CrmDelivery kind=flow_action).
     if (!immediate && cumulativeDelayMs > 0 && type !== "send_message") {
@@ -666,6 +737,14 @@ async function executeActions(deps, flow, conversation, options = {}) {
     }
 
     const stopped = await runOneAction(action, stepDelayMs, actionIndex)
+    if (type === "send_message") {
+      queuedSendInRun = true
+      for (const tagAction of pendingTagsAfterSend) {
+        // eslint-disable-next-line no-await-in-loop
+        await queueDelayedAction(tagAction, 800, { requiresPreviousSent: true })
+      }
+      pendingTagsAfterSend.length = 0
+    }
     if (stopped) break
   }
 
@@ -1002,6 +1081,30 @@ async function onCrmMessage(deps, { conversation, message, isNewConversation, di
   const { prisma } = deps
 
   const eventAt = message.timestamp || message.createdAt || new Date()
+
+  // Auto-resposta de robô (<10s + cara de menu/boas-vindas): não cancela FU, não avança fluxos.
+  let autoReply = false
+  try {
+    const { isAutoReplyMessage } = require("./leadAlertParse")
+    const lastOut = await prisma.crmMessage.findFirst({
+      where: {
+        conversationId: conversation.id,
+        fromMe: true,
+        timestamp: { lt: eventAt },
+        source: { notIn: ["import"] },
+      },
+      orderBy: { timestamp: "desc" },
+      select: { timestamp: true },
+    })
+    const delta = lastOut ? new Date(eventAt) - new Date(lastOut.timestamp) : null
+    autoReply = isAutoReplyMessage(message.body, delta)
+    if (autoReply) {
+      // Não cancela FU / não dispara contact_reply. Tag AUTO-RESPOSTA via leadAlert.
+      return { skipped: true, reason: "auto_reply" }
+    }
+  } catch (err) {
+    console.warn("[crm-flow] auto_reply check:", err?.message || err)
+  }
 
   // Resposta do lead cancela follow-ups no_reply pendentes (antes de disparar novos fluxos).
   if (!isNewConversation) {
