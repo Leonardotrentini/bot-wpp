@@ -42,12 +42,53 @@ function phoneDigitsFromValue(value) {
   return isLikelyPhoneDigits(digits) ? digits : null
 }
 
+/**
+ * Forma canônica de celular BR para o campo `phone` (com +55 e 9º dígito).
+ * Não altera o remoteJid da Evolution (que muitas vezes omite o 9).
+ */
+function canonicalBrazilMobileDigits(value) {
+  const d = digitsOnly(value)
+  if (!d || !isLikelyPhoneDigits(d)) return null
+  if (d.startsWith("55") && d.length === 13) return d
+  if (d.startsWith("55") && d.length === 12) return d.slice(0, 4) + "9" + d.slice(4)
+  if (!d.startsWith("55") && d.length === 11) return "55" + d
+  if (!d.startsWith("55") && d.length === 10) return "55" + d.slice(0, 2) + "9" + d.slice(2)
+  return d
+}
+
+/** Prefere a variante com 9º dígito quando as duas representam o mesmo celular. */
+function preferCanonicalPhone(...candidates) {
+  let best = null
+  for (const raw of candidates) {
+    const canon = canonicalBrazilMobileDigits(raw) || (isLikelyPhoneDigits(digitsOnly(raw)) ? digitsOnly(raw) : null)
+    if (!canon) continue
+    if (!best) {
+      best = canon
+      continue
+    }
+    // Mesmo sufixo de 8 dígitos → fica com a forma mais completa (13).
+    if (best.slice(-8) === canon.slice(-8) && canon.length > best.length) best = canon
+    else if (canon.length === 13 && best.length < 13 && phoneLookupVariants(best).includes(canon)) best = canon
+  }
+  return best
+}
+
 /** Variantes BR (9º dígito / +55) para achar o mesmo número em JIDs diferentes. */
 function phoneLookupVariants(digits) {
   const d = digitsOnly(digits)
   const out = new Set()
   if (!d || d.length < 8) return []
   out.add(d)
+
+  // "9 a mais na frente" (digitação errada): 9 + DDD… ou 9 + 55…
+  if (d.startsWith("9") && d.length >= 11 && d.length <= 14 && !d.startsWith("55")) {
+    const stripped = d.slice(1)
+    if (stripped.length >= 10) out.add(stripped)
+  }
+  if (d.startsWith("955") && (d.length === 14 || d.length === 13)) {
+    out.add(d.slice(1))
+  }
+
   if (d.startsWith("55") && d.length === 13) {
     out.add(d.slice(0, 4) + d.slice(5))
     out.add(d.slice(2))
@@ -55,12 +96,83 @@ function phoneLookupVariants(digits) {
     out.add(d.slice(0, 4) + "9" + d.slice(4))
     out.add(d.slice(2))
   }
-  if (!d.startsWith("55") && d.length === 11) out.add("55" + d)
+  if (!d.startsWith("55") && d.length === 11) {
+    // DDD + 9 + 8 dígitos (como digitado da agenda/WhatsApp).
+    out.add("55" + d)
+    // Variante sem o 9º dígito — JID legado da Evolution muitas vezes omite o 9.
+    out.add(d.slice(0, 2) + d.slice(3))
+    out.add("55" + d.slice(0, 2) + d.slice(3))
+  }
   if (!d.startsWith("55") && d.length === 10) {
     out.add("55" + d)
     out.add("55" + d.slice(0, 2) + "9" + d.slice(2))
   }
-  return [...out]
+
+  // Expande 1 nível as formas derivadas (ex.: 9+local → local → 55±9).
+  for (const seed of [...out]) {
+    if (seed === d) continue
+    if (seed.startsWith("55") && seed.length === 13) {
+      out.add(seed.slice(0, 4) + seed.slice(5))
+      out.add(seed.slice(2))
+    } else if (seed.startsWith("55") && seed.length === 12) {
+      out.add(seed.slice(0, 4) + "9" + seed.slice(4))
+      out.add(seed.slice(2))
+    } else if (!seed.startsWith("55") && seed.length === 11) {
+      out.add("55" + seed)
+      out.add(seed.slice(0, 2) + seed.slice(3))
+      out.add("55" + seed.slice(0, 2) + seed.slice(3))
+    } else if (!seed.startsWith("55") && seed.length === 10) {
+      out.add("55" + seed)
+      out.add("55" + seed.slice(0, 2) + "9" + seed.slice(2))
+    }
+  }
+
+  // Sufixos para contains (agenda com/sem 55, digitação parcial).
+  for (const n of [...out]) {
+    if (n.length >= 11) out.add(n.slice(-11))
+    if (n.length >= 10) out.add(n.slice(-10))
+    if (n.length >= 9) out.add(n.slice(-9))
+    if (n.length >= 8) out.add(n.slice(-8))
+  }
+  return [...out].filter((v) => v && v.length >= 8)
+}
+
+/**
+ * Termos de busca de conversa/contato a partir do que o usuário digitou.
+ * Cobre nome textual + telefone com variantes BR (com/sem 9, +55, últimos dígitos).
+ */
+function buildConversationSearchClauses(term) {
+  const raw = String(term || "").trim()
+  if (!raw) return []
+  const digits = digitsOnly(raw)
+  const clauses = [
+    { contact: { name: { contains: raw, mode: "insensitive" } } },
+    { contact: { pushName: { contains: raw, mode: "insensitive" } } },
+    { lastMessagePreview: { contains: raw, mode: "insensitive" } },
+  ]
+  if (!digits || digits.length < 3) return clauses
+
+  const variants = phoneLookupVariants(digits)
+  const needles = [...new Set([digits, ...variants].filter((v) => v && v.length >= 3))]
+  // Prioriza needles longos; limita OR para não explodir o SQL.
+  const ranked = needles.sort((a, b) => b.length - a.length).slice(0, 12)
+  for (const n of ranked) {
+    clauses.push({ contact: { phone: { contains: n } } })
+    clauses.push({ remoteJid: { contains: n } })
+    clauses.push({ contact: { remoteJid: { contains: n } } })
+    clauses.push({ contact: { lidJid: { contains: n } } })
+  }
+  const jids = ranked
+    .filter((n) => n.length >= 10 && n.length <= 15)
+    .flatMap((n) => [`${n}@s.whatsapp.net`, `${n}@lid`])
+    .slice(0, 16)
+  if (jids.length) {
+    clauses.push({ remoteJid: { in: jids } })
+    clauses.push({ contact: { remoteJid: { in: jids } } })
+    clauses.push({ contact: { lidJid: { in: jids } } })
+    clauses.push({ contact: { phone: { in: ranked.filter((n) => n.length >= 10 && n.length <= 15) } } })
+  }
+  return clauses
 }
 
 function formatPhoneBr(digits) {
@@ -225,6 +337,9 @@ module.exports = {
   phoneDigitsFromJid,
   phoneDigitsFromValue,
   phoneLookupVariants,
+  buildConversationSearchClauses,
+  canonicalBrazilMobileDigits,
+  preferCanonicalPhone,
   displayNameFromParticipant,
   digitsOnly,
   isLikelyPhoneDigits,
