@@ -298,6 +298,14 @@ function formatContactMetaFunnel(contact) {
   }
 }
 
+function readContactInstagram(customFields) {
+  if (!customFields || typeof customFields !== "object" || Array.isArray(customFields)) return null
+  const raw = customFields.instagram ?? customFields.ig ?? customFields.instagramUsername
+  if (raw == null) return null
+  const s = String(raw).trim().replace(/^@+/, "")
+  return s || null
+}
+
 function formatContactRow(contact, { tags } = {}) {
   if (!contact) return null
   const phoneDigits = contact.phone || phoneDigitsFromJid(contact.remoteJid)
@@ -313,6 +321,7 @@ function formatContactRow(contact, { tags } = {}) {
     isLid: Boolean(contact.isLid),
     needsIdentification: contactNeedsIdentification({ ...contact, phone: phoneDigits }),
     notes: contact.notes || "",
+    instagram: readContactInstagram(contact.customFields),
     archived: Boolean(contact.archived),
     archivedAt: contact.archivedAt ? contact.archivedAt.toISOString() : null,
     createdAt: contact.createdAt ? contact.createdAt.toISOString() : null,

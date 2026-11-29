@@ -87,6 +87,8 @@ function summarizeConversation(row) {
     conversationId: row.id,
     nome: contact?.name || contactDisplayName(row.contact),
     telefone: contact?.phone || null,
+    instagram: contact?.instagram || null,
+    archived: Boolean(contact?.archived),
     etapa: row.kanbanStage?.name || null,
     etapaId: row.kanbanStageId || null,
     tags: (contact?.tags || []).map((t) => t.name),
@@ -259,6 +261,8 @@ async function verConversa(userId, args = {}) {
     contato: {
       nome: contact?.name || contactDisplayName(convo.contact),
       telefone: contact?.phone || null,
+      instagram: contact?.instagram || null,
+      archived: Boolean(contact?.archived),
       etapa: convo.kanbanStage?.name || null,
       tags: (contact?.tags || []).map((t) => t.name),
       notes: contact?.notes || "",
@@ -442,6 +446,9 @@ function parseExportFilters(args = {}) {
   }
 
   const modo = String(args.modo || "lista").toLowerCase() === "contagem" ? "contagem" : "lista"
+  const incluirArquivados = Boolean(args.incluir_arquivados || args.incluirArquivados)
+  const tag = args.tag ? String(args.tag).trim() : null
+  const etapa = args.etapa ? String(args.etapa).trim() : null
 
   return {
     depoisDe,
@@ -451,6 +458,11 @@ function parseExportFilters(args = {}) {
     leadRespondeu,
     minMsgs,
     modo,
+    incluirArquivados,
+    tag,
+    etapa,
+    tagId: null,
+    stageId: null,
   }
 }
 
@@ -458,21 +470,48 @@ function parseExportFilters(args = {}) {
  * IDs de conversas 1:1 filtradas (createdAt + primeira_msg + resposta real do lead).
  * Ordenadas por createdAt desc.
  */
+function sqlExportConvoWhere(userId, filters) {
+  const includeArchived = Boolean(filters.incluirArquivados)
+  return Prisma.sql`
+      c."userId" = ${userId}
+      AND (${includeArchived}::boolean = true OR c.status <> 'archived')
+      AND (${includeArchived}::boolean = true OR COALESCE(ct.archived, false) = false)
+      AND c."remoteJid" NOT LIKE '%@g.us'
+      AND (${filters.depoisDe}::timestamptz IS NULL OR c."createdAt" >= ${filters.depoisDe})
+      AND (${filters.antesDe}::timestamptz IS NULL OR c."createdAt" <= ${filters.antesDe})
+      AND (${filters.tagId}::text IS NULL OR EXISTS (
+        SELECT 1 FROM "CrmContactTag" ctag WHERE ctag."contactId" = ct.id AND ctag."tagId" = ${filters.tagId}
+      ))
+      AND (${filters.stageId}::text IS NULL OR c."kanbanStageId" = ${filters.stageId})
+  `
+}
+
+async function resolveExportFilterIds(userId, filters) {
+  const out = { ...filters }
+  if (filters.tag) {
+    const tag = await resolveTagId(userId, filters.tag)
+    if (!tag) return { erro: `Tag não encontrada: ${filters.tag}` }
+    out.tagId = tag.id
+  }
+  if (filters.etapa) {
+    const stage = await resolveStageId(userId, filters.etapa)
+    if (!stage) return { erro: `Etapa não encontrada: ${filters.etapa}` }
+    out.stageId = stage.id
+  }
+  return out
+}
+
 async function queryExportConversationIds(userId, filters, { offset = 0, limite = null } = {}) {
   const realPred = sqlRealLeadMessagePredicate("m")
   const limitSql = limite != null ? Prisma.sql`LIMIT ${limite} OFFSET ${offset}` : Prisma.empty
+  const whereSql = sqlExportConvoWhere(userId, filters)
 
   const rows = await prisma.$queryRaw`
     WITH convos AS (
       SELECT c.id, c."createdAt"
       FROM "CrmConversation" c
       INNER JOIN "CrmContact" ct ON ct.id = c."contactId"
-      WHERE c."userId" = ${userId}
-        AND c.status <> 'archived'
-        AND COALESCE(ct.archived, false) = false
-        AND c."remoteJid" NOT LIKE '%@g.us'
-        AND (${filters.depoisDe}::timestamptz IS NULL OR c."createdAt" >= ${filters.depoisDe})
-        AND (${filters.antesDe}::timestamptz IS NULL OR c."createdAt" <= ${filters.antesDe})
+      WHERE ${whereSql}
     ),
     first_msg AS (
       SELECT m."conversationId", MIN(m."timestamp") AS first_ts
@@ -525,17 +564,13 @@ async function queryExportConversationIds(userId, filters, { offset = 0, limite 
 
 async function countExportConversationIds(userId, filters) {
   const realPred = sqlRealLeadMessagePredicate("m")
+  const whereSql = sqlExportConvoWhere(userId, filters)
   const rows = await prisma.$queryRaw`
     WITH convos AS (
       SELECT c.id
       FROM "CrmConversation" c
       INNER JOIN "CrmContact" ct ON ct.id = c."contactId"
-      WHERE c."userId" = ${userId}
-        AND c.status <> 'archived'
-        AND COALESCE(ct.archived, false) = false
-        AND c."remoteJid" NOT LIKE '%@g.us'
-        AND (${filters.depoisDe}::timestamptz IS NULL OR c."createdAt" >= ${filters.depoisDe})
-        AND (${filters.antesDe}::timestamptz IS NULL OR c."createdAt" <= ${filters.antesDe})
+      WHERE ${whereSql}
     ),
     first_msg AS (
       SELECT m."conversationId", MIN(m."timestamp") AS first_ts
@@ -802,8 +837,28 @@ async function exportarContatosContagem(userId, filters) {
  * Exportação compacta paginada de contatos 1:1 (somente leitura).
  * ultima_msg_do_lead_em ignora source=import (sincronização).
  */
+function contactOrigemMeta(contact) {
+  const cf =
+    contact?.customFields && typeof contact.customFields === "object" && !Array.isArray(contact.customFields)
+      ? contact.customFields
+      : {}
+  const importMeta = cf.import && typeof cf.import === "object" ? cf.import : {}
+  const meta = cf.meta && typeof cf.meta === "object" ? cf.meta : {}
+  const utm = meta.utm && typeof meta.utm === "object" ? meta.utm : {}
+  const origem = importMeta.origem || cf.origem || meta.source || null
+  const campanha = utm.campaign || utm.utm_campaign || meta.campaignName || meta.utmCampaign || null
+  return {
+    origem: origem ? String(origem) : null,
+    campanha: campanha ? String(campanha) : null,
+    ctwa: Boolean(meta.ctwaClid),
+    fbclid: meta.fbclid ? String(meta.fbclid).slice(0, 24) : null,
+  }
+}
+
 async function exportarContatos(userId, args = {}) {
-  const parsed = parseExportFilters(args)
+  const parsed0 = parseExportFilters(args)
+  if (parsed0.erro) return { erro: parsed0.erro }
+  const parsed = await resolveExportFilterIds(userId, parsed0)
   if (parsed.erro) return { erro: parsed.erro }
 
   if (parsed.modo === "contagem") {
@@ -912,11 +967,18 @@ async function exportarContatos(userId, args = {}) {
       const row = byId.get(id)
       if (!row) return null
       const contact = formatContactRow(row.contact)
+      const meta = contactOrigemMeta(row.contact)
       return {
         nome: contact?.name || contactDisplayName(row.contact),
         telefone: contact?.phone || null,
+        instagram: contact?.instagram || null,
         etapa: row.kanbanStage?.name || null,
         tags: (contact?.tags || []).map((t) => t.name),
+        origem: meta.origem,
+        campanha: meta.campanha,
+        meta_ctwa: meta.ctwa,
+        meta_fbclid: meta.fbclid,
+        arquivado: Boolean(contact?.archived),
         createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : null,
         primeira_msg_em: firstAnyById.get(row.id) || null,
         total_msgs: totalById.get(row.id) || 0,
@@ -947,6 +1009,10 @@ module.exports = {
   listarEtapasETags,
   listarFluxos,
   exportarContatos,
+  parseExportFilters,
+  resolveExportFilterIds,
+  queryExportConversationIds,
+  countExportConversationIds,
   findConversationByIdOrPhone,
   resolveTagId,
   resolveStageId,

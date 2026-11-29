@@ -168,6 +168,28 @@ function createPublicMetaRouter() {
     }
   })
 
+  // Download temporário de exportação MCP (token aleatório, uso único, 15 min).
+  router.get("/export-download/:token", async (req, res) => {
+    try {
+      const { consumeExportDownload } = require("../lib/mcpExportLink")
+      const result = consumeExportDownload(req.params.token)
+      if (!result.ok) {
+        return res.status(result.status || 404).json({ error: result.error, message: result.message })
+      }
+      const { row } = result
+      res.setHeader("Content-Type", row.contentType)
+      res.setHeader("Content-Disposition", `attachment; filename="${row.filename}"`)
+      const stream = require("fs").createReadStream(row.filePath)
+      stream.on("close", () => {
+        require("fs").promises.unlink(row.filePath).catch(() => {})
+      })
+      stream.pipe(res)
+    } catch (err) {
+      console.error("[public/export-download]", err?.message || err)
+      return res.status(500).json({ error: "DOWNLOAD_FAILED" })
+    }
+  })
+
   return router
 }
 

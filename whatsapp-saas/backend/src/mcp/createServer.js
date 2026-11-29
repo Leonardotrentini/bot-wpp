@@ -28,6 +28,7 @@ const {
 } = require("./actions")
 const { transcreverAudios } = require("../lib/mcpAudioTranscript")
 const { avaliarInstagram, MAX_USERNAMES: MAX_IG_USERNAMES } = require("../lib/mcpInstagramEval")
+const { gerarLinkExportacao } = require("../lib/mcpExportLink")
 const { getMcpCrmDeps } = require("./deps")
 
 function logToolCall(toolName, args, userId) {
@@ -119,6 +120,9 @@ function createCrmMcpServer(userId) {
           .min(0)
           .optional()
           .describe("Mínimo de mensagens reais do lead"),
+        tag: z.string().optional().describe("Filtrar por nome da tag"),
+        etapa: z.string().optional().describe("Filtrar por nome da etapa"),
+        incluir_arquivados: z.boolean().optional().describe("true = inclui contatos soft-arquivados"),
         offset: z.number().int().min(0).optional().describe("Offset (modo lista, padrão 0)"),
         limite: z
           .number()
@@ -563,19 +567,55 @@ function createCrmMcpServer(userId) {
     {
       title: "Avaliar Instagram",
       description:
-        `Somente leitura, exclusivo VESTO OFICIAL. Avalia até ${MAX_IG_USERNAMES} perfis IG (Business Discovery): seguidores, posts 7d/30d, engajamento, tipos de mídia e sinais de atacado/varejo na bio/legendas. Aceita @user, user ou URL do perfil. Cache 24h.`,
+        `Somente leitura, exclusivo VESTO OFICIAL. Avalia até ${MAX_IG_USERNAMES} perfis IG (Business Discovery): seguidores, posts 7d/30d, engajamento, tipos de mídia e sinais de atacado/varejo. Aceita @user/URL. tentar_variacoes=true (padrão) tenta até 6 correções de @. salvar_no_contato grava o username no contato. Cache 24h.`,
       inputSchema: {
         usernames: z
           .array(z.string().min(1))
           .min(1)
           .max(MAX_IG_USERNAMES)
           .describe("Lista de @user, user ou URL do Instagram (máx. 10)"),
+        tentar_variacoes: z
+          .boolean()
+          .optional()
+          .describe("true (padrão) = tenta variações se o @ falhar"),
+        salvar_no_contato: z
+          .object({
+            telefone: z.string().optional(),
+            conversation_id: z.string().optional(),
+          })
+          .optional()
+          .describe("Grava o username encontrado em customFields.instagram do contato"),
       },
     },
     async (args) => {
-      // Não logar usernames sensíveis em excesso; nunca token.
       logToolCall("avaliar_instagram", { count: args?.usernames?.length || 0 }, userId)
       const data = await avaliarInstagram(userId, args || {})
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "gerar_link_exportacao",
+    {
+      title: "Gerar link de exportação",
+      description:
+        "Somente leitura, exclusivo VESTO OFICIAL. Gera CSV/XLSX no servidor e devolve URL temporária (15 min, uso único). Filtros: primeira_msg_*, lead_respondeu, min_msgs_do_lead, tag, etapa, incluir_arquivados. Não retorna os dados no corpo.",
+      inputSchema: {
+        formato: z.enum(["csv", "xlsx"]).optional().describe("xlsx (padrão) ou csv"),
+        antes_de: z.string().optional(),
+        depois_de: z.string().optional(),
+        primeira_msg_antes_de: z.string().optional(),
+        primeira_msg_depois_de: z.string().optional(),
+        lead_respondeu: z.boolean().optional(),
+        min_msgs_do_lead: z.number().int().min(0).optional(),
+        tag: z.string().optional(),
+        etapa: z.string().optional(),
+        incluir_arquivados: z.boolean().optional(),
+      },
+    },
+    async (args) => {
+      logToolCall("gerar_link_exportacao", { formato: args?.formato || "xlsx" }, userId)
+      const data = await gerarLinkExportacao(userId, args || {})
       return textResult(data)
     },
   )
