@@ -148,6 +148,13 @@ function mapMetaError(json) {
   if (code === 4 || code === 17 || code === 32 || code === 613 || /rate limit|user request limit|throttl/i.test(msg)) {
     return "limite da Meta atingido"
   }
+  // (#10) costuma ser falta de instagram_manage_insights / Advanced Access no app
+  if (
+    code === 10 ||
+    /application does not have permission|permission for this action|insufficient.*permission/i.test(msg)
+  ) {
+    return "sem permissão na Meta (falta instagram_manage_insights ou Advanced Access no app)"
+  }
   if (
     /not a business|personal account|not an instagram business|creator account required|unsupported get request/i.test(
       msg,
