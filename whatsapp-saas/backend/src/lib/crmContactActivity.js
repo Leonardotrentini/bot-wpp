@@ -615,4 +615,5 @@ module.exports = {
   saveContactQuote,
   confirmContactPurchase,
   activityLabel,
+  addContactTagLink,
 }
