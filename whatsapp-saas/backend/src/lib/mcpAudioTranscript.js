@@ -26,6 +26,56 @@ const OPENAI_BASE = String(process.env.OPENAI_BASE_URL || "https://api.openai.co
   "",
 )
 
+/**
+ * OPENAI_API_KEY de transcrição MCP: somente contas allowlist.
+ * Default = VESTO OFICIAL (vestocooficial@gmail.com) + MCP_USER_ID.
+ */
+function parseCsvEnv(name) {
+  return String(process.env[name] || "")
+    .split(/[,;\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+function allowedTranscriptEmails() {
+  const fromEnv = parseCsvEnv("MCP_TRANSCRIPT_ALLOWED_EMAILS")
+  if (fromEnv.length) return fromEnv
+  return ["vestocooficial@gmail.com"]
+}
+
+function allowedTranscriptUserIds() {
+  const fromEnv = parseCsvEnv("MCP_TRANSCRIPT_ALLOWED_USER_IDS")
+  const mcpUser = String(process.env.MCP_USER_ID || "").trim().toLowerCase()
+  const ids = new Set(fromEnv)
+  if (mcpUser) ids.add(mcpUser)
+  return ids
+}
+
+async function assertTranscriptAccountAllowed(userId) {
+  const uid = String(userId || "").trim()
+  if (!uid) {
+    return { ok: false, erro: "Transcrição indisponível: conta não autorizada." }
+  }
+  if (allowedTranscriptUserIds().has(uid.toLowerCase())) {
+    return { ok: true }
+  }
+  const user = await prisma.user.findFirst({
+    where: { id: uid },
+    select: { email: true },
+  })
+  const email = String(user?.email || "")
+    .trim()
+    .toLowerCase()
+  if (email && allowedTranscriptEmails().includes(email)) {
+    return { ok: true }
+  }
+  return {
+    ok: false,
+    erro:
+      "Transcrição de áudio liberada somente para a conta VESTO OFICIAL (vestocooficial@gmail.com). OPENAI_API_KEY não é usada em outras contas.",
+  }
+}
+
 /** USD estimado por minuto (aprox.) para log. */
 function costPerMinuteUsd(model) {
   const m = String(model || "").toLowerCase()
@@ -267,6 +317,9 @@ async function transcribeOne(deps, { userId, messageId, remainingRef }) {
 }
 
 async function transcreverAudios(deps, userId, messageIds = []) {
+  const gate = await assertTranscriptAccountAllowed(userId)
+  if (!gate.ok) return { erro: gate.erro }
+
   const ids = [...new Set((messageIds || []).map((x) => String(x || "").trim()).filter(Boolean))]
   if (!ids.length) return { erro: "Informe message_ids (máx. 10)." }
   if (ids.length > 10) return { erro: "Máximo de 10 message_ids por chamada." }
@@ -292,6 +345,7 @@ module.exports = {
   findTranscriptsByMessageIds,
   transcreverAudios,
   remainingTranscriptsToday,
+  assertTranscriptAccountAllowed,
   MAX_AUDIO_SEC,
   MAX_TRANSCRIPTS_PER_DAY,
   isAudioMessage,

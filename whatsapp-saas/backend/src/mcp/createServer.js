@@ -343,7 +343,7 @@ function createCrmMcpServer(userId) {
     {
       title: "Transcrever áudio",
       description:
-        "Transcreve até 10 áudios sob demanda (nunca automático). Use os messageId retornados por ver_conversa. Cacheia o texto; se já existir, devolve do cache. Limites: MAX_AUDIO_SEC e MAX_TRANSCRIPTS_PER_DAY. Retorna restantesHoje.",
+        "Transcreve até 10 áudios sob demanda (nunca automático). Somente conta VESTO OFICIAL. Use os messageId de ver_conversa. Cacheia o texto; limites MAX_AUDIO_SEC e MAX_TRANSCRIPTS_PER_DAY. Retorna restantesHoje.",
       inputSchema: {
         message_ids: z
           .array(z.string().min(1))
