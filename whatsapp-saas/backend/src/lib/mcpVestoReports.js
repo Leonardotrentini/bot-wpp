@@ -76,7 +76,7 @@ async function relatorioPeriodo(userId, args = {}) {
           type: "tag_added",
           createdAt: { gte: desde, lte: ate },
         },
-        select: { payload: true },
+        select: { contactId: true, payload: true },
       }),
       prisma.crmContactActivity.findMany({
         where: {
@@ -133,7 +133,14 @@ async function relatorioPeriodo(userId, args = {}) {
     }
   }
 
-  const tagQualificado = tagRows.filter((r) => /qualificado/i.test(String(r.payload?.tagName || ""))).length
+  // Só QUALIFICADO exato (não DESQUALIFICADO); 1 por contato no período (sem reaplicações).
+  const qualContacts = new Set()
+  for (const row of tagRows) {
+    const name = String(row.payload?.tagName || "").trim()
+    if (!/^qualificado$/i.test(name)) continue
+    if (row.contactId) qualContacts.add(String(row.contactId))
+  }
+  const tagQualificado = qualContacts.size
 
   return {
     ok: true,

@@ -647,7 +647,12 @@ async function buildLeadAlertPayload(deps, { userId, conversation, contact, forc
     const first = collected.msgs[0]
     const lastOut = await findLastOutboundBefore(conversation.id, first.timestamp)
     const delta = lastOut ? new Date(first.timestamp) - new Date(lastOut.timestamp) : null
-    if (isAutoReplyMessage(first.body, delta)) {
+    if (
+      isAutoReplyMessage(first.body, delta, {
+        previousBodies: preTexts,
+        raw: first.raw,
+      })
+    ) {
       events.push({ kind: "robot", text: first.body })
     }
   }

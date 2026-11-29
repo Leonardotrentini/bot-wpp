@@ -13,8 +13,59 @@ const QUESTIONS_MARKERS = [
 const AD_ECHO_RE =
   /quero\s+(aumentar|escalar)\s+(as\s+)?vendas|quero\s+aumentar\s+as\s+vendas\s+da\s+minha\s+empresa/i
 
+/** Janela máxima após nossa msg para considerar auto-resposta/ausência. */
+const AUTO_REPLY_WINDOW_MS = 15_000
+
+/**
+ * Padrões de menu/robô + ausência/saudação do WhatsApp Business.
+ * Manter em sync com o filtro SQL de CrmFlowSendMetric (mcpAdmin.metricasFluxos).
+ */
 const AUTO_REPLY_RE =
-  /atendimento\s+autom[aá]tico|nos\s+envie\s+(seu|o)\s+nome|bem-?vind[oa]|boas?\s+vindas|menu\s*(de\s+op[cç][oõ]es)?|digite\s+\d|escolha\s+(uma\s+)?op[cç][aã]o|✅|responda\s+com\s+\d/i
+  /atendimento\s+autom[aá]tico|nos\s+envie\s+(seu|o)\s+nome|bem-?vind[oa]|boas?\s+vindas|menu\s*(de\s+op[cç][oõ]es)?|digite\s+\d|escolha\s+(uma\s+)?op[cç][aã]o|✅|responda\s+com\s+\d|n[aã]o\s+estamos\s+dispon[ií]veis|entraremos\s+em\s+contato|no\s+momento|fora\s+do\s+hor[aá]rio|assim\s+que\s+poss[ií]vel|retornaremos|mensagem\s+autom[aá]tica|obrigad[oa]\s+pelo\s+contato|agradecemos\s+sua\s+mensagem/i
+
+/** Fragmento PostgreSQL ~* — usar dentro de template literal Prisma (`\\s` → `\s` no SQL). */
+const AUTO_REPLY_SQL_RE =
+  "(atendimento\\s+autom[aá]tico|nos\\s+envie\\s+(seu|o)\\s+nome|bem-?vind|boas?\\s+vindas|menu\\s|digite\\s+\\d|escolha\\s+(uma\\s+)?op[cç][aã]o|n[aã]o\\s+estamos\\s+dispon[ií]veis|entraremos\\s+em\\s+contato|no\\s+momento|fora\\s+do\\s+hor[aá]rio|assim\\s+que\\s+poss[ií]vel|retornaremos|mensagem\\s+autom[aá]tica|obrigad[oa]\\s+pelo\\s+contato|agradecemos\\s+sua\\s+mensagem)"
+
+/**
+ * Flags Baileys/Evolution de mensagem automática (away/greeting/business bot).
+ * @param {any} raw
+ */
+function isAutomatedBusinessMessage(raw) {
+  if (!raw || typeof raw !== "object") return false
+  const msg = raw.message || raw.data?.message || raw
+  if (!msg || typeof msg !== "object") return false
+  if (msg.highlyStructuredMessage || msg.templateMessage || msg.interactiveMessage?.header?.title) {
+    // template/estrutura sozinho não basta; só se parecer greeting/away
+  }
+  const ctx = msg.messageContextInfo || raw.contextInfo || raw.messageContextInfo || {}
+  if (
+    ctx.automatedGreetingMessage ||
+    ctx.isAutomatedGreetingMessage ||
+    ctx.isAutoReply ||
+    ctx.botMessage ||
+    ctx.botReply ||
+    String(ctx.entryPointConversionSource || "").toLowerCase().includes("greeting") ||
+    String(ctx.entryPointConversionApp || "").toLowerCase().includes("greeting")
+  ) {
+    return true
+  }
+  const type = String(raw.messageType || raw.type || "").toLowerCase()
+  if (
+    type.includes("automation") ||
+    type.includes("away") ||
+    type === "business_automation" ||
+    type === "automated_greeting"
+  ) {
+    return true
+  }
+  if (raw.automated === true || raw.isAutomated === true || raw.bizAutomated === true) return true
+  // Alguns payloads Evolution/Baileys
+  if (msg.buttonsMessage?.contentText && /dispon[ií]veis|autom[aá]tic/i.test(String(msg.buttonsMessage.contentText))) {
+    return true
+  }
+  return false
+}
 
 const NICHO_RE =
   /cl[ií]nica|est[eé]tica|consult[oó]rio|dentista|restaurante|hamburguer|pizzaria|sal[aã]o\s+de\s+beleza|barbearia|advogad|contabil|psic[oó]log|fisioterap|nutri(cionista)?|pet\s*shop|oficina\s+mec[aâ]nica/i
@@ -246,9 +297,32 @@ function isAdEcho(text, previousBodies = []) {
   return false
 }
 
-function isAutoReplyMessage(text, msAfterOurMsg) {
-  if (msAfterOurMsg != null && msAfterOurMsg > 10_000) return false
-  return AUTO_REPLY_RE.test(String(text || ""))
+/**
+ * Detecta auto-resposta / ausência do WhatsApp Business.
+ * Regra: (<15s após nossa msg) E (padrão OU texto já visto neste contato OU flag automática da API).
+ * Flag automática da API também conta mesmo sem padrão textual.
+ *
+ * @param {string} text
+ * @param {number|null} msAfterOurMsg
+ * @param {{ previousBodies?: string[], raw?: any, windowMs?: number }} [opts]
+ */
+function isAutoReplyMessage(text, msAfterOurMsg, opts = {}) {
+  const windowMs = Number(opts.windowMs) > 0 ? Number(opts.windowMs) : AUTO_REPLY_WINDOW_MS
+  const automated = Boolean(opts.automatedFlag) || isAutomatedBusinessMessage(opts.raw)
+  if (msAfterOurMsg != null && msAfterOurMsg > windowMs) return false
+  // Sem outbound nosso: só aceita se a API marcar como automática.
+  if (msAfterOurMsg == null) return automated
+
+  if (automated) return true
+  if (AUTO_REPLY_RE.test(String(text || ""))) return true
+
+  const n = normalizeText(text)
+  if (n && n.length >= 24 && Array.isArray(opts.previousBodies)) {
+    for (const prev of opts.previousBodies) {
+      if (normalizeText(prev) === n) return true
+    }
+  }
+  return false
 }
 
 function detectOutOfNiche(text, igBio = "") {
@@ -276,9 +350,13 @@ module.exports = {
   parseAnswerFields,
   isAdEcho,
   isAutoReplyMessage,
+  isAutomatedBusinessMessage,
   detectOutOfNiche,
   detectBuyer,
   canClassifyLead,
   ASK_PRICE_RE,
   AD_ECHO_RE,
+  AUTO_REPLY_RE,
+  AUTO_REPLY_SQL_RE,
+  AUTO_REPLY_WINDOW_MS,
 }

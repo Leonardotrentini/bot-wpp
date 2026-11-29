@@ -35,6 +35,7 @@ const { collectMessageBodies, interpolateFlowBody } = require("./flowMessageText
 const { resolveActionDelayMs } = require("./flowActionDelay")
 const { bumpScheduledAtPastQuietHours } = require("./flowQuietHours")
 const { validateMediaContentSize } = require("./mediaLimits")
+const { AUTO_REPLY_SQL_RE, AUTO_REPLY_WINDOW_MS } = require("./leadAlertParse")
 const {
   QUOTE_TAG_NAME,
   PURCHASE_TAG_NAME,
@@ -2427,8 +2428,8 @@ async function metricasFluxos(userId, args = {}) {
             AND cm."timestamp" > m."sentAt"
             AND cm."timestamp" <= m."sentAt" + interval '24 hours'
             AND NOT (
-              cm."timestamp" <= m."sentAt" + interval '10 seconds'
-              AND COALESCE(cm.body, '') ~* '(atendimento\\s+autom[aá]tico|nos\\s+envie\\s+(seu|o)\\s+nome|bem-?vind|boas?\\s+vindas|menu\\s|digite\\s+\\d|escolha\\s+(uma\\s+)?op[cç][aã]o)'
+              cm."timestamp" <= m."sentAt" + (${AUTO_REPLY_WINDOW_MS}::int * interval '1 millisecond')
+              AND COALESCE(cm.body, '') ~* ${AUTO_REPLY_SQL_RE}
             )
         ))::int AS responderam_24h,
         ROUND(AVG(
@@ -2440,8 +2441,8 @@ async function metricasFluxos(userId, args = {}) {
                AND cm."timestamp" > m."sentAt"
                AND cm."timestamp" <= m."sentAt" + interval '24 hours'
                AND NOT (
-                 cm."timestamp" <= m."sentAt" + interval '10 seconds'
-                 AND COALESCE(cm.body, '') ~* '(atendimento\\s+autom[aá]tico|nos\\s+envie\\s+(seu|o)\\s+nome|bem-?vind|boas?\\s+vindas|menu\\s|digite\\s+\\d|escolha\\s+(uma\\s+)?op[cç][aã]o)'
+                 cm."timestamp" <= m."sentAt" + (${AUTO_REPLY_WINDOW_MS}::int * interval '1 millisecond')
+                 AND COALESCE(cm.body, '') ~* ${AUTO_REPLY_SQL_RE}
                ))
             - m."sentAt"
           ))
@@ -2453,8 +2454,8 @@ async function metricasFluxos(userId, args = {}) {
             AND cm."timestamp" > m."sentAt"
             AND cm."timestamp" <= m."sentAt" + interval '24 hours'
             AND NOT (
-              cm."timestamp" <= m."sentAt" + interval '10 seconds'
-              AND COALESCE(cm.body, '') ~* '(atendimento\\s+autom[aá]tico|nos\\s+envie\\s+(seu|o)\\s+nome|bem-?vind|boas?\\s+vindas|menu\\s|digite\\s+\\d|escolha\\s+(uma\\s+)?op[cç][aã]o)'
+              cm."timestamp" <= m."sentAt" + (${AUTO_REPLY_WINDOW_MS}::int * interval '1 millisecond')
+              AND COALESCE(cm.body, '') ~* ${AUTO_REPLY_SQL_RE}
             )
         )))::int AS latencia_media_sec,
         COUNT(*) FILTER (WHERE m."contactId" IS NOT NULL AND EXISTS (
@@ -2530,7 +2531,8 @@ async function metricasFluxos(userId, args = {}) {
       periodo: { desde: desde.toISOString(), ate: ate.toISOString() },
       definicoes: {
         enviados: "mensagens de fluxo enfileiradas (produção; testes não contam)",
-        responderam_24h: "qtd com mensagem real do lead em até 24h após o envio",
+        responderam_24h:
+          "qtd com mensagem real do lead em até 24h após o envio (exclui auto-resposta/ausência WA <15s)",
         responderam_24h_pct: "% com mensagem real do lead em até 24h após o envio",
         latencia_media_sec: "tempo médio (s) até a 1ª resposta do lead (só quem respondeu em 24h)",
         avancaram_etapa_pct: "% que mudaram de etapa em até 7 dias (exceto movimentos do próprio fluxo)",

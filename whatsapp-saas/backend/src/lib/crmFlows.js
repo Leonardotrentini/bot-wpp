@@ -1086,8 +1086,8 @@ async function onCrmMessage(deps, { conversation, message, isNewConversation, di
 
   const eventAt = message.timestamp || message.createdAt || new Date()
 
-  // Auto-resposta de robô (<10s + cara de menu/boas-vindas): não cancela FU, não avança fluxos.
-  let autoReply = false
+  // Auto-resposta / ausência WA Business: ANTES de cancelar no_reply ou disparar contact_reply.
+  // Regra: <15s após nossa msg + (padrão | texto repetido | flag automática da API).
   try {
     const { isAutoReplyMessage } = require("./leadAlertParse")
     const lastOut = await prisma.crmMessage.findFirst({
@@ -1101,9 +1101,43 @@ async function onCrmMessage(deps, { conversation, message, isNewConversation, di
       select: { timestamp: true },
     })
     const delta = lastOut ? new Date(eventAt) - new Date(lastOut.timestamp) : null
-    autoReply = isAutoReplyMessage(message.body, delta)
+    const prevInbound = await prisma.crmMessage.findMany({
+      where: {
+        conversationId: conversation.id,
+        fromMe: false,
+        timestamp: { lt: eventAt },
+        source: { notIn: ["flow", "ai", "import"] },
+        id: message.id ? { not: message.id } : undefined,
+      },
+      orderBy: { timestamp: "desc" },
+      take: 20,
+      select: { body: true },
+    })
+    const autoReply = isAutoReplyMessage(message.body, delta, {
+      previousBodies: prevInbound.map((m) => m.body).filter(Boolean),
+      raw: message.raw,
+    })
     if (autoReply) {
-      // Não cancela FU / não dispara contact_reply. Tag AUTO-RESPOSTA via leadAlert.
+      // Não cancela FU / não dispara QUALIFICANDO / contact_reply / keyword.
+      try {
+        if (conversation.contactId && conversation.userId) {
+          let tag = await prisma.crmTag.findFirst({
+            where: { userId: conversation.userId, name: "AUTO-RESPOSTA" },
+          })
+          if (!tag) {
+            tag = await prisma.crmTag.create({
+              data: { userId: conversation.userId, name: "AUTO-RESPOSTA", color: "#a78bfa" },
+            })
+          }
+          await prisma.crmContactTag.upsert({
+            where: { contactId_tagId: { contactId: conversation.contactId, tagId: tag.id } },
+            create: { contactId: conversation.contactId, tagId: tag.id },
+            update: {},
+          })
+        }
+      } catch (tagErr) {
+        console.warn("[crm-flow] AUTO-RESPOSTA tag:", tagErr?.message || tagErr)
+      }
       return { skipped: true, reason: "auto_reply" }
     }
   } catch (err) {
