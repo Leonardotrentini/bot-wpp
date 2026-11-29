@@ -1,0 +1,312 @@
+const { prisma } = require("../lib/prisma")
+const {
+  CONVERSATION_INCLUDE,
+  formatContactRow,
+  formatConversationRow,
+  formatMessageRow,
+} = require("../lib/crmCore")
+const { noReplyCandidateWhere } = require("../lib/crmFlows")
+const { buildConversationSearchClauses } = require("../lib/participantIdentity")
+
+const MAX_LIMIT = 100
+const DEFAULT_LIMIT = 30
+
+function clampLimit(value, fallback = DEFAULT_LIMIT) {
+  const n = Number(value)
+  if (!Number.isFinite(n) || n <= 0) return fallback
+  return Math.min(MAX_LIMIT, Math.max(1, Math.floor(n)))
+}
+
+function baseConversationWhere(userId) {
+  return {
+    userId,
+    status: { not: "archived" },
+    NOT: { remoteJid: { endsWith: "@g.us" } },
+  }
+}
+
+function conversationInclude() {
+  return {
+    contact: CONVERSATION_INCLUDE.contact,
+    kanbanStage: true,
+  }
+}
+
+function contactDisplayName(contact) {
+  const row = formatContactRow(contact)
+  return row?.name || contact?.phone || contact?.remoteJid || "Sem nome"
+}
+
+function messageTextForMcp(msg) {
+  const row = formatMessageRow(msg)
+  if (!row) return ""
+  if (row.deleted) return "[apagada]"
+  if (row.body && String(row.body).trim()) return String(row.body).trim()
+  if (row.mediaKind === "audio") return "[audio]"
+  if (row.mediaKind === "image") return "[imagem]"
+  if (row.mediaKind === "video") return "[video]"
+  if (row.mediaKind === "document") return "[documento]"
+  return row.type ? `[${row.type}]` : ""
+}
+
+function summarizeConversation(row) {
+  const contact = formatContactRow(row.contact)
+  return {
+    conversationId: row.id,
+    nome: contact?.name || contactDisplayName(row.contact),
+    telefone: contact?.phone || null,
+    etapa: row.kanbanStage?.name || null,
+    etapaId: row.kanbanStageId || null,
+    tags: (contact?.tags || []).map((t) => t.name),
+    ultimaMensagem: {
+      previa: row.lastMessagePreview || "",
+      data: row.lastMessageAt ? new Date(row.lastMessageAt).toISOString() : null,
+      de: row.lastMessageFromMe ? "eu" : "lead",
+    },
+    status: row.status,
+    unreadCount: row.unreadCount || 0,
+  }
+}
+
+async function resolveTagId(userId, tagName) {
+  if (!tagName) return null
+  const name = String(tagName).trim()
+  if (!name) return null
+  const tag = await prisma.crmTag.findFirst({
+    where: { userId, name: { equals: name, mode: "insensitive" } },
+    select: { id: true, name: true },
+  })
+  return tag
+}
+
+async function resolveStageId(userId, stageName) {
+  if (!stageName) return null
+  const name = String(stageName).trim()
+  if (!name) return null
+  const stage = await prisma.crmKanbanStage.findFirst({
+    where: { userId, name: { equals: name, mode: "insensitive" } },
+    select: { id: true, name: true },
+  })
+  return stage
+}
+
+async function buscarContatos(userId, args = {}) {
+  const where = baseConversationWhere(userId)
+  const limit = clampLimit(args.limite)
+
+  if (args.tag) {
+    const tag = await resolveTagId(userId, args.tag)
+    if (!tag) return { total: 0, contatos: [], aviso: `Tag não encontrada: ${args.tag}` }
+    where.contact = { ...(where.contact || {}), tags: { some: { tagId: tag.id } } }
+  }
+
+  if (args.etapa) {
+    const stage = await resolveStageId(userId, args.etapa)
+    if (!stage) return { total: 0, contatos: [], aviso: `Etapa não encontrada: ${args.etapa}` }
+    where.kanbanStageId = stage.id
+  }
+
+  if (typeof args.respondeu === "boolean") {
+    // respondeu=true → lead mandou a última mensagem
+    where.lastMessageFromMe = !args.respondeu
+  }
+
+  if (args.ultima_mensagem_de === "eu") where.lastMessageFromMe = true
+  if (args.ultima_mensagem_de === "lead") where.lastMessageFromMe = false
+
+  if (args.parado_ha_horas != null && Number(args.parado_ha_horas) > 0) {
+    const hours = Number(args.parado_ha_horas)
+    const threshold = new Date(Date.now() - hours * 60 * 60 * 1000)
+    Object.assign(where, noReplyCandidateWhere(userId, threshold))
+    // noReplyCandidateWhere redefine userId/status/lastMessageFromMe — só reforça exclusão de grupo
+    where.NOT = { remoteJid: { endsWith: "@g.us" } }
+  }
+
+  if (args.busca && String(args.busca).trim()) {
+    const clauses = buildConversationSearchClauses(String(args.busca).trim())
+    if (clauses?.length) where.OR = clauses
+  }
+
+  const [total, rows] = await prisma.$transaction([
+    prisma.crmConversation.count({ where }),
+    prisma.crmConversation.findMany({
+      where,
+      include: conversationInclude(),
+      orderBy: [{ lastMessageAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+      take: limit,
+    }),
+  ])
+
+  return {
+    total,
+    retornados: rows.length,
+    contatos: rows.map(summarizeConversation),
+  }
+}
+
+async function findConversationByIdOrPhone(userId, { conversationId, telefone }) {
+  if (conversationId) {
+    return prisma.crmConversation.findFirst({
+      where: {
+        id: String(conversationId),
+        userId,
+        NOT: { remoteJid: { endsWith: "@g.us" } },
+      },
+      include: conversationInclude(),
+    })
+  }
+
+  const digits = String(telefone || "").replace(/\D/g, "")
+  if (!digits || digits.length < 8) return null
+
+  const contact = await prisma.crmContact.findFirst({
+    where: {
+      userId,
+      OR: [
+        { phone: { contains: digits } },
+        { remoteJid: { contains: digits } },
+      ],
+      NOT: { remoteJid: { endsWith: "@g.us" } },
+    },
+    orderBy: { updatedAt: "desc" },
+  })
+  if (!contact) return null
+
+  return prisma.crmConversation.findFirst({
+    where: {
+      userId,
+      contactId: contact.id,
+      NOT: { remoteJid: { endsWith: "@g.us" } },
+    },
+    include: conversationInclude(),
+  })
+}
+
+async function verConversa(userId, args = {}) {
+  const convo = await findConversationByIdOrPhone(userId, {
+    conversationId: args.conversation_id || args.conversationId,
+    telefone: args.telefone,
+  })
+  if (!convo) {
+    return { erro: "Conversa não encontrada para o id/telefone informado." }
+  }
+
+  const limit = clampLimit(args.limite, 50)
+  const messageWhere = { conversationId: convo.id, userId }
+  if (args.desde) {
+    const since = new Date(args.desde)
+    if (!Number.isNaN(since.getTime())) messageWhere.timestamp = { gte: since }
+  }
+
+  const messages = await prisma.crmMessage.findMany({
+    where: messageWhere,
+    orderBy: { timestamp: "asc" },
+    take: limit,
+  })
+
+  const contact = formatContactRow(convo.contact)
+  return {
+    conversationId: convo.id,
+    contato: {
+      nome: contact?.name || contactDisplayName(convo.contact),
+      telefone: contact?.phone || null,
+      etapa: convo.kanbanStage?.name || null,
+      tags: (contact?.tags || []).map((t) => t.name),
+      notes: contact?.notes || "",
+    },
+    conversa: {
+      status: convo.status,
+      ultimaMensagemEm: convo.lastMessageAt ? new Date(convo.lastMessageAt).toISOString() : null,
+      ultimaDe: convo.lastMessageFromMe ? "eu" : "lead",
+    },
+    mensagens: messages.map((m) => ({
+      data: m.timestamp ? m.timestamp.toISOString() : null,
+      de: m.fromMe ? "eu" : "lead",
+      texto: messageTextForMcp(m),
+      tipo: m.type || "text",
+    })),
+  }
+}
+
+async function resumoFunil(userId, args = {}) {
+  const hours = Number(args.parado_ha_horas != null ? args.parado_ha_horas : 24)
+  const threshold = new Date(Date.now() - (Number.isFinite(hours) && hours > 0 ? hours : 24) * 60 * 60 * 1000)
+
+  const stages = await prisma.crmKanbanStage.findMany({
+    where: { userId },
+    orderBy: { sortOrder: "asc" },
+    select: { id: true, name: true },
+  })
+
+  const porEtapa = []
+  for (const stage of stages) {
+    const count = await prisma.crmConversation.count({
+      where: {
+        ...baseConversationWhere(userId),
+        kanbanStageId: stage.id,
+      },
+    })
+    porEtapa.push({ etapa: stage.name, etapaId: stage.id, quantidade: count })
+  }
+
+  const semEtapa = await prisma.crmConversation.count({
+    where: { ...baseConversationWhere(userId), kanbanStageId: null },
+  })
+  if (semEtapa > 0) porEtapa.push({ etapa: "(sem etapa)", etapaId: null, quantidade: semEtapa })
+
+  const tags = await prisma.crmTag.findMany({
+    where: { userId },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  })
+  const porTag = []
+  for (const tag of tags) {
+    const count = await prisma.crmConversation.count({
+      where: {
+        ...baseConversationWhere(userId),
+        contact: { tags: { some: { tagId: tag.id } } },
+      },
+    })
+    porTag.push({ tag: tag.name, tagId: tag.id, quantidade: count })
+  }
+
+  const stalledWhere = {
+    ...noReplyCandidateWhere(userId, threshold),
+    NOT: { remoteJid: { endsWith: "@g.us" } },
+    status: { not: "archived" },
+  }
+  const semResposta = await prisma.crmConversation.count({ where: stalledWhere })
+
+  return {
+    porEtapa,
+    porTag,
+    semRespostaHaHoras: {
+      horas: Number.isFinite(hours) && hours > 0 ? hours : 24,
+      quantidade: semResposta,
+    },
+    totalAbertas: await prisma.crmConversation.count({ where: baseConversationWhere(userId) }),
+  }
+}
+
+async function listarEtapasETags(userId) {
+  const [etapas, tags] = await Promise.all([
+    prisma.crmKanbanStage.findMany({
+      where: { userId },
+      orderBy: { sortOrder: "asc" },
+      select: { id: true, name: true, color: true, sortOrder: true, isDefault: true },
+    }),
+    prisma.crmTag.findMany({
+      where: { userId },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, color: true },
+    }),
+  ])
+  return { etapas, tags }
+}
+
+module.exports = {
+  buscarContatos,
+  verConversa,
+  resumoFunil,
+  listarEtapasETags,
+}

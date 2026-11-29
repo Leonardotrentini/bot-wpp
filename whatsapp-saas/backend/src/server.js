@@ -305,6 +305,9 @@ app.use("/api/crm", createCrmRouter({ io }))
   app.use("/api/integrations", createIntegrationsRouter())
   app.use("/api/push", createPushRouter())
 
+const { createMcpRouter } = require("./routes/mcp")
+app.use("/mcp", createMcpRouter())
+
 app.get("/health", async (_req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`
@@ -3990,29 +3993,70 @@ function scheduleCrmBackfillAfterRecovery(userId, instanceName, reason = "recove
   if (!userId || !instanceName) return
   console.log(`[sync-health] scheduling CRM backfill for ${instanceName} (${reason})`)
   setTimeout(() => {
-    const deps = getCrmDeps()
+    const { syncSingleChat, extractIndividualChats } = require("./lib/crmSync")
+    const deps = {
+      ...getCrmDeps(),
+      syncSingleChat,
+      extractIndividualChats,
+    }
     void (async () => {
+      const { resolveLidPhonesFromChats, reidentifyContactsFromMessages } = require("./lib/crmProfile")
+      const { unifyLidPhoneDuplicates, archiveMassGreetingLidGhosts } = require("./lib/crmContactMerge")
+      // 1) Limpeza local primeiro (barata, sem Evolution) — some "Buscando número" rápido.
       try {
-        const { resolveLidPhonesFromChats, reidentifyContactsFromMessages } = require("./lib/crmProfile")
-        const { unifyLidPhoneDuplicates } = require("./lib/crmContactMerge")
-        const lid = await resolveLidPhonesFromChats(deps, { userId, instanceName })
-        if (lid?.resolved) {
-          console.log(`[sync-health] lid phones resolved ${instanceName}: ${lid.resolved}`)
+        const ghosts = await archiveMassGreetingLidGhosts(prisma, { userId, minCopies: 5 }).catch(() => null)
+        const unify = await unifyLidPhoneDuplicates(prisma, {
+          userIds: [userId],
+          limit: 200,
+          archiveGhosts: true,
+        }).catch(() => null)
+        if ((ghosts?.archived || 0) + (unify?.merged || 0) + (unify?.archived || 0) > 0) {
+          console.log(
+            `[sync-health] cleanup pós-reconnect ${instanceName}: greetingArchived=${ghosts?.archived || 0} merged=${unify?.merged || 0} archived=${unify?.archived || 0}`,
+          )
         }
-        await reidentifyContactsFromMessages(deps, userId).catch(() => 0)
-        await unifyLidPhoneDuplicates(prisma, { userIds: [userId], limit: 120 }).catch(() => null)
       } catch (err) {
-        console.warn("[sync-health] resolveLidPhones:", err?.message || err)
+        console.warn("[sync-health] unify pós-reconnect:", err?.message || err)
       }
-      const backfill = await backfillRecentCrmAfterRecovery(deps, { userId, instanceName })
-      // Discovery parcial: se store voltou, puxa inventário (checkpointed).
+      // 2) Só resolve LID/phone na Evolution se o store já tiver chats.
+      let storeReady = false
       try {
-        const { startCrmSync, isSyncRunning } = require("./lib/crmSync")
-        if (!isSyncRunning(userId)) {
-          await startCrmSync(deps, userId, { scope: "all" })
+        const { findChats } = require("./lib/evolution")
+        const probe = await findChats(instanceName, { limit: 5 })
+        const list = Array.isArray(probe) ? probe : probe?.records || probe?.chats || probe?.data || []
+        storeReady = Array.isArray(list) && list.length > 0
+      } catch {
+        storeReady = false
+      }
+      if (storeReady) {
+        try {
+          const lid = await resolveLidPhonesFromChats(deps, { userId, instanceName })
+          if (lid?.resolved) {
+            console.log(`[sync-health] lid phones resolved ${instanceName}: ${lid.resolved}`)
+          }
+          await reidentifyContactsFromMessages(deps, userId).catch(() => 0)
+          await unifyLidPhoneDuplicates(prisma, {
+            userIds: [userId],
+            limit: 120,
+            archiveGhosts: true,
+          }).catch(() => null)
+        } catch (err) {
+          console.warn("[sync-health] resolveLidPhones:", err?.message || err)
         }
-      } catch (err) {
-        console.warn("[sync-health] discovery sync:", err?.message || err)
+      } else {
+        console.warn(`[sync-health] skip evo resolve ${instanceName}: store ainda vazio`)
+      }
+      // 3) Backfill leve (pula sozinho se empty_store).
+      const backfill = await backfillRecentCrmAfterRecovery(deps, {
+        userId,
+        instanceName,
+        mode: reason === "connection-update" ? "reconnect" : "default",
+      })
+      // NÃO dispara startCrmSync(all) em todo reconnect.
+      if (backfill && (backfill.imported != null || backfill.skipped)) {
+        console.log(
+          `[sync-health] backfill pós-reconnect ${instanceName}: imported=${backfill.imported ?? 0} chats=${backfill.chatsTried || backfill.chats || 0} skipped=${backfill.skipped || false} reason=${backfill.reason || ""}`,
+        )
       }
       // Replay Meta ConversationStarted só com 1ª inbound real no CRM (janela 7d). Não inventa.
       // Cobertura: max(48h, desde lastWebhookAt-2h) pra pegar o buraco do zombie no reconnect.
@@ -4761,12 +4805,20 @@ async function processEvolutionWebhookEvent(event, instanceName, body, options =
   if (event === "CONNECTION_UPDATE" || event === "QRCODE_UPDATED") {
     const before = await prisma.whatsAppConnection.findUnique({
       where: { instanceName },
-      select: { connected: true, userId: true, syncHealth: true, evolutionHost: true },
+      select: {
+        connected: true,
+        userId: true,
+        syncHealth: true,
+        evolutionHost: true,
+        staleRecoveryCount: true,
+      },
     })
     if (event === "CONNECTION_UPDATE") {
       try {
         const { extractDisconnectCode, recordZombieEvent } = require("./lib/zombieEvents")
         const code = extractDisconnectCode(body)
+        const stateRaw =
+          body?.data?.state || body?.data?.status || body?.state || body?.status || null
         if (code != null) {
           await recordZombieEvent(prisma, {
             instanceName,
@@ -4776,15 +4828,35 @@ async function processEvolutionWebhookEvent(event, instanceName, body, options =
             proofReason: `statusCode_${code}`,
             outcome: "recorded",
             disconnectCode: code,
-            meta: {
-              state:
-                body?.data?.state ||
-                body?.data?.status ||
-                body?.state ||
-                body?.status ||
-                null,
-            },
+            meta: { state: stateRaw },
           })
+        }
+        // Banner QR só com loggedOut (401) ou close confirmado — nunca por prova de store.
+        const stateClose = /^(close|closed)$/i.test(String(stateRaw || ""))
+        const loggedOut = Number(code) === 401
+        if ((loggedOut || (stateClose && code != null && Number(code) !== 200)) && before?.userId) {
+          const bannered = await prisma.whatsAppConnection
+            .update({
+              where: { userId: before.userId },
+              data: {
+                syncHealth: SYNC_HEALTH.STALE,
+                staleDetectedAt: new Date(),
+                staleRecoveryCount: Math.max(2, Number(before?.staleRecoveryCount || 0)),
+              },
+            })
+            .catch(() => null)
+          if (bannered) {
+            emitWhatsAppToUser(before.userId, "whatsapp:status", formatConnectionPayload(bannered))
+            await recordZombieEvent(prisma, {
+              instanceName,
+              userId: before.userId,
+              host: before?.evolutionHost || "primary",
+              eventType: "banner_qr",
+              proofReason: loggedOut ? "statusCode_401" : `evo_close_${code}`,
+              outcome: "banner_qr",
+              disconnectCode: code,
+            }).catch(() => {})
+          }
         }
       } catch (err) {
         console.warn("[zombie-event] disconnect capture:", err?.message || err)
