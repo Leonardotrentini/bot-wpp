@@ -2,21 +2,47 @@
  * Texto de ações send_message: variáveis + sorteio de variações.
  */
 
+/** Nome inutilizável para saudação: vazio, só emoji/símbolos, ou telefone. */
+function isUnusableFlowDisplayName(raw) {
+  const s = String(raw || "").trim()
+  if (!s) return true
+  // Telefone: só dígitos / + / espaços / hífen / parênteses, com >= 8 dígitos
+  const digits = s.replace(/\D/g, "")
+  if (digits.length >= 8 && !/[A-Za-zÀ-ÿ]/.test(s)) return true
+  // Sem nenhuma letra (emoji, símbolos, pontuação)
+  try {
+    if (!/\p{L}/u.test(s)) return true
+  } catch {
+    if (!/[A-Za-zÀ-ÿ]/.test(s)) return true
+  }
+  return false
+}
+
 function resolveContactDisplayName(contact) {
-  const raw = String(contact?.name || contact?.pushName || "").trim()
-  return raw
+  const candidates = [contact?.name, contact?.pushName, contact?.savedName]
+  for (const raw of candidates) {
+    let s = String(raw || "").trim()
+    if (!s) continue
+    // Prefixo típico de notificação WhatsApp (~Nome)
+    s = s.replace(/^[~*_]+/, "").trim()
+    if (isUnusableFlowDisplayName(s)) continue
+    return s
+  }
+  return ""
 }
 
 function resolveFirstName(fullName) {
   const name = String(fullName || "").trim()
-  if (!name) return ""
-  return name.split(/\s+/)[0] || ""
+  if (!name || isUnusableFlowDisplayName(name)) return ""
+  const first = name.split(/\s+/)[0] || ""
+  if (isUnusableFlowDisplayName(first)) return ""
+  return first
 }
 
 /**
  * Substitui {nome} / {primeiro_nome}.
  * Se o valor estiver vazio, remove vírgula/espaço sobrando ao redor do placeholder
- * (ex.: "Oi, {nome}!" → "Oi!" ; "Oi {nome}," → "Oi,").
+ * (ex.: "Oi, {nome}!" → "Oi!" ; "Oi {nome}," → "Oi," ; "oi {primeiro_nome}!" → "oi!").
  */
 function interpolateFlowBody(template, contact) {
   const text = String(template || "")
@@ -92,6 +118,7 @@ function resolveSendMessageBody(action, contact, rng = Math.random) {
 }
 
 module.exports = {
+  isUnusableFlowDisplayName,
   resolveContactDisplayName,
   resolveFirstName,
   interpolateFlowBody,

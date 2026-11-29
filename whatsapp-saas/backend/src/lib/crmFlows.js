@@ -280,13 +280,48 @@ async function getFlowBlockReason(prisma, flow, conversation) {
   return null
 }
 
+/** Chave de exactly-once: reason + bucket da janela de cooldown. */
+function buildTriggerKey(flow, reason, nowMs = Date.now()) {
+  const raw = Number(flow?.cooldownPerContactHours ?? CRM_FLOW_DEFAULT_COOLDOWN_HOURS)
+  const cooldownHours = Number.isFinite(raw) ? Math.min(720, Math.max(0, Math.round(raw))) : CRM_FLOW_DEFAULT_COOLDOWN_HOURS
+  const windowMs = Math.max(1, cooldownHours || 24) * 3600 * 1000
+  const bucket = Math.floor(Number(nowMs) / windowMs)
+  return `${String(reason || "run")}:${bucket}`
+}
+
+/**
+ * Reserva CrmFlowRun antes de executar ações (exactly-once entre workers).
+ * Retorna a row criada ou null se outro worker já reivindicou a janela.
+ */
+async function claimFlowRun(prisma, flow, conversation, reason) {
+  if (!flow?.id || !conversation?.id) return null
+  const triggerKey = buildTriggerKey(flow, reason)
+  try {
+    return await prisma.crmFlowRun.create({
+      data: {
+        userId: conversation.userId,
+        flowId: flow.id,
+        conversationId: conversation.id,
+        status: "claimed",
+        triggerKey,
+        detail: `${reason}: claimed`,
+        stageBeforeId: conversation.kanbanStageId || null,
+      },
+    })
+  } catch (err) {
+    if (err?.code === "P2002") return null
+    throw err
+  }
+}
+
 async function recordSkippedFlowRun(prisma, flow, conversation, reason, blockReason) {
   if (!flow?.id) return
 
   // Skips rotineiros (cooldown/conditions) não gravam no DB — inundavam disco e I/O.
-  const noisy = new Set(["cooldown_contact", "conditions", "daily_cap", "flows_stopped", "disabled"])
+  const noisy = new Set(["cooldown_contact", "conditions", "daily_cap", "flows_stopped", "disabled", "race_lost"])
   if (noisy.has(String(blockReason || ""))) return
 
+  const triggerKey = `skip:${buildTriggerKey(flow, reason)}:${blockReason || "x"}`
   await prisma.crmFlowRun
     .create({
       data: {
@@ -294,10 +329,14 @@ async function recordSkippedFlowRun(prisma, flow, conversation, reason, blockRea
         flowId: flow.id,
         conversationId: conversation.id,
         status: "skipped",
+        triggerKey,
         detail: `${reason}: skipped (${blockReason})`,
       },
     })
-    .catch((err) => console.warn("[crm-flow] skipped run log:", err?.message || err))
+    .catch((err) => {
+      if (err?.code === "P2002") return
+      console.warn("[crm-flow] skipped run log:", err?.message || err)
+    })
 }
 
 const skipWarnThrottle = new Map()
@@ -332,6 +371,7 @@ function recordingDelayMsForAction(action) {
 async function executeActions(deps, flow, conversation, options = {}) {
   const { prisma, io, sendText } = deps
   const immediate = options.immediate === true
+  const flowRunId = options.flowRunId || null
   const actions = Array.isArray(flow.actions) ? flow.actions : []
   const detail = []
   let stageChangedTo = null
@@ -340,26 +380,15 @@ async function executeActions(deps, flow, conversation, options = {}) {
   let cumulativeDelayMs = 0
   let deliveryQueued = false
   let flowsStopped = false
+  let firstDeliveryId = null
+  let lastVariantIndex = null
+  const stageBeforeId = conversation.kanbanStageId || null
 
   if (flow?.id && conversation?.id) {
     clearDelayedActionCancel(conversation.id, flow.id)
   }
 
-  async function queueMessageDelivery(
-    { body, mediaType, mediaBase64, mediaMime, mediaName, presenceDelayMs },
-    { delayAfterPreviousMs = 0, requiresPreviousSent = false } = {},
-  ) {
-    const mt = mediaType && mediaType !== "none" ? String(mediaType) : "none"
-    const hasMedia = ["image", "video", "audio", "document"].includes(mt)
-    const text = String(body || "").trim()
-    if (!text && !hasMedia) return
-    if (hasMedia && !String(mediaBase64 || "").trim()) {
-      console.error(`[crm-flow] mídia ausente (${mt}) no fluxo ${flow.id || "?"} — ação ignorada`)
-      return
-    }
-
-    // 1ª da cadeia: aplica delay no scheduledAt (não há predecessor para activateNext).
-    // 2ª+: placeholder 24h; activateNextDelivery reaplica delayAfterPreviousMs ao concluir a anterior.
+  async function queueDeliveryRow(data, { delayAfterPreviousMs = 0, requiresPreviousSent = false } = {}) {
     const isFirstInChain = !deliveryQueued
     const chainDelayMs = Math.max(0, Number(delayAfterPreviousMs) || 0)
     deliveryQueued = true
@@ -375,27 +404,88 @@ async function executeActions(deps, flow, conversation, options = {}) {
     if (!immediate) {
       scheduledAt = bumpScheduledAtPastQuietHours(flow.quietHours, scheduledAt)
     }
-    await prisma.crmDelivery.create({
+    const row = await prisma.crmDelivery.create({
       data: {
         userId: conversation.userId,
         conversationId: conversation.id,
         remoteJid: conversation.remoteJid,
-        kind: options.deliveryKind || "flow",
+        kind: data.kind || options.deliveryKind || "flow",
         sourceId: flow.id || null,
+        body: data.body ?? null,
+        mediaType: data.mediaType || "none",
+        mediaBase64: data.mediaBase64 || null,
+        mediaMime: data.mediaMime || null,
+        mediaName: data.mediaName || null,
+        presenceDelayMs: data.presenceDelayMs || 0,
+        delayAfterPreviousMs: chainDelayMs,
+        requiresPreviousSent: Boolean(requiresPreviousSent),
+        scheduledAt,
+        variantIndex: data.variantIndex != null ? Number(data.variantIndex) : null,
+        flowRunId: flowRunId || null,
+        actionType: data.actionType || null,
+        actionPayload: data.actionPayload || null,
+      },
+    })
+    if (!firstDeliveryId) firstDeliveryId = row.id
+    return row
+  }
+
+  async function queueMessageDelivery(
+    { body, mediaType, mediaBase64, mediaMime, mediaName, presenceDelayMs, variantIndex },
+    { delayAfterPreviousMs = 0, requiresPreviousSent = false } = {},
+  ) {
+    const mt = mediaType && mediaType !== "none" ? String(mediaType) : "none"
+    const hasMedia = ["image", "video", "audio", "document"].includes(mt)
+    const text = String(body || "").trim()
+    if (!text && !hasMedia) return
+    if (hasMedia && !String(mediaBase64 || "").trim()) {
+      console.error(`[crm-flow] mídia ausente (${mt}) no fluxo ${flow.id || "?"} — ação ignorada`)
+      return
+    }
+
+    await queueDeliveryRow(
+      {
+        kind: options.deliveryKind || "flow",
         body: text || null,
         mediaType: mt,
         mediaBase64: hasMedia ? String(mediaBase64 || "") : null,
         mediaMime: hasMedia ? mediaMime || null : null,
         mediaName: hasMedia ? mediaName || null : null,
         presenceDelayMs: mt === "audio" ? Number(presenceDelayMs) || 0 : 0,
-        delayAfterPreviousMs: chainDelayMs,
-        requiresPreviousSent: Boolean(requiresPreviousSent),
+        variantIndex,
+      },
+      { delayAfterPreviousMs, requiresPreviousSent },
+    )
+  }
+
+  async function queueDelayedAction(action, delayMs) {
+    const type = String(action?.type || "")
+    if (!type || type === "send_message") return
+    // Wall-clock absoluto (como o antigo setTimeout): NÃO depende da cadeia de mensagens.
+    let scheduledAt = new Date(Date.now() + Math.max(0, Number(delayMs) || 0))
+    scheduledAt = bumpScheduledAtPastQuietHours(flow.quietHours, scheduledAt)
+    const row = await prisma.crmDelivery.create({
+      data: {
+        userId: conversation.userId,
+        conversationId: conversation.id,
+        remoteJid: conversation.remoteJid,
+        kind: "flow_action",
+        sourceId: flow.id || null,
+        body: null,
+        mediaType: "none",
+        actionType: type,
+        actionPayload: action,
+        flowRunId: flowRunId || null,
+        delayAfterPreviousMs: 0,
+        requiresPreviousSent: false,
         scheduledAt,
       },
     })
+    if (!firstDeliveryId) firstDeliveryId = row.id
+    detail.push(`${type}:queued`)
   }
 
-  function recordSendMetric(variantIndex, actionIndex) {
+  function recordSendMetric(variantIndex, actionIndex, deliveryId = null) {
     // Testes manuais (immediate) não entram na métrica A/B.
     if (!flow?.id || !conversation?.id || immediate) return
     prisma.crmFlowSendMetric
@@ -407,6 +497,10 @@ async function executeActions(deps, flow, conversation, options = {}) {
           contactId: conversation.contactId || null,
           variantIndex: Number(variantIndex) || 0,
           actionIndex: Number(actionIndex) || 0,
+          deliveryId: deliveryId || firstDeliveryId || null,
+          flowRunId: flowRunId || null,
+          stageBeforeId,
+          stageAfterId: conversation.kanbanStageId || null,
         },
       })
       .catch((err) => console.warn("[crm-flow] send metric:", err?.message || err))
@@ -427,6 +521,7 @@ async function executeActions(deps, flow, conversation, options = {}) {
     try {
       if (type === "send_message") {
         const { body, variantIndex } = resolveSendMessageBodyWithMeta(action, conversation.contact)
+        lastVariantIndex = variantIndex
         const mediaType = action.mediaType && action.mediaType !== "none" ? String(action.mediaType) : "none"
         const hasMedia = ["image", "video", "audio", "document"].includes(mediaType)
         if (!body && !hasMedia) return false
@@ -443,10 +538,14 @@ async function executeActions(deps, flow, conversation, options = {}) {
               mediaMime: action.mediaMime,
               mediaName: action.mediaName,
               presenceDelayMs,
+              variantIndex,
             },
             { delayAfterPreviousMs: stepDelayMs },
           )
-          await queueMessageDelivery({ body, mediaType: "none" }, { delayAfterPreviousMs: TEXT_AFTER_AUDIO_MS, requiresPreviousSent: true })
+          await queueMessageDelivery(
+            { body, mediaType: "none", variantIndex },
+            { delayAfterPreviousMs: TEXT_AFTER_AUDIO_MS, requiresPreviousSent: true },
+          )
           recordSendMetric(variantIndex, actionIndex)
           detail.push("send_message:audio+text")
           return
@@ -460,6 +559,7 @@ async function executeActions(deps, flow, conversation, options = {}) {
             mediaMime: action.mediaMime,
             mediaName: action.mediaName,
             presenceDelayMs,
+            variantIndex,
           },
           { delayAfterPreviousMs: stepDelayMs },
         )
@@ -559,27 +659,9 @@ async function executeActions(deps, flow, conversation, options = {}) {
     cumulativeDelayMs += stepDelayMs
     const type = String(action?.type || "")
 
+    // Ações não-send com delay: mesma fila persistente (CrmDelivery kind=flow_action).
     if (!immediate && cumulativeDelayMs > 0 && type !== "send_message") {
-      const offset = cumulativeDelayMs
-      const flowId = flow.id || null
-      const conversationId = conversation.id
-      setTimeout(() => {
-        if (isDelayedActionCancelled(conversationId, flowId)) return
-        runOneAction(action, 0).then(async (stopped) => {
-          if (stopped) flowsStopped = true
-          if ((stageChangedTo || newlyAddedTagIds.length || tagsMutated) && io) {
-            const updated = await prisma.crmConversation.findUnique({
-              where: { id: conversation.id },
-              include: CONVERSATION_INCLUDE,
-            })
-            if (updated) {
-              emitCrmEvent(io, conversation.userId, "crm:conversation", {
-                conversation: formatConversationRow(updated),
-              })
-            }
-          }
-        }).catch((err) => console.error("[crm-flow] ação atrasada:", err?.message || err))
-      }, offset).unref?.()
+      await queueDelayedAction(action, cumulativeDelayMs)
       continue
     }
 
@@ -609,7 +691,13 @@ async function executeActions(deps, flow, conversation, options = {}) {
     }
   }
 
-  return detail
+  return {
+    detail,
+    firstDeliveryId,
+    variantIndex: lastVariantIndex,
+    stageBeforeId,
+    stageAfterId: conversation.kanbanStageId || stageChangedTo || null,
+  }
 }
 
 /**
@@ -726,7 +814,8 @@ async function testFlowOnConversation(deps, { flow, conversationId, userId }) {
     throw err
   }
 
-  const detail = await executeActions(deps, flow, conversation, { immediate: true, deliveryKind: "flow" })
+  const result = await executeActions(deps, flow, conversation, { immediate: true, deliveryKind: "flow" })
+  const detail = Array.isArray(result?.detail) ? result.detail : result
 
   if (flow.id) {
     await prisma.crmFlowRun.create({
@@ -735,7 +824,12 @@ async function testFlowOnConversation(deps, { flow, conversationId, userId }) {
         flowId: flow.id,
         conversationId: conversation.id,
         status: "ok",
-        detail: `test: ${detail.join(", ") || "sem ações"}`,
+        triggerKey: `test:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+        detail: `test: ${(detail || []).join(", ") || "sem ações"}`,
+        variantIndex: result?.variantIndex ?? null,
+        deliveryId: result?.firstDeliveryId || null,
+        stageBeforeId: result?.stageBeforeId || null,
+        stageAfterId: result?.stageAfterId || null,
       },
     })
   }
@@ -756,13 +850,44 @@ async function runFlow(deps, flow, conversation, reason) {
     return false
   }
 
-  const detail = await executeActions(deps, flow, conversation)
-  // Só no-op (ex.: já estava no estágio) → não grava run "ok" (senão queima cooldown e trava o lote).
-  const meaningful = detail.filter((d) => {
+  // Exactly-once: reivindica a janela antes de executar (dois workers → um ganha).
+  const claimed = await claimFlowRun(prisma, flow, conversation, reason)
+  if (!claimed) {
+    warnSkippedFlow(flow, conversation, reason, "race_lost")
+    return false
+  }
+
+  let result
+  try {
+    result = await executeActions(deps, flow, conversation, { flowRunId: claimed.id })
+  } catch (err) {
+    await prisma.crmFlowRun
+      .update({
+        where: { id: claimed.id },
+        data: { status: "error", detail: `${reason}: ${err?.message || err}` },
+      })
+      .catch(() => {})
+    throw err
+  }
+  const detail = Array.isArray(result?.detail) ? result.detail : result
+  // Só no-op (ex.: já estava no estágio) → marca claimed como skipped sem queimar fila.
+  const meaningful = (detail || []).filter((d) => {
     const s = String(d || "")
     return s && !s.endsWith(":already")
   })
-  if (!meaningful.length) return false
+  if (!meaningful.length) {
+    await prisma.crmFlowRun
+      .update({
+        where: { id: claimed.id },
+        data: {
+          status: "skipped",
+          detail: `${reason}: noop`,
+          stageAfterId: conversation.kanbanStageId || null,
+        },
+      })
+      .catch(() => {})
+    return false
+  }
 
   await processPendingCrmDeliveries(deps).catch((err) =>
     console.error("[crm-flow] processPendingCrmDeliveries:", err?.message || err),
@@ -779,7 +904,7 @@ async function runFlow(deps, flow, conversation, reason) {
       where: {
         conversationId: conversation.id,
         sourceId: flow.id,
-        kind: "flow",
+        kind: { in: ["flow", "flow_action"] },
         createdAt: { gte: new Date(Date.now() - 120000) },
       },
       select: { status: true },
@@ -790,21 +915,76 @@ async function runFlow(deps, flow, conversation, reason) {
     if (allFailed && !sent && !pending) runStatus = "failed"
   }
 
-  await prisma.crmFlowRun.create({
-    data: {
-      userId: conversation.userId,
-      flowId: flow.id,
-      conversationId: conversation.id,
-      status: runStatus,
-      detail: `${reason}: ${meaningful.join(", ") || "sem ações"}${runStatus === "failed" ? " (envio falhou)" : ""}`,
-    },
-  })
+  await prisma.crmFlowRun
+    .update({
+      where: { id: claimed.id },
+      data: {
+        status: runStatus,
+        detail: `${reason}: ${meaningful.join(", ") || "sem ações"}${runStatus === "failed" ? " (envio falhou)" : ""}`,
+        variantIndex: result?.variantIndex ?? null,
+        deliveryId: result?.firstDeliveryId || null,
+        stageAfterId: result?.stageAfterId || conversation.kanbanStageId || null,
+      },
+    })
+    .catch((err) => console.error("[crm-flow] finalize run:", err?.message || err))
   return runStatus === "ok"
 }
 
 async function loadEnabledFlows(prisma, userId, triggerType) {
   const flows = await prisma.crmFlow.findMany({ where: { userId, enabled: true, deletedAt: null } })
   return flows.filter((f) => normalizeTrigger(f.trigger)?.type === triggerType)
+}
+
+/**
+ * Lead respondeu: cancela CrmDelivery pendentes de fluxos no_reply desta conversa.
+ * Motivo fixo "lead_respondeu" (auditoria / métricas).
+ */
+async function onLeadInboundCancelNoReply(deps, { conversation }) {
+  const { prisma } = deps
+  if (!conversation?.id || !conversation?.userId) return { cancelled: 0 }
+  const noReplyFlows = await loadEnabledFlows(prisma, conversation.userId, "no_reply")
+  const flowIds = noReplyFlows.map((f) => f.id).filter(Boolean)
+  if (!flowIds.length) {
+    // Ainda cancela qualquer delivery kind=flow desta conversa cujo fluxo fonte seja no_reply
+    // (mesmo se o fluxo foi pausado depois de enfileirar).
+    const pending = await prisma.crmDelivery.findMany({
+      where: { conversationId: conversation.id, kind: { in: ["flow", "flow_action"] }, status: "pending" },
+      select: { sourceId: true },
+    })
+    const sourceIds = [...new Set(pending.map((d) => d.sourceId).filter(Boolean))]
+    if (!sourceIds.length) return { cancelled: 0 }
+    const flows = await prisma.crmFlow.findMany({
+      where: { id: { in: sourceIds } },
+      select: { id: true, trigger: true },
+    })
+    const ids = flows.filter((f) => normalizeTrigger(f.trigger)?.type === "no_reply").map((f) => f.id)
+    if (!ids.length) return { cancelled: 0 }
+    return cancelPendingFlowDeliveries(prisma, conversation.id, {
+      flowIds: ids,
+      reason: "lead_respondeu",
+    })
+  }
+  return cancelPendingFlowDeliveries(prisma, conversation.id, {
+    flowIds,
+    reason: "lead_respondeu",
+  })
+}
+
+/**
+ * Remove tags de gatilho contact_reply após tentativa (mesmo se cooldown bloqueou o fluxo).
+ * Evita cadência cruzada FU RECEPÇÃO × QUALIFICANDO.
+ */
+async function clearContactReplyTriggerTags(prisma, conversation, matchedTagIds) {
+  const ids = [...new Set((matchedTagIds || []).filter(Boolean).map(String))]
+  if (!ids.length || !conversation?.contactId) return []
+  const removed = []
+  for (const tagId of ids) {
+    const deleted = await prisma.crmContactTag.deleteMany({
+      where: { contactId: conversation.contactId, tagId },
+    })
+    if (deleted.count > 0) removed.push(tagId)
+  }
+  return removed
 }
 
 /** Chamado quando chega mensagem do contato (nunca fromMe/flow/ai). */
@@ -816,6 +996,13 @@ async function onCrmMessage(deps, { conversation, message, isNewConversation, di
   const { prisma } = deps
 
   const eventAt = message.timestamp || message.createdAt || new Date()
+
+  // Resposta do lead cancela follow-ups no_reply pendentes (antes de disparar novos fluxos).
+  if (!isNewConversation) {
+    await onLeadInboundCancelNoReply(deps, { conversation }).catch((err) =>
+      console.error("[crm-flow] lead cancel no_reply:", err?.message || err),
+    )
+  }
 
   if (isNewConversation || dispatchNewConversation) {
     for (const flow of await loadEnabledFlows(prisma, conversation.userId, "new_conversation")) {
@@ -838,6 +1025,7 @@ async function onCrmMessage(deps, { conversation, message, isNewConversation, di
 
   // Resposta do lead em conversa existente; tags opcionais; firstReplyOnly opcional.
   if (!isNewConversation) {
+    const tagsToClear = new Set()
     for (const flow of await loadEnabledFlows(prisma, conversation.userId, "contact_reply")) {
       const trigger = normalizeTrigger(flow.trigger)
       if (!trigger) continue
@@ -845,6 +1033,8 @@ async function onCrmMessage(deps, { conversation, message, isNewConversation, di
       if (trigger.tagIds?.length) {
         const ok = await contactHasAnyTag(prisma, conversation.contactId, trigger.tagIds)
         if (!ok) continue
+        // Marca para remoção mesmo se cooldown/conditions bloquearem o run.
+        for (const tid of trigger.tagIds) tagsToClear.add(String(tid))
       }
       if (trigger.firstReplyOnly) {
         const inboundCount = await prisma.crmMessage.count({
@@ -860,6 +1050,18 @@ async function onCrmMessage(deps, { conversation, message, isNewConversation, di
       await runFlow(deps, flow, conversation, "contact_reply").catch((err) =>
         console.error("[crm-flow] contact_reply:", err?.message || err),
       )
+    }
+    // Garante remoção das tags de gatilho (ex.: RECEPÇÃO) mesmo com QUALIFICANDO em cooldown.
+    if (tagsToClear.size) {
+      const removed = await clearContactReplyTriggerTags(prisma, conversation, [...tagsToClear]).catch((err) => {
+        console.error("[crm-flow] clear contact_reply tags:", err?.message || err)
+        return []
+      })
+      if (removed?.length) {
+        for (const tagId of removed) {
+          await cancelFlowsBrokenByStageOrTag(deps, { conversation, removedTagId: tagId }).catch(() => {})
+        }
+      }
     }
   }
 }
@@ -877,7 +1079,7 @@ async function cancelPendingFlowDeliveries(prisma, conversationId, opts = {}) {
 
   const where = {
     conversationId,
-    kind: "flow",
+    kind: { in: ["flow", "flow_action"] },
     status: "pending",
   }
   if (flowIds?.length) {
@@ -1182,6 +1384,7 @@ module.exports = {
   onTagRemoved,
   notifyTagAddedForContact,
   onHumanOutboundMessage,
+  onLeadInboundCancelNoReply,
   cancelPendingFlowDeliveries,
   cancelFlowsBrokenByStageOrTag,
   processNoReplyFlows,
@@ -1200,4 +1403,7 @@ module.exports = {
   getFlowBlockReason,
   resolveFlowActiveSince,
   isEventAfterFlowActivation,
+  buildTriggerKey,
+  claimFlowRun,
+  runFlow,
 }

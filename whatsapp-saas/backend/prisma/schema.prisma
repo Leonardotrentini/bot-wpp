@@ -844,18 +844,26 @@ model AdminChangeLog {
 
 /// Métricas A/B de envios de fluxo (bodyVariants).
 model CrmFlowSendMetric {
-  id             String   @id @default(cuid())
-  userId         String
-  flowId         String
-  conversationId String
-  contactId      String?
-  variantIndex   Int      @default(0)
-  actionIndex    Int      @default(0)
-  sentAt         DateTime @default(now())
+  id                  String    @id @default(cuid())
+  userId              String
+  flowId              String
+  conversationId      String
+  contactId           String?
+  variantIndex        Int       @default(0)
+  actionIndex         Int       @default(0)
+  deliveryId          String?
+  flowRunId           String?
+  stageBeforeId       String?
+  stageAfterId        String?
+  replied             Boolean?
+  repliedLatencySec   Int?
+  sentAt              DateTime  @default(now())
 
   @@index([flowId, sentAt])
   @@index([userId, sentAt])
   @@index([flowId, variantIndex, sentAt])
+  @@index([deliveryId])
+  @@index([flowRunId])
 }
 
 /// Definição de campos personalizados do contato (org/user).
@@ -881,12 +889,20 @@ model CrmFlowRun {
   flowId         String
   flow           CrmFlow  @relation(fields: [flowId], references: [id], onDelete: Cascade)
   conversationId String
-  status         String   @default("ok") // ok | error | skipped
+  status         String   @default("ok") // ok | error | skipped | claimed
   detail         String?
+  /// Chave de exactly-once por janela de cooldown (reason:bucket).
+  triggerKey     String?
+  variantIndex   Int?
+  deliveryId     String?
+  stageBeforeId  String?
+  stageAfterId   String?
   createdAt      DateTime @default(now())
 
+  @@unique([flowId, conversationId, triggerKey])
   @@index([flowId, conversationId, createdAt])
   @@index([userId, createdAt])
+  @@index([deliveryId])
 }
 
 model OrganizationAiConfig {
@@ -959,7 +975,7 @@ model CrmDelivery {
   userId            String
   conversationId    String
   remoteJid         String
-  kind              String    @default("flow") // flow | ai
+  kind              String    @default("flow") // flow | ai | flow_action
   sourceId          String? // flowId ou aiAgentId
   body              String?
   mediaType         String    @default("none")
@@ -968,6 +984,13 @@ model CrmDelivery {
   mediaName         String?
   status            String    @default("pending") // pending | sending | sent | failed | cancelled
   error             String?
+  /// Índice A/B do texto sorteado (send_message).
+  variantIndex      Int?
+  /// CrmFlowRun que enfileirou este envio/ação.
+  flowRunId         String?
+  /// Ação atrasada não-send: add_tag | remove_tag | move_stage | assign_ai | set_status | stop_flows
+  actionType        String?
+  actionPayload     Json?
   /// Tempo de "gravando áudio…" (ms) antes do envio de nota de voz.
   presenceDelayMs   Int       @default(0)
   /// Aguardar N ms após a entrega anterior na mesma conversa (fila do fluxo).
@@ -982,6 +1005,7 @@ model CrmDelivery {
 
   @@index([status, scheduledAt])
   @@index([userId, conversationId])
+  @@index([flowRunId])
 }
 
 model CrmSyncJob {

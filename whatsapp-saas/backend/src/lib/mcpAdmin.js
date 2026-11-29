@@ -2426,6 +2426,24 @@ async function metricasFluxos(userId, args = {}) {
             AND cm."timestamp" > m."sentAt"
             AND cm."timestamp" <= m."sentAt" + interval '24 hours'
         ))::int AS responderam_24h,
+        ROUND(AVG(
+          EXTRACT(EPOCH FROM (
+            (SELECT MIN(cm."timestamp") FROM "CrmMessage" cm
+             WHERE cm."conversationId" = m."conversationId"
+               AND cm."fromMe" = false
+               AND cm."source" NOT IN ('flow', 'ai', 'import')
+               AND cm."timestamp" > m."sentAt"
+               AND cm."timestamp" <= m."sentAt" + interval '24 hours')
+            - m."sentAt"
+          ))
+        ) FILTER (WHERE EXISTS (
+          SELECT 1 FROM "CrmMessage" cm
+          WHERE cm."conversationId" = m."conversationId"
+            AND cm."fromMe" = false
+            AND cm."source" NOT IN ('flow', 'ai', 'import')
+            AND cm."timestamp" > m."sentAt"
+            AND cm."timestamp" <= m."sentAt" + interval '24 hours'
+        )))::int AS latencia_media_sec,
         COUNT(*) FILTER (WHERE m."contactId" IS NOT NULL AND EXISTS (
           SELECT 1 FROM "CrmContactActivity" a
           WHERE a."contactId" = m."contactId"
@@ -2433,7 +2451,9 @@ async function metricasFluxos(userId, args = {}) {
             AND a."createdAt" > m."sentAt"
             AND a."createdAt" <= m."sentAt" + interval '7 days'
             AND COALESCE(a."payload"->>'source', '') <> 'flow'
-        ))::int AS avancaram_etapa
+        ))::int AS avancaram_etapa,
+        COUNT(*) FILTER (WHERE m."stageBeforeId" IS DISTINCT FROM m."stageAfterId"
+          AND m."stageAfterId" IS NOT NULL)::int AS mudaram_etapa_no_envio
       FROM "CrmFlowSendMetric" m
       WHERE m."userId" = ${userId}
         AND m."sentAt" >= ${desde}
@@ -2481,8 +2501,11 @@ async function metricasFluxos(userId, args = {}) {
         variante: Number(r.variantIndex),
         texto: textos[Number(r.variantIndex)] ? textos[Number(r.variantIndex)].slice(0, 140) : null,
         enviados,
+        responderam_24h: Number(r.responderam_24h) || 0,
         responderam_24h_pct: pct(Number(r.responderam_24h) || 0, enviados),
+        latencia_media_sec: r.latencia_media_sec != null ? Number(r.latencia_media_sec) : null,
         avancaram_etapa_pct: pct(Number(r.avancaram_etapa) || 0, enviados),
+        mudaram_etapa_no_envio: Number(r.mudaram_etapa_no_envio) || 0,
       })
     }
     for (const [flowId, n] of discardedBy) {
@@ -2494,9 +2517,13 @@ async function metricasFluxos(userId, args = {}) {
       periodo: { desde: desde.toISOString(), ate: ate.toISOString() },
       definicoes: {
         enviados: "mensagens de fluxo enfileiradas (produção; testes não contam)",
+        responderam_24h: "qtd com mensagem real do lead em até 24h após o envio",
         responderam_24h_pct: "% com mensagem real do lead em até 24h após o envio",
+        latencia_media_sec: "tempo médio (s) até a 1ª resposta do lead (só quem respondeu em 24h)",
         avancaram_etapa_pct: "% que mudaram de etapa em até 7 dias (exceto movimentos do próprio fluxo)",
+        mudaram_etapa_no_envio: "envios em que stageBefore ≠ stageAfter no momento do run",
         descartados: "envios do fluxo cancelados/falhos no período (nível fluxo)",
+        variantIndex: "índice A/B persistido em CrmDelivery + CrmFlowRun + CrmFlowSendMetric",
       },
       fluxos: [...byFlow.values()],
       observacao: rows.length ? undefined : "Sem envios registrados no período (métricas começam a contar após este deploy).",

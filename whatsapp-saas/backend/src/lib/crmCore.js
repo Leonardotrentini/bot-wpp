@@ -51,19 +51,17 @@ function computeShouldDispatchFlows({
     !Number.isNaN(messageTimestamp.getTime()) &&
     now - messageTimestamp.getTime() < CRM_FLOW_DISPATCH_RECENT_MS
 
-  // Sync/import paginado: só inbound nova e recente (evita histórico em massa).
+  // Sync/import paginado: NUNCA dispara fluxos (histórico em massa / backfill).
   if (source === "import") {
-    return Boolean(wasNewInbound && isRecentInbound)
+    return false
   }
 
-  // MESSAGES_SET (reconexão Evolution): histórico em massa — só inbound nova e recente.
+  // MESSAGES_SET (reconexão Evolution): histórico em massa — nunca dispara.
   if (allowFlowDispatch === false) {
-    return Boolean(wasNewInbound && isRecentInbound)
+    return false
   }
 
-  return Boolean(
-    wasNewInbound || isNewConversation || (upgradedFromImport && isRecentInbound),
-  )
+  return Boolean(wasNewInbound || isNewConversation)
 }
 
 /** Destino para a Evolution: telefone E.164 quando existir; senão JID @lid completo (nunca tratar LID como telefone). */

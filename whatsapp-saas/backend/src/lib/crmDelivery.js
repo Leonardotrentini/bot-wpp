@@ -138,6 +138,86 @@ async function recoverStaleSendingDeliveries(prisma) {
   if (count > 0) console.warn(`[crm-delivery] ${count} envio(s) preso(s) em "sending" — reenfileirados.`)
 }
 
+/** Executa ação atrasada não-send enfileirada em CrmDelivery (kind=flow_action). */
+async function processFlowActionDelivery(deps, delivery, conversation) {
+  const { prisma, io } = deps
+  const action = delivery.actionPayload && typeof delivery.actionPayload === "object" ? delivery.actionPayload : null
+  const type = String(delivery.actionType || action?.type || "")
+  await prisma.crmDelivery.update({ where: { id: delivery.id }, data: { status: "sending" } })
+  try {
+    if (type === "add_tag" && (action?.tagId || delivery.actionPayload?.tagId)) {
+      const tagId = String(action?.tagId || delivery.actionPayload.tagId)
+      const existing = await prisma.crmContactTag.findUnique({
+        where: { contactId_tagId: { contactId: conversation.contactId, tagId } },
+      })
+      if (!existing) {
+        try {
+          await prisma.crmContactTag.create({ data: { contactId: conversation.contactId, tagId } })
+        } catch (err) {
+          if (err?.code !== "P2002") throw err
+        }
+      }
+    } else if (type === "remove_tag" && (action?.tagId || delivery.actionPayload?.tagId)) {
+      const tagId = String(action?.tagId || delivery.actionPayload.tagId)
+      await prisma.crmContactTag.deleteMany({ where: { contactId: conversation.contactId, tagId } })
+    } else if (type === "move_stage" && (action?.stageId || delivery.actionPayload?.stageId)) {
+      const stageId = String(action?.stageId || delivery.actionPayload.stageId)
+      if ((conversation.kanbanStageId || null) !== stageId) {
+        await prisma.crmConversation.update({
+          where: { id: conversation.id },
+          data: { kanbanStageId: stageId },
+        })
+      }
+    } else if (type === "assign_ai") {
+      await prisma.crmConversation.update({
+        where: { id: conversation.id },
+        data: {
+          aiEnabled: true,
+          assignedTo: "ai",
+          aiAgentId: action?.agentId ? String(action.agentId) : undefined,
+        },
+      })
+    } else if (type === "set_status" && action?.value) {
+      await prisma.crmConversation.update({
+        where: { id: conversation.id },
+        data: { status: String(action.value) },
+      })
+    } else if (type === "stop_flows") {
+      const { stopFlowsForContact } = require("./crmFlowStop")
+      await stopFlowsForContact(prisma, {
+        contactId: conversation.contactId,
+        conversationId: conversation.id,
+        userId: conversation.userId,
+        reason: `flow_action:${delivery.sourceId || "delayed"}`,
+      })
+    }
+
+    const now = new Date()
+    await prisma.crmDelivery.update({
+      where: { id: delivery.id },
+      data: { status: "sent", sentAt: now, error: null },
+    })
+    if (io) {
+      const updated = await prisma.crmConversation.findUnique({
+        where: { id: conversation.id },
+        include: CONVERSATION_INCLUDE,
+      })
+      if (updated) {
+        emitCrmEvent(io, delivery.userId, "crm:conversation", {
+          conversation: formatConversationRow(updated),
+        })
+      }
+    }
+    await activateNextDelivery(prisma, delivery)
+  } catch (err) {
+    await prisma.crmDelivery.update({
+      where: { id: delivery.id },
+      data: { status: "failed", error: String(err?.message || err).slice(0, 500) },
+    })
+    await activateNextDelivery(prisma, delivery)
+  }
+}
+
 async function processOneDelivery(deps, delivery, options = {}) {
   const { prisma, sendText, sendMedia, sendWhatsAppAudio, sendPresence, io } = deps
 
@@ -150,6 +230,21 @@ async function processOneDelivery(deps, delivery, options = {}) {
       where: { id: delivery.id },
       data: { status: "cancelled", error: "Conversa não existe mais." },
     })
+    return
+  }
+
+  // Ações atrasadas não-send: não precisam de WhatsApp conectado.
+  if (delivery.kind === "flow_action" || delivery.actionType) {
+    const quietHours = delivery.sourceId ? await resolveFlowQuietHours(prisma, { ...delivery, kind: "flow" }) : null
+    if (isWithinQuietHours(quietHours)) {
+      const nextAt = bumpScheduledAtPastQuietHours(quietHours, new Date())
+      await prisma.crmDelivery.update({
+        where: { id: delivery.id },
+        data: { status: "pending", scheduledAt: nextAt, error: null },
+      })
+      return
+    }
+    await processFlowActionDelivery(deps, delivery, conversation)
     return
   }
 
