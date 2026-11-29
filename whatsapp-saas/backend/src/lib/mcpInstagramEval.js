@@ -377,34 +377,44 @@ function analyzeDiscovery(bd) {
 }
 
 async function readCache(orgId, username) {
-  const row = await prisma.instagramProfileCache.findUnique({
-    where: { orgId_username: { orgId, username } },
-  })
-  if (!row) return null
-  if (row.expiresAt.getTime() < Date.now()) return null
-  return row
+  try {
+    if (!prisma.instagramProfileCache?.findUnique) return null
+    const row = await prisma.instagramProfileCache.findUnique({
+      where: { orgId_username: { orgId, username } },
+    })
+    if (!row) return null
+    if (row.expiresAt.getTime() < Date.now()) return null
+    return row
+  } catch {
+    return null
+  }
 }
 
 async function writeCache(orgId, username, { ok, error, payload }) {
-  const expiresAt = new Date(Date.now() + CACHE_TTL_MS)
-  await prisma.instagramProfileCache.upsert({
-    where: { orgId_username: { orgId, username } },
-    create: {
-      orgId,
-      username,
-      ok: Boolean(ok),
-      error: error || null,
-      payload: payload || undefined,
-      expiresAt,
-    },
-    update: {
-      ok: Boolean(ok),
-      error: error || null,
-      payload: payload || undefined,
-      fetchedAt: new Date(),
-      expiresAt,
-    },
-  })
+  try {
+    if (!prisma.instagramProfileCache?.upsert) return
+    const expiresAt = new Date(Date.now() + CACHE_TTL_MS)
+    await prisma.instagramProfileCache.upsert({
+      where: { orgId_username: { orgId, username } },
+      create: {
+        orgId,
+        username,
+        ok: Boolean(ok),
+        error: error || null,
+        payload: payload || undefined,
+        expiresAt,
+      },
+      update: {
+        ok: Boolean(ok),
+        error: error || null,
+        payload: payload || undefined,
+        fetchedAt: new Date(),
+        expiresAt,
+      },
+    })
+  } catch {
+    // cache best-effort — não quebra a tool se a tabela/client estiver desatualizado
+  }
 }
 
 async function fetchProfile(igBusinessId, username) {
