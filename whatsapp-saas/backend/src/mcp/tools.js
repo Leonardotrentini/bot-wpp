@@ -1,3 +1,4 @@
+const { Prisma } = require("@prisma/client")
 const { prisma } = require("../lib/prisma")
 const {
   CONVERSATION_INCLUDE,
@@ -15,11 +16,36 @@ const {
 
 const MAX_LIMIT = 100
 const DEFAULT_LIMIT = 30
+const EXPORT_MAX_LIMIT = 500
+const EXPORT_DEFAULT_LIMIT = 100
 
 function clampLimit(value, fallback = DEFAULT_LIMIT) {
   const n = Number(value)
   if (!Number.isFinite(n) || n <= 0) return fallback
   return Math.min(MAX_LIMIT, Math.max(1, Math.floor(n)))
+}
+
+function clampExportLimit(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n) || n <= 0) return EXPORT_DEFAULT_LIMIT
+  return Math.min(EXPORT_MAX_LIMIT, Math.max(1, Math.floor(n)))
+}
+
+function parseOptionalDate(value) {
+  if (!value) return null
+  const d = new Date(value)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+function previewLeadBody(body, type) {
+  const text = String(body || "").trim()
+  if (text) return text.slice(0, 150)
+  const kind = normalizeMessageMediaKind(type)
+  if (kind === "audio") return "[audio]"
+  if (kind === "image") return "[imagem]"
+  if (kind === "video") return "[video]"
+  if (kind === "document") return "[documento]"
+  return ""
 }
 
 function baseConversationWhere(userId) {
@@ -366,12 +392,150 @@ async function listarEtapasETags(userId) {
   return { etapas, tags }
 }
 
+/**
+ * Exportação compacta paginada de contatos 1:1 (somente leitura).
+ * ultima_msg_do_lead_em ignora source=import (sincronização).
+ */
+async function exportarContatos(userId, args = {}) {
+  const offset = Math.max(0, Math.floor(Number(args.offset) || 0))
+  const limite = clampExportLimit(args.limite)
+  const depoisDe = parseOptionalDate(args.depois_de || args.depoisDe)
+  const antesDe = parseOptionalDate(args.antes_de || args.antesDe)
+
+  if ((args.depois_de || args.depoisDe) && !depoisDe) {
+    return { erro: "depois_de inválido (use ISO)." }
+  }
+  if ((args.antes_de || args.antesDe) && !antesDe) {
+    return { erro: "antes_de inválido (use ISO)." }
+  }
+
+  const where = {
+    ...baseConversationWhere(userId),
+  }
+  if (depoisDe || antesDe) {
+    where.createdAt = {}
+    if (depoisDe) where.createdAt.gte = depoisDe
+    if (antesDe) where.createdAt.lte = antesDe
+  }
+
+  const [total, rows] = await prisma.$transaction([
+    prisma.crmConversation.count({ where }),
+    prisma.crmConversation.findMany({
+      where,
+      include: conversationInclude(),
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: offset,
+      take: limite,
+    }),
+  ])
+
+  if (!rows.length) {
+    return {
+      total,
+      offset,
+      limite,
+      proximo_offset: null,
+      retornados: 0,
+      contatos: [],
+    }
+  }
+
+  const ids = rows.map((r) => r.id)
+  const idList = Prisma.join(ids)
+
+  const [totals, leadTotals, lastLeadRows, firstLeadRows, audioRows] = await Promise.all([
+    prisma.crmMessage.groupBy({
+      by: ["conversationId"],
+      where: { userId, conversationId: { in: ids } },
+      _count: { _all: true },
+    }),
+    prisma.crmMessage.groupBy({
+      by: ["conversationId"],
+      where: { userId, conversationId: { in: ids }, fromMe: false },
+      _count: { _all: true },
+    }),
+    prisma.$queryRaw`
+      SELECT DISTINCT ON ("conversationId")
+        "conversationId",
+        "timestamp"
+      FROM "CrmMessage"
+      WHERE "userId" = ${userId}
+        AND "conversationId" IN (${idList})
+        AND "fromMe" = false
+        AND "source" <> 'import'
+      ORDER BY "conversationId", "timestamp" DESC
+    `,
+    prisma.$queryRaw`
+      SELECT DISTINCT ON ("conversationId")
+        "conversationId",
+        "body",
+        "type",
+        "timestamp"
+      FROM "CrmMessage"
+      WHERE "userId" = ${userId}
+        AND "conversationId" IN (${idList})
+        AND "fromMe" = false
+      ORDER BY "conversationId", "timestamp" ASC
+    `,
+    prisma.$queryRaw`
+      SELECT DISTINCT "conversationId"
+      FROM "CrmMessage"
+      WHERE "userId" = ${userId}
+        AND "conversationId" IN (${idList})
+        AND (
+          "type" ILIKE ${"%audio%"}
+          OR "type" ILIKE ${"%ptt%"}
+        )
+    `,
+  ])
+
+  const totalById = new Map(totals.map((r) => [r.conversationId, r._count._all]))
+  const leadById = new Map(leadTotals.map((r) => [r.conversationId, r._count._all]))
+  const lastLeadById = new Map(
+    (lastLeadRows || []).map((r) => [r.conversationId, r.timestamp ? new Date(r.timestamp).toISOString() : null]),
+  )
+  const firstLeadById = new Map(
+    (firstLeadRows || []).map((r) => [
+      r.conversationId,
+      previewLeadBody(r.body, r.type),
+    ]),
+  )
+  const audioSet = new Set((audioRows || []).map((r) => r.conversationId))
+
+  const contatos = rows.map((row) => {
+    const contact = formatContactRow(row.contact)
+    return {
+      nome: contact?.name || contactDisplayName(row.contact),
+      telefone: contact?.phone || null,
+      etapa: row.kanbanStage?.name || null,
+      tags: (contact?.tags || []).map((t) => t.name),
+      createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : null,
+      total_msgs: totalById.get(row.id) || 0,
+      msgs_do_lead: leadById.get(row.id) || 0,
+      ultima_msg_do_lead_em: lastLeadById.get(row.id) || null,
+      primeira_resposta_do_lead: firstLeadById.get(row.id) || null,
+      teve_audio: audioSet.has(row.id),
+    }
+  })
+
+  const next = offset + contatos.length
+  return {
+    total,
+    offset,
+    limite,
+    retornados: contatos.length,
+    proximo_offset: next < total ? next : null,
+    contatos,
+  }
+}
+
 module.exports = {
   buscarContatos,
   verConversa,
   resumoFunil,
   listarEtapasETags,
   listarFluxos,
+  exportarContatos,
   findConversationByIdOrPhone,
   resolveTagId,
   resolveStageId,

@@ -6,6 +6,7 @@ const {
   resumoFunil,
   listarEtapasETags,
   listarFluxos,
+  exportarContatos,
 } = require("./tools")
 const {
   enviarMensagem,
@@ -79,6 +80,32 @@ function createCrmMcpServer(userId) {
     async (args) => {
       logToolCall("buscar_contatos", args, userId)
       const data = await buscarContatos(userId, args || {})
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "exportar_contatos",
+    {
+      title: "Exportar contatos",
+      description:
+        "Exportação compacta paginada de conversas 1:1 (somente leitura). Campos: nome, telefone, etapa, tags, createdAt, total_msgs, msgs_do_lead, ultima_msg_do_lead_em (ignora sync/import), primeira_resposta_do_lead (prévia 150), teve_audio. Retorna total e proximo_offset. Sem corpo completo das mensagens.",
+      inputSchema: {
+        antes_de: z.string().optional().describe("ISO — só conversas com createdAt <= esta data"),
+        depois_de: z.string().optional().describe("ISO — só conversas com createdAt >= esta data"),
+        offset: z.number().int().min(0).optional().describe("Offset da paginação (padrão 0)"),
+        limite: z
+          .number()
+          .int()
+          .positive()
+          .max(500)
+          .optional()
+          .describe("Máximo por página (padrão 100, máx 500)"),
+      },
+    },
+    async (args) => {
+      logToolCall("exportar_contatos", args, userId)
+      const data = await exportarContatos(userId, args || {})
       return textResult(data)
     },
   )
