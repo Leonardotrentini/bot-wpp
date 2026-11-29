@@ -42,6 +42,91 @@ model User {
   whatsappGroups     WhatsAppGroup[]
   metaIntegration    MetaIntegration?
   organizationMember OrganizationMember?
+  mcpOAuthAuthCodes  McpOAuthAuthCode[]
+  mcpOAuthTokens     McpOAuthToken[]
+}
+
+/** Cliente OAuth registrado via DCR (Claude.ai / Inspector). */
+model McpOAuthClient {
+  id                      String   @id @default(cuid())
+  clientId                String   @unique
+  clientSecret            String?
+  clientIdIssuedAt        Int?
+  clientSecretExpiresAt   Int?
+  redirectUris            Json
+  tokenEndpointAuthMethod String?
+  grantTypes              Json?
+  responseTypes           Json?
+  clientName              String?
+  clientUri               String?
+  logoUri                 String?
+  scope                   String?
+  contacts                Json?
+  tosUri                  String?
+  policyUri               String?
+  jwksUri                 String?
+  jwks                    Json?
+  softwareId              String?
+  softwareVersion         String?
+  metadata                Json
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+/** Pedido de autorização pendente (antes do login/consent). */
+model McpOAuthPendingAuth {
+  id            String   @id @default(cuid())
+  requestId     String   @unique
+  clientId      String
+  redirectUri   String
+  codeChallenge String
+  state         String?
+  scopes        String[]
+  resource      String?
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+/** Authorization code (one-shot) após o usuário permitir. */
+model McpOAuthAuthCode {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  clientId      String
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  redirectUri   String
+  codeChallenge String
+  scopes        String[]
+  resource      String?
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime @default(now())
+
+  @@index([clientId])
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/** Access + refresh tokens do MCP OAuth. */
+model McpOAuthToken {
+  id               String    @id @default(cuid())
+  accessTokenHash  String    @unique
+  refreshTokenHash String?   @unique
+  clientId         String
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scopes           String[]
+  resource         String?
+  accessExpiresAt  DateTime
+  refreshExpiresAt DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([clientId])
+  @@index([userId])
+  @@index([accessExpiresAt])
 }
 
 /** Web Push (PWA) — endpoint por dispositivo/browser do usuário. */

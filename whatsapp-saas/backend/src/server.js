@@ -305,7 +305,8 @@ app.use("/api/crm", createCrmRouter({ io }))
   app.use("/api/integrations", createIntegrationsRouter())
   app.use("/api/push", createPushRouter())
 
-const { createMcpRouter } = require("./routes/mcp")
+const { createMcpRouter, mountMcpOAuth } = require("./routes/mcp")
+mountMcpOAuth(app)
 app.use("/mcp", createMcpRouter())
 
 app.get("/health", async (_req, res) => {

@@ -1,6 +1,17 @@
 const express = require("express")
 const { StreamableHTTPServerTransport } = require("@modelcontextprotocol/sdk/server/streamableHttp.js")
+const { requireBearerAuth } = require("@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js")
+const {
+  mcpAuthRouter,
+  getOAuthProtectedResourceMetadataUrl,
+} = require("@modelcontextprotocol/sdk/server/auth/router.js")
 const { createCrmMcpServer } = require("../mcp/createServer")
+const {
+  mcpOAuthProvider,
+  publicBackendUrl,
+  mcpResourceUrl,
+} = require("../mcp/oauthProvider")
+const { createMcpOAuthUiRouter } = require("../mcp/oauthUi")
 
 function readBearerToken(req) {
   const header = String(req.headers.authorization || "")
@@ -8,27 +19,23 @@ function readBearerToken(req) {
   return match ? match[1].trim() : ""
 }
 
-function mcpAuth(req, res, next) {
+function staticTokenEnabled() {
+  const raw = String(process.env.MCP_ALLOW_STATIC_TOKEN || "").toLowerCase()
+  return raw === "1" || raw === "true" || raw === "yes"
+}
+
+function tryStaticToken(req) {
+  if (!staticTokenEnabled()) return null
   const expected = String(process.env.MCP_TOKEN || "").trim()
   const userId = String(process.env.MCP_USER_ID || "").trim()
-
-  if (!expected || !userId) {
-    return res.status(503).json({
-      error: "MCP_NOT_CONFIGURED",
-      message: "Defina MCP_TOKEN e MCP_USER_ID no ambiente do backend.",
-    })
-  }
-
+  if (!expected || !userId) return null
   const token = readBearerToken(req)
-  if (!token || token !== expected) {
-    return res.status(401).json({
-      error: "UNAUTHORIZED",
-      message: "Authorization Bearer MCP_TOKEN inválido ou ausente.",
-    })
-  }
+  if (!token || token !== expected) return null
+  return userId
+}
 
-  req.mcpUserId = userId
-  return next()
+function resourceMetadataUrl() {
+  return getOAuthProtectedResourceMetadataUrl(mcpResourceUrl())
 }
 
 function jsonRpcError(res, status, message) {
@@ -42,6 +49,10 @@ function jsonRpcError(res, status, message) {
 
 async function handleMcpPost(req, res) {
   const userId = req.mcpUserId
+  if (!userId) {
+    return jsonRpcError(res, 401, "Unauthorized")
+  }
+
   const server = createCrmMcpServer(userId)
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -74,7 +85,6 @@ async function handleMcpPost(req, res) {
 }
 
 async function handleMcpStatelessGetDelete(_req, res) {
-  // Modo stateless: sem sessão SSE persistente.
   return res.status(405).json({
     jsonrpc: "2.0",
     error: {
@@ -85,13 +95,68 @@ async function handleMcpStatelessGetDelete(_req, res) {
   })
 }
 
+function mcpUserResolver(req, res, next) {
+  const staticUserId = tryStaticToken(req)
+  if (staticUserId) {
+    req.mcpUserId = staticUserId
+    req.mcpAuthMode = "static"
+    return next()
+  }
+
+  // OAuth Bearer via SDK middleware
+  return requireBearerAuth({
+    verifier: mcpOAuthProvider,
+    requiredScopes: ["mcp:tools"],
+    resourceMetadataUrl: resourceMetadataUrl(),
+    expectedResource: mcpResourceUrl(),
+  })(req, res, (err) => {
+    if (err) return next(err)
+    const userId = req.auth?.extra?.userId
+    if (!userId) {
+      res.setHeader(
+        "WWW-Authenticate",
+        `Bearer error="invalid_token", error_description="Token sem userId", resource_metadata="${resourceMetadataUrl()}"`,
+      )
+      return res.status(401).json({
+        error: "UNAUTHORIZED",
+        message: "Token OAuth sem usuário vinculado.",
+      })
+    }
+    req.mcpUserId = String(userId)
+    req.mcpAuthMode = "oauth"
+    return next()
+  })
+}
+
 function createMcpRouter() {
   const router = express.Router()
-  router.use(mcpAuth)
+  router.use(mcpUserResolver)
   router.post("/", handleMcpPost)
   router.get("/", handleMcpStatelessGetDelete)
   router.delete("/", handleMcpStatelessGetDelete)
   return router
 }
 
-module.exports = { createMcpRouter, mcpAuth }
+function mountMcpOAuth(app) {
+  const issuerUrl = new URL(publicBackendUrl())
+  const resourceServerUrl = mcpResourceUrl()
+
+  app.use(
+    mcpAuthRouter({
+      provider: mcpOAuthProvider,
+      issuerUrl,
+      baseUrl: issuerUrl,
+      resourceServerUrl,
+      scopesSupported: ["mcp:tools"],
+      resourceName: "Vesto CRM MCP",
+    }),
+  )
+
+  app.use("/mcp/oauth", createMcpOAuthUiRouter())
+}
+
+module.exports = {
+  createMcpRouter,
+  mountMcpOAuth,
+  resourceMetadataUrl,
+}
