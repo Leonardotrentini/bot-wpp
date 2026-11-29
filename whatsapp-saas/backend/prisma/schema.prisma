@@ -129,6 +129,28 @@ model McpOAuthToken {
   @@index([accessExpiresAt])
 }
 
+/** Mensagens agendadas pelo Claude (MCP) — worker envia via Evolution. */
+model ScheduledMessage {
+  id             String    @id @default(cuid())
+  userId         String
+  conversationId String
+  body           String
+  sendAt         DateTime
+  /// pending | sent | failed | canceled
+  status         String    @default("pending")
+  createdBy      String    @default("claude")
+  batchId        String?
+  error          String?
+  sentAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([status, sendAt])
+  @@index([userId, status])
+  @@index([batchId])
+  @@index([conversationId])
+  @@index([userId, sentAt])
+}
+
 /** Web Push (PWA) — endpoint por dispositivo/browser do usuário. */
 model PushSubscription {
   id        String   @id @default(cuid())

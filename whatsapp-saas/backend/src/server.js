@@ -177,6 +177,8 @@ const {
   onHumanOutboundMessage,
 } = require("./lib/crmFlows")
 const { processPendingCrmDeliveries } = require("./lib/crmDelivery")
+const { processPendingScheduledMessages } = require("./lib/mcpScheduledSend")
+const { setMcpCrmDeps } = require("./mcp/deps")
 const { runCrmStorageMaintenance } = require("./lib/crmMaintenance")
 const { processDueContactReminders } = require("./lib/crmContactReminders")
 const { trackConversationStartedEvent } = require("./lib/metaConversions")
@@ -4410,6 +4412,8 @@ function getCrmDeps() {
   }
 }
 
+setMcpCrmDeps(getCrmDeps)
+
 /** Grava mensagem 1:1 no CRM, emite tempo real e dispara fluxos/IA. */
 async function handleCrmIncomingRecord(userId, record, instanceName = null, options = {}) {
   const allowFlowDispatch = options.webhookEvent !== "MESSAGES_SET"
@@ -5453,6 +5457,8 @@ httpServer.listen(port, () => {
         .catch((err) => console.error("[crm] no-reply flows:", err?.message || err))
         .then(() => processDueContactReminders(prisma, io))
         .catch((err) => console.error("[crm] reminders:", err?.message || err))
+        .then(() => processPendingScheduledMessages(getCrmDeps()))
+        .catch((err) => console.error("[mcp] scheduled send:", err?.message || err))
         .then(() => tickGroupStatusRules(prisma))
         .catch((err) => console.error("[status-rules] tick:", err?.message || err))
         .finally(() => {

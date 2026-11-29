@@ -22,6 +22,7 @@ import {
   CheckCircle2,
   AlertCircle,
   RefreshCw,
+  CalendarClock,
 } from 'lucide-react'
 import { MessageDeliveryIcon } from '../../components/crm/MessageDeliveryIcon.jsx'
 import { Button } from '../../components/common/Button.jsx'
@@ -117,13 +118,24 @@ import {
   getWhatsAppStatus,
   refreshCrmContactAvatar,
   bulkDeleteCrmContacts,
+  getCrmScheduledMessages,
+  cancelCrmScheduledMessage,
+  cancelCrmScheduledBatch,
 } from '../../services/api.js'
 
 const TABS = [
   { id: 'kanban', label: 'Kanban' },
   { id: 'flows', label: 'Fluxos' },
   { id: 'agents', label: 'Agentes IA' },
+  { id: 'claude-scheduled', label: 'Agendados pelo Claude' },
 ]
+
+const SCHEDULED_STATUS_LABEL = {
+  pending: 'Pendente',
+  sent: 'Enviada',
+  failed: 'Falhou',
+  canceled: 'Cancelada',
+}
 
 function readCrmInitialState(userId) {
   const boot = getCrmBootstrapCache(userId)
@@ -1519,13 +1531,16 @@ function CrmSettingsPanels({ tags, setTags, stages, setStages, quickReplies, set
     const payload = buildQuickReplyPayload(form)
     setQrSaving(true)
     try {
+      let nextList
       if (qrEditing) {
         const { data } = await updateCrmQuickReply(qrEditing.id, payload)
-        setQuickReplies((prev) => prev.map((q) => (q.id === qrEditing.id ? data.quickReply : q)))
+        nextList = quickReplies.map((q) => (q.id === qrEditing.id ? data.quickReply : q))
       } else {
         const { data } = await createCrmQuickReply(payload)
-        setQuickReplies((prev) => [...prev, data.quickReply].sort((a, b) => a.shortcut.localeCompare(b.shortcut)))
+        nextList = [...quickReplies, data.quickReply].sort((a, b) => a.shortcut.localeCompare(b.shortcut))
       }
+      setQuickReplies(nextList)
+      setCrmBootstrapCache({ quickReplies: nextList }, user?.id)
       setQrModal(false)
       toast.success('Atalho salvo.')
     } catch (err) {
@@ -1547,7 +1562,9 @@ function CrmSettingsPanels({ tags, setTags, stages, setStages, quickReplies, set
         setStages((prev) => prev.filter((s) => s.id !== target.id))
       } else if (target.kind === 'qr') {
         await deleteCrmQuickReply(target.id)
-        setQuickReplies((prev) => prev.filter((q) => q.id !== target.id))
+        const nextList = quickReplies.filter((q) => q.id !== target.id)
+        setQuickReplies(nextList)
+        setCrmBootstrapCache({ quickReplies: nextList }, user?.id)
       }
       toast.success('Removido.')
     } catch (err) {
@@ -1988,6 +2005,10 @@ export function Crm() {
   const [refreshing, setRefreshing] = useState(false)
   const [flowsLoading, setFlowsLoading] = useState(false)
   const [agentsLoading, setAgentsLoading] = useState(false)
+  const [scheduledItems, setScheduledItems] = useState([])
+  const [scheduledLoading, setScheduledLoading] = useState(false)
+  const [scheduledStatusFilter, setScheduledStatusFilter] = useState('pending')
+  const [scheduledCancelId, setScheduledCancelId] = useState(null)
 
   const conversationsRef = useRef(conversations)
   const loadKanbanDataRef = useRef(() => {})
@@ -2268,13 +2289,30 @@ export function Crm() {
     }
   }, [applyAiStatus])
 
+  const loadScheduled = useCallback(async () => {
+    setScheduledLoading(true)
+    try {
+      const { data } = await getCrmScheduledMessages({
+        status: scheduledStatusFilter || undefined,
+        limit: 100,
+      })
+      setScheduledItems(data?.items || [])
+    } catch {
+      toast.error('Falha ao carregar agendamentos do Claude.')
+      setScheduledItems([])
+    } finally {
+      setScheduledLoading(false)
+    }
+  }, [scheduledStatusFilter])
+
   useEffect(() => {
     if (tab === 'flows') loadFlows()
     if (tab === 'agents') {
       loadAgents()
       loadAiStatus()
     }
-  }, [tab, loadFlows, loadAgents, loadAiStatus, user?.id])
+    if (tab === 'claude-scheduled') loadScheduled()
+  }, [tab, loadFlows, loadAgents, loadAiStatus, loadScheduled, user?.id])
 
   useEffect(() => {
     if (tab !== 'agents' || !isOrgOwner) return undefined
@@ -2669,6 +2707,122 @@ export function Crm() {
             onSaved={updateConversation}
           />
         </>
+      )}
+
+      {tab === 'claude-scheduled' && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-stone-400">
+              Mensagens agendadas pelo Claude via MCP — envio automático com janela 08–21 e anti-spam.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                value={scheduledStatusFilter}
+                onChange={(e) => setScheduledStatusFilter(e.target.value)}
+                aria-label="Filtrar status"
+                menuClassName="max-h-56"
+              >
+                <option value="pending">Pendentes</option>
+                <option value="sent">Enviadas</option>
+                <option value="failed">Falhas</option>
+                <option value="canceled">Canceladas</option>
+                <option value="">Todas</option>
+              </Select>
+              <Button size="sm" variant="ghost" onClick={loadScheduled} disabled={scheduledLoading}>
+                <RefreshCw className={`h-4 w-4 ${scheduledLoading ? 'animate-spin' : ''}`} />
+                Atualizar
+              </Button>
+            </div>
+          </div>
+          {scheduledLoading ? (
+            <div className="flex justify-center py-16">
+              <Spinner />
+            </div>
+          ) : scheduledItems.length === 0 ? (
+            <Card className="py-12 text-center">
+              <CalendarClock className="mx-auto h-10 w-10 text-stone-600" />
+              <p className="mt-3 text-sm text-stone-400">Nenhum agendamento neste filtro.</p>
+            </Card>
+          ) : (
+            <div className="space-y-2">
+              {scheduledItems.map((item) => (
+                <Card key={item.id} className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate font-medium text-stone-100">
+                        {item.contactName || item.contactPhone || 'Contato'}
+                      </p>
+                      <Badge
+                        variant={
+                          item.status === 'pending'
+                            ? 'warning'
+                            : item.status === 'sent'
+                              ? 'success'
+                              : 'muted'
+                        }
+                      >
+                        {SCHEDULED_STATUS_LABEL[item.status] || item.status}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-stone-500">
+                      {item.contactPhone || '—'} · enviar{' '}
+                      {item.sendAt
+                        ? new Date(item.sendAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+                        : '—'}
+                      {item.batchId ? ` · lote ${String(item.batchId).slice(0, 8)}…` : ''}
+                    </p>
+                    <p className="whitespace-pre-wrap text-sm text-stone-300">{item.body}</p>
+                    {item.error ? <p className="text-xs text-amber-300/90">{item.error}</p> : null}
+                  </div>
+                  {item.status === 'pending' ? (
+                    <div className="flex shrink-0 gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={scheduledCancelId === item.id}
+                        onClick={async () => {
+                          setScheduledCancelId(item.id)
+                          try {
+                            await cancelCrmScheduledMessage(item.id)
+                            toast.success('Agendamento cancelado.')
+                            await loadScheduled()
+                          } catch (err) {
+                            toast.error(err?.response?.data?.message || 'Falha ao cancelar.')
+                          } finally {
+                            setScheduledCancelId(null)
+                          }
+                        }}
+                      >
+                        Cancelar
+                      </Button>
+                      {item.batchId ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={Boolean(scheduledCancelId)}
+                          onClick={async () => {
+                            setScheduledCancelId(item.batchId)
+                            try {
+                              const { data } = await cancelCrmScheduledBatch(item.batchId)
+                              toast.success(`Lote cancelado (${data?.cancelados ?? 0}).`)
+                              await loadScheduled()
+                            } catch (err) {
+                              toast.error(err?.response?.data?.message || 'Falha ao cancelar lote.')
+                            } finally {
+                              setScheduledCancelId(null)
+                            }
+                          }}
+                        >
+                          Cancelar lote
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       {tab === 'flows' && (

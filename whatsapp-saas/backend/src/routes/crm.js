@@ -3189,6 +3189,74 @@ function createCrmRouter({ io }) {
     })
   })
 
+  // ------------------------- Agendados pelo Claude (MCP) -------------------------
+
+  router.get("/scheduled-messages", async (req, res) => {
+    const uf = readUserFilter(req.dataScope)
+    const where = { ...uf }
+    if (req.query.status) where.status = String(req.query.status)
+    if (req.query.batchId) where.batchId = String(req.query.batchId)
+    const take = Math.min(200, Math.max(1, Number(req.query.limit) || 100))
+
+    const rows = await prisma.scheduledMessage.findMany({
+      where,
+      orderBy: [{ status: "asc" }, { sendAt: "asc" }, { createdAt: "desc" }],
+      take,
+    })
+
+    const convoIds = [...new Set(rows.map((r) => r.conversationId))]
+    const convos = convoIds.length
+      ? await prisma.crmConversation.findMany({
+          where: { id: { in: convoIds }, ...uf },
+          include: { contact: true },
+        })
+      : []
+    const byId = new Map(convos.map((c) => [c.id, c]))
+
+    return res.json({
+      items: rows.map((r) => {
+        const c = byId.get(r.conversationId)
+        const contact = c ? formatContactRow(c.contact) : null
+        return {
+          id: r.id,
+          batchId: r.batchId,
+          conversationId: r.conversationId,
+          body: r.body,
+          sendAt: r.sendAt,
+          status: r.status,
+          error: r.error,
+          sentAt: r.sentAt,
+          createdAt: r.createdAt,
+          createdBy: r.createdBy,
+          contactName: contact?.name || contact?.phone || null,
+          contactPhone: contact?.phone || null,
+        }
+      }),
+    })
+  })
+
+  router.post("/scheduled-messages/:id/cancel", async (req, res) => {
+    const uf = readUserFilter(req.dataScope)
+    const row = await prisma.scheduledMessage.findFirst({
+      where: { id: String(req.params.id), ...uf, status: "pending" },
+    })
+    if (!row) return res.status(404).json({ error: "NOT_FOUND", message: "Agendamento não encontrado." })
+    const updated = await prisma.scheduledMessage.update({
+      where: { id: row.id },
+      data: { status: "canceled", error: "Cancelado no CRM." },
+    })
+    return res.json({ item: updated })
+  })
+
+  router.post("/scheduled-messages/batch/:batchId/cancel", async (req, res) => {
+    const uf = readUserFilter(req.dataScope)
+    const result = await prisma.scheduledMessage.updateMany({
+      where: { batchId: String(req.params.batchId), ...uf, status: "pending" },
+      data: { status: "canceled", error: "Cancelado no CRM (lote)." },
+    })
+    return res.json({ cancelados: result.count })
+  })
+
   // ------------------------- Visão geral (contadores) -------------------------
 
   registerCrmAnalysisRoutes(router)

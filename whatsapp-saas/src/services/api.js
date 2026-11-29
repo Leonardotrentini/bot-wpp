@@ -1649,6 +1649,27 @@ export async function getCrmOverview() {
   return mockResponse({ open: 0, pending: 0, resolved: 0, unread: 0, contacts: 0, aiConfigured: false })
 }
 
+export async function getCrmScheduledMessages({ status, batchId, limit } = {}) {
+  if (resolveUseRealApi()) {
+    return apiClient.get('/crm/scheduled-messages', { params: { status, batchId, limit } })
+  }
+  return mockResponse({ items: [] })
+}
+
+export async function cancelCrmScheduledMessage(id) {
+  if (resolveUseRealApi()) {
+    return apiClient.post(`/crm/scheduled-messages/${encodeURIComponent(id)}/cancel`)
+  }
+  return mockResponse({ item: null })
+}
+
+export async function cancelCrmScheduledBatch(batchId) {
+  if (resolveUseRealApi()) {
+    return apiClient.post(`/crm/scheduled-messages/batch/${encodeURIComponent(batchId)}/cancel`)
+  }
+  return mockResponse({ cancelados: 0 })
+}
+
 export async function fetchOrg() {
   if (resolveUseRealApi()) return (await apiClient.get('/org')).data
   return { organization: { id: 'mock-org', name: 'Minha empresa' }, role: 'OWNER', isOwner: true }

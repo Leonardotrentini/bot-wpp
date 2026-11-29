@@ -6,6 +6,18 @@ const {
   resumoFunil,
   listarEtapasETags,
 } = require("./tools")
+const {
+  enviarMensagem,
+  agendarMensagens,
+  listarAgendamentos,
+  cancelarAgendamento,
+  adicionarTag,
+  removerTag,
+  moverEtapa,
+  criarLembrete,
+  anotarNoContato,
+  MAX_SCHEDULE_BATCH,
+} = require("./actions")
 
 function logToolCall(toolName, args, userId) {
   console.log(
@@ -25,10 +37,17 @@ function textResult(payload) {
   }
 }
 
+const scheduleItemSchema = z.object({
+  conversation_id: z.string().optional().describe("ID da conversa no CRM"),
+  telefone: z.string().optional().describe("Telefone do contato"),
+  texto: z.string().min(1).describe("Texto da mensagem"),
+  enviar_em: z.string().describe("Data/hora ISO para envio"),
+})
+
 function createCrmMcpServer(userId) {
   const server = new McpServer({
     name: "vesto-crm",
-    version: "1.0.0",
+    version: "2.0.0",
   })
 
   server.registerTool(
@@ -66,12 +85,16 @@ function createCrmMcpServer(userId) {
     {
       title: "Ver conversa",
       description:
-        "Retorna dados do contato e histórico de mensagens em ordem cronológica. Informe conversation_id OU telefone. Parâmetros opcionais: desde (ISO) e limite. Mídia aparece como [audio]/[imagem]/etc.",
+        "Retorna dados do contato e histórico de mensagens. Informe conversation_id OU telefone. Com limite, padrão é as ÚLTIMAS N (ordem=recentes). Use ordem=inicio para as primeiras N. Mídia aparece como [audio]/[imagem]/etc.",
       inputSchema: {
         conversation_id: z.string().optional().describe("ID da conversa no CRM"),
         telefone: z.string().optional().describe("Telefone do contato (com ou sem máscara)"),
         desde: z.string().optional().describe("Data ISO — só mensagens a partir desta data"),
         limite: z.number().int().positive().max(100).optional().describe("Máximo de mensagens (padrão 50)"),
+        ordem: z
+          .enum(["recentes", "inicio"])
+          .optional()
+          .describe("recentes = últimas N (padrão); inicio = primeiras N"),
       },
     },
     async (args) => {
@@ -115,6 +138,199 @@ function createCrmMcpServer(userId) {
     async (args) => {
       logToolCall("listar_etapas_e_tags", args || {}, userId)
       const data = await listarEtapasETags(userId)
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "enviar_mensagem",
+    {
+      title: "Enviar mensagem",
+      description:
+        "Envia texto WhatsApp para uma conversa. Se confirmar=false (padrão), retorna só a PRÉVIA (nome, telefone, texto) sem enviar. Respeita janela 08–21 SP, cooldown 2h e rate limit.",
+      inputSchema: {
+        conversation_id: z.string().optional().describe("ID da conversa no CRM"),
+        telefone: z.string().optional().describe("Telefone do contato"),
+        texto: z.string().min(1).describe("Texto a enviar"),
+        confirmar: z
+          .boolean()
+          .optional()
+          .describe("false = só prévia; true = envia de fato"),
+      },
+    },
+    async (args) => {
+      logToolCall("enviar_mensagem", args, userId)
+      const data = await enviarMensagem(userId, {
+        ...(args || {}),
+        confirmar: Boolean(args?.confirmar),
+      })
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "agendar_mensagens",
+    {
+      title: "Agendar mensagens",
+      description: `Agenda até ${MAX_SCHEDULE_BATCH} envios. Se confirmar=false, só prévia. Fora de 08–21 (America/Sao_Paulo) o horário é empurrado para 08:00. Retorna batchId.`,
+      inputSchema: {
+        itens: z
+          .array(scheduleItemSchema)
+          .min(1)
+          .max(MAX_SCHEDULE_BATCH)
+          .describe("Lista de {conversation_id|telefone, texto, enviar_em}"),
+        confirmar: z.boolean().optional().describe("false = só prévia; true = agenda"),
+      },
+    },
+    async (args) => {
+      logToolCall("agendar_mensagens", args, userId)
+      const data = await agendarMensagens(userId, {
+        ...(args || {}),
+        confirmar: Boolean(args?.confirmar),
+      })
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "listar_agendamentos",
+    {
+      title: "Listar agendamentos",
+      description: "Lista mensagens agendadas pelo Claude (filtro opcional por status ou batchId).",
+      inputSchema: {
+        status: z
+          .enum(["pending", "sent", "failed", "canceled"])
+          .optional()
+          .describe("Filtrar por status"),
+        batchId: z.string().optional().describe("Filtrar por lote"),
+      },
+    },
+    async (args) => {
+      logToolCall("listar_agendamentos", args, userId)
+      const data = await listarAgendamentos(userId, args || {})
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "cancelar_agendamento",
+    {
+      title: "Cancelar agendamento",
+      description: "Cancela um agendamento pendente por id OU todos de um batchId.",
+      inputSchema: {
+        id: z.string().optional().describe("ID do agendamento"),
+        batchId: z.string().optional().describe("ID do lote"),
+      },
+    },
+    async (args) => {
+      logToolCall("cancelar_agendamento", args, userId)
+      const data = await cancelarAgendamento(userId, args || {})
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "adicionar_tag",
+    {
+      title: "Adicionar tag",
+      description: "Adiciona uma tag (pelo nome) ao contato da conversa.",
+      inputSchema: {
+        conversation_id: z.string().optional(),
+        telefone: z.string().optional(),
+        tag: z.string().min(1).describe("Nome da tag"),
+      },
+    },
+    async (args) => {
+      logToolCall("adicionar_tag", args, userId)
+      if (!args?.conversation_id && !args?.telefone) {
+        return textResult({ erro: "Informe conversation_id ou telefone." })
+      }
+      const data = await adicionarTag(userId, args || {})
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "remover_tag",
+    {
+      title: "Remover tag",
+      description: "Remove uma tag (pelo nome) do contato da conversa.",
+      inputSchema: {
+        conversation_id: z.string().optional(),
+        telefone: z.string().optional(),
+        tag: z.string().min(1).describe("Nome da tag"),
+      },
+    },
+    async (args) => {
+      logToolCall("remover_tag", args, userId)
+      if (!args?.conversation_id && !args?.telefone) {
+        return textResult({ erro: "Informe conversation_id ou telefone." })
+      }
+      const data = await removerTag(userId, args || {})
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "mover_etapa",
+    {
+      title: "Mover etapa",
+      description: "Move a conversa para uma etapa do Kanban (pelo nome).",
+      inputSchema: {
+        conversation_id: z.string().optional(),
+        telefone: z.string().optional(),
+        etapa: z.string().min(1).describe("Nome da etapa"),
+      },
+    },
+    async (args) => {
+      logToolCall("mover_etapa", args, userId)
+      if (!args?.conversation_id && !args?.telefone) {
+        return textResult({ erro: "Informe conversation_id ou telefone." })
+      }
+      const data = await moverEtapa(userId, args || {})
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "criar_lembrete",
+    {
+      title: "Criar lembrete",
+      description: "Cria lembrete no contato (mesmo serviço do CRM).",
+      inputSchema: {
+        conversation_id: z.string().optional(),
+        telefone: z.string().optional(),
+        quando: z.string().describe("Data/hora ISO"),
+        nota: z.string().optional().describe("Nota do lembrete"),
+      },
+    },
+    async (args) => {
+      logToolCall("criar_lembrete", args, userId)
+      if (!args?.conversation_id && !args?.telefone) {
+        return textResult({ erro: "Informe conversation_id ou telefone." })
+      }
+      const data = await criarLembrete(userId, args || {})
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "anotar_no_contato",
+    {
+      title: "Anotar no contato",
+      description: "Acrescenta uma nota ao campo notes do contato (não substitui o que já existe).",
+      inputSchema: {
+        conversation_id: z.string().optional(),
+        telefone: z.string().optional(),
+        nota: z.string().min(1).describe("Texto a acrescentar"),
+      },
+    },
+    async (args) => {
+      logToolCall("anotar_no_contato", args, userId)
+      if (!args?.conversation_id && !args?.telefone) {
+        return textResult({ erro: "Informe conversation_id ou telefone." })
+      }
+      const data = await anotarNoContato(userId, args || {})
       return textResult(data)
     },
   )

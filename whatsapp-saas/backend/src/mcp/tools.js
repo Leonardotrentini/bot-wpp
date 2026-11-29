@@ -192,17 +192,29 @@ async function verConversa(userId, args = {}) {
   }
 
   const limit = clampLimit(args.limite, 50)
+  const ordem = String(args.ordem || "recentes").toLowerCase() === "inicio" ? "inicio" : "recentes"
   const messageWhere = { conversationId: convo.id, userId }
   if (args.desde) {
     const since = new Date(args.desde)
     if (!Number.isNaN(since.getTime())) messageWhere.timestamp = { gte: since }
   }
 
-  const messages = await prisma.crmMessage.findMany({
-    where: messageWhere,
-    orderBy: { timestamp: "asc" },
-    take: limit,
-  })
+  let messages
+  if (ordem === "inicio") {
+    messages = await prisma.crmMessage.findMany({
+      where: messageWhere,
+      orderBy: { timestamp: "asc" },
+      take: limit,
+    })
+  } else {
+    // Padrão: últimas N, devolvidas em ordem cronológica
+    const latest = await prisma.crmMessage.findMany({
+      where: messageWhere,
+      orderBy: { timestamp: "desc" },
+      take: limit,
+    })
+    messages = latest.reverse()
+  }
 
   const contact = formatContactRow(convo.contact)
   return {
@@ -219,6 +231,7 @@ async function verConversa(userId, args = {}) {
       ultimaMensagemEm: convo.lastMessageAt ? new Date(convo.lastMessageAt).toISOString() : null,
       ultimaDe: convo.lastMessageFromMe ? "eu" : "lead",
     },
+    ordem,
     mensagens: messages.map((m) => ({
       data: m.timestamp ? m.timestamp.toISOString() : null,
       de: m.fromMe ? "eu" : "lead",
@@ -309,4 +322,7 @@ module.exports = {
   verConversa,
   resumoFunil,
   listarEtapasETags,
+  findConversationByIdOrPhone,
+  resolveTagId,
+  resolveStageId,
 }
