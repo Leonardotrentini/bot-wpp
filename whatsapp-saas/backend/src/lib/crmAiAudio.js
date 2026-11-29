@@ -50,7 +50,12 @@ async function loadAudioPayload(prisma, msg) {
 
 async function transcribeAudioBase64({ apiKey, baseUrl, base64, mime, model }) {
   const clean = String(base64 || "").replace(/^data:[^;]+;base64,/i, "").trim()
-  if (!clean || !apiKey) return ""
+  const key = String(apiKey || "")
+    .trim()
+    .replace(/^["']+|["']+$/g, "")
+    .replace(/[\r\n\t]+/g, "")
+    .trim()
+  if (!clean || !key) return ""
   const buffer = Buffer.from(clean, "base64")
   if (!buffer.length || buffer.length > MAX_AUDIO_BYTES) return ""
 
@@ -64,7 +69,7 @@ async function transcribeAudioBase64({ apiKey, baseUrl, base64, mime, model }) {
   const root = String(baseUrl || "https://api.openai.com/v1").replace(/\/$/, "")
   const res = await fetch(`${root}/audio/transcriptions`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}` },
+    headers: { Authorization: `Bearer ${key}` },
     body: form,
   })
   if (!res.ok) {

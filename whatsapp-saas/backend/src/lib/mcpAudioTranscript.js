@@ -13,6 +13,7 @@ const {
   readStoredMessageMedia,
 } = require("./crmMedia")
 const { isAudioMessage, transcribeAudioBase64 } = require("./crmAiAudio")
+const { resolveOrgAiClient } = require("./crmAiCredentials")
 
 const MAX_AUDIO_SEC = Math.max(1, Number(process.env.MAX_AUDIO_SEC || 300) || 300)
 const MAX_TRANSCRIPTS_PER_DAY = Math.max(
@@ -21,10 +22,52 @@ const MAX_TRANSCRIPTS_PER_DAY = Math.max(
 )
 const TRANSCRIBE_MODEL =
   process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe"
-const OPENAI_BASE = String(process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(
+const OPENAI_BASE_DEFAULT = String(process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(
   /\/$/,
   "",
 )
+
+/** Remove espaços, quebras e aspas envolventes da chave. */
+function sanitizeApiKey(raw) {
+  return String(raw || "")
+    .trim()
+    .replace(/^["']+|["']+$/g, "")
+    .replace(/[\r\n\t]+/g, "")
+    .trim()
+}
+
+/**
+ * Prefere chave da empresa (OrganizationAiConfig); senão OPENAI_API_KEY do env.
+ * Nunca loga a chave — só last4/source.
+ */
+async function resolveTranscriptApiCredentials(userId) {
+  const member = await prisma.organizationMember.findUnique({
+    where: { userId: String(userId) },
+    select: { organizationId: true },
+  })
+  if (member?.organizationId) {
+    const org = await resolveOrgAiClient(prisma, member.organizationId)
+    const key = sanitizeApiKey(org?.apiKey)
+    if (org?.configured && key) {
+      return {
+        apiKey: key,
+        baseUrl: String(org.baseUrl || OPENAI_BASE_DEFAULT).replace(/\/$/, ""),
+        source: "organizationAiConfig",
+        last4: org.last4 || key.slice(-4),
+      }
+    }
+  }
+  const envKey = sanitizeApiKey(process.env.OPENAI_API_KEY)
+  if (envKey) {
+    return {
+      apiKey: envKey,
+      baseUrl: OPENAI_BASE_DEFAULT,
+      source: "OPENAI_API_KEY",
+      last4: envKey.slice(-4),
+    }
+  }
+  return { apiKey: null, baseUrl: OPENAI_BASE_DEFAULT, source: null, last4: null }
+}
 
 /**
  * OPENAI_API_KEY de transcrição MCP: somente contas allowlist.
@@ -212,9 +255,13 @@ async function transcribeOne(deps, { userId, messageId, remainingRef }) {
     }
   }
 
-  const apiKey = String(process.env.OPENAI_API_KEY || "").trim()
-  if (!apiKey) {
-    return { messageId: id, ok: false, erro: "OPENAI_API_KEY não configurada." }
+  const creds = await resolveTranscriptApiCredentials(userId)
+  if (!creds.apiKey) {
+    return {
+      messageId: id,
+      ok: false,
+      erro: "Nenhuma chave OpenAI: configure a API da empresa no CRM ou OPENAI_API_KEY.",
+    }
   }
 
   let media
@@ -248,14 +295,18 @@ async function transcribeOne(deps, { userId, messageId, remainingRef }) {
   let text
   try {
     text = await transcribeAudioBase64({
-      apiKey,
-      baseUrl: OPENAI_BASE,
+      apiKey: creds.apiKey,
+      baseUrl: creds.baseUrl,
       base64: media.base64,
       mime: media.mimetype || msg.mediaMime || "audio/ogg",
       model: TRANSCRIBE_MODEL,
     })
   } catch (err) {
-    console.error("[mcp-transcript] openai:", err?.message || err)
+    console.error(
+      "[mcp-transcript] openai:",
+      err?.message || err,
+      `source=${creds.source} last4=${creds.last4}`,
+    )
     return { messageId: id, ok: false, erro: err?.message || "Falha na transcrição." }
   }
 
@@ -301,6 +352,8 @@ async function transcribeOne(deps, { userId, messageId, remainingRef }) {
       userId,
       durationSec: row.durationSec,
       provider: TRANSCRIBE_MODEL,
+      keySource: creds.source,
+      keyLast4: creds.last4,
       costUsdEstimated: Number(costUsd.toFixed(5)),
       at: new Date().toISOString(),
     }),
@@ -346,6 +399,8 @@ module.exports = {
   transcreverAudios,
   remainingTranscriptsToday,
   assertTranscriptAccountAllowed,
+  resolveTranscriptApiCredentials,
+  sanitizeApiKey,
   MAX_AUDIO_SEC,
   MAX_TRANSCRIPTS_PER_DAY,
   isAudioMessage,
