@@ -437,6 +437,66 @@ export function ContactLeadActions({ contact, onContactUpdate, onConversationUpd
         {contact.metaFunnel && (
           <p className="mb-2 text-[11px] leading-snug text-stone-500">{metaFunnelLabel(contact.metaFunnel)}</p>
         )}
+        {(contact.customFields?.wa_categoria ||
+          contact.customFields?.wa_descricao ||
+          contact.customFields?.instagram ||
+          contact.customFields?.wa_tem_catalogo) && (
+          <div className="mb-2 space-y-1 rounded-xl border border-brand-700/80 bg-brand-900/50 px-3 py-2 text-xs text-stone-300">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-stone-500">Perfil do WhatsApp</p>
+            {contact.customFields?.wa_categoria ? (
+              <p>
+                Categoria: <span className="text-stone-100">{contact.customFields.wa_categoria}</span>
+              </p>
+            ) : null}
+            {contact.customFields?.wa_descricao ? (
+              <p className="line-clamp-3 text-stone-400">{contact.customFields.wa_descricao}</p>
+            ) : null}
+            {contact.customFields?.wa_endereco ? (
+              <p className="text-stone-500">{contact.customFields.wa_endereco}</p>
+            ) : null}
+            {contact.customFields?.instagram ? (
+              <p>
+                IG: <span className="text-accent-300">@{contact.customFields.instagram}</span>
+                {contact.customFields?.instagram_wa_confirmado ? ' · via WhatsApp' : ''}
+              </p>
+            ) : null}
+            {contact.customFields?.wa_tem_catalogo ? (
+              <p className="text-stone-400">
+                Catálogo
+                {contact.customFields?.wa_catalogo_itens != null
+                  ? ` · ${contact.customFields.wa_catalogo_itens} itens`
+                  : ''}
+              </p>
+            ) : null}
+            {Array.isArray(contact.customFields?.wa_links) && contact.customFields.wa_links.length > 0 ? (
+              <p className="truncate text-stone-500">{contact.customFields.wa_links[0]}</p>
+            ) : null}
+            {contact.customFields?.wa_nicho?.fora ? (
+              <p className="text-amber-300">FORA DO NICHO? ({contact.customFields.wa_nicho.reason})</p>
+            ) : null}
+          </div>
+        )}
+        {Array.isArray(contact.customFields?.meta_event_history) &&
+          contact.customFields.meta_event_history.length > 0 && (
+            <div className="mb-2 space-y-1 rounded-xl border border-brand-700/80 bg-brand-900/50 px-3 py-2 text-xs text-stone-300">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-stone-500">Eventos Meta</p>
+              {contact.customFields.meta_event_history.slice(0, 6).map((ev, i) => (
+                <p key={`${ev.at || i}-${ev.name}`} className="text-stone-400">
+                  <span className={ev.ok ? 'text-emerald-400' : 'text-amber-300'}>{ev.ok ? '✓' : '!'}</span>{' '}
+                  {ev.name}
+                  {ev.destination ? ` · ${ev.destination}` : ''}
+                  {ev.at
+                    ? ` · ${new Date(ev.at).toLocaleString('pt-BR', {
+                        day: '2-digit',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}`
+                    : ''}
+                </p>
+              ))}
+            </div>
+          )}
         {(contact.quote || contact.purchase || contact.nextReminder) && (
           <div className="mb-2 space-y-1 rounded-xl border border-brand-700/80 bg-brand-900/50 px-3 py-2 text-xs text-stone-300">
             {contact.quote?.amount != null && (

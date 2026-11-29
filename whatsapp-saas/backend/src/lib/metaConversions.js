@@ -1316,11 +1316,12 @@ async function dispatchMetaEvent(prisma, {
     const accepted = isMetaDeliveryAccepted(result)
     const eventsReceived = Number(result.events_received) || 0
 
+    const sentEventNameForLog = payload?.event_name || eventName
     await recordMetaEventDelivery(prisma, {
       userId,
       contactId: contact?.id,
       activityId,
-      eventName,
+      eventName: sentEventNameForLog,
       eventId,
       pixelId: eventTargetId || integration.pixelId,
       actionSource: payload?.action_source || null,
@@ -1336,6 +1337,33 @@ async function dispatchMetaEvent(prisma, {
       metaMessages: result.messages || null,
       testMode: Boolean(result.testMode),
     })
+
+    // Histórico curto no painel do contato (VESTO / geral)
+    if (contact?.id && accepted) {
+      try {
+        const row = await prisma.crmContact.findUnique({
+          where: { id: contact.id },
+          select: { customFields: true },
+        })
+        const cf = row?.customFields && typeof row.customFields === "object" ? { ...row.customFields } : {}
+        const hist = Array.isArray(cf.meta_event_history) ? [...cf.meta_event_history] : []
+        const sendMode = resolveSendMode(integration)
+        hist.unshift({
+          name: sentEventNameForLog,
+          destination:
+            payload?.action_source === "business_messaging" || sendMode === "dataset_whatsapp"
+              ? `dataset ${eventTargetId || integration.pixelId || "WABA"}`
+              : `pixel ${eventTargetId || integration.pixelId || ""}`,
+          at: new Date().toISOString(),
+          ok: true,
+          eventsReceived,
+        })
+        cf.meta_event_history = hist.slice(0, 12)
+        await prisma.crmContact.update({ where: { id: contact.id }, data: { customFields: cf } })
+      } catch {
+        /* ignore */
+      }
+    }
 
     if (!accepted) {
       const zeroErr = new Error(
@@ -1362,13 +1390,23 @@ async function dispatchMetaEvent(prisma, {
 
     await recordIntegrationResult(prisma, userId, { eventName, eventsReceived })
 
+    const sentEventName = payload?.event_name || eventName
+    const sendMode = resolveSendMode(integration)
     return {
       sent: true,
       eventId,
-      eventName,
+      eventName: sentEventName,
+      internalEventName: eventName,
       contentCategory: payload?.custom_data?.content_category || null,
       value: amount,
       trackingMode: mode.mode,
+      sendMode,
+      actionSource: payload?.action_source || null,
+      destination:
+        payload?.action_source === "business_messaging" || sendMode === "dataset_whatsapp"
+          ? `dataset ${eventTargetId || integration.pixelId || "WABA"}`
+          : `pixel ${eventTargetId || integration.pixelId || ""}`,
+      pixelId: eventTargetId || integration.pixelId,
       eventsReceived,
       metaTargetId: eventTargetId,
       metaResponse: result,

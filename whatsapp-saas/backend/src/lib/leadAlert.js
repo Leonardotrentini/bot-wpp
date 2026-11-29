@@ -33,8 +33,9 @@ const ALERT_WINDOW_END = Number(process.env.LEAD_ALERT_WINDOW_END || 23)
 const MAX_AUDIOS = 3
 const MAX_AUDIO_ALERT_SEC = 60
 const SP_TZ = "America/Sao_Paulo"
+// Limite de palavra: evita "Bras" em "Brasil".
 const POLO_RE =
-  /moda\s*center|buraco\s*da\s*gia|br[aá]s|toritama|santa\s*cruz|parque\s*das\s*feiras|setor\s*\d+|box\s*\d+/i
+  /(?:^|[^a-z0-9áéíóúâêôãõç])(?:moda\s*center|buraco\s*da\s*gia|br[aá]s(?![a-z])|toritama|santa\s*cruz|parque\s*das\s*feiras|setor\s*\d+|box\s*\d+)(?=[^a-z0-9áéíóúâêôãõç]|$)/i
 const FABRICA_RE = /f[aá]brica|fabrica[cç][aã]o\s*pr[oó]pria|atacado\s+(para\s+)?lojistas|sou\s+atacadista/i
 
 function getSaoPauloParts(date = new Date()) {
@@ -337,8 +338,13 @@ async function resolveIgForContact(userId, contact, textParts) {
   return { username: null, confirmado: false, precisa_confirmar: false, source: "none", ig: null, notFound: true }
 }
 
+/**
+ * Score com evidências. Polo SÓ da bio/site/endereço do próprio perfil IG
+ * (nunca do transcript do chat nem de sinais cacheados de outros contatos).
+ */
 function scoreLead({ answers, ig, transcript, repliedFast }) {
   const breakdown = {}
+  const evidence = {}
   let score = 0
   const fat = Number(answers?.faturamento_mensal) || 0
   if (fat >= 100000) breakdown.faturamento = 40
@@ -347,16 +353,42 @@ function scoreLead({ answers, ig, transcript, repliedFast }) {
   else if (fat >= 10000) breakdown.faturamento = 10
   else breakdown.faturamento = 0
   score += breakdown.faturamento
+  if (breakdown.faturamento) {
+    evidence.faturamento = `resposta do lead: R$ ${fat.toLocaleString("pt-BR")}/mês`
+  }
 
-  const blob = `${transcript || ""} ${ig?.biography || ""} ${(ig?.sinais || []).join(" ")}`
-  // +20 só com sinal real de fábrica/polo — NÃO só porque respondeu "atacado"
-  if (FABRICA_RE.test(blob) || /f[aá]brica|fabrica[cç][aã]o/.test(String(ig?.biography || ""))) {
+  // Bio/site do próprio perfil — fonte canônica para polo
+  const bioText = String(ig?.biography || ig?.bio || "")
+  const siteText = String(ig?.website || ig?.site || "")
+  const addressText = String(ig?.endereco || ig?.address || "")
+  const profileOnly = `${bioText}\n${siteText}\n${addressText}`.trim()
+
+  // Fábrica: bio do perfil OU legendas/sinais DESTE perfil (não do chat)
+  const legendas = Array.isArray(ig?.ultimas_legendas) ? ig.ultimas_legendas.join("\n") : ""
+  const profileContent = `${profileOnly}\n${legendas}\n${(ig?.sinais || []).join(" ")}`
+  const fabricaHit =
+    FABRICA_RE.test(profileContent) || /f[aá]brica|fabrica[cç][aã]o/.test(profileOnly + "\n" + legendas)
+  if (fabricaHit) {
     breakdown.fabrica_atacado = 20
-  } else breakdown.fabrica_atacado = 0
+    const src = FABRICA_RE.test(profileOnly)
+      ? `bio: "${bioText.slice(0, 120)}"`
+      : /f[aá]brica/i.test(legendas)
+        ? `legenda: "${(legendas.match(/[^\n]*f[aá]brica[^\n]*/i) || [legendas.slice(0, 120)])[0].slice(0, 120)}"`
+        : `sinais do perfil @${ig?.username || "?"}`
+    evidence.fabrica_atacado = src
+  } else {
+    breakdown.fabrica_atacado = 0
+  }
   score += breakdown.fabrica_atacado
 
-  if (POLO_RE.test(blob)) breakdown.polo = 15
-  else breakdown.polo = 0
+  // Polo: APENAS bio/site/endereço — nunca legendas, transcript ou sinais genéricos
+  const poloMatch = profileOnly.match(POLO_RE)
+  if (poloMatch) {
+    breakdown.polo = 15
+    evidence.polo = `bio/endereço do @${ig?.username || "?"}: "${poloMatch[0]}" em "${profileOnly.replace(/\s+/g, " ").slice(0, 160)}"`
+  } else {
+    breakdown.polo = 0
+  }
   score += breakdown.polo
 
   const lastPost = ig?.ultimo_post_em ? new Date(ig.ultimo_post_em) : null
@@ -364,18 +396,25 @@ function scoreLead({ answers, ig, transcript, repliedFast }) {
   breakdown.ig_recente = days != null && days <= 30 ? 7 : 0
   breakdown.ig_seguidores = Number(ig?.seguidores) >= 10000 ? 8 : 0
   score += breakdown.ig_recente + breakdown.ig_seguidores
+  if (breakdown.ig_recente) evidence.ig_recente = `último post há ${Math.round(days)}d`
+  if (breakdown.ig_seguidores) evidence.ig_seguidores = `${ig.seguidores} seguidores`
 
   const asked = (answers?.perguntas_do_lead || []).length > 0
   breakdown.interesse = asked || repliedFast ? 10 : 0
   score += breakdown.interesse
+  if (breakdown.interesse) {
+    evidence.interesse = asked
+      ? `perguntou: ${(answers.perguntas_do_lead || []).join("/")}`
+      : "respondeu rápido (<10 min após 4Q)"
+  }
 
-  // Completou ≥3 respostas das 4 → +20 (base para A/B sem depender de fantasma atacado)
   breakdown.respostas = Number(answers?.answeredCount) >= 3 ? 20 : 0
   score += breakdown.respostas
+  if (breakdown.respostas) evidence.respostas = `${answers.answeredCount}/4 respostas preenchidas`
 
   score = Math.max(0, Math.min(100, score))
   const classe = score >= 70 ? "A" : score >= 40 ? "B" : "C"
-  return { score, classe, breakdown }
+  return { score, classe, breakdown, evidence }
 }
 
 function dash(v) {
@@ -405,9 +444,11 @@ ${nome} · ${tel}`
   }
 
   if (kind === "media") {
-    const bits = (media || []).map((m) =>
-      m.kind === "audio" ? `áudio${m.durationSec ? ` ${m.durationSec}s` : ""}` : "imagem",
-    )
+    const bits = (media || []).map((m) => {
+      if (m.kind === "audio") return `áudio${m.durationSec ? ` ${m.durationSec}s` : ""}`
+      if (m.visionSummary) return m.visionSummary
+      return "imagem"
+    })
     return `${prefix}📎 Lead mandou ${bits.join(" + ")}
 ${nome} · ${tel}
 👉 Abrir conversa no CRM`
@@ -635,6 +676,53 @@ async function buildLeadAlertPayload(deps, { userId, conversation, contact, forc
   const preAnswers = parseAnswerFields(preTexts)
   for (const p of preAnswers.perguntas_do_lead || []) {
     if (!answers.perguntas_do_lead.includes(p)) answers.perguntas_do_lead.push(p)
+  }
+
+  // Visão em imagens (Recepção/Qualificando) — VESTO
+  if (collected.mediaEvents.some((m) => m.kind === "image") && deps) {
+    try {
+      const { analyzeLeadImage, formatVisionAlertBit } = require("./leadImageVision")
+      for (const me of collected.mediaEvents) {
+        if (me.kind !== "image") continue
+        const msg = collected.msgs.find((m) => m.id === me.messageId)
+        if (!msg) continue
+        // Buffer: tenta localMedia / raw se deps trouxer getMediaBuffer
+        let buf = null
+        let mime = "image/jpeg"
+        if (typeof deps.getMediaBuffer === "function") {
+          // eslint-disable-next-line no-await-in-loop
+          const got = await deps.getMediaBuffer(msg)
+          buf = got?.buffer || got
+          mime = got?.mime || mime
+        }
+        if (!buf && msg.localMediaBase64) {
+          buf = Buffer.from(String(msg.localMediaBase64).replace(/^data:[^;]+;base64,/, ""), "base64")
+        }
+        if (!buf) continue
+        // eslint-disable-next-line no-await-in-loop
+        const vision = await analyzeLeadImage(deps, {
+          userId,
+          contact,
+          conversation,
+          message: msg,
+          imageBuffer: buf,
+          mime,
+        })
+        if (vision?.ok) {
+          me.visionSummary = formatVisionAlertBit(vision)
+          me.vision = vision
+          if (vision.print_ig && vision.username) {
+            events.push({
+              kind: "profile",
+              igMeta: { username: vision.username, precisa_confirmar: !vision.confirmado, confirmado: vision.confirmado },
+              ig: { username: vision.username, seguidores: vision.seguidores },
+            })
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("[lead-alert] vision:", err?.message || err)
+    }
   }
 
   if (collected.mediaEvents.length) {

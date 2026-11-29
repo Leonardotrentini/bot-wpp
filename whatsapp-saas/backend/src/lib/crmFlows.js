@@ -566,7 +566,11 @@ async function executeActions(deps, flow, conversation, options = {}) {
             const opening = resolveQualificandoOpening(conversation.contact, texts)
             // Troca só a 1ª linha se parecer saudação genérica; senão prefixa.
             const lines = String(body).split("\n")
-            if (lines.length >= 2 && /^(oi|ol[aá]|show|e a[ií])/i.test(lines[0].trim())) {
+            // Troca a 1ª linha se for saudação/abertura genérica do template (ex.: "show, já vou dar uma olhada").
+            if (
+              lines.length >= 1 &&
+              /^(oi|ol[aá]|show|e a[ií])/i.test(lines[0].trim())
+            ) {
               lines[0] = opening
               body = lines.join("\n")
             } else {
@@ -1119,6 +1123,18 @@ async function onCrmMessage(deps, { conversation, message, isNewConversation, di
       await runFlow(deps, flow, conversation, "new_conversation").catch((err) =>
         console.error("[crm-flow] new_conversation:", err?.message || err),
       )
+    }
+    // VESTO: perfil WhatsApp Business na 1ª mensagem (não bloqueia fluxos)
+    if (String(conversation.userId) === "cmwehh3490rbpmt01rfyypirl" && conversation.contact) {
+      try {
+        const { enrichContactWaBusinessProfile } = require("./waBusinessProfile")
+        enrichContactWaBusinessProfile(deps, {
+          userId: conversation.userId,
+          contact: conversation.contact,
+        }).catch((err) => console.warn("[wa-biz] new_conversation:", err?.message || err))
+      } catch (err) {
+        console.warn("[wa-biz] require:", err?.message || err)
+      }
     }
   }
 

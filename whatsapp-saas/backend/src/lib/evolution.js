@@ -521,21 +521,69 @@ async function checkWhatsappNumbers(instanceName, numbers, { timeoutMs } = {}) {
   })
 }
 
+/** Variantes BR curtas pra whatsappNumbers (com/sem 9º dígito e +55). */
+function whatsappNumberCheckVariants(phoneDigits) {
+  const d = String(phoneDigits || "").replace(/\D/g, "")
+  if (!d) return []
+  const out = new Set([d])
+  try {
+    const { phoneLookupVariants } = require("./participantIdentity")
+    for (const v of phoneLookupVariants(d)) {
+      // Evolution prefere E.164 completo; evita sufixos curtos (<10).
+      if (v && v.length >= 10 && v.length <= 13) out.add(v)
+    }
+  } catch {
+    if (d.startsWith("55") && d.length === 13) out.add(d.slice(0, 4) + d.slice(5))
+    if (d.startsWith("55") && d.length === 12) out.add(d.slice(0, 4) + "9" + d.slice(4))
+  }
+  // Prioriza o digitado, depois forma com 55, depois demais.
+  return [...out].sort((a, b) => {
+    if (a === d) return -1
+    if (b === d) return 1
+    if (a.startsWith("55") && !b.startsWith("55")) return -1
+    if (!a.startsWith("55") && b.startsWith("55")) return 1
+    return b.length - a.length
+  })
+}
+
 /** true se o número tem conta WhatsApp; false se não; null se não deu para verificar. */
 async function numberExistsOnWhatsapp(instanceName, phoneDigits) {
   const digits = String(phoneDigits || "").replace(/\D/g, "")
   if (!digits) return { ok: false, exists: false, reason: "empty" }
+  const variants = whatsappNumberCheckVariants(digits)
+  let lastErr = null
+  for (const candidate of variants.slice(0, 4)) {
+    try {
+      const rows = await checkWhatsappNumbers(instanceName, [candidate])
+      const hit =
+        rows.find((r) => r.number === candidate) ||
+        rows.find((r) => r.exists === true) ||
+        rows.find((r) => r.number && (candidate.endsWith(r.number) || r.number.endsWith(candidate))) ||
+        rows[0]
+      if (!hit) continue
+      if (hit.exists === false) continue
+      const jid = hit.jid || `${candidate}@s.whatsapp.net`
+      return { ok: true, exists: true, jid, checkedAs: candidate }
+    } catch (err) {
+      lastErr = err
+    }
+  }
+  // Nenhuma variante com exists:true — confirma "não tem WA" só se a API respondeu ok.
   try {
     const rows = await checkWhatsappNumbers(instanceName, [digits])
-    const hit =
-      rows.find((r) => r.number === digits) ||
-      rows.find((r) => r.number && (digits.endsWith(r.number) || r.number.endsWith(digits))) ||
-      rows[0]
+    const hit = rows.find((r) => r.number === digits) || rows[0]
+    if (hit && hit.exists === false) {
+      return { ok: true, exists: false, reason: "not_on_whatsapp", jid: hit.jid || null }
+    }
     if (!hit) return { ok: true, exists: false, reason: "not_found" }
-    if (hit.exists === false) return { ok: true, exists: false, reason: "not_on_whatsapp", jid: hit.jid || null }
-    return { ok: true, exists: true, jid: hit.jid || `${digits}@s.whatsapp.net` }
+    return { ok: true, exists: Boolean(hit.exists || hit.jid), jid: hit.jid || `${digits}@s.whatsapp.net` }
   } catch (err) {
-    return { ok: false, exists: null, reason: "check_failed", error: err?.message || String(err) }
+    return {
+      ok: false,
+      exists: null,
+      reason: "check_failed",
+      error: (lastErr || err)?.message || String(lastErr || err),
+    }
   }
 }
 
@@ -553,6 +601,51 @@ async function fetchProfile(instanceName, number) {
     (body) => () => requestEvolution(`/chat/fetchProfile/${encodeURIComponent(instanceName)}`, { method: "POST", body }),
   )
   return firstSuccess(attempts)
+}
+
+/** Perfil WhatsApp Business (categoria, descrição, endereço, links). Soft-fail se endpoint não existir. */
+async function fetchBusinessProfile(instanceName, number) {
+  const raw = String(number || "").trim()
+  const digits = raw.replace(/\D/g, "")
+  const bodies = []
+  if (raw.includes("@")) bodies.push({ number: raw })
+  if (digits) {
+    bodies.push({ number: digits })
+    bodies.push({ number: `${digits}@s.whatsapp.net` })
+  }
+  const paths = [
+    `/chat/fetchBusinessProfile/${encodeURIComponent(instanceName)}`,
+    `/business/fetchProfile/${encodeURIComponent(instanceName)}`,
+    `/chat/getBusinessProfile/${encodeURIComponent(instanceName)}`,
+  ]
+  const attempts = []
+  for (const path of paths) {
+    for (const body of bodies) {
+      attempts.push(() => requestEvolution(path, { method: "POST", body }))
+    }
+  }
+  // Fallback: fetchProfile às vezes traz campos business
+  for (const body of bodies) {
+    attempts.push(() => requestEvolution(`/chat/fetchProfile/${encodeURIComponent(instanceName)}`, { method: "POST", body }))
+  }
+  return firstSuccess(attempts)
+}
+
+/** Catálogo do contato Business (quando disponível). Soft-fail. */
+async function fetchBusinessCatalog(instanceName, number) {
+  const digits = String(number || "").replace(/\D/g, "")
+  return firstSuccess([
+    () =>
+      requestEvolution(`/chat/findCatalog/${encodeURIComponent(instanceName)}`, {
+        method: "POST",
+        body: { number: digits },
+      }),
+    () =>
+      requestEvolution(`/business/findCatalog/${encodeURIComponent(instanceName)}`, {
+        method: "POST",
+        body: { number: digits },
+      }),
+  ])
 }
 
 /** Foto de perfil — funciona mesmo sem o contato salvo na agenda. */
@@ -1160,6 +1253,8 @@ module.exports = {
   fetchGroupParticipants,
   findContacts,
   fetchProfile,
+  fetchBusinessProfile,
+  fetchBusinessCatalog,
   fetchProfilePictureUrl,
   checkWhatsappNumbers,
   numberExistsOnWhatsapp,
