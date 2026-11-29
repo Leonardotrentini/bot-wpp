@@ -24,6 +24,13 @@ const {
   sendCrmTextMessage,
   clampToSendWindow,
 } = require("../lib/mcpScheduledSend")
+const {
+  previewContactImport,
+  commitContactImport,
+  listImportBatches,
+  undoImportBatch,
+  MAX_ROWS_MCP,
+} = require("../lib/crmContactImport")
 const { findConversationByIdOrPhone, resolveTagId, resolveStageId } = require("./tools")
 const { getMcpCrmDeps } = require("./deps")
 
@@ -474,6 +481,41 @@ async function anotarNoContato(userId, args = {}) {
   }
 }
 
+async function importarContatos(userId, args = {}) {
+  const linhas = Array.isArray(args.linhas) ? args.linhas : Array.isArray(args.rows) ? args.rows : []
+  if (!linhas.length) return { erro: "Informe linhas: [{ telefone, nome?, tags?, etapa?, origem?, observacao?, extras? }]." }
+  if (linhas.length > MAX_ROWS_MCP) {
+    return { erro: `Máximo de ${MAX_ROWS_MCP} linhas por chamada MCP.` }
+  }
+
+  const opts = {
+    maxRows: MAX_ROWS_MCP,
+    tagLote: args.tag_lote || args.tagLote || null,
+    etapaPadrao: args.etapa_padrao || args.etapaPadrao || null,
+    fileName: args.arquivo || args.fileName || "mcp-import",
+    createdBy: "claude",
+  }
+
+  if (!args.confirmar) {
+    const previa = await previewContactImport(userId, linhas, opts)
+    if (previa.erro) return previa
+    const { _classified, ...pub } = previa
+    return pub
+  }
+
+  return commitContactImport(userId, linhas, opts)
+}
+
+async function listarImportacoes(userId, args = {}) {
+  return listImportBatches(userId, { limit: args.limite || args.limit || 30 })
+}
+
+async function desfazerImportacao(userId, args = {}) {
+  const batchId = args.batchId || args.batch_id || args.id
+  if (!batchId) return { erro: "Informe batchId." }
+  return undoImportBatch(userId, batchId)
+}
+
 module.exports = {
   enviarMensagem,
   agendarMensagens,
@@ -484,5 +526,8 @@ module.exports = {
   moverEtapa,
   criarLembrete,
   anotarNoContato,
+  importarContatos,
+  listarImportacoes,
+  desfazerImportacao,
   MAX_SCHEDULE_BATCH,
 }

@@ -18,6 +18,9 @@ const {
   moverEtapa,
   criarLembrete,
   anotarNoContato,
+  importarContatos,
+  listarImportacoes,
+  desfazerImportacao,
   MAX_SCHEDULE_BATCH,
 } = require("./actions")
 const { transcreverAudios } = require("../lib/mcpAudioTranscript")
@@ -417,6 +420,75 @@ function createCrmMcpServer(userId) {
     async (args) => {
       logToolCall("listar_fluxos", args || {}, userId)
       const data = await listarFluxos(userId)
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "importar_contatos",
+    {
+      title: "Importar contatos",
+      description:
+        "Importa até 1000 contatos por telefone. confirmar=false devolve prévia (casados/novos/inválidos/duplicados). confirmar=true grava sem enviar mensagem e sem disparar fluxos. tag_lote aplica a mesma tag a todos.",
+      inputSchema: {
+        linhas: z
+          .array(
+            z.object({
+              telefone: z.string().min(1),
+              nome: z.string().optional(),
+              tags: z.union([z.string(), z.array(z.string())]).optional(),
+              etapa: z.string().optional(),
+              origem: z.string().optional(),
+              observacao: z.string().optional(),
+              extras: z.record(z.string(), z.any()).optional(),
+            }),
+          )
+          .min(1)
+          .max(1000),
+        tag_lote: z.string().optional().describe("Tag aplicada a todos (ex.: LISTA EVENTO DEZ)"),
+        etapa_padrao: z.string().optional(),
+        confirmar: z.boolean().optional().describe("false = prévia; true = grava"),
+      },
+    },
+    async (args) => {
+      logToolCall("importar_contatos", args, userId)
+      const data = await importarContatos(userId, {
+        ...(args || {}),
+        confirmar: Boolean(args?.confirmar),
+      })
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "listar_importacoes",
+    {
+      title: "Listar importações",
+      description: "Lista lotes de importação de contatos da conta (somente leitura).",
+      inputSchema: {
+        limite: z.number().int().positive().max(100).optional(),
+      },
+    },
+    async (args) => {
+      logToolCall("listar_importacoes", args || {}, userId)
+      const data = await listarImportacoes(userId, args || {})
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "desfazer_importacao",
+    {
+      title: "Desfazer importação",
+      description:
+        "Desfaz um lote: remove tags adicionadas e apaga contatos criados pelo lote (sem conversa). Informe batchId.",
+      inputSchema: {
+        batchId: z.string().min(1).describe("ID do ImportBatch"),
+      },
+    },
+    async (args) => {
+      logToolCall("desfazer_importacao", args, userId)
+      const data = await desfazerImportacao(userId, args || {})
       return textResult(data)
     },
   )

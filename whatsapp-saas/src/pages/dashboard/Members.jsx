@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Tag, Download, RefreshCw, Plus, X, CheckSquare, Eraser, Pencil, Trash2, Check, MessageCircle, Users, Calendar, Loader2, Info, Megaphone, CheckCircle2 } from 'lucide-react'
+import { Tag, Download, RefreshCw, Plus, X, CheckSquare, Eraser, Pencil, Trash2, Check, MessageCircle, Users, Calendar, Loader2, Info, Megaphone, CheckCircle2, Upload } from 'lucide-react'
 import { Card } from '../../components/common/Card.jsx'
 import { Button } from '../../components/common/Button.jsx'
 import { Input } from '../../components/common/Input.jsx'
@@ -9,7 +9,8 @@ import { DarkDropdown } from '../../components/common/DarkDropdown.jsx'
 import { Badge } from '../../components/common/Badge.jsx'
 import { Modal, ConfirmModal } from '../../components/common/Modal.jsx'
 import { DateRangeCalendar } from '../../components/common/DateRangeCalendar.jsx'
-import { getMembers, syncMembersParticipants, bulkDeleteCrmContacts } from '../../services/api.js'
+import { getMembers, syncMembersParticipants, bulkDeleteCrmContacts, getCrmStages } from '../../services/api.js'
+import { ImportContactsModal } from '../../components/crm/ImportContactsModal.jsx'
 import { useToast } from '../../contexts/ToastContext.jsx'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import {
@@ -315,6 +316,8 @@ export function Members() {
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
   const [deletingLeads, setDeletingLeads] = useState(false)
   const [tagsModal, setTagsModal] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [importStages, setImportStages] = useState([])
   const [newTagName, setNewTagName] = useState('')
   const [applyTagValue, setApplyTagValue] = useState('')
   const [editingTag, setEditingTag] = useState('')
@@ -820,6 +823,22 @@ export function Members() {
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="secondary" className="gap-1.5" onClick={() => setTagsModal(true)}>
           <Tag className="h-4 w-4" /> Gerenciar tags
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          className="gap-1.5"
+          onClick={async () => {
+            try {
+              const { data } = await getCrmStages()
+              setImportStages(data?.stages || [])
+            } catch {
+              setImportStages([])
+            }
+            setImportOpen(true)
+          }}
+        >
+          <Upload className="h-4 w-4" /> Importar lista
         </Button>
         <Button
           size="sm"
@@ -1385,6 +1404,15 @@ export function Members() {
         loading={deletingLeads}
         title="Excluir leads do CRM"
         message={`Excluir ${selectedWithCrm.length} lead(s) do CRM? Conversas, mensagens e histórico serão removidos permanentemente. Leads que existem só como participante de grupo permanecem na lista.`}
+      />
+
+      <ImportContactsModal
+        isOpen={importOpen}
+        onClose={() => setImportOpen(false)}
+        stages={importStages}
+        onDone={() => {
+          void loadMembers()
+        }}
       />
     </div>
   )

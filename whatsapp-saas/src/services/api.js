@@ -1182,6 +1182,58 @@ export async function bulkDeleteCrmContacts(contactIds) {
   return { data: aggregated }
 }
 
+export async function previewCrmContactImport({ rows, tagLote, etapaPadrao, fileName } = {}) {
+  if (resolveUseRealApi()) {
+    return apiClient.post('/crm/contacts/import/preview', { rows, tagLote, etapaPadrao, fileName })
+  }
+  return mockResponse({
+    previa: true,
+    total: rows?.length || 0,
+    matchedCount: 0,
+    createdCount: rows?.length || 0,
+    invalidCount: 0,
+    duplicateCount: 0,
+    amostras: { matched: [], created: [], invalid: [], duplicates: [] },
+  })
+}
+
+export async function confirmCrmContactImport({ rows, tagLote, etapaPadrao, fileName } = {}) {
+  if (resolveUseRealApi()) {
+    return apiClient.post('/crm/contacts/import/confirm', { rows, tagLote, etapaPadrao, fileName })
+  }
+  return mockResponse({
+    previa: false,
+    batchId: 'mock-batch',
+    total: rows?.length || 0,
+    matchedCount: 0,
+    createdCount: rows?.length || 0,
+    invalidCount: 0,
+    duplicateCount: 0,
+    report: [],
+  })
+}
+
+export async function listCrmImportBatches({ limit } = {}) {
+  if (resolveUseRealApi()) return apiClient.get('/crm/contacts/import/batches', { params: { limit } })
+  return mockResponse({ importacoes: [] })
+}
+
+export async function undoCrmImportBatch(batchId) {
+  if (resolveUseRealApi()) {
+    return apiClient.post(`/crm/contacts/import/batches/${encodeURIComponent(batchId)}/undo`)
+  }
+  return mockResponse({ ok: true, batchId, contactsDeleted: 0, tagsRemoved: 0 })
+}
+
+export async function downloadCrmImportBatchReport(batchId) {
+  if (resolveUseRealApi()) {
+    return apiClient.get(`/crm/contacts/import/batches/${encodeURIComponent(batchId)}/report`, {
+      responseType: 'blob',
+    })
+  }
+  return mockResponse(new Blob(['lineNumber,status\n'], { type: 'text/csv' }))
+}
+
 export async function addCrmContactTag(contactId, tagId) {
   if (resolveUseRealApi()) return apiClient.post(`/crm/contacts/${encodeURIComponent(contactId)}/tags`, { tagId })
   return mockResponse({ contact: null })

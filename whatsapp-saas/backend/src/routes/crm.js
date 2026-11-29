@@ -102,6 +102,14 @@ const {
 const { buildConversationSearchClauses, phoneDigitsFromValue } = require("../lib/participantIdentity")
 const { deleteScopedContact, deleteScopedContacts, emitContactDeleted } = require("../lib/crmContactDelete")
 const {
+  previewContactImport,
+  commitContactImport,
+  listImportBatches,
+  undoImportBatch,
+  reportToCsv,
+  MAX_ROWS_UI,
+} = require("../lib/crmContactImport")
+const {
   confirmEvolutionDelivery,
   assertOutboundRecipient,
   extractProviderMessageId,
@@ -3187,6 +3195,55 @@ function createCrmRouter({ io }) {
           ? `Perfis atualizados: ${result.lidPhonesResolved || 0} telefone(s) de conversas @lid, ${result.phonesBackfilled || 0} do JID, ${result.namesFromMessages || 0} das mensagens, ${result.enriched} imediato(s), ${total} na fila.`
           : "Nenhum perfil novo encontrado. Alguns contatos podem não expor foto no WhatsApp.",
     })
+  })
+
+  // ------------------------- Importação de lista -------------------------
+
+  router.post("/contacts/import/preview", async (req, res) => {
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : []
+    const result = await previewContactImport(req.user.sub, rows, {
+      maxRows: MAX_ROWS_UI,
+      tagLote: req.body?.tagLote || null,
+      etapaPadrao: req.body?.etapaPadrao || null,
+    })
+    if (result.erro) return res.status(400).json({ error: "VALIDATION_ERROR", message: result.erro })
+    const { _classified, ...publicPreview } = result
+    return res.json(publicPreview)
+  })
+
+  router.post("/contacts/import/confirm", async (req, res) => {
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : []
+    const result = await commitContactImport(req.user.sub, rows, {
+      maxRows: MAX_ROWS_UI,
+      tagLote: req.body?.tagLote || null,
+      etapaPadrao: req.body?.etapaPadrao || null,
+      fileName: req.body?.fileName || null,
+      createdBy: "ui",
+    })
+    if (result.erro) return res.status(400).json({ error: "VALIDATION_ERROR", message: result.erro })
+    return res.json(result)
+  })
+
+  router.get("/contacts/import/batches", async (req, res) => {
+    const data = await listImportBatches(req.user.sub, { limit: req.query.limit })
+    return res.json(data)
+  })
+
+  router.get("/contacts/import/batches/:id/report", async (req, res) => {
+    const batch = await prisma.importBatch.findFirst({
+      where: { id: String(req.params.id), userId: req.user.sub },
+    })
+    if (!batch) return res.status(404).json({ error: "NOT_FOUND", message: "Importação não encontrada." })
+    const csv = reportToCsv(Array.isArray(batch.reportJson) ? batch.reportJson : [])
+    res.setHeader("Content-Type", "text/csv; charset=utf-8")
+    res.setHeader("Content-Disposition", `attachment; filename="import-${batch.id}.csv"`)
+    return res.send(csv)
+  })
+
+  router.post("/contacts/import/batches/:id/undo", async (req, res) => {
+    const result = await undoImportBatch(req.user.sub, req.params.id)
+    if (result.erro) return res.status(404).json({ error: "NOT_FOUND", message: result.erro })
+    return res.json(result)
   })
 
   // ------------------------- Agendados pelo Claude (MCP) -------------------------

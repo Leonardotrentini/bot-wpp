@@ -538,17 +538,70 @@ model CrmContact {
   purchaseEventSentAt            DateTime?
   /// Quando preenchido, nenhum fluxo automático dispara para este contato (ação STOP).
   flowsStoppedAt                 DateTime?
+  /// Último lote de importação que tocou este contato.
+  importBatchId String?
+  importBatch   ImportBatch?    @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
   tags         CrmContactTag[]
   activities   CrmContactActivity[]
   reminders    CrmContactReminder[]
   conversation CrmConversation?
+  importItems  ImportBatchItem[]
 
   @@unique([userId, remoteJid])
   @@index([userId])
   @@index([userId, lidJid])
   @@index([userId, phone])
+  @@index([importBatchId])
+}
+
+/** Lote de importação de lista (CSV/XLSX/MCP) — sem envio de mensagem. */
+model ImportBatch {
+  id             String            @id @default(cuid())
+  userId         String
+  fileName       String?
+  tagLote        String?
+  /// committed | undone
+  status         String            @default("committed")
+  createdBy      String            @default("ui") // ui | claude
+  totalRows      Int               @default(0)
+  matchedCount   Int               @default(0)
+  createdCount   Int               @default(0)
+  invalidCount   Int               @default(0)
+  duplicateCount Int               @default(0)
+  reportJson     Json?
+  createdAt      DateTime          @default(now())
+  undoneAt       DateTime?
+  contacts       CrmContact[]
+  items          ImportBatchItem[]
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+}
+
+/** Linha processada de um ImportBatch (para relatório e desfazer). */
+model ImportBatchItem {
+  id              String      @id @default(cuid())
+  batchId         String
+  batch           ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  lineNumber      Int
+  phoneRaw        String?
+  phoneNorm       String?
+  /// matched | created | invalid | duplicate
+  status          String
+  contactId       String?
+  contact         CrmContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  tagsAdded       String[]    @default([])
+  nameUpdated     Boolean     @default(false)
+  notesAppended   Boolean     @default(false)
+  stageAppliedId  String?
+  error           String?
+  payload         Json?
+  createdAt       DateTime    @default(now())
+
+  @@index([batchId, status])
+  @@index([contactId])
 }
 
 model CrmContactReminder {
