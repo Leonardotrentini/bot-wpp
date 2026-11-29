@@ -27,6 +27,7 @@ const {
   MAX_ARCHIVE_BATCH,
 } = require("./actions")
 const { transcreverAudios } = require("../lib/mcpAudioTranscript")
+const { avaliarInstagram, MAX_USERNAMES: MAX_IG_USERNAMES } = require("../lib/mcpInstagramEval")
 const { getMcpCrmDeps } = require("./deps")
 
 function logToolCall(toolName, args, userId) {
@@ -553,6 +554,28 @@ function createCrmMcpServer(userId) {
         ...(args || {}),
         confirmar: Boolean(args?.confirmar),
       })
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "avaliar_instagram",
+    {
+      title: "Avaliar Instagram",
+      description:
+        `Somente leitura, exclusivo VESTO OFICIAL. Avalia até ${MAX_IG_USERNAMES} perfis IG (Business Discovery): seguidores, posts 7d/30d, engajamento, tipos de mídia e sinais de atacado/varejo na bio/legendas. Aceita @user, user ou URL do perfil. Cache 24h.`,
+      inputSchema: {
+        usernames: z
+          .array(z.string().min(1))
+          .min(1)
+          .max(MAX_IG_USERNAMES)
+          .describe("Lista de @user, user ou URL do Instagram (máx. 10)"),
+      },
+    },
+    async (args) => {
+      // Não logar usernames sensíveis em excesso; nunca token.
+      logToolCall("avaliar_instagram", { count: args?.usernames?.length || 0 }, userId)
+      const data = await avaliarInstagram(userId, args || {})
       return textResult(data)
     },
   )

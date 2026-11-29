@@ -1190,6 +1190,23 @@ model WhatsAppProbeResult {
   @@index([zombieSuspect, probedAt])
 }
 
+/// Cache de Business Discovery (MCP avaliar_instagram) — só VESTO OFICIAL.
+model InstagramProfileCache {
+  id        String   @id @default(cuid())
+  orgId     String
+  /// Username normalizado (minúsculo, sem @).
+  username  String
+  ok        Boolean  @default(true)
+  error     String?
+  payload   Json?
+  fetchedAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@unique([orgId, username])
+  @@index([orgId, expiresAt])
+  @@index([expiresAt])
+}
+
 /// Observabilidade de zumbis WhatsApp + códigos de disconnect Evolution.
 model WhatsAppZombieEvent {
   id                String   @id @default(cuid())
