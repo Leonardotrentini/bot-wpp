@@ -2789,7 +2789,10 @@ function createCrmRouter({ io }) {
   })
 
   router.get("/flows", async (req, res) => {
-    const flows = await prisma.crmFlow.findMany({ where: { userId: req.user.sub }, orderBy: { createdAt: "desc" } })
+    const flows = await prisma.crmFlow.findMany({
+      where: { userId: req.user.sub, deletedAt: null },
+      orderBy: { createdAt: "desc" },
+    })
     return res.json({ flows: flows.map(formatFlowRow) })
   })
 

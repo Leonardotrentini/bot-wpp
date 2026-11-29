@@ -22,7 +22,7 @@ const { CONVERSATION_INCLUDE, emitCrmEvent, formatConversationRow } = require(".
 const { processPendingCrmDeliveries, flushCrmDeliveries } = require("./crmDelivery")
 const { isFlowsStopped, isFlowsStoppedForContact, stopFlowsForContact } = require("./crmFlowStop")
 const { logContactActivity } = require("./crmContactActivity")
-const { resolveSendMessageBody } = require("./flowMessageText")
+const { resolveSendMessageBody, resolveSendMessageBodyWithMeta } = require("./flowMessageText")
 const {
   normalizeQuietHours,
   isWithinQuietHours,
@@ -395,7 +395,24 @@ async function executeActions(deps, flow, conversation, options = {}) {
     })
   }
 
-  async function runOneAction(action, stepDelayMs) {
+  function recordSendMetric(variantIndex, actionIndex) {
+    // Testes manuais (immediate) não entram na métrica A/B.
+    if (!flow?.id || !conversation?.id || immediate) return
+    prisma.crmFlowSendMetric
+      .create({
+        data: {
+          userId: conversation.userId,
+          flowId: flow.id,
+          conversationId: conversation.id,
+          contactId: conversation.contactId || null,
+          variantIndex: Number(variantIndex) || 0,
+          actionIndex: Number(actionIndex) || 0,
+        },
+      })
+      .catch((err) => console.warn("[crm-flow] send metric:", err?.message || err))
+  }
+
+  async function runOneAction(action, stepDelayMs, actionIndex = 0) {
     if (flowsStopped) return true
     if (isDelayedActionCancelled(conversation.id, flow.id)) {
       flowsStopped = true
@@ -409,7 +426,7 @@ async function executeActions(deps, flow, conversation, options = {}) {
     const type = String(action?.type || "")
     try {
       if (type === "send_message") {
-        const body = resolveSendMessageBody(action, conversation.contact)
+        const { body, variantIndex } = resolveSendMessageBodyWithMeta(action, conversation.contact)
         const mediaType = action.mediaType && action.mediaType !== "none" ? String(action.mediaType) : "none"
         const hasMedia = ["image", "video", "audio", "document"].includes(mediaType)
         if (!body && !hasMedia) return false
@@ -430,6 +447,7 @@ async function executeActions(deps, flow, conversation, options = {}) {
             { delayAfterPreviousMs: stepDelayMs },
           )
           await queueMessageDelivery({ body, mediaType: "none" }, { delayAfterPreviousMs: TEXT_AFTER_AUDIO_MS, requiresPreviousSent: true })
+          recordSendMetric(variantIndex, actionIndex)
           detail.push("send_message:audio+text")
           return
         }
@@ -445,6 +463,7 @@ async function executeActions(deps, flow, conversation, options = {}) {
           },
           { delayAfterPreviousMs: stepDelayMs },
         )
+        recordSendMetric(variantIndex, actionIndex)
         detail.push(hasMedia ? `send_message:${mediaType}` : "send_message")
       } else if (type === "add_tag" && action.tagId) {
         const tagId = String(action.tagId)
@@ -533,7 +552,8 @@ async function executeActions(deps, flow, conversation, options = {}) {
     return false
   }
 
-  for (const action of actions) {
+  for (let actionIndex = 0; actionIndex < actions.length; actionIndex += 1) {
+    const action = actions[actionIndex]
     if (flowsStopped) break
     const stepDelayMs = immediate ? 0 : resolveActionDelayMs(action)
     cumulativeDelayMs += stepDelayMs
@@ -563,7 +583,7 @@ async function executeActions(deps, flow, conversation, options = {}) {
       continue
     }
 
-    const stopped = await runOneAction(action, stepDelayMs)
+    const stopped = await runOneAction(action, stepDelayMs, actionIndex)
     if (stopped) break
   }
 
@@ -783,7 +803,7 @@ async function runFlow(deps, flow, conversation, reason) {
 }
 
 async function loadEnabledFlows(prisma, userId, triggerType) {
-  const flows = await prisma.crmFlow.findMany({ where: { userId, enabled: true } })
+  const flows = await prisma.crmFlow.findMany({ where: { userId, enabled: true, deletedAt: null } })
   return flows.filter((f) => normalizeTrigger(f.trigger)?.type === triggerType)
 }
 
@@ -935,7 +955,7 @@ async function cancelFlowsBrokenByStageOrTag(deps, { conversation, previousStage
   if (!conversation?.id || !conversation?.userId) return { cancelled: 0 }
 
   const flows = await prisma.crmFlow.findMany({
-    where: { userId: conversation.userId, enabled: true },
+    where: { userId: conversation.userId, enabled: true, deletedAt: null },
   })
   const brokenIds = []
   const currentStageKey =
@@ -1067,7 +1087,7 @@ const NO_REPLY_BATCH = Math.max(20, Math.min(200, Number(process.env.CRM_NO_REPL
  */
 async function processNoReplyFlows(deps) {
   const { prisma } = deps
-  const flows = await prisma.crmFlow.findMany({ where: { enabled: true } })
+  const flows = await prisma.crmFlow.findMany({ where: { enabled: true, deletedAt: null } })
   for (const flow of flows) {
     const trigger = normalizeTrigger(flow.trigger)
     if (trigger?.type !== "no_reply") continue

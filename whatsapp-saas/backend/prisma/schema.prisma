@@ -635,6 +635,8 @@ model CrmContactReminder {
   note        String?
   scheduledAt DateTime
   status      String     @default("pending") // pending | done | cancelled
+  kind            String   @default("reminder") // reminder | call
+  durationMinutes Int?
   triggeredAt DateTime?
   dismissedAt DateTime?
   createdAt   DateTime   @default(now())
@@ -811,11 +813,66 @@ model CrmFlow {
   quietHours              Json? // { enabled, start: "22:00", end: "08:00" }
   /// Se true, cancela CrmDelivery pendentes deste fluxo quando um humano responde na conversa.
   cancelIfHumanReplies    Boolean      @default(true)
+  /// Soft-delete (MCP admin). Fluxos com deletedAt ficam sempre pausados e fora das listagens.
+  deletedAt               DateTime?
   createdAt               DateTime     @default(now())
   updatedAt               DateTime     @updatedAt
   runs                    CrmFlowRun[]
 
   @@index([userId, enabled])
+  @@index([userId, deletedAt])
+}
+
+/// Auditoria de alterações admin via MCP (Claude).
+model AdminChangeLog {
+  id         String    @id @default(cuid())
+  orgId      String
+  actor      String    @default("claude-mcp")
+  entidade   String
+  entidadeId String?
+  acao       String?
+  antes      Json?
+  depois     Json?
+  undoneAt   DateTime?
+  undoOfId   String?
+  createdAt  DateTime  @default(now())
+
+  @@index([orgId, createdAt])
+  @@index([orgId, entidade, createdAt])
+  @@index([entidadeId])
+}
+
+/// Métricas A/B de envios de fluxo (bodyVariants).
+model CrmFlowSendMetric {
+  id             String   @id @default(cuid())
+  userId         String
+  flowId         String
+  conversationId String
+  contactId      String?
+  variantIndex   Int      @default(0)
+  actionIndex    Int      @default(0)
+  sentAt         DateTime @default(now())
+
+  @@index([flowId, sentAt])
+  @@index([userId, sentAt])
+  @@index([flowId, variantIndex, sentAt])
+}
+
+/// Definição de campos personalizados do contato (org/user).
+model CrmCustomFieldDef {
+  id        String   @id @default(cuid())
+  userId    String
+  orgId     String?
+  name      String
+  key       String
+  tipo      String   @default("text")
+  options   Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, key])
+  @@index([userId])
+  @@index([orgId])
 }
 
 model CrmFlowRun {

@@ -30,7 +30,35 @@ const { transcreverAudios } = require("../lib/mcpAudioTranscript")
 const { avaliarInstagram, MAX_USERNAMES: MAX_IG_USERNAMES } = require("../lib/mcpInstagramEval")
 const { gerarLinkExportacao } = require("../lib/mcpExportLink")
 const { relatorioPeriodo, listarLembretes, listarVendas } = require("../lib/mcpVestoReports")
+const { getAdminToolHandlers, criarLembreteLigacao, MAX_BATCH: MAX_ADMIN_BATCH } = require("../lib/mcpAdmin")
 const { getMcpCrmDeps } = require("./deps")
+
+const ADMIN_SUFFIX =
+  " Exclusivo VESTO OFICIAL. confirmar=false (padrão) devolve só a PRÉVIA (estado_atual, estado_proposto, diff, impacto) sem alterar nada; confirmar=true aplica e registra em historico_alteracoes (reversível via desfazer_alteracao quando suportado). Nunca envia WhatsApp."
+
+const confirmarSchema = z
+  .boolean()
+  .optional()
+  .describe("false (padrão) = só prévia; true = aplica de fato")
+
+const contatoSchema = {
+  conversation_id: z.string().optional().describe("ID da conversa no CRM"),
+  telefone: z.string().optional().describe("Telefone do contato"),
+}
+
+const loteFiltroSchema = z
+  .object({
+    tag: z.string().optional().describe("Contatos COM esta tag (nome ou id)"),
+    sem_tag: z.string().optional().describe("Contatos SEM esta tag (nome ou id)"),
+    etapa: z.string().optional().describe('Etapa atual (nome/id; "sem etapa" = sem etapa)'),
+    criado_depois_de: z.string().optional().describe("Conversa criada a partir de (YYYY-MM-DD/ISO)"),
+    criado_antes_de: z.string().optional().describe("Conversa criada até (YYYY-MM-DD/ISO)"),
+    incluir_arquivados: z.boolean().optional(),
+  })
+  .optional()
+
+const flowShapeDoc =
+  "Objeto do fluxo: { nome, gatilho: { type: new_conversation|keyword|no_reply|stage_change|tag_added|contact_reply, keywords?, matchMode?, minutes?, delayUnit?, delayValue?, onlyAfterFlowCreated? (no_reply, padrão true), stageId?, tagId?, tagIds?, firstReplyOnly? }, condicoes?: [{ type: has_tag|not_has_tag|stage_is|status_is|keyword_in_last|has_any_tag|no_reply_minutes, value }], acoes: [{ type: send_message|add_tag|remove_tag|move_stage|assign_ai|set_status|stop_flows, body?, bodyVariants? (máx 2), tagId?, stageId?, value?, delayUnit?, delayValue? }] (máx 10), cooldown_horas?, horario_silencioso?, cancelar_se_humano_responder? }. Tags/etapas aceitam id ou nome. Textos só aceitam {nome} e {primeiro_nome}."
 
 function logToolCall(toolName, args, userId) {
   console.log(
@@ -60,7 +88,7 @@ const scheduleItemSchema = z.object({
 function createCrmMcpServer(userId) {
   const server = new McpServer({
     name: "vesto-crm",
-    version: "2.0.0",
+    version: "2.1.0",
   })
 
   server.registerTool(
@@ -357,18 +385,24 @@ function createCrmMcpServer(userId) {
     "criar_lembrete",
     {
       title: "Criar lembrete",
-      description: "Cria lembrete no contato (mesmo serviço do CRM).",
+      description:
+        "Cria lembrete no contato (mesmo serviço do CRM). tipo=call agenda uma LIGAÇÃO com duracao_minutos (padrão 30) e recusa se houver conflito com outra ligação pendente (devolve conflito).",
       inputSchema: {
         conversation_id: z.string().optional(),
         telefone: z.string().optional(),
         quando: z.string().describe("Data/hora ISO"),
         nota: z.string().optional().describe("Nota do lembrete"),
+        tipo: z.enum(["reminder", "call"]).optional().describe("reminder (padrão) ou call (ligação)"),
+        duracao_minutos: z.number().int().min(5).max(480).optional().describe("Duração da ligação (tipo=call)"),
       },
     },
     async (args) => {
       logToolCall("criar_lembrete", args, userId)
       if (!args?.conversation_id && !args?.telefone) {
         return textResult({ erro: "Informe conversation_id ou telefone." })
+      }
+      if (args?.tipo === "call") {
+        return textResult(await criarLembreteLigacao(userId, args || {}))
       }
       const data = await criarLembrete(userId, args || {})
       return textResult(data)
@@ -672,7 +706,227 @@ function createCrmMcpServer(userId) {
     },
   )
 
+  registerAdminTools(server, userId)
+
   return server
+}
+
+function registerAdminTools(server, userId) {
+  const handlers = getAdminToolHandlers()
+  const reg = (name, title, description, inputSchema) => {
+    server.registerTool(name, { title, description, inputSchema }, async (args) => {
+      logToolCall(name, args || {}, userId)
+      return textResult(await handlers[name](userId, args || {}))
+    })
+  }
+  const write = (name, title, description, inputSchema) =>
+    reg(name, title, `${description}${ADMIN_SUFFIX}`, { ...inputSchema, confirmar: confirmarSchema })
+  const read = (name, title, description, inputSchema = {}) =>
+    reg(name, title, `${description} Somente leitura, exclusivo VESTO OFICIAL.`, inputSchema)
+
+  const fluxoRef = {
+    fluxo_id: z.string().optional().describe("ID do fluxo (veja listar_fluxos)"),
+    fluxo: z.string().optional().describe("Nome exato do fluxo (alternativa ao id)"),
+  }
+  const flowObject = z.record(z.string(), z.any())
+
+  // ---- Meta
+  read("historico_alteracoes", "Histórico de alterações", "Lista o AdminChangeLog (o que o Claude alterou): entidade, ação, campos alterados, se pode desfazer.", {
+    entidade: z
+      .string()
+      .optional()
+      .describe("flow | tag | stage | stageOrder | quickReply | customField | contact | reminder | tagBatch | stageBatch | labelLink | sale | quote | tagMerge | labelSync"),
+    entidade_id: z.string().optional(),
+    desde: z.string().optional().describe("YYYY-MM-DD ou ISO"),
+    limite: z.number().int().positive().max(200).optional(),
+    detalhado: z.boolean().optional().describe("true = inclui antes/depois completos"),
+  })
+  write("desfazer_alteracao", "Desfazer alteração", "Restaura o estado anterior de uma alteração do historico_alteracoes. Criações viram soft-delete/remoção; exclusões são restauradas; fluxos restaurados nunca são religados automaticamente.", {
+    change_id: z.string().min(1).describe("ID da alteração (historico_alteracoes)"),
+  })
+
+  // ---- A. Fluxos
+  read("obter_fluxo", "Obter fluxo", "Detalhe completo de um fluxo: gatilho e condições em português, ações com atrasos acumulados, variações de texto, execuções 7d e fila pendente. Mídia base64 omitida.", {
+    ...fluxoRef,
+    incluir_excluidos: z.boolean().optional(),
+  })
+  write("criar_fluxo", "Criar fluxo", `Cria fluxo SEMPRE PAUSADO (use ativar_fluxo depois). ${flowShapeDoc}`, {
+    fluxo: flowObject.describe("Objeto do fluxo (ver descrição)"),
+  })
+  write("editar_fluxo", "Editar fluxo", `Altera campos de um fluxo (merge raso; acoes substitui a lista inteira — ações de mídia mantêm o arquivo se ficarem na mesma posição). Se o fluxo estiver ATIVO ele é PAUSADO ao salvar, a menos que manter_ativo=true. ${flowShapeDoc}`, {
+    ...fluxoRef,
+    alteracoes: flowObject.describe("Campos a alterar (mesmo formato de criar_fluxo)"),
+    manter_ativo: z.boolean().optional().describe("true = não pausar fluxo ativo ao editar"),
+  })
+  write("duplicar_fluxo", "Duplicar fluxo", "Cria uma cópia PAUSADA do fluxo (inclui mídias).", {
+    ...fluxoRef,
+    novo_nome: z.string().max(80).optional(),
+  })
+  write("ativar_fluxo", "Ativar fluxo", "Liga o fluxo. A prévia mostra gatilho, quem será atingido daqui pra frente (só eventos após a ativação; no_reply respeita onlyAfterFlowCreated, padrão true) e a primeira mensagem. Fluxo retroativo exige permitir_retroativo=true.", {
+    ...fluxoRef,
+    permitir_retroativo: z.boolean().optional().describe("Necessário se no_reply com onlyAfterFlowCreated=false atingir conversas antigas"),
+  })
+  write("pausar_fluxo", "Pausar fluxo", "Desliga o fluxo. Envios já na fila continuam, a menos que cancelar_pendentes=true.", {
+    ...fluxoRef,
+    cancelar_pendentes: z.boolean().optional(),
+  })
+  write("excluir_fluxo", "Excluir fluxo", "Soft-delete: pausa, some das listagens e cancela envios pendentes do fluxo. Recuperável com desfazer_alteracao.", fluxoRef)
+  read("testar_fluxo", "Testar fluxo (dry-run)", "Simula o fluxo em um contato real SEM ENVIAR NADA: diz se dispararia (condições/cooldown/STOP), timeline com horários previstos (atrasos + quiet hours), textos já com {nome} e mudanças de tag/etapa. Use fluxo_id ou rascunho (objeto não salvo).", {
+    ...fluxoRef,
+    rascunho: flowObject.optional().describe("Fluxo não salvo para testar (mesmo formato de criar_fluxo)"),
+    ...contatoSchema,
+  })
+
+  // ---- B. Tags
+  write("criar_tag", "Criar tag", "Cria uma tag no CRM.", {
+    nome: z.string().min(1).max(60),
+    cor: z.string().optional().describe("#RRGGBB (padrão verde)"),
+  })
+  write("renomear_tag", "Renomear tag", "Renomeia e/ou muda a cor de uma tag (por id ou nome). Tags de sistema (QUALIFICADO, Orçamento, Comprou) são bloqueadas.", {
+    tag_id: z.string().optional(),
+    tag: z.string().optional().describe("Nome atual"),
+    novo_nome: z.string().max(60).optional(),
+    cor: z.string().optional(),
+  })
+  write("mesclar_tags", "Mesclar tags", "Move todos os contatos da tag origem para a destino, reescreve fluxos que usam a origem e apaga a origem. NÃO reversível.", {
+    origem: z.string().optional().describe("Nome da tag origem"),
+    origem_id: z.string().optional(),
+    destino: z.string().optional().describe("Nome da tag destino"),
+    destino_id: z.string().optional(),
+  })
+  write("excluir_tag", "Excluir tag", "Exclui a tag (remove dos contatos). Bloqueado se usada em fluxo ativo; a prévia lista os usos.", {
+    tag_id: z.string().optional(),
+    tag: z.string().optional(),
+  })
+  const loteSchema = {
+    filtro: loteFiltroSchema,
+    telefones: z.array(z.string()).max(MAX_ADMIN_BATCH).optional().describe(`Até ${MAX_ADMIN_BATCH} telefones`),
+  }
+  write("aplicar_tag_em_lote", "Aplicar tag em lote", `Adiciona uma tag a até ${MAX_ADMIN_BATCH} contatos (filtro ou telefones[]). Não dispara fluxos tag_added.`, {
+    tag: z.string().optional(),
+    tag_id: z.string().optional(),
+    ...loteSchema,
+  })
+  write("remover_tag_em_lote", "Remover tag em lote", `Remove uma tag de até ${MAX_ADMIN_BATCH} contatos (filtro ou telefones[]).`, {
+    tag: z.string().optional(),
+    tag_id: z.string().optional(),
+    ...loteSchema,
+  })
+
+  // ---- C. Etapas
+  write("criar_etapa", "Criar etapa", "Cria uma etapa (coluna) no fim do Kanban.", {
+    nome: z.string().min(1).max(60),
+    cor: z.string().optional(),
+  })
+  write("renomear_etapa", "Renomear etapa", "Renomeia e/ou muda a cor de uma etapa. Avisa sobre etiquetas WhatsApp vinculadas por nome.", {
+    etapa_id: z.string().optional(),
+    etapa: z.string().optional().describe("Nome atual"),
+    novo_nome: z.string().max(60).optional(),
+    cor: z.string().optional(),
+  })
+  write("reordenar_etapas", "Reordenar etapas", "Define a ordem das colunas do Kanban (lista com TODAS as etapas).", {
+    ordem: z.array(z.string()).min(1).describe("IDs ou nomes na nova ordem"),
+  })
+  write("excluir_etapa", "Excluir etapa", "Exclui a etapa movendo os contatos para mover_contatos_para (obrigatório). Bloqueado se usada em fluxo ativo.", {
+    etapa_id: z.string().optional(),
+    etapa: z.string().optional(),
+    mover_contatos_para: z.string().min(1).describe("Etapa destino (nome ou id)"),
+  })
+  write("mover_etapa_em_lote", "Mover etapa em lote", `Move até ${MAX_ADMIN_BATCH} contatos (filtro ou telefones[]) para uma etapa. Não dispara fluxos stage_change nem espelha etiqueta WA.`, {
+    etapa: z.string().optional().describe("Etapa destino"),
+    etapa_id: z.string().optional(),
+    ...loteSchema,
+  })
+
+  // ---- D. Atalhos
+  read("listar_atalhos", "Listar atalhos", "Lista respostas rápidas (/atalho) da conta.")
+  write("criar_atalho", "Criar atalho", "Cria resposta rápida de texto (/atalho). Mídia não suportada via MCP.", {
+    atalho: z.string().min(1).max(30).describe("Sem espaço, ex.: boasvindas"),
+    titulo: z.string().max(80).optional(),
+    texto: z.string().min(1).max(4096),
+  })
+  write("editar_atalho", "Editar atalho", "Edita atalho por id ou /atalho.", {
+    id: z.string().optional(),
+    atalho: z.string().optional().describe("Atalho atual"),
+    novo_atalho: z.string().max(30).optional(),
+    titulo: z.string().max(80).optional(),
+    texto: z.string().max(4096).optional(),
+  })
+  write("excluir_atalho", "Excluir atalho", "Exclui atalho por id ou /atalho.", {
+    id: z.string().optional(),
+    atalho: z.string().optional(),
+  })
+
+  // ---- E. Etiquetas WhatsApp
+  read("listar_etiquetas_whatsapp", "Listar etiquetas WhatsApp", "Vínculos etiqueta WA ↔ etapas/QUALIFICADO e as etiquetas existentes no WhatsApp Business.")
+  write("vincular_etiqueta", "Vincular etiqueta", "Vincula uma etiqueta do WhatsApp Business a uma etapa OU à tag QUALIFICADO.", {
+    etapa: z.string().optional().describe("Etapa (nome ou id)"),
+    tag: z.string().optional().describe("Somente QUALIFICADO"),
+    etiqueta: z.string().min(1).describe("Nome ou id da etiqueta no WhatsApp"),
+  })
+  write("sincronizar_etiquetas", "Sincronizar etiquetas", "Re-casa etiquetas do WhatsApp com etapas + QUALIFICADO por nome (vínculos sem correspondência são removidos).", {})
+
+  // ---- F. Contatos e campos
+  write("editar_contato", "Editar contato", "Edita nome, notas (substitui) e/ou instagram do contato. Nunca apaga contato.", {
+    ...contatoSchema,
+    nome: z.string().max(120).optional(),
+    notas: z.string().max(5000).optional(),
+    instagram: z.string().optional().describe('@user ou URL; "" remove'),
+  })
+  read("listar_campos_personalizados", "Listar campos personalizados", "Campos personalizados de contato definidos na conta.")
+  write("criar_campo_personalizado", "Criar campo personalizado", "Define um campo de contato (text, number, date, select, boolean).", {
+    nome: z.string().min(1).max(60),
+    chave: z.string().max(40).optional().describe("Gerada a partir do nome se omitida"),
+    tipo: z.enum(["text", "number", "date", "select", "boolean"]).optional(),
+    opcoes: z.array(z.string()).max(50).optional().describe("Obrigatório para select"),
+  })
+  write("definir_campo", "Definir campo do contato", "Grava o valor de um campo personalizado no contato (valor vazio/null remove).", {
+    ...contatoSchema,
+    campo: z.string().min(1).describe("Nome ou chave do campo"),
+    valor: z.union([z.string(), z.number(), z.boolean(), z.null()]).optional(),
+  })
+
+  // ---- G. Lembretes
+  write("editar_lembrete", "Editar lembrete", "Altera data, nota, tipo (reminder|call) e duração. Ligações checam conflito com outras ligações pendentes (devolve conflito).", {
+    lembrete_id: z.string().min(1),
+    quando: z.string().optional().describe("Nova data/hora ISO"),
+    nota: z.string().max(500).optional(),
+    tipo: z.enum(["reminder", "call"]).optional(),
+    duracao_minutos: z.number().int().min(5).max(480).optional(),
+  })
+  write("concluir_lembrete", "Concluir lembrete", "Marca lembrete como concluído.", { lembrete_id: z.string().min(1) })
+  write("excluir_lembrete", "Excluir lembrete", "Cancela o lembrete (status cancelled; reversível).", { lembrete_id: z.string().min(1) })
+
+  // ---- H. Vendas
+  write("registrar_orcamento", "Registrar orçamento", "Salva orçamento no contato (tag Orçamento). A prévia diz se o evento Quote da Meta (CAPI) será disparado.", {
+    ...contatoSchema,
+    valor: z.number().positive().describe("Valor em R$"),
+    descricao: z.string().max(500).optional().describe("Descrição opcional do orçamento"),
+  })
+  write("registrar_venda", "Registrar venda", 'Confirma venda (tag Comprou, move para etapa de compra). tipo_cliente: new|returning — se omitido usa "new". A prévia diz se o Purchase da Meta (CAPI) será disparado.', {
+    ...contatoSchema,
+    valor: z.number().positive().describe("Valor em R$"),
+    ticket: z.string().optional().describe("Nº do pedido"),
+    tipo_cliente: z.enum(["new", "returning"]).optional(),
+    mover_para_fechado: z.boolean().optional().describe("Padrão true"),
+  })
+  write("editar_venda", "Editar venda", "Edita valor/ticket/tipo_cliente/data de uma venda ou orçamento (id da atividade). Não reenvia evento à Meta.", {
+    venda_id: z.string().min(1),
+    valor: z.number().positive().optional(),
+    ticket: z.string().optional(),
+    tipo_cliente: z.enum(["new", "returning"]).optional(),
+    data: z.string().optional().describe("Nova data ISO"),
+  })
+  write("excluir_venda", "Excluir venda", "Exclui uma venda/orçamento (id da atividade). Evento já enviado à Meta não é revertido. NÃO reversível.", {
+    venda_id: z.string().min(1),
+  })
+
+  // ---- I. Métricas
+  read("metricas_fluxos", "Métricas de fluxos (A/B)", "Por fluxo, ação e variante de texto: enviados, % que responderam em 24h, % que avançaram de etapa em 7d e descartados no período.", {
+    desde: z.string().optional().describe("YYYY-MM-DD/ISO (padrão: 30 dias atrás)"),
+    ate: z.string().optional().describe("YYYY-MM-DD/ISO (padrão: agora)"),
+    fluxo_id: z.string().optional(),
+  })
 }
 
 module.exports = { createCrmMcpServer }

@@ -73,9 +73,22 @@ function pickMessageBody(action, rng = Math.random) {
   return bodies[Math.max(0, idx)]
 }
 
+/** Igual a pickMessageBody, mas devolve também o índice sorteado (0 = body principal). */
+function pickMessageBodyWithIndex(action, rng = Math.random) {
+  const bodies = collectMessageBodies(action)
+  if (!bodies.length) return { body: "", variantIndex: 0 }
+  if (bodies.length === 1) return { body: bodies[0], variantIndex: 0 }
+  const idx = Math.max(0, Math.floor(Number(rng()) * bodies.length) % bodies.length)
+  return { body: bodies[idx], variantIndex: idx }
+}
+
+function resolveSendMessageBodyWithMeta(action, contact, rng = Math.random) {
+  const picked = pickMessageBodyWithIndex(action, rng)
+  return { body: interpolateFlowBody(picked.body, contact), variantIndex: picked.variantIndex }
+}
+
 function resolveSendMessageBody(action, contact, rng = Math.random) {
-  const picked = pickMessageBody(action, rng)
-  return interpolateFlowBody(picked, contact)
+  return resolveSendMessageBodyWithMeta(action, contact, rng).body
 }
 
 module.exports = {
@@ -84,5 +97,7 @@ module.exports = {
   interpolateFlowBody,
   collectMessageBodies,
   pickMessageBody,
+  pickMessageBodyWithIndex,
   resolveSendMessageBody,
+  resolveSendMessageBodyWithMeta,
 }

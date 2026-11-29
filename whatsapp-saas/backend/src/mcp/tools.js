@@ -295,7 +295,7 @@ async function verConversa(userId, args = {}) {
 
 async function listarFluxos(userId) {
   const flows = await prisma.crmFlow.findMany({
-    where: { userId },
+    where: { userId, deletedAt: null },
     orderBy: { createdAt: "desc" },
   })
 
