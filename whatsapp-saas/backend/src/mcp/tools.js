@@ -4,9 +4,14 @@ const {
   formatContactRow,
   formatConversationRow,
   formatMessageRow,
+  normalizeMessageMediaKind,
 } = require("../lib/crmCore")
 const { noReplyCandidateWhere } = require("../lib/crmFlows")
 const { buildConversationSearchClauses } = require("../lib/participantIdentity")
+const {
+  extractAudioDurationSec,
+  findTranscriptsByMessageIds,
+} = require("../lib/mcpAudioTranscript")
 
 const MAX_LIMIT = 100
 const DEFAULT_LIMIT = 30
@@ -216,6 +221,11 @@ async function verConversa(userId, args = {}) {
     messages = latest.reverse()
   }
 
+  const audioIds = messages
+    .filter((m) => normalizeMessageMediaKind(m.type) === "audio")
+    .map((m) => m.id)
+  const transcripts = await findTranscriptsByMessageIds(userId, audioIds)
+
   const contact = formatContactRow(convo.contact)
   return {
     conversationId: convo.id,
@@ -232,11 +242,50 @@ async function verConversa(userId, args = {}) {
       ultimaDe: convo.lastMessageFromMe ? "eu" : "lead",
     },
     ordem,
-    mensagens: messages.map((m) => ({
-      data: m.timestamp ? m.timestamp.toISOString() : null,
-      de: m.fromMe ? "eu" : "lead",
-      texto: messageTextForMcp(m),
-      tipo: m.type || "text",
+    mensagens: messages.map((m) => {
+      const mediaKind = normalizeMessageMediaKind(m.type)
+      const base = {
+        data: m.timestamp ? m.timestamp.toISOString() : null,
+        de: m.fromMe ? "eu" : "lead",
+        texto: messageTextForMcp(m),
+        tipo: m.type || "text",
+      }
+      if (mediaKind !== "audio") return base
+      const cached = transcripts.get(m.id)
+      return {
+        ...base,
+        messageId: m.id,
+        duracaoSeg: extractAudioDurationSec(m) ?? cached?.durationSec ?? null,
+        ...(cached?.text ? { transcricao: cached.text } : {}),
+      }
+    }),
+  }
+}
+
+async function listarFluxos(userId) {
+  const flows = await prisma.crmFlow.findMany({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+  })
+
+  return {
+    total: flows.length,
+    fluxos: flows.map((flow) => ({
+      id: flow.id,
+      nome: flow.name,
+      ativo: Boolean(flow.enabled),
+      status: flow.enabled ? "ativo" : "pausado",
+      gatilho: flow.trigger,
+      condicoes: flow.conditions || [],
+      acoes: (Array.isArray(flow.actions) ? flow.actions : []).map((action) => {
+        if (!action || typeof action !== "object") return action
+        if (!action.mediaBase64) return action
+        const { mediaBase64, ...rest } = action
+        return { ...rest, temMidia: true }
+      }),
+      cooldownHorasPorContato: flow.cooldownPerContactHours,
+      quietHours: flow.quietHours || null,
+      cancelIfHumanReplies: flow.cancelIfHumanReplies !== false,
     })),
   }
 }
@@ -322,6 +371,7 @@ module.exports = {
   verConversa,
   resumoFunil,
   listarEtapasETags,
+  listarFluxos,
   findConversationByIdOrPhone,
   resolveTagId,
   resolveStageId,

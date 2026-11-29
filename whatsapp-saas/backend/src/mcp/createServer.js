@@ -5,6 +5,7 @@ const {
   verConversa,
   resumoFunil,
   listarEtapasETags,
+  listarFluxos,
 } = require("./tools")
 const {
   enviarMensagem,
@@ -18,6 +19,8 @@ const {
   anotarNoContato,
   MAX_SCHEDULE_BATCH,
 } = require("./actions")
+const { transcreverAudios } = require("../lib/mcpAudioTranscript")
+const { getMcpCrmDeps } = require("./deps")
 
 function logToolCall(toolName, args, userId) {
   console.log(
@@ -85,7 +88,7 @@ function createCrmMcpServer(userId) {
     {
       title: "Ver conversa",
       description:
-        "Retorna dados do contato e histórico de mensagens. Informe conversation_id OU telefone. Com limite, padrão é as ÚLTIMAS N (ordem=recentes). Use ordem=inicio para as primeiras N. Mídia aparece como [audio]/[imagem]/etc.",
+        "Retorna dados do contato e histórico de mensagens. Informe conversation_id OU telefone. Com limite, padrão é as ÚLTIMAS N (ordem=recentes). Use ordem=inicio para as primeiras N. Áudios vêm com messageId/duracaoSeg e transcricao se já estiver em cache — use transcrever_audio sob demanda (nunca automática).",
       inputSchema: {
         conversation_id: z.string().optional().describe("ID da conversa no CRM"),
         telefone: z.string().optional().describe("Telefone do contato (com ou sem máscara)"),
@@ -331,6 +334,43 @@ function createCrmMcpServer(userId) {
         return textResult({ erro: "Informe conversation_id ou telefone." })
       }
       const data = await anotarNoContato(userId, args || {})
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "transcrever_audio",
+    {
+      title: "Transcrever áudio",
+      description:
+        "Transcreve até 10 áudios sob demanda (nunca automático). Use os messageId retornados por ver_conversa. Cacheia o texto; se já existir, devolve do cache. Limites: MAX_AUDIO_SEC e MAX_TRANSCRIPTS_PER_DAY. Retorna restantesHoje.",
+      inputSchema: {
+        message_ids: z
+          .array(z.string().min(1))
+          .min(1)
+          .max(10)
+          .describe("IDs das mensagens de áudio (CrmMessage.id)"),
+      },
+    },
+    async (args) => {
+      logToolCall("transcrever_audio", args, userId)
+      const ids = args?.message_ids || args?.messageIds || []
+      const data = await transcreverAudios(getMcpCrmDeps(), userId, ids)
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "listar_fluxos",
+    {
+      title: "Listar fluxos",
+      description:
+        "Lista fluxos da conta (somente leitura): nome, ativo/pausado, gatilho, condições e ações. Mídia base64 das ações é omitida.",
+      inputSchema: {},
+    },
+    async (args) => {
+      logToolCall("listar_fluxos", args || {}, userId)
+      const data = await listarFluxos(userId)
       return textResult(data)
     },
   )

@@ -129,6 +129,20 @@ model McpOAuthToken {
   @@index([accessExpiresAt])
 }
 
+/** Transcrição sob demanda de áudio (MCP) — nunca automática. */
+model MessageTranscript {
+  id          String   @id @default(cuid())
+  /// CrmMessage.id
+  messageId   String   @unique
+  userId      String
+  text        String
+  durationSec Int?
+  provider    String   @default("openai")
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
 /** Mensagens agendadas pelo Claude (MCP) — worker envia via Evolution. */
 model ScheduledMessage {
   id             String    @id @default(cuid())
