@@ -64,7 +64,7 @@ function allowedOrgId() {
   return String(process.env.IG_TOOL_ALLOWED_ORG_ID || DEFAULT_ALLOWED_ORG_ID).trim()
 }
 
-async function assertIgToolAllowed(userId) {
+async function assertVestoOrgAllowed(userId) {
   const uid = String(userId || "").trim()
   if (!uid) {
     return { ok: false, erro: "recurso não habilitado para esta conta" }
@@ -77,13 +77,19 @@ async function assertIgToolAllowed(userId) {
   if (!orgId || orgId !== allowedOrgId()) {
     return { ok: false, erro: "recurso não habilitado para esta conta" }
   }
+  return { ok: true, orgId }
+}
+
+async function assertIgToolAllowed(userId) {
+  const gate = await assertVestoOrgAllowed(userId)
+  if (!gate.ok) return gate
   if (!readIgToken()) {
     return {
       ok: false,
       erro: "META_IG_TOKEN não configurado no servidor. Peça ao admin para definir a variável.",
     }
   }
-  return { ok: true, orgId }
+  return gate
 }
 
 function stripAccents(s) {
@@ -147,39 +153,112 @@ const ERR_NOT_COMMERCIAL =
   "não encontrado como perfil comercial (pode ser @ errado, perfil pessoal ou inexistente)"
 const ERR_USER_MISSING = "usuário não existe"
 const ERR_PERSONAL = "conta não é comercial/criador"
+const STATUS_NAO_EXISTE = "nao_existe"
+const STATUS_PESSOAL = "pessoal"
+const STATUS_ERRO_API = "erro_api"
+const STATUS_OK = "ok"
 
-function mapMetaError(json) {
-  const code = Number(json?.error?.code || 0)
-  const sub = Number(json?.error?.error_subcode || 0)
-  const msg = String(json?.error?.message || json?.error?.error_user_msg || "").toLowerCase()
-  if (code === 4 || code === 17 || code === 32 || code === 613 || /rate limit|user request limit|throttl/i.test(msg)) {
-    return "limite da Meta atingido"
+function extractMetaError(json) {
+  const err = json?.error || {}
+  return {
+    code: err.code != null ? Number(err.code) : null,
+    error_subcode: err.error_subcode != null ? Number(err.error_subcode) : null,
+    message: err.message ? String(err.message) : null,
+    error_user_msg: err.error_user_msg ? String(err.error_user_msg) : null,
+    error_user_title: err.error_user_title ? String(err.error_user_title) : null,
+  }
+}
+
+function classifyMetaFailure(meta) {
+  const code = Number(meta?.code || 0)
+  const sub = Number(meta?.error_subcode || 0)
+  const msg = String(meta?.message || "").toLowerCase()
+  const userMsg = String(meta?.error_user_msg || meta?.error_user_title || "").toLowerCase()
+  const all = `${msg} ${userMsg}`
+
+  if (code === 4 || code === 17 || code === 32 || code === 613 || /rate limit|user request limit|throttl/i.test(all)) {
+    return { status: STATUS_ERRO_API, erro: "limite da Meta atingido" }
   }
   if (
     code === 10 ||
-    /application does not have permission|permission for this action|insufficient.*permission/i.test(msg)
+    /application does not have permission|permission for this action|insufficient.*permission/i.test(all)
   ) {
-    return "sem permissão na Meta (falta instagram_manage_insights ou Advanced Access no app)"
+    return {
+      status: STATUS_ERRO_API,
+      erro: "sem permissão na Meta (falta instagram_manage_insights ou Advanced Access no app)",
+    }
   }
-  // Distinção quando a Meta deixa claro
+  // 2207013 = Invalid user id / "Não foi possível encontrar o usuário" (NÃO é "pessoal")
   if (
-    /not a business|personal account|not an instagram business|creator account required/i.test(msg) ||
-    sub === 2207013 ||
+    /n[aã]o foi poss[ií]vel encontrar o usu[aá]rio|invalid user id|does not exist|unknown user|no user found|user not found|cannot find user/i.test(
+      all,
+    ) ||
+    sub === 2207004 ||
+    sub === 2207018 ||
+    sub === 2207013
+  ) {
+    return { status: STATUS_NAO_EXISTE, erro: ERR_USER_MISSING }
+  }
+  if (
+    /not a business|personal account|not an instagram business|creator account required|n[aã]o [eé] uma conta profissional/i.test(
+      all,
+    ) ||
     sub === 2207020
   ) {
-    return ERR_PERSONAL
+    return { status: STATUS_PESSOAL, erro: ERR_PERSONAL }
   }
-  if (
-    /does not exist|invalid user|unknown user|no user found|user not found|cannot find user/i.test(msg) ||
-    sub === 2207004 ||
-    sub === 2207018
-  ) {
-    return ERR_USER_MISSING
+  if (code === 100 || code === 110 || /business discovery|unsupported get request/i.test(all)) {
+    return { status: STATUS_NAO_EXISTE, erro: ERR_NOT_COMMERCIAL }
   }
-  if (code === 100 || code === 110 || /business discovery|unsupported get request/i.test(msg)) {
-    return ERR_NOT_COMMERCIAL
+  return { status: STATUS_ERRO_API, erro: ERR_NOT_COMMERCIAL }
+}
+
+/** Heurística pública: título com @username → perfil existe (mesmo pessoal/privado indexável). */
+async function probePublicProfileExists(username) {
+  try {
+    const res = await fetch(`https://www.instagram.com/${encodeURIComponent(username)}/`, {
+      redirect: "manual",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; VestoCRM/1.0)",
+        Accept: "text/html",
+      },
+    })
+    if (res.status === 404) return false
+    if (res.status !== 200) return null
+    const html = await res.text()
+    const title = String((html.match(/<title>([^<]+)/i) || [])[1] || "")
+    const u = username.toLowerCase()
+    if (new RegExp(`@${u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(title)) return true
+    if (/instagram photos and videos/i.test(title) && title.toLowerCase().includes(u)) return true
+    // Título genérico "Instagram" sem @ → tipicamente inexistente / login wall
+    if (/^instagram$/i.test(title.trim())) return false
+    return null
+  } catch {
+    return null
   }
-  return ERR_NOT_COMMERCIAL
+}
+
+function applyCommonTypos(base) {
+  return String(base || "")
+    .replace(/colletion/g, "collection")
+    .replace(/colection/g, "collection")
+    .replace(/collecton/g, "collection")
+    .replace(/oficil/g, "oficial")
+    .replace(/offical/g, "oficial")
+    .replace(/oficiall/g, "oficial")
+    .replace(/ofcial/g, "oficial")
+}
+
+function adjacentLetterSwaps(base) {
+  const out = []
+  const s = String(base || "")
+  for (let i = 0; i < s.length - 1; i += 1) {
+    if (s[i] === s[i + 1]) continue
+    // só troca em trechos alfanuméricos (não bagunça "a.b")
+    if (!/[a-z0-9]/i.test(s[i]) || !/[a-z0-9]/i.test(s[i + 1])) continue
+    out.push(s.slice(0, i) + s[i + 1] + s[i] + s.slice(i + 2))
+  }
+  return out
 }
 
 /**
@@ -197,12 +276,13 @@ function buildUsernameVariations(username) {
     out.push(n)
   }
 
-  // typos collection (prioridade — costumam ser o acerto certo)
-  const typoFixed = base
-    .replace(/colletion/g, "collection")
-    .replace(/colection/g, "collection")
-    .replace(/collecton/g, "collection")
+  // typos prioritários
+  const typoFixed = applyCommonTypos(base)
   if (typoFixed !== base) push(typoFixed)
+  for (const swap of adjacentLetterSwaps(base)) push(applyCommonTypos(swap))
+  if (typoFixed !== base) {
+    for (const swap of adjacentLetterSwaps(typoFixed)) push(swap)
+  }
 
   const stripOficial = (u) =>
     String(u || "")
@@ -216,7 +296,6 @@ function buildUsernameVariations(username) {
       .replace(/_+/g, "_")
       .replace(/^[._]+|[._]+$/g, "")
 
-  // com/sem oficial / ofc / of
   push(stripOficial(base))
   if (typoFixed !== base) push(stripOficial(typoFixed))
   if (!/oficial|ofc$/i.test(base)) {
@@ -229,18 +308,14 @@ function buildUsernameVariations(username) {
     push(`${base}of`)
   }
 
-  // com/sem _ e .
   push(base.replace(/[._]/g, ""))
   push(base.replace(/\./g, "_"))
   push(base.replace(/_/g, "."))
-  if (!base.includes("_") && !base.includes(".")) {
-    // nada
-  } else {
+  if (base.includes("_") || base.includes(".")) {
     push(base.replace(/_/g, ""))
     push(base.replace(/\./g, ""))
   }
 
-  // letra final duplicada removida/adicionada
   if (base.length >= 2 && base[base.length - 1] === base[base.length - 2]) {
     push(base.slice(0, -1))
   } else if (/[a-z]$/.test(base)) {
@@ -266,11 +341,14 @@ async function graphGet(path, params = {}) {
   const res = await fetch(url.toString())
   const json = await res.json().catch(() => ({}))
   if (!res.ok || json?.error) {
-    const mapped = mapMetaError(json)
-    const err = new Error(mapped)
-    err.metaCode = json?.error?.code
-    err.metaSubcode = json?.error?.error_subcode
-    err.mapped = mapped
+    const meta = extractMetaError(json)
+    const classified = classifyMetaFailure(meta)
+    const err = new Error(classified.erro)
+    err.meta = meta
+    err.metaCode = meta.code
+    err.metaSubcode = meta.error_subcode
+    err.status = classified.status
+    err.mapped = classified.erro
     throw err
   }
   return json
@@ -424,9 +502,21 @@ async function fetchProfile(igBusinessId, username) {
   if (!bd || !bd.username) {
     const err = new Error(ERR_NOT_COMMERCIAL)
     err.mapped = ERR_NOT_COMMERCIAL
+    err.status = STATUS_NAO_EXISTE
+    err.meta = { code: null, error_subcode: null, message: "business_discovery vazio", error_user_msg: null, error_user_title: null }
     throw err
   }
   return analyzeDiscovery(bd)
+}
+
+function failurePayload(username, err, extra = {}) {
+  return {
+    username,
+    status: err?.status || STATUS_ERRO_API,
+    erro: err?.mapped || ERR_NOT_COMMERCIAL,
+    meta: err?.meta || null,
+    ...extra,
+  }
 }
 
 async function resolveContactForSave(userId, { conversationId, telefone }) {
@@ -482,127 +572,178 @@ async function saveInstagramOnContact(userId, salvarNoContato, username) {
   return { ok: true, contactId: contact.id, instagram: prev.instagram }
 }
 
-async function avaliarUmPerfil(igBusinessId, orgId, username, { tentarVariacoes }) {
-  let apiCalls = 0
-  const tried = [username]
+async function tryDiscover(igBusinessId, username, apiCallsRef) {
+  apiCallsRef.n += 1
+  return fetchProfile(igBusinessId, username)
+}
 
-  const tryOne = async (u) => {
-    apiCalls += 1
-    const profile = await fetchProfile(igBusinessId, u)
-    return profile
-  }
-
-  // cache do original
-  const cached = await readCache(orgId, username)
-  if (cached) {
-    if (cached.ok && cached.payload) {
+async function findFirstVariationHit(igBusinessId, orgId, username, variations, apiCallsRef, tried) {
+  for (const variant of variations) {
+    tried.push(variant)
+    // eslint-disable-next-line no-await-in-loop
+    const vCache = await readCache(orgId, variant)
+    if (vCache?.ok && vCache.payload && !vCache.payload.erro) {
       return {
-        profile: {
-          ...cached.payload,
-          encontrado_como: cached.payload.username || username,
-          tentativas_api: 0,
-          cache: true,
-          cache_em: cached.fetchedAt.toISOString(),
-        },
-        apiCalls: 0,
+        profile: vCache.payload,
+        variant: vCache.payload.username || variant,
+        cache: true,
+        cache_em: vCache.fetchedAt.toISOString(),
       }
     }
-    // erro cacheado: se variações on, ainda tenta variações (não conta o original de novo)
-  } else {
     try {
-      const profile = await tryOne(username)
-      await writeCache(orgId, username, { ok: true, payload: profile })
-      return {
-        profile: {
-          ...profile,
-          encontrado_como: profile.username || username,
-          tentativas_api: apiCalls,
-        },
-        apiCalls,
-      }
+      // eslint-disable-next-line no-await-in-loop
+      const profile = await tryDiscover(igBusinessId, variant, apiCallsRef)
+      // eslint-disable-next-line no-await-in-loop
+      await writeCache(orgId, variant, { ok: true, payload: profile })
+      return { profile, variant: profile.username || variant, cache: false }
     } catch (err) {
       if (err?.mapped === "limite da Meta atingido" || String(err?.mapped || "").startsWith("sem permissão")) {
         throw err
       }
-      await writeCache(orgId, username, { ok: false, error: err?.mapped || ERR_NOT_COMMERCIAL, payload: null }).catch(
-        () => {},
-      )
-      if (!tentarVariacoes) {
-        return {
-          profile: { username, erro: err?.mapped || ERR_NOT_COMMERCIAL, tentativas_api: apiCalls },
-          apiCalls,
+      // eslint-disable-next-line no-await-in-loop
+      await writeCache(orgId, variant, {
+        ok: false,
+        error: err?.mapped || ERR_NOT_COMMERCIAL,
+        payload: { status: err?.status, meta: err?.meta },
+      })
+    }
+  }
+  return null
+}
+
+async function avaliarUmPerfil(igBusinessId, orgId, username, { tentarVariacoes }) {
+  const apiCallsRef = { n: 0 }
+  const tried = [username]
+  const variations = tentarVariacoes ? buildUsernameVariations(username) : []
+
+  // cache hit positivo do original
+  const cached = await readCache(orgId, username)
+  if (cached?.ok && cached.payload && !cached.payload.erro && !cached.payload.via_variacao) {
+    return {
+      profile: {
+        ...cached.payload,
+        status: STATUS_OK,
+        input: username,
+        encontrado_como: cached.payload.username || username,
+        precisa_confirmar: false,
+        tentativas_api: 0,
+        cache: true,
+        cache_em: cached.fetchedAt.toISOString(),
+      },
+      apiCalls: 0,
+      fromVariation: false,
+    }
+  }
+
+  let originalErr = null
+  try {
+    const profile = await tryDiscover(igBusinessId, username, apiCallsRef)
+    await writeCache(orgId, username, { ok: true, payload: profile })
+    return {
+      profile: {
+        ...profile,
+        status: STATUS_OK,
+        input: username,
+        encontrado_como: profile.username || username,
+        precisa_confirmar: false,
+        tentativas_api: apiCallsRef.n,
+      },
+      apiCalls: apiCallsRef.n,
+      fromVariation: false,
+    }
+  } catch (err) {
+    if (err?.mapped === "limite da Meta atingido" || String(err?.mapped || "").startsWith("sem permissão")) {
+      throw err
+    }
+    originalErr = err
+    await writeCache(orgId, username, {
+      ok: false,
+      error: err?.mapped || ERR_NOT_COMMERCIAL,
+      payload: { status: err?.status, meta: err?.meta },
+    })
+  }
+
+  // Se o @ original parece existir (pessoal/privado), NÃO substitui — variação só como sugestão
+  let status = originalErr?.status || STATUS_ERRO_API
+  if (status === STATUS_NAO_EXISTE) {
+    const existsPublic = await probePublicProfileExists(username)
+    if (existsPublic === true) status = STATUS_PESSOAL
+  }
+
+  if (status === STATUS_PESSOAL) {
+    let sugestao = null
+    if (tentarVariacoes && variations.length) {
+      const hit = await findFirstVariationHit(igBusinessId, orgId, username, variations, apiCallsRef, tried)
+      if (hit) {
+        sugestao = {
+          username: hit.variant,
+          seguidores: hit.profile.seguidores ?? null,
+          nome: hit.profile.nome || null,
+          cache: Boolean(hit.cache),
         }
       }
     }
-  }
-
-  if (!tentarVariacoes) {
     return {
       profile: {
-        username,
-        erro: cached?.error || ERR_NOT_COMMERCIAL,
-        tentativas_api: apiCalls,
-        cache: Boolean(cached),
+        ...failurePayload(username, originalErr, {
+          status: STATUS_PESSOAL,
+          erro: ERR_PERSONAL,
+          input: username,
+          encontrado_como: username,
+          precisa_confirmar: false,
+          sugestao,
+          tentativas_api: apiCallsRef.n,
+          variacoes_testadas: tried,
+        }),
       },
-      apiCalls,
+      apiCalls: apiCallsRef.n,
+      fromVariation: false,
     }
   }
 
-  const variations = buildUsernameVariations(username)
-  let lastErr = cached?.error || ERR_NOT_COMMERCIAL
-  for (const variant of variations) {
-    tried.push(variant)
-    // cache da variação
-    // eslint-disable-next-line no-await-in-loop
-    const vCache = await readCache(orgId, variant)
-    if (vCache?.ok && vCache.payload) {
-      return {
-        profile: {
-          ...vCache.payload,
-          input: username,
-          encontrado_como: vCache.payload.username || variant,
-          tentativas_api: apiCalls,
-          variacoes_testadas: tried,
-          cache: true,
-          cache_em: vCache.fetchedAt.toISOString(),
-        },
-        apiCalls,
-      }
+  if (!tentarVariacoes || status === STATUS_ERRO_API) {
+    return {
+      profile: failurePayload(username, originalErr, {
+        status,
+        input: username,
+        tentativas_api: apiCallsRef.n,
+        cache: Boolean(cached),
+      }),
+      apiCalls: apiCallsRef.n,
+      fromVariation: false,
     }
-    try {
-      // eslint-disable-next-line no-await-in-loop
-      const profile = await tryOne(variant)
-      // eslint-disable-next-line no-await-in-loop
-      await writeCache(orgId, variant, { ok: true, payload: profile })
-      // também cacheia o input original apontando sucesso via payload
-      // eslint-disable-next-line no-await-in-loop
-      await writeCache(orgId, username, { ok: true, payload: { ...profile, via_variacao: variant } })
-      return {
-        profile: {
-          ...profile,
-          input: username,
-          encontrado_como: profile.username || variant,
-          tentativas_api: apiCalls,
-          variacoes_testadas: tried,
-        },
-        apiCalls,
-      }
-    } catch (err) {
-      if (err?.mapped === "limite da Meta atingido" || String(err?.mapped || "").startsWith("sem permissão")) {
-        throw err
-      }
-      lastErr = err?.mapped || lastErr
+  }
+
+  // nao_existe → tenta variações; se achar, precisa_confirmar e NÃO salva automático
+  const hit = await findFirstVariationHit(igBusinessId, orgId, username, variations, apiCallsRef, tried)
+  if (hit) {
+    return {
+      profile: {
+        ...hit.profile,
+        status: STATUS_OK,
+        input: username,
+        encontrado_como: hit.variant,
+        via_variacao: hit.variant,
+        precisa_confirmar: true,
+        tentativas_api: apiCallsRef.n,
+        variacoes_testadas: tried,
+        cache: Boolean(hit.cache),
+        cache_em: hit.cache_em || undefined,
+      },
+      apiCalls: apiCallsRef.n,
+      fromVariation: true,
     }
   }
 
   return {
-    profile: {
-      username,
-      erro: lastErr || ERR_NOT_COMMERCIAL,
-      tentativas_api: apiCalls,
+    profile: failurePayload(username, originalErr, {
+      status: STATUS_NAO_EXISTE,
+      input: username,
+      tentativas_api: apiCallsRef.n,
       variacoes_testadas: tried,
-    },
-    apiCalls,
+    }),
+    apiCalls: apiCallsRef.n,
+    fromVariation: false,
   }
 }
 
@@ -643,16 +784,27 @@ async function avaliarInstagram(userId, args = {}) {
   for (const raw of rawList) {
     const username = normalizeUsername(raw)
     if (!username) {
-      perfis.push({ input: raw, erro: "username inválido" })
+      perfis.push({ input: raw, erro: "username inválido", status: STATUS_ERRO_API })
       continue
     }
 
     try {
       // eslint-disable-next-line no-await-in-loop
-      const { profile, apiCalls } = await avaliarUmPerfil(igBusinessId, orgId, username, { tentarVariacoes })
+      const { profile, apiCalls, fromVariation } = await avaliarUmPerfil(igBusinessId, orgId, username, {
+        tentarVariacoes,
+      })
       totalApiCalls += apiCalls
 
-      if (!profile.erro && salvarNoContato) {
+      // Nunca salvar automático quando veio de variação / precisa_confirmar
+      const canSave =
+        salvarNoContato &&
+        profile.status === STATUS_OK &&
+        !profile.erro &&
+        !fromVariation &&
+        !profile.precisa_confirmar &&
+        !profile.via_variacao
+
+      if (canSave) {
         // eslint-disable-next-line no-await-in-loop
         const saved = await saveInstagramOnContact(
           userId,
@@ -660,14 +812,22 @@ async function avaliarInstagram(userId, args = {}) {
           profile.encontrado_como || profile.username,
         )
         profile.salvo_no_contato = saved
+      } else if (salvarNoContato && (fromVariation || profile.precisa_confirmar)) {
+        profile.salvo_no_contato = {
+          ok: false,
+          erro: "resultado via variação — confirme antes de salvar (precisa_confirmar)",
+        }
       }
 
       perfis.push(profile)
     } catch (err) {
-      perfis.push({
-        username,
-        erro: err?.mapped || ERR_NOT_COMMERCIAL,
-      })
+      perfis.push(
+        failurePayload(username, err, {
+          input: username,
+          meta: err?.meta || null,
+          status: err?.status || STATUS_ERRO_API,
+        }),
+      )
     }
   }
 
@@ -685,11 +845,17 @@ module.exports = {
   normalizeUsername,
   buildUsernameVariations,
   assertIgToolAllowed,
+  assertVestoOrgAllowed,
   findSignals,
   classifyMediaType,
+  classifyMetaFailure,
   MAX_USERNAMES,
   DEFAULT_ALLOWED_ORG_ID,
   ERR_NOT_COMMERCIAL,
   ERR_USER_MISSING,
   ERR_PERSONAL,
+  STATUS_NAO_EXISTE,
+  STATUS_PESSOAL,
+  STATUS_ERRO_API,
+  STATUS_OK,
 }

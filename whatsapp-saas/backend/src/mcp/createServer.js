@@ -29,6 +29,7 @@ const {
 const { transcreverAudios } = require("../lib/mcpAudioTranscript")
 const { avaliarInstagram, MAX_USERNAMES: MAX_IG_USERNAMES } = require("../lib/mcpInstagramEval")
 const { gerarLinkExportacao } = require("../lib/mcpExportLink")
+const { relatorioPeriodo, listarLembretes, listarVendas } = require("../lib/mcpVestoReports")
 const { getMcpCrmDeps } = require("./deps")
 
 function logToolCall(toolName, args, userId) {
@@ -617,6 +618,57 @@ function createCrmMcpServer(userId) {
       logToolCall("gerar_link_exportacao", { formato: args?.formato || "xlsx" }, userId)
       const data = await gerarLinkExportacao(userId, args || {})
       return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "relatorio_periodo",
+    {
+      title: "Relatório do período",
+      description:
+        "Somente leitura, exclusivo VESTO OFICIAL. Conta no fuso America/Sao_Paulo: novos leads, tag QUALIFICADO, movidos para Agendando/Reunião realizada, vendas, orçamentos, msgs recebidas/enviadas.",
+      inputSchema: {
+        desde: z.string().describe("Início (YYYY-MM-DD ou ISO)"),
+        ate: z.string().describe("Fim (YYYY-MM-DD ou ISO)"),
+      },
+    },
+    async (args) => {
+      logToolCall("relatorio_periodo", { desde: args?.desde, ate: args?.ate }, userId)
+      return textResult(await relatorioPeriodo(userId, args || {}))
+    },
+  )
+
+  server.registerTool(
+    "listar_lembretes",
+    {
+      title: "Listar lembretes",
+      description:
+        "Somente leitura, exclusivo VESTO OFICIAL. Lembretes da conta no período (contato, telefone, data/hora, nota, status).",
+      inputSchema: {
+        desde: z.string().describe("Início (YYYY-MM-DD ou ISO)"),
+        ate: z.string().describe("Fim (YYYY-MM-DD ou ISO)"),
+      },
+    },
+    async (args) => {
+      logToolCall("listar_lembretes", { desde: args?.desde, ate: args?.ate }, userId)
+      return textResult(await listarLembretes(userId, args || {}))
+    },
+  )
+
+  server.registerTool(
+    "listar_vendas",
+    {
+      title: "Listar vendas",
+      description:
+        "Somente leitura, exclusivo VESTO OFICIAL. Vendas confirmadas no período (data, contato, valor, vendedor).",
+      inputSchema: {
+        desde: z.string().describe("Início (YYYY-MM-DD ou ISO)"),
+        ate: z.string().describe("Fim (YYYY-MM-DD ou ISO)"),
+      },
+    },
+    async (args) => {
+      logToolCall("listar_vendas", { desde: args?.desde, ate: args?.ate }, userId)
+      return textResult(await listarVendas(userId, args || {}))
     },
   )
 

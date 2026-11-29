@@ -21,6 +21,7 @@
 const { CONVERSATION_INCLUDE, emitCrmEvent, formatConversationRow } = require("./crmCore")
 const { processPendingCrmDeliveries, flushCrmDeliveries } = require("./crmDelivery")
 const { isFlowsStopped, isFlowsStoppedForContact, stopFlowsForContact } = require("./crmFlowStop")
+const { logContactActivity } = require("./crmContactActivity")
 const { resolveSendMessageBody } = require("./flowMessageText")
 const {
   normalizeQuietHours,
@@ -357,10 +358,20 @@ async function executeActions(deps, flow, conversation, options = {}) {
       return
     }
 
-    const chainDelayMs = deliveryQueued ? Math.max(0, Number(delayAfterPreviousMs) || 0) : 0
+    // 1ª da cadeia: aplica delay no scheduledAt (não há predecessor para activateNext).
+    // 2ª+: placeholder 24h; activateNextDelivery reaplica delayAfterPreviousMs ao concluir a anterior.
+    const isFirstInChain = !deliveryQueued
+    const chainDelayMs = Math.max(0, Number(delayAfterPreviousMs) || 0)
     deliveryQueued = true
     const jitter = immediate ? 0 : deliveryDelayMs()
-    let scheduledAt = new Date(Date.now() + (chainDelayMs > 0 ? 86400000 : jitter))
+    let scheduledAt
+    if (isFirstInChain) {
+      scheduledAt = new Date(Date.now() + chainDelayMs + jitter)
+    } else if (chainDelayMs > 0) {
+      scheduledAt = new Date(Date.now() + 86400000)
+    } else {
+      scheduledAt = new Date(Date.now() + jitter)
+    }
     if (!immediate) {
       scheduledAt = bumpScheduledAtPastQuietHours(flow.quietHours, scheduledAt)
     }
@@ -446,6 +457,13 @@ async function executeActions(deps, flow, conversation, options = {}) {
               data: { contactId: conversation.contactId, tagId },
             })
             newlyAddedTagIds.push(tagId)
+            const tag = await prisma.crmTag.findUnique({ where: { id: tagId }, select: { name: true } })
+            await logContactActivity(prisma, {
+              userId: conversation.userId,
+              contactId: conversation.contactId,
+              type: "tag_added",
+              payload: { tagId, tagName: tag?.name || null, source: "flow", flowId: flow.id || null },
+            }).catch((err) => console.error("[crm-activity] flow tag_added:", err?.message || err))
           } catch (err) {
             if (err?.code !== "P2002") throw err
           }
@@ -463,12 +481,26 @@ async function executeActions(deps, flow, conversation, options = {}) {
         if ((conversation.kanbanStageId || null) === stageId) {
           detail.push("move_stage:already")
         } else {
+          const previousStageId = conversation.kanbanStageId || null
           await prisma.crmConversation.update({
             where: { id: conversation.id },
             data: { kanbanStageId: stageId },
           })
           conversation.kanbanStageId = stageId
           stageChangedTo = stageId
+          const stage = await prisma.crmKanbanStage.findUnique({ where: { id: stageId }, select: { name: true } })
+          await logContactActivity(prisma, {
+            userId: conversation.userId,
+            contactId: conversation.contactId,
+            type: "stage_changed",
+            payload: {
+              stageId,
+              stageName: stage?.name || null,
+              previousStageId,
+              source: "flow",
+              flowId: flow.id || null,
+            },
+          }).catch((err) => console.error("[crm-activity] flow stage_changed:", err?.message || err))
           detail.push("move_stage")
         }
       } else if (type === "assign_ai") {
@@ -558,6 +590,100 @@ async function executeActions(deps, flow, conversation, options = {}) {
   }
 
   return detail
+}
+
+/**
+ * Simula (dry-run) o que o endpoint /crm/flows/:id/test faria — sem enviar nem mutar.
+ * Retorna mensagens, tags e etapas que mudariam.
+ */
+async function previewFlowOnConversation(prisma, { flow, conversationId, userId }) {
+  const conversation = await prisma.crmConversation.findFirst({
+    where: { id: String(conversationId), userId },
+    include: CONVERSATION_INCLUDE,
+  })
+  if (!conversation) {
+    const err = new Error("Conversa não encontrada.")
+    err.code = "NOT_FOUND"
+    throw err
+  }
+
+  const actions = Array.isArray(flow.actions) ? flow.actions : []
+  const mensagens = []
+  const tagsAdd = []
+  const tagsRemove = []
+  let etapaDestino = null
+  const outros = []
+
+  const tagIds = [
+    ...new Set(
+      actions
+        .filter((a) => a?.tagId && (a.type === "add_tag" || a.type === "remove_tag"))
+        .map((a) => String(a.tagId)),
+    ),
+  ]
+  const stageIds = [
+    ...new Set(actions.filter((a) => a?.type === "move_stage" && a.stageId).map((a) => String(a.stageId))),
+  ]
+  const [tags, stages] = await Promise.all([
+    tagIds.length
+      ? prisma.crmTag.findMany({ where: { id: { in: tagIds } }, select: { id: true, name: true } })
+      : [],
+    stageIds.length
+      ? prisma.crmKanbanStage.findMany({ where: { id: { in: stageIds } }, select: { id: true, name: true } })
+      : [],
+  ])
+  const tagById = Object.fromEntries(tags.map((t) => [t.id, t.name]))
+  const stageById = Object.fromEntries(stages.map((s) => [s.id, s.name]))
+  const currentStageName = conversation.kanbanStage?.name || null
+
+  for (const action of actions) {
+    const type = String(action?.type || "")
+    if (type === "send_message") {
+      const body = resolveSendMessageBody(action, conversation.contact)
+      const mediaType = action.mediaType && action.mediaType !== "none" ? String(action.mediaType) : "none"
+      const hasMedia = ["image", "video", "audio", "document"].includes(mediaType)
+      if (!body && !hasMedia) continue
+      mensagens.push({
+        texto: body || null,
+        midia: hasMedia ? mediaType : null,
+        delay_ms: resolveActionDelayMs(action),
+      })
+    } else if (type === "add_tag" && action.tagId) {
+      tagsAdd.push(tagById[String(action.tagId)] || String(action.tagId))
+    } else if (type === "remove_tag" && action.tagId) {
+      tagsRemove.push(tagById[String(action.tagId)] || String(action.tagId))
+    } else if (type === "move_stage" && action.stageId) {
+      const sid = String(action.stageId)
+      etapaDestino = {
+        de: currentStageName,
+        para: stageById[sid] || sid,
+        ja_esta: (conversation.kanbanStageId || null) === sid,
+      }
+    } else if (type === "assign_ai") {
+      outros.push({ tipo: "assign_ai", agentId: action.agentId || null })
+    } else if (type === "set_status") {
+      outros.push({ tipo: "set_status", value: action.value || null })
+    } else if (type === "stop_flows") {
+      outros.push({ tipo: "stop_flows" })
+    }
+  }
+
+  const trigger = normalizeTrigger(flow.trigger)
+  return {
+    dry_run: true,
+    flowId: flow.id,
+    flowName: flow.name,
+    trigger,
+    cooldownHorasPorContato: flow.cooldownPerContactHours,
+    conversationId: conversation.id,
+    contato: conversation.contact?.savedName || conversation.contact?.pushName || conversation.contact?.phone || "",
+    telefone: conversation.contact?.phone || null,
+    mensagens,
+    tags_adicionar: tagsAdd,
+    tags_remover: tagsRemove,
+    etapa: etapaDestino,
+    outros,
+  }
 }
 
 /** Executa um fluxo manualmente em uma conversa (teste) — ignora cooldown e quiet hours. */
@@ -1042,6 +1168,7 @@ module.exports = {
   noReplyCandidateWhere,
   contactHasAnyTag,
   testFlowOnConversation,
+  previewFlowOnConversation,
   normalizeTrigger,
   keywordMatches,
   normalizeKeywordText,
