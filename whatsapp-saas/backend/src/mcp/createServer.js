@@ -31,6 +31,7 @@ const { avaliarInstagram, MAX_USERNAMES: MAX_IG_USERNAMES } = require("../lib/mc
 const { gerarLinkExportacao } = require("../lib/mcpExportLink")
 const { relatorioPeriodo, listarLembretes, listarVendas } = require("../lib/mcpVestoReports")
 const { getAdminToolHandlers, criarLembreteLigacao, MAX_BATCH: MAX_ADMIN_BATCH } = require("../lib/mcpAdmin")
+const { listarAlertas } = require("../lib/leadAlert")
 const { getMcpCrmDeps } = require("./deps")
 
 const ADMIN_SUFFIX =
@@ -703,6 +704,22 @@ function createCrmMcpServer(userId) {
     async (args) => {
       logToolCall("listar_vendas", { desde: args?.desde, ate: args?.ate }, userId)
       return textResult(await listarVendas(userId, args || {}))
+    },
+  )
+
+  server.registerTool(
+    "listar_alertas",
+    {
+      title: "Listar alertas de lead",
+      description:
+        "Somente leitura, exclusivo VESTO OFICIAL. Lista alertas Qualificando enviados/retidos/pulados desde a data (LeadAlert).",
+      inputSchema: {
+        desde: z.string().optional().describe("Início (YYYY-MM-DD ou ISO). Padrão: 7 dias."),
+      },
+    },
+    async (args) => {
+      logToolCall("listar_alertas", { desde: args?.desde }, userId)
+      return textResult(await listarAlertas(userId, args || {}))
     },
   )
 

@@ -993,6 +993,12 @@ async function onCrmMessage(deps, { conversation, message, isNewConversation, di
   if (message.fromMe || ["flow", "ai"].includes(message.source)) return
   if (isFlowsStopped(conversation.contact)) return
   if (await isFlowsStoppedForContact(deps.prisma, conversation.contactId, conversation.contact)) return
+  try {
+    const { isInternalNotifyContact } = require("./internalNotify")
+    if (isInternalNotifyContact(conversation.contact)) return
+  } catch {
+    /* ignore */
+  }
   const { prisma } = deps
 
   const eventAt = message.timestamp || message.createdAt || new Date()

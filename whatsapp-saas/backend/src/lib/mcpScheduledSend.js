@@ -139,12 +139,17 @@ async function sendCrmTextMessage(deps, { userId, conversationId, body, source =
   })
   if (!convo) return { ok: false, error: "Conversa não encontrada." }
 
-  const cooldown = recentOutboundCooldown(convo)
+  const { isInternalNotifyPhone } = require("./internalNotify")
+  const notifyExempt = isInternalNotifyPhone(convo?.contact?.phone || convo?.remoteJid)
+
+  const cooldown = notifyExempt ? null : recentOutboundCooldown(convo)
   if (cooldown) return { ok: false, error: cooldown, canceled: true }
 
-  const sentHour = await countSentLastHour(prisma, userId)
-  if (sentHour >= MAX_SENDS_PER_HOUR) {
-    return { ok: false, error: `Limite de ${MAX_SENDS_PER_HOUR} envios/hora atingido.` }
+  if (!notifyExempt) {
+    const sentHour = await countSentLastHour(prisma, userId)
+    if (sentHour >= MAX_SENDS_PER_HOUR) {
+      return { ok: false, error: `Limite de ${MAX_SENDS_PER_HOUR} envios/hora atingido.` }
+    }
   }
 
   const eligibleAt = nextEligibleAtByUser.get(userId) || 0

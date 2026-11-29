@@ -155,7 +155,14 @@ function isMetaBlockedTestContact(contact) {
   const phone = normalizePhoneDigits(resolveContactPhone(contact))
   if (!phone) return false
   const blocked = listMetaBlockedTestPhones()
-  return blocked.some((b) => phone === b || phone.endsWith(b) || b.endsWith(phone))
+  if (blocked.some((b) => phone === b || phone.endsWith(b) || b.endsWith(phone))) return true
+  try {
+    const { isInternalNotifyPhone } = require("./internalNotify")
+    if (isInternalNotifyPhone(phone)) return true
+  } catch {
+    /* ignore */
+  }
+  return false
 }
 
 /** Subcódigos Meta em que BM no Pixel falha e system_generated + ctwa_clid ainda funciona. */

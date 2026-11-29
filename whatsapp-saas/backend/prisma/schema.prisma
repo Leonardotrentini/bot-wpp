@@ -1271,6 +1271,37 @@ model WhatsAppProbeResult {
   @@index([zombieSuspect, probedAt])
 }
 
+/// Alerta de lead Qualificando → WhatsApp do Leo (VESTO OFICIAL).
+model LeadAlert {
+  id                String    @id @default(cuid())
+  userId            String
+  contactId         String
+  conversationId    String
+  /// pending | held_overnight | sent | skipped | error | digest_sent
+  status            String    @default("pending")
+  debounceUntil     DateTime?
+  /// Âncora: início da coleta (após 4 perguntas / entrada na etapa)
+  anchorAt          DateTime?
+  triggerMessageId  String?
+  fingerprint       String?
+  score             Int?
+  classe            String?
+  messageText       String?
+  extraction        Json?
+  igSnapshot        Json?
+  payload           Json?
+  error             String?
+  providerMessageId String?
+  sentAt            DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([userId, status, debounceUntil])
+  @@index([userId, contactId, status])
+  @@index([userId, createdAt])
+  @@index([fingerprint])
+}
+
 /// Cache de Business Discovery (MCP avaliar_instagram) — só VESTO OFICIAL.
 model InstagramProfileCache {
   id        String   @id @default(cuid())

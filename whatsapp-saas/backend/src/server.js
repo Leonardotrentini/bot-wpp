@@ -183,6 +183,8 @@ const { runCrmStorageMaintenance } = require("./lib/crmMaintenance")
 const { processDueContactReminders } = require("./lib/crmContactReminders")
 const { trackConversationStartedEvent } = require("./lib/metaConversions")
 const { mergeCrmContactsIntoMembers, resolveTagAppliedAt } = require("./lib/membersDirectory")
+const { onLeadInboundForAlert, processDueLeadAlerts } = require("./lib/leadAlert")
+const { isInternalNotifyContact } = require("./lib/internalNotify")
 
 const GROUP_SYNC_MIN_INTERVAL_MS = Number(process.env.GROUP_SYNC_MIN_INTERVAL_MS || 5 * 60 * 1000)
 const GROUP_SYNC_RATE_LIMIT_BACKOFF_MS = Number(process.env.GROUP_SYNC_RATE_LIMIT_BACKOFF_MS || 10 * 60 * 1000)
@@ -4476,20 +4478,28 @@ async function handleCrmIncomingRecord(userId, record, instanceName = null, opti
     const flowResult = result
     const contactId = conversation.contactId
     const eventTime = message.timestamp || new Date()
+    const notifyExempt = isInternalNotifyContact(conversation.contact)
     enqueueWebhookJob(
       `crm-side:${userId}:${message.id || message.messageId || "msg"}`,
       async () => {
-        const contactForMeta = await prisma.crmContact.findUnique({ where: { id: contactId } })
-        if (contactForMeta && !contactForMeta.conversationStartedEventSentAt) {
-          await trackConversationStartedEvent(prisma, {
-            userId,
-            contact: contactForMeta,
-            eventTime,
-          }).catch((err) => console.error("[meta] ConversationStarted:", err?.message || err))
+        if (!notifyExempt) {
+          const contactForMeta = await prisma.crmContact.findUnique({ where: { id: contactId } })
+          if (contactForMeta && !contactForMeta.conversationStartedEventSentAt) {
+            await trackConversationStartedEvent(prisma, {
+              userId,
+              contact: contactForMeta,
+              eventTime,
+            }).catch((err) => console.error("[meta] ConversationStarted:", err?.message || err))
+          }
+          if (shouldDispatchFlows) {
+            await dispatchCrmMessageFlows(getCrmDeps(), flowResult, { includeAi: true })
+          }
         }
-        if (shouldDispatchFlows) {
-          await dispatchCrmMessageFlows(getCrmDeps(), flowResult, { includeAi: true })
-        }
+        await onLeadInboundForAlert(getCrmDeps(), {
+          userId,
+          conversation,
+          message,
+        }).catch((err) => console.warn("[lead-alert] inbound:", err?.message || err))
       },
       { priority: "normal" },
     )
@@ -5476,6 +5486,8 @@ httpServer.listen(port, () => {
         .catch((err) => console.error("[crm] reminders:", err?.message || err))
         .then(() => processPendingScheduledMessages(getCrmDeps()))
         .catch((err) => console.error("[mcp] scheduled send:", err?.message || err))
+        .then(() => processDueLeadAlerts(getCrmDeps()))
+        .catch((err) => console.error("[lead-alert] scheduler:", err?.message || err))
         .then(() => tickGroupStatusRules(prisma))
         .catch((err) => console.error("[status-rules] tick:", err?.message || err))
         .finally(() => {
