@@ -21,7 +21,10 @@ const {
   importarContatos,
   listarImportacoes,
   desfazerImportacao,
+  arquivarContatos,
+  desarquivarContatos,
   MAX_SCHEDULE_BATCH,
+  MAX_ARCHIVE_BATCH,
 } = require("./actions")
 const { transcreverAudios } = require("../lib/mcpAudioTranscript")
 const { getMcpCrmDeps } = require("./deps")
@@ -489,6 +492,67 @@ function createCrmMcpServer(userId) {
     async (args) => {
       logToolCall("desfazer_importacao", args, userId)
       const data = await desfazerImportacao(userId, args || {})
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "arquivar_contatos",
+    {
+      title: "Arquivar contatos",
+      description:
+        `Soft-archive (não apaga WhatsApp). Filtro: sem_mensagens, primeira_msg_antes_de, tag, etapa. confirmar=false → contagem + amostra 10; confirmar=true → arquiva e aplica tag BASE ANTIGA. Máx. ${MAX_ARCHIVE_BATCH}/chamada. Loga quem/quando.`,
+      inputSchema: {
+        filtro: z
+          .object({
+            sem_mensagens: z.boolean().optional(),
+            primeira_msg_antes_de: z.string().optional(),
+            tag: z.string().optional(),
+            etapa: z.string().optional(),
+          })
+          .optional(),
+        sem_mensagens: z.boolean().optional(),
+        primeira_msg_antes_de: z.string().optional(),
+        tag: z.string().optional(),
+        etapa: z.string().optional(),
+        confirmar: z.boolean().optional(),
+      },
+    },
+    async (args) => {
+      logToolCall("arquivar_contatos", args, userId)
+      const data = await arquivarContatos(userId, {
+        ...(args || {}),
+        confirmar: Boolean(args?.confirmar),
+      })
+      return textResult(data)
+    },
+  )
+
+  server.registerTool(
+    "desarquivar_contatos",
+    {
+      title: "Desarquivar contatos",
+      description:
+        `Reabre contatos soft-arquivados. Aceita filtro (mesmos campos) ou telefones[]. confirmar=false → prévia; confirmar=true → desarquiva. Máx. ${MAX_ARCHIVE_BATCH}/chamada.`,
+      inputSchema: {
+        filtro: z
+          .object({
+            sem_mensagens: z.boolean().optional(),
+            primeira_msg_antes_de: z.string().optional(),
+            tag: z.string().optional(),
+            etapa: z.string().optional(),
+          })
+          .optional(),
+        telefones: z.array(z.string()).max(MAX_ARCHIVE_BATCH).optional(),
+        confirmar: z.boolean().optional(),
+      },
+    },
+    async (args) => {
+      logToolCall("desarquivar_contatos", args, userId)
+      const data = await desarquivarContatos(userId, {
+        ...(args || {}),
+        confirmar: Boolean(args?.confirmar),
+      })
       return textResult(data)
     },
   )

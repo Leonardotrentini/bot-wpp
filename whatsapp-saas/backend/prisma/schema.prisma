@@ -541,6 +541,9 @@ model CrmContact {
   /// Último lote de importação que tocou este contato.
   importBatchId String?
   importBatch   ImportBatch?    @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  /// Soft-archive: some da UI/métricas, permanece no banco; inbound desarquiva.
+  archived     Boolean          @default(false)
+  archivedAt   DateTime?
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
   tags         CrmContactTag[]
@@ -554,6 +557,26 @@ model CrmContact {
   @@index([userId, lidJid])
   @@index([userId, phone])
   @@index([importBatchId])
+  @@index([userId, archived])
+}
+
+/** Lote de arquivamento/desarquivamento (UI/MCP) — auditoria de quem/quando. */
+model CrmArchiveBatch {
+  id          String   @id @default(cuid())
+  userId      String
+  /// archive | unarchive
+  action      String
+  createdBy   String   @default("ui") // ui | claude
+  actorUserId String?
+  filterJson  Json?
+  count       Int      @default(0)
+  tagApplied  String?
+  contactIds  String[] @default([])
+  sampleJson  Json?
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, action])
 }
 
 /** Lote de importação de lista (CSV/XLSX/MCP) — sem envio de mensagem. */

@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from './Button.jsx'
 
@@ -54,7 +54,26 @@ export function Modal({ isOpen, onClose, title, children, footer, size = 'md', d
   )
 }
 
-export function ConfirmModal({ isOpen, onClose, onConfirm, title, message, loading }) {
+export function ConfirmModal({
+  isOpen,
+  onClose,
+  onConfirm,
+  title,
+  message,
+  loading,
+  /** Se definido, exige digitar exatamente esta frase para habilitar Confirmar (ex.: EXCLUIR). */
+  requireTypedPhrase,
+  confirmLabel,
+}) {
+  const [typed, setTyped] = useState('')
+  useEffect(() => {
+    if (!isOpen) setTyped('')
+  }, [isOpen])
+
+  const needsPhrase = Boolean(requireTypedPhrase)
+  const phraseOk =
+    !needsPhrase || String(typed || '').trim().toUpperCase() === String(requireTypedPhrase).trim().toUpperCase()
+
   return (
     <Modal
       isOpen={isOpen}
@@ -65,13 +84,28 @@ export function ConfirmModal({ isOpen, onClose, onConfirm, title, message, loadi
           <Button variant="ghost" onClick={onClose} disabled={loading}>
             Cancelar
           </Button>
-          <Button variant="danger" onClick={onConfirm} disabled={loading}>
-            {loading ? '...' : 'Confirmar'}
+          <Button variant="danger" onClick={onConfirm} disabled={loading || !phraseOk}>
+            {loading ? '...' : confirmLabel || 'Confirmar'}
           </Button>
         </>
       }
     >
       <p className="text-stone-300 text-sm leading-relaxed">{message}</p>
+      {needsPhrase ? (
+        <div className="mt-4 space-y-1.5">
+          <label className="block text-xs text-stone-400">
+            Digite <span className="font-semibold text-rose-300">{requireTypedPhrase}</span> para confirmar
+          </label>
+          <input
+            type="text"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            autoComplete="off"
+            className="w-full rounded-lg border border-brand-700 bg-brand-950 px-3 py-2 text-sm text-stone-100 outline-none focus:border-rose-500/60"
+            placeholder={String(requireTypedPhrase)}
+          />
+        </div>
+      ) : null}
     </Modal>
   )
 }

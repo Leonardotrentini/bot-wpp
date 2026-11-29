@@ -64,7 +64,8 @@ export async function login(email, password) {
   }
   await delay()
   if (!email || !password) throw new Error('E-mail e senha são obrigatórios')
-  sessionUser = { ...mockUser, email }
+  const asAdmin = /admin/i.test(String(email))
+  sessionUser = { ...mockUser, email, role: asAdmin ? 'ADMIN' : mockUser.role }
   localStorage.setItem('vg_auth', JSON.stringify(sessionUser))
   const { clearSessionScopedCaches } = await import('../lib/sessionIsolation.js')
   clearSessionScopedCaches()
@@ -153,6 +154,216 @@ export async function getAdminPlans() {
     }
   }
   return apiClient.get('/admin/plans')
+}
+
+const mockEvoHostsState = {
+  hosts: [],
+}
+
+export async function getAdminEvoUsage(params = {}) {
+  if (!resolveUseRealApi()) {
+    await delay()
+    return {
+      data: {
+        ok: true,
+        generatedAt: new Date().toISOString(),
+        thresholds: {
+          heavyContactsMin: 2000,
+          heavyMsgs24hMin: 400,
+          heavyCap: 12,
+          yellowHeavy: 8,
+          yellowOpen: 40,
+          redOpen: 55,
+          yellowUnhealthy: 2,
+          redUnhealthy: 3,
+          redEmptyStore7d: 5,
+        },
+        hosts: [
+          {
+            id: 'primary',
+            label: 'Evo 1',
+            configured: true,
+            open: 42,
+            total: 55,
+            heavy: 9,
+            heavyCap: 12,
+            stale: 2,
+            recovering: 1,
+            unknown: 3,
+            healthy: 36,
+            emptyStorePartials7d: 4,
+            healthPct: 38,
+            level: 'red',
+            advice: 'Sobrecarga — hora de subir outra Evolution (9/12 pesadas, 42 OPEN)',
+          },
+          {
+            id: 'secondary',
+            label: 'Evo 2',
+            configured: true,
+            open: 8,
+            total: 10,
+            heavy: 1,
+            heavyCap: 12,
+            stale: 0,
+            recovering: 0,
+            unknown: 1,
+            healthy: 7,
+            emptyStorePartials7d: 0,
+            healthPct: 91,
+            level: 'green',
+            advice: 'Capacidade ok',
+          },
+          ...mockEvoHostsState.hosts
+            .filter((h) => h.status === 'ready')
+            .map((h) => ({
+              id: h.slug,
+              label: h.label,
+              configured: true,
+              open: 0,
+              total: 0,
+              heavy: 0,
+              heavyCap: 12,
+              stale: 0,
+              recovering: 0,
+              unknown: 0,
+              healthy: 0,
+              emptyStorePartials7d: 0,
+              healthPct: 100,
+              level: 'green',
+              advice: 'Capacidade ok',
+            })),
+        ],
+        connections: [
+          {
+            userId: 'u-luis',
+            email: 'basesetatacado@gmail.com',
+            name: 'Luis - Baseset',
+            orgId: 'org-baseset',
+            orgName: 'Luis - Baseset',
+            instanceName: 'vesto-luis',
+            evolutionHost: 'primary',
+            hostLabel: 'Evo 1',
+            connected: true,
+            status: 'OPEN',
+            syncHealth: 'STALE',
+            needsManualReconnect: true,
+            lastWebhookAt: new Date(Date.now() - 3 * 3600_000).toISOString(),
+            phone: null,
+            contacts: 6545,
+            msgs24h: 0,
+            weight: 'heavy',
+            signal: 'reconnect',
+          },
+          {
+            userId: 'u-alice',
+            email: 'alice_homelisas@vesto.com',
+            name: 'Alice',
+            orgId: 'org-hl',
+            orgName: 'HOME LISAS 1',
+            instanceName: 'vesto-alice',
+            evolutionHost: 'primary',
+            hostLabel: 'Evo 1',
+            connected: true,
+            status: 'OPEN',
+            syncHealth: 'HEALTHY',
+            needsManualReconnect: false,
+            lastWebhookAt: new Date(Date.now() - 4 * 60_000).toISOString(),
+            phone: null,
+            contacts: 4200,
+            msgs24h: 840,
+            weight: 'heavy',
+            signal: 'ok',
+          },
+          {
+            userId: 'u-larissa',
+            email: 'larissa_homelisas@vesto.com',
+            name: 'Larissa',
+            orgId: 'org-hl',
+            orgName: 'HOME LISAS 1',
+            instanceName: 'vesto-larissa',
+            evolutionHost: 'primary',
+            hostLabel: 'Evo 1',
+            connected: true,
+            status: 'OPEN',
+            syncHealth: 'RECOVERING',
+            needsManualReconnect: false,
+            lastWebhookAt: new Date(Date.now() - 50 * 60_000).toISOString(),
+            phone: null,
+            contacts: 3900,
+            msgs24h: 510,
+            weight: 'heavy',
+            signal: 'recovering',
+          },
+          {
+            userId: 'u-tarot',
+            email: 'tarot@vesto.com',
+            name: 'Tarot',
+            orgId: 'org-tarot',
+            orgName: 'Tarot',
+            instanceName: 'vesto-tarot',
+            evolutionHost: 'secondary',
+            hostLabel: 'Evo 2',
+            connected: true,
+            status: 'OPEN',
+            syncHealth: 'HEALTHY',
+            needsManualReconnect: false,
+            lastWebhookAt: new Date(Date.now() - 90_000).toISOString(),
+            phone: null,
+            contacts: 800,
+            msgs24h: 95,
+            weight: 'light',
+            signal: 'ok',
+          },
+        ],
+        summary: { totalConnections: 65, open: 50, heavy: 10, unhealthy: 3, avgHealthPct: 58 },
+        provision: {
+          enabled: true,
+          canProvision: true,
+          missingEnv: [],
+          mock: true,
+        },
+      },
+    }
+  }
+  return apiClient.get('/admin/evo-usage', { params })
+}
+
+export async function createAdminEvoHost() {
+  if (!resolveUseRealApi()) {
+    await delay(400)
+    const n = mockEvoHostsState.hosts.length + 3
+    const host = {
+      id: `mock-evo-${Date.now()}`,
+      slug: `evo${n}`,
+      label: `Evo ${n}`,
+      baseUrl: null,
+      status: 'provisioning',
+      railwayServiceId: null,
+      provisionStep: 'create_service',
+      lastError: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    mockEvoHostsState.hosts.push(host)
+    setTimeout(() => {
+      host.status = 'ready'
+      host.provisionStep = 'ready'
+      host.baseUrl = `https://evolution-api-${host.slug}-mock.up.railway.app`
+      host.updatedAt = new Date().toISOString()
+    }, 2500)
+    return { data: { ok: true, host } }
+  }
+  return apiClient.post('/admin/evo-hosts')
+}
+
+export async function getAdminEvoHost(id) {
+  if (!resolveUseRealApi()) {
+    await delay(150)
+    const host = mockEvoHostsState.hosts.find((h) => h.id === id)
+    if (!host) throw new Error('Host não encontrado.')
+    return { data: { ok: true, host: { ...host } } }
+  }
+  return apiClient.get(`/admin/evo-hosts/${encodeURIComponent(id)}`)
 }
 
 export async function backfillAdminOrganizations() {
@@ -994,7 +1205,10 @@ const MOCK_CRM_MESSAGES = {
 }
 
 export async function getCrmConversations(params = {}) {
-  if (resolveUseRealApi()) return apiClient.get('/crm/conversations', { params })
+  if (resolveUseRealApi()) {
+    // Inbox org (dona + vendedoras) pode passar de 15s sob carga de mídia/sync.
+    return apiClient.get('/crm/conversations', { params, timeout: 45000 })
+  }
   return mockResponse({
     conversations: MOCK_CRM_CONVERSATIONS,
     total: MOCK_CRM_CONVERSATIONS.length,
@@ -1157,7 +1371,7 @@ export async function deleteCrmContact(id) {
   return mockResponse({ ok: true, contactId: id, conversationId: null })
 }
 
-export async function bulkDeleteCrmContacts(contactIds) {
+export async function bulkDeleteCrmContacts(contactIds, { confirmPhrase = 'EXCLUIR' } = {}) {
   const ids = [...new Set((contactIds || []).map(String).filter(Boolean))]
   if (!ids.length) {
     return { data: { ok: true, deleted: 0, deletedIds: [], notFound: [], forbidden: [] } }
@@ -1171,7 +1385,10 @@ export async function bulkDeleteCrmContacts(contactIds) {
 
   for (let i = 0; i < ids.length; i += CHUNK) {
     const chunk = ids.slice(i, i + CHUNK)
-    const res = await apiClient.post('/crm/contacts/bulk-delete', { contactIds: chunk })
+    const res = await apiClient.post('/crm/contacts/bulk-delete', {
+      contactIds: chunk,
+      confirmPhrase,
+    })
     const data = res.data || {}
     aggregated.deleted += data.deleted ?? 0
     aggregated.deletedIds.push(...(data.deletedIds || []))
@@ -1180,6 +1397,38 @@ export async function bulkDeleteCrmContacts(contactIds) {
   }
 
   return { data: aggregated }
+}
+
+export async function bulkArchiveCrmContacts(contactIds) {
+  const ids = [...new Set((contactIds || []).map(String).filter(Boolean))]
+  if (!ids.length) return { data: { ok: true, archived: 0 } }
+  if (!resolveUseRealApi()) {
+    return mockResponse({ ok: true, archived: ids.length })
+  }
+  const CHUNK = 500
+  let archived = 0
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const chunk = ids.slice(i, i + CHUNK)
+    const res = await apiClient.post('/crm/contacts/bulk-archive', { contactIds: chunk })
+    archived += res.data?.archived ?? chunk.length
+  }
+  return { data: { ok: true, archived } }
+}
+
+export async function bulkUnarchiveCrmContacts(contactIds) {
+  const ids = [...new Set((contactIds || []).map(String).filter(Boolean))]
+  if (!ids.length) return { data: { ok: true, unarchived: 0 } }
+  if (!resolveUseRealApi()) {
+    return mockResponse({ ok: true, unarchived: ids.length })
+  }
+  const CHUNK = 500
+  let unarchived = 0
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const chunk = ids.slice(i, i + CHUNK)
+    const res = await apiClient.post('/crm/contacts/bulk-unarchive', { contactIds: chunk })
+    unarchived += res.data?.unarchived ?? chunk.length
+  }
+  return { data: { ok: true, unarchived } }
 }
 
 export async function previewCrmContactImport({ rows, tagLote, etapaPadrao, fileName } = {}) {
@@ -1223,6 +1472,10 @@ export async function undoCrmImportBatch(batchId) {
     return apiClient.post(`/crm/contacts/import/batches/${encodeURIComponent(batchId)}/undo`)
   }
   return mockResponse({ ok: true, batchId, contactsDeleted: 0, tagsRemoved: 0 })
+}
+
+export function crmImportBatchReportUrl(batchId) {
+  return `/crm/contacts/import/batches/${encodeURIComponent(batchId)}/report`
 }
 
 export async function downloadCrmImportBatchReport(batchId) {

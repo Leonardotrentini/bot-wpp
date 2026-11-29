@@ -20,9 +20,20 @@ function parsePayloadAmount(payload) {
 }
 
 async function buildCrmConversationsStarted(userIds, start, end) {
+  const activeConvos = await prisma.crmConversation.findMany({
+    where: { ...uFilter(userIds), contact: { archived: false } },
+    select: { id: true },
+  })
+  const activeIds = activeConvos.map((c) => c.id)
+  if (!activeIds.length) return 0
+
   const rows = await prisma.crmMessage.groupBy({
     by: ["conversationId"],
-    where: { ...uFilter(userIds), fromMe: false },
+    where: {
+      ...uFilter(userIds),
+      fromMe: false,
+      conversationId: { in: activeIds },
+    },
     _min: { timestamp: true },
   })
 
@@ -34,14 +45,19 @@ async function buildCrmConversationsStarted(userIds, start, end) {
   return count
 }
 
+function notArchivedContact() {
+  return { contact: { archived: false } }
+}
+
 async function buildCrmOverview(userIds, start, end) {
   const uf = uFilter(userIds)
+  const activeConv = { ...uf, ...notArchivedContact() }
   const [open, pending, resolved, unread, contacts, conversationsStarted] = await Promise.all([
-    prisma.crmConversation.count({ where: { ...uf, status: "open" } }),
-    prisma.crmConversation.count({ where: { ...uf, status: "pending" } }),
-    prisma.crmConversation.count({ where: { ...uf, status: "resolved" } }),
-    prisma.crmConversation.count({ where: { ...uf, unreadCount: { gt: 0 } } }),
-    prisma.crmContact.count({ where: uf }),
+    prisma.crmConversation.count({ where: { ...activeConv, status: "open" } }),
+    prisma.crmConversation.count({ where: { ...activeConv, status: "pending" } }),
+    prisma.crmConversation.count({ where: { ...activeConv, status: "resolved" } }),
+    prisma.crmConversation.count({ where: { ...activeConv, unreadCount: { gt: 0 } } }),
+    prisma.crmContact.count({ where: { ...uf, archived: false } }),
     buildCrmConversationsStarted(userIds, start, end),
   ])
   return { open, pending, resolved, unread, contacts, conversationsStarted }
@@ -58,7 +74,7 @@ async function buildCrmFunnelByStage(userIds) {
 
   const counts = await prisma.crmConversation.groupBy({
     by: ["kanbanStageId"],
-    where: uFilter(userIds),
+    where: { ...uFilter(userIds), contact: { archived: false } },
     _count: { id: true },
   })
   const countMap = new Map(counts.map((c) => [c.kanbanStageId, c._count.id]))
@@ -97,6 +113,7 @@ async function buildCrmActivitySeries(userIds, start, end) {
       ...uFilter(userIds),
       type: { in: FUNNEL_ACTIVITY_TYPES },
       createdAt: { gte: start, lte: end },
+      contact: { archived: false },
     },
     select: { type: true, createdAt: true },
     orderBy: { createdAt: "asc" },
@@ -129,16 +146,21 @@ async function buildCrmConversionCounts(userIds, start, end) {
   const [conversationStarted, leadQualified, quote, purchase, metaConversationStarted] = await Promise.all([
     buildCrmConversationsStarted(userIds, start, end),
     prisma.crmContact.count({
-      where: { ...uf, qualifiedEventSentAt: range },
+      where: { ...uf, archived: false, qualifiedEventSentAt: range },
     }),
     prisma.crmContact.count({
-      where: { ...uf, quoteEventSentAt: range },
+      where: { ...uf, archived: false, quoteEventSentAt: range },
     }),
     prisma.crmContactActivity.count({
-      where: { ...uf, type: "purchase_confirmed", createdAt: range },
+      where: {
+        ...uf,
+        type: "purchase_confirmed",
+        createdAt: range,
+        contact: { archived: false },
+      },
     }),
     prisma.crmContact.count({
-      where: { ...uf, conversationStartedEventSentAt: range },
+      where: { ...uf, archived: false, conversationStartedEventSentAt: range },
     }),
   ])
 
@@ -151,6 +173,7 @@ async function buildCrmQuotesSummary(userIds, start, end) {
       ...uFilter(userIds),
       type: "quote_saved",
       createdAt: { gte: start, lte: end },
+      contact: { archived: false },
     },
     select: { payload: true },
   })
@@ -178,6 +201,7 @@ async function buildCrmSalesByDay(userIds, start, end) {
       ...uFilter(userIds),
       type: "purchase_confirmed",
       createdAt: { gte: start, lte: end },
+      contact: { archived: false },
     },
     select: { createdAt: true, payload: true },
     orderBy: { createdAt: "asc" },
@@ -223,6 +247,7 @@ async function buildCrmTagFunnelCounts(userIds, start, end, tagGroups = []) {
     const count = await prisma.crmContact.count({
       where: {
         ...uf,
+        archived: false,
         tags: {
           some: {
             tagId: { in: tagIds },

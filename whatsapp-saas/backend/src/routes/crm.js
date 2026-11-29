@@ -7,7 +7,7 @@ const express = require("express")
 const { z } = require("zod")
 const { prisma } = require("../lib/prisma")
 const { authMiddleware } = require("../lib/auth")
-const { readUserFilter, assertUserInScope } = require("../lib/orgScope")
+const { readUserFilter, assertUserInScope, getOrgMemberIds } = require("../lib/orgScope")
 const {
   sendText,
   sendMedia,
@@ -109,6 +109,11 @@ const {
   reportToCsv,
   MAX_ROWS_UI,
 } = require("../lib/crmContactImport")
+const {
+  archiveContacts,
+  unarchiveContacts,
+  MAX_ARCHIVE_BATCH,
+} = require("../lib/crmContactArchive")
 const {
   confirmEvolutionDelivery,
   assertOutboundRecipient,
@@ -284,6 +289,58 @@ function createCrmRouter({ io }) {
     })
   }
 
+  /**
+   * Inbox pode listar msgs de conversas-irmãs (mesmo telefone / LID↔phone).
+   * Edit/delete/forward precisam achar a msg nessas irmãs — não só em convo.id.
+   */
+  async function siblingConversationIdsFor(convo) {
+    const ids = new Set([convo.id])
+    const phoneDigits = String(convo.contact?.phone || "")
+      .replace(/\D/g, "")
+      .trim()
+    if (phoneDigits.length < 8) return [...ids]
+    try {
+      const { phoneLookupVariants } = require("../lib/participantIdentity")
+      const variants = phoneLookupVariants(phoneDigits)
+      const siblings = await prisma.crmContact.findMany({
+        where: {
+          userId: convo.userId,
+          id: { not: convo.contactId },
+          OR: [
+            { phone: { in: variants.slice(0, 24) } },
+            { remoteJid: { in: variants.slice(0, 24).map((v) => `${v}@s.whatsapp.net`) } },
+          ],
+        },
+        select: { id: true },
+        take: 40,
+      })
+      if (!siblings.length) return [...ids]
+      const extra = await prisma.crmConversation.findMany({
+        where: { contactId: { in: siblings.map((s) => s.id) } },
+        select: { id: true },
+      })
+      for (const c of extra) ids.add(c.id)
+    } catch (err) {
+      console.warn("[crm] siblingConversationIds:", err?.message || err)
+    }
+    return [...ids]
+  }
+
+  async function findMessageInConversationThread(convo, messageId) {
+    const mid = String(messageId || "").trim()
+    if (!mid || !convo?.id) return null
+    const conversationIds = await siblingConversationIdsFor(convo)
+    return prisma.crmMessage.findFirst({
+      where: {
+        conversationId: { in: conversationIds },
+        OR: [{ id: mid }, { messageId: mid }],
+      },
+      include: {
+        conversation: { select: { id: true, remoteJid: true, userId: true } },
+      },
+    })
+  }
+
   async function findScopedContact(req, contactId) {
     return prisma.crmContact.findFirst({
       where: { id: contactId, ...readUserFilter(req.dataScope) },
@@ -338,7 +395,11 @@ function createCrmRouter({ io }) {
     where.NOT = { ...(where.NOT || {}), remoteJid: { endsWith: "@g.us" } }
     if (stageId === "none") where.kanbanStageId = null
     else if (stageId) where.kanbanStageId = String(stageId)
-    if (tagId) where.contact = { tags: { some: { tagId: String(tagId) } } }
+    // Soft-archive do contato: some do Kanban/inbox (exceto se status=archived explícito).
+    const contactWhere = { ...(where.contact || {}) }
+    if (status !== "archived") contactWhere.archived = false
+    if (tagId) contactWhere.tags = { some: { tagId: String(tagId) } }
+    if (Object.keys(contactWhere).length) where.contact = contactWhere
     // Dono/admin: filtrar inbox por membro da empresa (vendedor ou dono).
     if (sellerUserId && String(sellerUserId).trim()) {
       const sid = String(sellerUserId).trim()
@@ -362,16 +423,45 @@ function createCrmRouter({ io }) {
       : Array.isArray(where.userId?.in)
         ? where.userId.in
         : [userId]
-    const lidCleanup = await unifyLidPhoneDuplicates(prisma, { userIds: unifyIds, limit: 80 }).catch(() => ({ results: [] }))
-    for (const row of lidCleanup.results || []) {
-      emitUnificationEvents(emitCrmEvent, io, row.contact?.userId || userId, row)
-    }
+    // Unificação LID em background — await aqui estourava o timeout do poll da inbox
+    // (dona com milhares de contatos + download de mídia em paralelo).
+    void unifyLidPhoneDuplicates(prisma, { userIds: unifyIds, limit: 20 })
+      .then((lidCleanup) => {
+        for (const row of lidCleanup?.results || []) {
+          emitUnificationEvents(emitCrmEvent, io, row.contact?.userId || userId, row)
+        }
+      })
+      .catch(() => {})
 
     const limit = Math.min(200, Math.max(1, parseInt(req.query.limit || "100", 10) || 100))
     const offset = Math.max(0, parseInt(req.query.offset || "0", 10) || 0)
     if (q && String(q).trim()) {
       const term = String(q).trim()
-      const clauses = buildConversationSearchClauses(term)
+      let clauses = []
+      try {
+        if (typeof buildConversationSearchClauses === "function") {
+          clauses = buildConversationSearchClauses(term)
+        } else {
+          // Fallback se deploy parcial: nunca 500 na busca.
+          const digits = String(term).replace(/\D/g, "")
+          clauses = [
+            { contact: { name: { contains: term, mode: "insensitive" } } },
+            { contact: { pushName: { contains: term, mode: "insensitive" } } },
+            { lastMessagePreview: { contains: term, mode: "insensitive" } },
+          ]
+          if (digits.length >= 3) {
+            clauses.push({ contact: { phone: { contains: digits } } })
+            clauses.push({ remoteJid: { contains: digits } })
+            clauses.push({ contact: { remoteJid: { contains: digits } } })
+          }
+        }
+      } catch (err) {
+        console.error("[crm] search clauses:", err?.message || err)
+        clauses = [
+          { contact: { name: { contains: term, mode: "insensitive" } } },
+          { contact: { pushName: { contains: term, mode: "insensitive" } } },
+        ]
+      }
       if (clauses.length) where.OR = clauses
     }
 
@@ -769,12 +859,7 @@ function createCrmRouter({ io }) {
       return res.status(403).json({ error: "FORBIDDEN", message: "Sem permissão nesta conversa." })
     }
 
-    const msg = await prisma.crmMessage.findFirst({
-      where: {
-        conversationId: convo.id,
-        OR: [{ id: req.params.messageId }, { messageId: req.params.messageId }],
-      },
-    })
+    const msg = await findMessageInConversationThread(convo, req.params.messageId)
     if (!msg) return res.status(404).json({ error: "NOT_FOUND", message: "Mensagem não encontrada." })
     if (!msg.fromMe) {
       return res.status(400).json({ error: "NOT_OWN", message: "Só é possível editar suas mensagens." })
@@ -791,13 +876,16 @@ function createCrmRouter({ io }) {
       return res.status(409).json({ error: "WHATSAPP_DISCONNECTED", message: "WhatsApp não está conectado." })
     }
 
+    const msgRemoteJid = msg.conversation?.remoteJid || convo.remoteJid
+    const emitConversationId = msg.conversationId || convo.id
+
     try {
-      const to = assertOutboundRecipient(convo)
+      const to = assertOutboundRecipient({ ...convo, remoteJid: msgRemoteJid })
       await updateMessageText(conn.instanceName, {
         number: to,
         text: parsed.data.body,
         key: {
-          remoteJid: convo.remoteJid,
+          remoteJid: msgRemoteJid,
           fromMe: true,
           id: msg.messageId,
         },
@@ -811,9 +899,16 @@ function createCrmRouter({ io }) {
       })
       const formatted = formatMessageRow(updated)
       emitCrmEvent(io, convo.userId, "crm:message", {
-        conversationId: convo.id,
+        conversationId: emitConversationId,
         message: formatted,
       })
+      // Também notifica a conversa aberta na UI (pode ser a irmã).
+      if (emitConversationId !== convo.id) {
+        emitCrmEvent(io, convo.userId, "crm:message", {
+          conversationId: convo.id,
+          message: formatted,
+        })
+      }
       return res.json({ message: formatted })
     } catch (err) {
       console.error("[crm] edit message:", err?.message || err)
@@ -829,12 +924,7 @@ function createCrmRouter({ io }) {
       return res.status(403).json({ error: "FORBIDDEN", message: "Sem permissão nesta conversa." })
     }
 
-    const msg = await prisma.crmMessage.findFirst({
-      where: {
-        conversationId: convo.id,
-        OR: [{ id: req.params.messageId }, { messageId: req.params.messageId }],
-      },
-    })
+    const msg = await findMessageInConversationThread(convo, req.params.messageId)
     if (!msg) return res.status(404).json({ error: "NOT_FOUND", message: "Mensagem não encontrada." })
     if (!msg.fromMe) {
       return res.status(400).json({ error: "NOT_OWN", message: "Só é possível apagar suas mensagens." })
@@ -845,10 +935,13 @@ function createCrmRouter({ io }) {
       return res.status(409).json({ error: "WHATSAPP_DISCONNECTED", message: "WhatsApp não está conectado." })
     }
 
+    const msgRemoteJid = msg.conversation?.remoteJid || convo.remoteJid
+    const emitConversationId = msg.conversationId || convo.id
+
     try {
       await deleteMessageForEveryone(conn.instanceName, {
         id: msg.messageId,
-        remoteJid: convo.remoteJid,
+        remoteJid: msgRemoteJid,
         fromMe: true,
       })
       const updated = await prisma.crmMessage.update({
@@ -862,9 +955,15 @@ function createCrmRouter({ io }) {
       })
       const formatted = formatMessageRow(updated)
       emitCrmEvent(io, convo.userId, "crm:message", {
-        conversationId: convo.id,
+        conversationId: emitConversationId,
         message: formatted,
       })
+      if (emitConversationId !== convo.id) {
+        emitCrmEvent(io, convo.userId, "crm:message", {
+          conversationId: convo.id,
+          message: formatted,
+        })
+      }
       return res.json({ message: formatted })
     } catch (err) {
       console.error("[crm] delete message:", err?.message || err)
@@ -888,12 +987,7 @@ function createCrmRouter({ io }) {
       return res.status(403).json({ error: "FORBIDDEN", message: "Sem permissão nesta conversa." })
     }
 
-    const msg = await prisma.crmMessage.findFirst({
-      where: {
-        conversationId: convo.id,
-        OR: [{ id: req.params.messageId }, { messageId: req.params.messageId }],
-      },
-    })
+    const msg = await findMessageInConversationThread(convo, req.params.messageId)
     if (!msg) return res.status(404).json({ error: "NOT_FOUND", message: "Mensagem não encontrada." })
     if (msg.raw?._vesto?.deleted || msg.type === "deleted") {
       return res.status(400).json({ error: "DELETED", message: "Não é possível encaminhar mensagem apagada." })
@@ -1176,10 +1270,18 @@ function createCrmRouter({ io }) {
   router.post("/contacts/bulk-delete", async (req, res) => {
     const schema = z.object({
       contactIds: z.array(z.string().min(1)).min(1).max(500),
+      /** Confirmação explícita da UI (dupla confirmação). */
+      confirmPhrase: z.string().optional(),
     })
     const parsed = schema.safeParse(req.body || {})
     if (!parsed.success) {
       return res.status(400).json({ error: "VALIDATION_ERROR", message: "Informe entre 1 e 500 leads por requisição." })
+    }
+    if (String(parsed.data.confirmPhrase || "").trim().toUpperCase() !== "EXCLUIR") {
+      return res.status(400).json({
+        error: "CONFIRMATION_REQUIRED",
+        message: 'Digite EXCLUIR para confirmar a exclusão definitiva. Prefira arquivar quando possível.',
+      })
     }
 
     const scoped = []
@@ -1211,6 +1313,7 @@ function createCrmRouter({ io }) {
       })
     }
 
+    // Só apaga no nosso banco. Nunca chama Evolution/WhatsApp do celular.
     const result = await deleteScopedContacts(prisma, scoped)
     for (const row of result.deleted) {
       emitContactDeleted(io, emitCrmEvent, row)
@@ -1222,7 +1325,98 @@ function createCrmRouter({ io }) {
       deletedIds: result.deleted.map((r) => r.contactId),
       notFound: [...notFound, ...result.notFound],
       forbidden,
+      whatsappUntouched: true,
     })
+  })
+
+  router.post("/contacts/bulk-archive", async (req, res) => {
+    const schema = z.object({
+      contactIds: z.array(z.string().min(1)).min(1).max(MAX_ARCHIVE_BATCH),
+    })
+    const parsed = schema.safeParse(req.body || {})
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: "VALIDATION_ERROR",
+        message: `Informe entre 1 e ${MAX_ARCHIVE_BATCH} leads por requisição.`,
+      })
+    }
+
+    const scoped = []
+    const forbidden = []
+    const notFound = []
+    for (const contactId of parsed.data.contactIds) {
+      const contact = await findScopedContact(req, contactId)
+      if (!contact) {
+        notFound.push(contactId)
+        continue
+      }
+      if (!canMutateAsActor(req, contact.userId)) {
+        forbidden.push(contactId)
+        continue
+      }
+      scoped.push(contactId)
+    }
+    if (!scoped.length) {
+      return res.status(forbidden.length ? 403 : 404).json({
+        error: forbidden.length ? "FORBIDDEN" : "NOT_FOUND",
+        message: forbidden.length
+          ? "Sem permissão para arquivar um ou mais leads."
+          : "Nenhum lead encontrado para arquivar.",
+        notFound,
+        forbidden,
+      })
+    }
+
+    const result = await archiveContacts(req.user.sub, scoped, {
+      createdBy: "ui",
+      actorUserId: req.user.sub,
+      applyBaseAntiga: true,
+    })
+    if (result.erro) return res.status(400).json({ error: "ARCHIVE_ERROR", message: result.erro })
+    return res.json({ ...result, notFound, forbidden, whatsappUntouched: true })
+  })
+
+  router.post("/contacts/bulk-unarchive", async (req, res) => {
+    const schema = z.object({
+      contactIds: z.array(z.string().min(1)).min(1).max(MAX_ARCHIVE_BATCH),
+    })
+    const parsed = schema.safeParse(req.body || {})
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: "VALIDATION_ERROR",
+        message: `Informe entre 1 e ${MAX_ARCHIVE_BATCH} leads por requisição.`,
+      })
+    }
+
+    const scoped = []
+    const forbidden = []
+    const notFound = []
+    for (const contactId of parsed.data.contactIds) {
+      const contact = await findScopedContact(req, contactId)
+      if (!contact) {
+        notFound.push(contactId)
+        continue
+      }
+      if (!canMutateAsActor(req, contact.userId)) {
+        forbidden.push(contactId)
+        continue
+      }
+      scoped.push(contactId)
+    }
+    if (!scoped.length) {
+      return res.status(forbidden.length ? 403 : 404).json({
+        error: forbidden.length ? "FORBIDDEN" : "NOT_FOUND",
+        notFound,
+        forbidden,
+      })
+    }
+
+    const result = await unarchiveContacts(req.user.sub, scoped, {
+      createdBy: "ui",
+      actorUserId: req.user.sub,
+    })
+    if (result.erro) return res.status(400).json({ error: "UNARCHIVE_ERROR", message: result.erro })
+    return res.json({ ...result, notFound, forbidden })
   })
 
   router.delete("/contacts/:id", async (req, res) => {
@@ -1277,7 +1471,7 @@ function createCrmRouter({ io }) {
       targetUserId = sellerUserId
     }
 
-    const remoteJid = `${phone}@s.whatsapp.net`
+    let remoteJid = `${phone}@s.whatsapp.net`
     const existing = await findContactByPhone(prisma, { userId: targetUserId, phone })
     const created = !existing
 
@@ -1295,18 +1489,32 @@ function createCrmRouter({ io }) {
         })
       }
       bindInstanceHost(conn.instanceName, conn.evolutionHost || "primary")
-      const check = await numberExistsOnWhatsapp(conn.instanceName, phone)
+      let check = await numberExistsOnWhatsapp(conn.instanceName, phone)
+      // Retry curto: sessão Home Lisas às vezes flutua CONNECTING e a 1ª checagem falha.
       if (!check.ok) {
-        return res.status(502).json({
-          error: "WHATSAPP_CHECK_FAILED",
-          message: "Não foi possível verificar o número no WhatsApp. Tente de novo em instantes.",
-        })
+        await new Promise((r) => setTimeout(r, 700))
+        check = await numberExistsOnWhatsapp(conn.instanceName, phone)
       }
-      if (!check.exists) {
+      if (!check.ok) {
+        // Não bloqueia criação: falha da API/sonda ≠ número inválido. Loga e segue.
+        console.warn(
+          JSON.stringify({
+            tag: "crm",
+            action: "create_contact_check_skipped",
+            userId: targetUserId,
+            instance: conn.instanceName,
+            phoneSuffix: phone.slice(-4),
+            error: check.error || check.reason || null,
+          }),
+        )
+      } else if (!check.exists) {
         return res.status(400).json({
           error: "INVALID_WHATSAPP_NUMBER",
           message: "Contato errado: este número não tem WhatsApp (ou está incorreto).",
         })
+      } else if (check.jid) {
+        // JID canônico da Evolution (muitas vezes sem o 9º dígito) — evita remoteJid errado.
+        remoteJid = String(check.jid).trim()
       }
     }
 
@@ -2394,12 +2602,36 @@ function createCrmRouter({ io }) {
 
   // ------------------------- Atalhos (quick replies) -------------------------
 
+  /** Biblioteca compartilhada da empresa (todos os membros veem os atalhos uns dos outros). */
+  async function quickReplyOrgUserIds(req) {
+    if (req.dataScope?.orgId) {
+      try {
+        return await getOrgMemberIds(req.dataScope.orgId)
+      } catch {
+        /* fallback */
+      }
+    }
+    return req.dataScope?.userIds?.length ? req.dataScope.userIds : [req.user.sub]
+  }
+
   router.get("/quick-replies", async (req, res) => {
+    const memberIds = await quickReplyOrgUserIds(req)
     const rows = await prisma.crmQuickReply.findMany({
-      where: { userId: req.user.sub },
+      where: { userId: { in: memberIds } },
       orderBy: { shortcut: "asc" },
     })
-    return res.json({ quickReplies: rows.map(formatQuickReplyRow) })
+    // Dedup por shortcut: prioriza o do usuário logado
+    const actorId = req.user.sub
+    const byShortcut = new Map()
+    for (const row of rows) {
+      const key = String(row.shortcut || "").toLowerCase()
+      const prev = byShortcut.get(key)
+      if (!prev || row.userId === actorId) byShortcut.set(key, row)
+    }
+    const list = [...byShortcut.values()].sort((a, b) =>
+      String(a.shortcut || "").localeCompare(String(b.shortcut || "")),
+    )
+    return res.json({ quickReplies: list.map(formatQuickReplyRow) })
   })
 
   const quickReplySchema = z.object({
@@ -2443,13 +2675,28 @@ function createCrmRouter({ io }) {
     }
   })
 
+  async function findQuickReplyInOrg(req, id) {
+    const memberIds = await quickReplyOrgUserIds(req)
+    return prisma.crmQuickReply.findFirst({
+      where: { id: String(id), userId: { in: memberIds } },
+    })
+  }
+
+  function canMutateQuickReply(req, qr) {
+    if (!qr) return false
+    if (qr.userId === req.user.sub) return true
+    return Boolean(req.dataScope?.isOwner && assertUserInScope(req.dataScope, qr.userId))
+  }
+
   router.put("/quick-replies/:id", async (req, res) => {
     const parsed = quickReplySchema.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Atalho inválido." })
     const qrError = validateQuickReplyPayload(parsed.data)
     if (qrError) return res.status(400).json({ error: "VALIDATION_ERROR", message: qrError })
-    const qr = await prisma.crmQuickReply.findFirst({ where: { id: req.params.id, userId: req.user.sub } })
-    if (!qr) return res.status(404).json({ error: "NOT_FOUND", message: "Atalho não encontrado." })
+    const qr = await findQuickReplyInOrg(req, req.params.id)
+    if (!qr || !canMutateQuickReply(req, qr)) {
+      return res.status(404).json({ error: "NOT_FOUND", message: "Atalho não encontrado." })
+    }
     const updated = await prisma.crmQuickReply.update({
       where: { id: qr.id },
       data: { ...parsed.data, shortcut: parsed.data.shortcut.toLowerCase() },
@@ -2458,15 +2705,17 @@ function createCrmRouter({ io }) {
   })
 
   router.delete("/quick-replies/:id", async (req, res) => {
-    const qr = await prisma.crmQuickReply.findFirst({ where: { id: req.params.id, userId: req.user.sub } })
-    if (!qr) return res.status(404).json({ error: "NOT_FOUND", message: "Atalho não encontrado." })
+    const qr = await findQuickReplyInOrg(req, req.params.id)
+    if (!qr || !canMutateQuickReply(req, qr)) {
+      return res.status(404).json({ error: "NOT_FOUND", message: "Atalho não encontrado." })
+    }
     await prisma.crmQuickReply.delete({ where: { id: qr.id } })
     return res.json({ ok: true })
   })
 
   /** Conteúdo completo (com mídia) para aplicar o atalho no composer. */
   router.get("/quick-replies/:id/content", async (req, res) => {
-    const qr = await prisma.crmQuickReply.findFirst({ where: { id: req.params.id, userId: req.user.sub } })
+    const qr = await findQuickReplyInOrg(req, req.params.id)
     if (!qr) return res.status(404).json({ error: "NOT_FOUND", message: "Atalho não encontrado." })
     return res.json({
       quickReply: {

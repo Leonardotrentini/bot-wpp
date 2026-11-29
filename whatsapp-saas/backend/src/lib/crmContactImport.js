@@ -12,10 +12,28 @@ const {
 } = require("./participantIdentity")
 const { findContactByPhone } = require("./crmContactMerge")
 const { addContactTagLink } = require("./crmContactActivity")
+const { isGenericSavedName } = require("./crmCore")
 
 const MAX_ROWS_UI = 10_000
 const MAX_ROWS_MCP = 1_000
 const SAMPLE_SIZE = 10
+
+/** Nome vazio OU igual ao telefone (com/sem formatação) → trata como vazio p/ sobrescrever. */
+function isBlankOrPhoneAsName(name, phone) {
+  if (isGenericSavedName(name)) return true
+  const n = String(name || "").trim()
+  if (!n) return true
+  const nameDigits = digitsOnly(n)
+  const phoneDigits = digitsOnly(phone)
+  if (!nameDigits || !phoneDigits) return false
+  if (nameDigits === phoneDigits) return true
+  const variants = phoneLookupVariants(phoneDigits) || []
+  if (variants.includes(nameDigits)) return true
+  // Nome é só o número local (sem 55) enquanto phone tem 55…
+  if (phoneDigits.endsWith(nameDigits) && nameDigits.length >= 10) return true
+  if (nameDigits.endsWith(phoneDigits) && phoneDigits.length >= 10) return true
+  return false
+}
 
 function normalizeImportPhone(raw) {
   const digits = digitsOnly(raw)
@@ -325,7 +343,9 @@ async function commitContactImport(userId, rawRows = [], options = {}) {
       continue
     }
 
-    const nameUpdated = Boolean(row.nome && !String(contact.name || "").trim())
+    const nameUpdated = Boolean(
+      row.nome && isBlankOrPhoneAsName(contact.name, contact.phone || row.phoneNorm),
+    )
     const noteResult = appendNote(contact.notes, row.observacao)
     const extrasPatch = {}
     if (row.origem) extrasPatch.origem = row.origem

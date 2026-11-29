@@ -213,11 +213,15 @@ function mergeCrmContactsIntoMembers(map, contacts, { fallbackAvatar }) {
         existing.crmContactId = contact.id
         existing.conversationId = conversation?.id || existing.conversationId || null
         existing.metaAttribution = buildMetaAttributionSummary(contact)
+        existing.archived = Boolean(contact.archived)
+        existing.archivedAt = contact.archivedAt?.toISOString?.() || contact.archivedAt || null
         if (contact.isLid != null) existing.isLid = Boolean(contact.isLid)
       } else if (!existing.crmContactId) {
         existing.crmContactId = contact.id
         existing.conversationId = conversation?.id || null
         existing.metaAttribution = buildMetaAttributionSummary(contact)
+        existing.archived = Boolean(contact.archived)
+        existing.archivedAt = contact.archivedAt?.toISOString?.() || contact.archivedAt || null
         existing._crmPriority = priority
       }
       merged += 1
@@ -237,6 +241,8 @@ function mergeCrmContactsIntoMembers(map, contacts, { fallbackAvatar }) {
       phoneDigits: phoneDigits || undefined,
       mentionable: Boolean(phoneDigits),
       isLid: Boolean(contact.isLid),
+      archived: Boolean(contact.archived),
+      archivedAt: contact.archivedAt?.toISOString?.() || contact.archivedAt || null,
       role: "membro",
       status: "ativo",
       tags: [],

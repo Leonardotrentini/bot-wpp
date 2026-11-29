@@ -31,6 +31,13 @@ const {
   undoImportBatch,
   MAX_ROWS_MCP,
 } = require("../lib/crmContactImport")
+const {
+  previewArchive,
+  commitArchive,
+  previewUnarchive,
+  commitUnarchive,
+  MAX_ARCHIVE_BATCH,
+} = require("../lib/crmContactArchive")
 const { findConversationByIdOrPhone, resolveTagId, resolveStageId } = require("./tools")
 const { getMcpCrmDeps } = require("./deps")
 
@@ -516,6 +523,65 @@ async function desfazerImportacao(userId, args = {}) {
   return undoImportBatch(userId, batchId)
 }
 
+async function arquivarContatos(userId, args = {}) {
+  const filtro = args.filtro && typeof args.filtro === "object" ? args.filtro : {
+    sem_mensagens: args.sem_mensagens ?? args.semMensagens,
+    primeira_msg_antes_de: args.primeira_msg_antes_de || args.primeiraMsgAntesDe,
+    tag: args.tag,
+    etapa: args.etapa,
+  }
+  const hasFilter = Boolean(
+    filtro.sem_mensagens ||
+      filtro.semMensagens ||
+      filtro.primeira_msg_antes_de ||
+      filtro.primeiraMsgAntesDe ||
+      filtro.tag ||
+      filtro.etapa,
+  )
+  if (!hasFilter) {
+    return {
+      erro:
+        "Informe filtro: { sem_mensagens?, primeira_msg_antes_de?, tag?, etapa? }. Máx. 2000 por chamada.",
+    }
+  }
+  if (!args.confirmar) {
+    return previewArchive(userId, filtro)
+  }
+  return commitArchive(userId, filtro, { createdBy: "claude", actorUserId: userId })
+}
+
+async function desarquivarContatos(userId, args = {}) {
+  const telefones = Array.isArray(args.telefones)
+    ? args.telefones
+    : Array.isArray(args.phones)
+      ? args.phones
+      : null
+  const filtro = args.filtro && typeof args.filtro === "object" ? args.filtro : {
+    sem_mensagens: args.sem_mensagens ?? args.semMensagens,
+    primeira_msg_antes_de: args.primeira_msg_antes_de || args.primeiraMsgAntesDe,
+    tag: args.tag,
+    etapa: args.etapa,
+  }
+  const hasFilter = Boolean(
+    filtro.sem_mensagens ||
+      filtro.semMensagens ||
+      filtro.primeira_msg_antes_de ||
+      filtro.primeiraMsgAntesDe ||
+      filtro.tag ||
+      filtro.etapa,
+  )
+  if (!telefones?.length && !hasFilter) {
+    return { erro: "Informe filtro ou telefones[]. Máx. 2000 por chamada." }
+  }
+  if (!args.confirmar) {
+    return previewUnarchive(userId, { filtro: hasFilter ? filtro : null, telefones })
+  }
+  return commitUnarchive(userId, { filtro: hasFilter ? filtro : null, telefones }, {
+    createdBy: "claude",
+    actorUserId: userId,
+  })
+}
+
 module.exports = {
   enviarMensagem,
   agendarMensagens,
@@ -529,5 +595,8 @@ module.exports = {
   importarContatos,
   listarImportacoes,
   desfazerImportacao,
+  arquivarContatos,
+  desarquivarContatos,
   MAX_SCHEDULE_BATCH,
+  MAX_ARCHIVE_BATCH,
 }

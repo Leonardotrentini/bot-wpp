@@ -16,6 +16,8 @@ const {
   phoneDigitsFromValue,
   phoneLookupVariants,
   isLikelyPhoneDigits,
+  canonicalBrazilMobileDigits,
+  preferCanonicalPhone,
 } = require("./participantIdentity")
 
 const INDIVIDUAL_JID_RE = /@(s\.whatsapp\.net|lid)$/i
@@ -311,6 +313,8 @@ function formatContactRow(contact, { tags } = {}) {
     isLid: Boolean(contact.isLid),
     needsIdentification: contactNeedsIdentification({ ...contact, phone: phoneDigits }),
     notes: contact.notes || "",
+    archived: Boolean(contact.archived),
+    archivedAt: contact.archivedAt ? contact.archivedAt.toISOString() : null,
     createdAt: contact.createdAt ? contact.createdAt.toISOString() : null,
     quote: parseContactCommerceField(contact.customFields, "quote"),
     purchase: parseContactCommerceField(contact.customFields, "purchase"),
@@ -447,7 +451,32 @@ async function promoteLidContactToPhoneJid(prisma, contact, { phoneJid, phone })
     where: { userId_remoteJid: { userId: contact.userId, remoteJid: phoneJid } },
     select: { id: true },
   })
-  if (taken && taken.id !== contact.id) return contact
+  // Telefone canônico já existe → mescla o @lid nele (antes abortava e deixava duplicata).
+  if (taken && taken.id !== contact.id) {
+    try {
+      const { mergeCrmContacts, MERGE_INCLUDE } = require("./crmContactMerge")
+      const [source, target] = await Promise.all([
+        prisma.crmContact.findUnique({ where: { id: contact.id }, include: MERGE_INCLUDE }),
+        prisma.crmContact.findUnique({ where: { id: taken.id }, include: MERGE_INCLUDE }),
+      ])
+      if (source && target) {
+        const result = await prisma.$transaction(
+          async (tx) =>
+            mergeCrmContacts(tx, {
+              source,
+              target,
+              toUserId: contact.userId,
+            }),
+          { timeout: 60000, maxWait: 15000 },
+        )
+        const kept = await prisma.crmContact.findUnique({ where: { id: result.contactId } })
+        if (kept) return kept
+      }
+    } catch (err) {
+      console.warn("[crm] promoteLid merge into phone:", err?.message || err)
+      return contact
+    }
+  }
 
   try {
     const previousLid = contact.lidJid || contact.remoteJid
@@ -475,13 +504,15 @@ async function ensureContactAndConversation(prisma, userId, remoteJid, { pushNam
   const jid = String(remoteJid).trim()
   const rawPhone = phoneHint || phoneFromJid(jid) || phoneDigitsFromJid(jid)
   const phoneDigits = String(rawPhone || "").replace(/\D/g, "")
-  // Só promove @lid → telefone com número plausível (evita 10585765@s.whatsapp.net).
-  const phone = isLikelyPhoneDigits(phoneDigits) ? phoneDigits : null
+  // JID/envio: dígitos como a Evolution/WhatsApp entregou (pode omitir o 9).
+  const phoneForJid = isLikelyPhoneDigits(phoneDigits) ? phoneDigits : null
+  // Campo phone (busca/UI): canônico BR com 9º dígito quando for celular.
+  const phone = phoneForJid ? canonicalBrazilMobileDigits(phoneForJid) || phoneForJid : null
   const incomingIsLid = isLidJid(jid)
   const lidJid = incomingIsLid ? jid : lidHint && isLidJid(lidHint) ? String(lidHint).trim() : null
   const { unifyContactSiblings } = require("./crmContactMerge")
 
-  let contact = await lookupExistingContact(prisma, { userId, jid, phone })
+  let contact = await lookupExistingContact(prisma, { userId, jid, phone: phoneForJid || phone })
   // Inbound @lid sem phone hint: ainda tenta achar pelo lidJid antes de criar órfão.
   if (!contact && incomingIsLid) {
     const { findContactByLidJid } = require("./crmContactMerge")
@@ -495,9 +526,9 @@ async function ensureContactAndConversation(prisma, userId, remoteJid, { pushNam
   let shouldInheritName = false
 
   if (!contact) {
-    // Inbound @lid com telefone no payload: cria já no JID canônico (evita órfão).
-    const createAsPhone = Boolean(phone && incomingIsLid)
-    const createJid = createAsPhone ? `${phone}@s.whatsapp.net` : jid
+    // Inbound @lid com telefone no payload: cria já no JID da Evolution (evita órfão).
+    const createAsPhone = Boolean(phoneForJid && incomingIsLid)
+    const createJid = createAsPhone ? `${phoneForJid}@s.whatsapp.net` : jid
     try {
       contact = await prisma.crmContact.create({
         data: {
@@ -530,9 +561,10 @@ async function ensureContactAndConversation(prisma, userId, remoteJid, { pushNam
     const existingPush = sanitizePushName(contact.pushName, phone || contact.phone)
     if (incomingPush && !existingPush) data.pushName = incomingPush
     if (avatarUrl && contact.avatarUrl !== avatarUrl) data.avatarUrl = avatarUrl
-    if (!contact.phone && phone) {
-      data.phone = phone
-      shouldInheritName = isGenericSavedName(contact.name)
+    const nextPhone = preferCanonicalPhone(contact.phone, phone, phoneForJid)
+    if (nextPhone && nextPhone !== contact.phone) {
+      data.phone = nextPhone
+      if (!contact.phone) shouldInheritName = isGenericSavedName(contact.name)
     }
     if (lidJid && !contact.lidJid && !isLidJid(contact.remoteJid)) {
       data.lidJid = lidJid
@@ -549,10 +581,10 @@ async function ensureContactAndConversation(prisma, userId, remoteJid, { pushNam
   }
 
   // Qualquer phone conhecido em contato ainda @lid → promove na hora (webhook/sync).
-  if (phone && isLidJid(contact.remoteJid)) {
+  if (phoneForJid && isLidJid(contact.remoteJid)) {
     contact = await promoteLidContactToPhoneJid(prisma, contact, {
-      phoneJid: `${phone}@s.whatsapp.net`,
-      phone,
+      phoneJid: `${phoneForJid}@s.whatsapp.net`,
+      phone: phone || phoneForJid,
     })
   }
 
@@ -670,6 +702,22 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
 
   const hints = extractIdentityHintsFromRecord(record, remoteJid)
 
+  // MESSAGES_SET (reconexão): não cria órfão @lid só com outbound/template —
+  // era a onda de "Contato / Buscando número…" no Baseset toda manhã.
+  if (
+    allowFlowDispatch === false &&
+    isLidJid(remoteJid) &&
+    !hints.phone &&
+    mapped.fromMe
+  ) {
+    const existingLid = await lookupExistingContact(prisma, {
+      userId,
+      jid: String(remoteJid).trim(),
+      phone: null,
+    })
+    if (!existingLid) return null
+  }
+
   const { conversation, unification } = await ensureContactAndConversation(prisma, userId, remoteJid, {
     pushName: pushName || (!mapped.fromMe ? hints.pushName : null),
     phone: hints.phone,
@@ -776,6 +824,10 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
       convData.noReplySinceAt = mapped.timestamp
     }
   }
+  // Soft-archive do contato: inbound desarquiva conversa + contato.
+  if (!mapped.fromMe && conversation.contact?.archived) {
+    convData.status = "open"
+  }
   if (source === "import") {
     convData.syncedCount = { increment: created ? 1 : 0 }
     if (!conversation.oldestSyncedAt || mapped.timestamp < conversation.oldestSyncedAt) {
@@ -793,8 +845,13 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
   }
 
   if (!mapped.fromMe) {
+    const contactPatch = { lastSeenAt: mapped.timestamp }
+    if (conversation.contact?.archived) {
+      contactPatch.archived = false
+      contactPatch.archivedAt = null
+    }
     await prisma.crmContact
-      .update({ where: { id: conversation.contactId }, data: { lastSeenAt: mapped.timestamp } })
+      .update({ where: { id: conversation.contactId }, data: contactPatch })
       .catch(() => {})
   }
 
@@ -891,17 +948,23 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
 /**
  * Emite eventos CRM para o dono da inbox (`user:`) e, se houver org,
  * para a sala `org:` (somente OWNER entra nela — vendedores não recebem inbox alheia).
+ *
+ * IMPORTANTE: OWNER já está em `user:` + `org:`. Se a inbox for do próprio OWNER,
+ * reemitir em `org:` duplica o evento no mesmo socket (ex.: toast LeadQualified 2x).
+ * `org:` só é necessário quando a inbox é de um SELLER (OWNER acompanha a equipe).
+ *
  * Mensagens inbound (webhook) também disparam Web Push (PWA / app fechado).
  */
 function emitCrmEvent(io, userId, event, payload) {
   if (!io) return
   io.to(`user:${userId}`).emit(event, payload)
   void prisma.organizationMember
-    .findUnique({ where: { userId }, select: { organizationId: true } })
+    .findUnique({ where: { userId }, select: { organizationId: true, role: true } })
     .then((member) => {
-      if (member?.organizationId) {
-        io.to(`org:${member.organizationId}`).emit(event, payload)
-      }
+      if (!member?.organizationId) return
+      // Inbox do OWNER: ele já recebeu via user: — org: seria entrega duplicada.
+      if (member.role === "OWNER") return
+      io.to(`org:${member.organizationId}`).emit(event, payload)
     })
     .catch(() => {})
 

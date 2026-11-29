@@ -2456,7 +2456,7 @@ export function Crm() {
     if (!ids.length) return
     setDeletingLeads(true)
     try {
-      const { data } = await bulkDeleteCrmContacts(ids)
+      const { data } = await bulkDeleteCrmContacts(ids, { confirmPhrase: 'EXCLUIR' })
       const deletedIds = new Set(data?.deletedIds || ids)
       setSelectedContactIds(new Set())
       setBulkDeleteOpen(false)
@@ -3121,7 +3121,9 @@ export function Crm() {
         onConfirm={handleBulkDeleteLeads}
         loading={deletingLeads}
         title="Excluir leads selecionados"
-        message={`Excluir ${selectedContactIds.size} lead(s) do CRM? A conversa, mensagens e histórico serão removidos permanentemente. Esta ação não pode ser desfeita.`}
+        requireTypedPhrase="EXCLUIR"
+        confirmLabel="Excluir definitivamente"
+        message={`Excluir ${selectedContactIds.size} lead(s) do nosso banco? Conversas, mensagens e histórico do CRM serão removidos. O WhatsApp do celular NÃO é alterado. Prefira arquivar. Se o lead mandar mensagem de novo, volta como conversa nova.`}
       />
     </div>
   )

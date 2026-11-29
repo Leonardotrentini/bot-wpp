@@ -2546,6 +2546,12 @@ app.get("/api/members", authMiddleware, async (req, res) => {
       },
     }
 
+    const showArchived =
+      req.query.showArchived === "true" ||
+      req.query.showArchived === "1" ||
+      req.query.archived === "true" ||
+      req.query.archived === "1"
+
     const crmContactSelect = {
       id: true,
       remoteJid: true,
@@ -2558,6 +2564,8 @@ app.get("/api/members", authMiddleware, async (req, res) => {
       lastSeenAt: true,
       createdAt: true,
       updatedAt: true,
+      archived: true,
+      archivedAt: true,
       qualifiedEventSentAt: true,
       quoteEventSentAt: true,
       purchaseEventSentAt: true,
@@ -2584,7 +2592,11 @@ app.get("/api/members", authMiddleware, async (req, res) => {
         orderBy: [{ status: "asc" }, { name: "asc" }],
       }),
       prisma.crmContact.findMany({
-        where: readUserFilter(req.dataScope),
+        where: {
+          ...readUserFilter(req.dataScope),
+          // Padrão: esconde arquivados. showArchived=1 → só arquivados (para gerenciar).
+          archived: showArchived,
+        },
         select: crmContactSelect,
         orderBy: { updatedAt: "desc" },
       }),
@@ -2618,6 +2630,11 @@ app.get("/api/members", authMiddleware, async (req, res) => {
         groupNames: (m.groups || []).filter((g) => g && g !== "WhatsApp direto"),
       }
     })
+
+    if (showArchived) {
+      // Modo arquivados: só leads CRM arquivados (não misturar participantes de grupo).
+      members = members.filter((m) => m.archived && m.crmContactId)
+    }
 
     if (activeGroupsOnly) {
       members = members.filter((m) => m.hasGroup || m.hasX1 || m.isCrmLead)

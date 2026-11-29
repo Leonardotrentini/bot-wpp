@@ -53,6 +53,7 @@ function baseConversationWhere(userId) {
     userId,
     status: { not: "archived" },
     NOT: { remoteJid: { endsWith: "@g.us" } },
+    contact: { archived: false },
   }
 }
 
@@ -465,8 +466,10 @@ async function queryExportConversationIds(userId, filters, { offset = 0, limite 
     WITH convos AS (
       SELECT c.id, c."createdAt"
       FROM "CrmConversation" c
+      INNER JOIN "CrmContact" ct ON ct.id = c."contactId"
       WHERE c."userId" = ${userId}
         AND c.status <> 'archived'
+        AND COALESCE(ct.archived, false) = false
         AND c."remoteJid" NOT LIKE '%@g.us'
         AND (${filters.depoisDe}::timestamptz IS NULL OR c."createdAt" >= ${filters.depoisDe})
         AND (${filters.antesDe}::timestamptz IS NULL OR c."createdAt" <= ${filters.antesDe})
@@ -526,8 +529,10 @@ async function countExportConversationIds(userId, filters) {
     WITH convos AS (
       SELECT c.id
       FROM "CrmConversation" c
+      INNER JOIN "CrmContact" ct ON ct.id = c."contactId"
       WHERE c."userId" = ${userId}
         AND c.status <> 'archived'
+        AND COALESCE(ct.archived, false) = false
         AND c."remoteJid" NOT LIKE '%@g.us'
         AND (${filters.depoisDe}::timestamptz IS NULL OR c."createdAt" >= ${filters.depoisDe})
         AND (${filters.antesDe}::timestamptz IS NULL OR c."createdAt" <= ${filters.antesDe})
@@ -582,8 +587,10 @@ async function exportarContatosContagem(userId, filters) {
       WITH convos AS (
         SELECT c.id, c."kanbanStageId"
         FROM "CrmConversation" c
+        INNER JOIN "CrmContact" ct ON ct.id = c."contactId"
         WHERE c."userId" = ${userId}
           AND c.status <> 'archived'
+          AND COALESCE(ct.archived, false) = false
           AND c."remoteJid" NOT LIKE '%@g.us'
           AND (${filters.depoisDe}::timestamptz IS NULL OR c."createdAt" >= ${filters.depoisDe})
           AND (${filters.antesDe}::timestamptz IS NULL OR c."createdAt" <= ${filters.antesDe})
@@ -654,8 +661,10 @@ async function exportarContatosContagem(userId, filters) {
       WITH convos AS (
         SELECT c.id, c."kanbanStageId"
         FROM "CrmConversation" c
+        INNER JOIN "CrmContact" ct ON ct.id = c."contactId"
         WHERE c."userId" = ${userId}
           AND c.status <> 'archived'
+          AND COALESCE(ct.archived, false) = false
           AND c."remoteJid" NOT LIKE '%@g.us'
           AND (${filters.depoisDe}::timestamptz IS NULL OR c."createdAt" >= ${filters.depoisDe})
           AND (${filters.antesDe}::timestamptz IS NULL OR c."createdAt" <= ${filters.antesDe})
@@ -711,8 +720,10 @@ async function exportarContatosContagem(userId, filters) {
       WITH convos AS (
         SELECT c.id, c."contactId"
         FROM "CrmConversation" c
+        INNER JOIN "CrmContact" ct ON ct.id = c."contactId"
         WHERE c."userId" = ${userId}
           AND c.status <> 'archived'
+          AND COALESCE(ct.archived, false) = false
           AND c."remoteJid" NOT LIKE '%@g.us'
           AND (${filters.depoisDe}::timestamptz IS NULL OR c."createdAt" >= ${filters.depoisDe})
           AND (${filters.antesDe}::timestamptz IS NULL OR c."createdAt" <= ${filters.antesDe})

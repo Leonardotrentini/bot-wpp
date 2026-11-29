@@ -39,7 +39,7 @@ import { onSocketEvent, onSocketReconnect } from '../../services/socket.js'
 
 /** Fallback quando o socket falha: lista 1:1 não tem poll nativo. */
 const INBOX_POLL_MS = 20000
-import { isConversationInScope } from '../../lib/crmConversationScope.js'
+import { canKeepActiveConversation, isConversationInScope } from '../../lib/crmConversationScope.js'
 import { hasSeenChatOnboarding } from '../../lib/chatOnboarding.js'
 import { useCrmAvatarAutoFetch } from '../../hooks/useCrmAvatarAutoFetch.js'
 import { runBackgroundAvatarSweep } from '../../lib/crmAvatarEnqueue.js'
@@ -592,7 +592,7 @@ export function Chat() {
     if (!ids.length) return
     setDeletingLeads(true)
     try {
-      const { data } = await bulkDeleteCrmContacts(ids)
+      const { data } = await bulkDeleteCrmContacts(ids, { confirmPhrase: 'EXCLUIR' })
       const deletedIds = new Set(data?.deletedIds || ids)
       setSelectedContactIds(new Set())
       setBulkDeleteOpen(false)
@@ -640,11 +640,19 @@ export function Chat() {
         setConversations((prev) => {
           const active = activeIdRef.current
           if (!active || isGroupChatId(active) || rows.some((c) => c.id === active)) return rows
-          // Nunca reintroduz conversa de outra conta (activeId residual / URL).
+          // Deep link (Vendas/Kanban): mantém conversa ativa mesmo fora do top da inbox.
+          // Dono pode manter inbox de membro da org; vendedor nunca mantém alheia.
           const kept = prev.find((c) => c.id === active)
           if (!kept) return rows
-          if (kept.userId && requestUserId && kept.userId !== requestUserId) return rows
-          if (kept.contact?.userId && requestUserId && kept.contact.userId !== requestUserId) return rows
+          if (
+            !canKeepActiveConversation(kept, {
+              userId: requestUserId,
+              isOrgOwner: scopeRef.current.isOrgOwner,
+              orgUserIds: scopeRef.current.orgUserIds,
+            })
+          ) {
+            return rows
+          }
           return [kept, ...rows]
         })
         mirrorConversationsListCache(rows, listParams, requestUserId)
@@ -656,9 +664,16 @@ export function Chat() {
         )
       }
       if (convRes.status === 'rejected') throw convRes.reason
-    } catch {
+    } catch (err) {
       if (seq !== listLoadSeq.current) return
       if (requestUserId !== userIdRef.current) return
+      // Poll/refresh em background: não assusta com toast se a inbox já está na tela.
+      // (Timeout comum enquanto várias mídias baixam em paralelo.)
+      const alreadyLoaded = conversationsRef.current.length > 0
+      if (alreadyLoaded) {
+        console.warn('[chat] inbox refresh failed:', err?.message || err)
+        return
+      }
       const now = Date.now()
       if (now - listErrorAt.current > 10000) {
         listErrorAt.current = now
@@ -972,24 +987,26 @@ export function Chat() {
           const { data } = await getCrmConversation(id)
           if (activeIdRef.current !== id) return
           const convo = data?.conversation
-          // Conta trocada / URL de outra inbox: não abre thread alheia.
-          const ownerId = convo?.userId || convo?.contact?.userId || null
-          if (ownerId && userIdRef.current && ownerId !== userIdRef.current) {
-            const allowed = scopeRef.current.orgUserIds || []
-            const ok =
-              scopeRef.current.isOrgOwner && allowed.length > 0 && allowed.includes(ownerId)
-            if (!ok) {
-              setActiveId(null)
-              setSearchParams(
-                (prev) => {
-                  const next = new URLSearchParams(prev)
-                  next.delete('c')
-                  return next
-                },
-                { replace: true },
-              )
-              return
-            }
+          // GET /conversations/:id já passou pelo dataScope do backend.
+          // Só rejeita no client se for claramente fora do escopo (vendedor / outra org).
+          if (
+            convo &&
+            !canKeepActiveConversation(convo, {
+              userId: userIdRef.current,
+              isOrgOwner: scopeRef.current.isOrgOwner,
+              orgUserIds: scopeRef.current.orgUserIds,
+            })
+          ) {
+            setActiveId(null)
+            setSearchParams(
+              (prev) => {
+                const next = new URLSearchParams(prev)
+                next.delete('c')
+                return next
+              },
+              { replace: true },
+            )
+            return
           }
           if (convo) {
             setConversations((prev) => {
@@ -1101,6 +1118,40 @@ export function Chat() {
     }
     if (fromUrl && fromUrl !== activeIdRef.current) openConversation(fromUrl)
   }, [searchParams, openConversation])
+
+  // Poll da inbox às vezes tira a conversa deep-linked do state → thread some ao “rolar”.
+  // Reanexa se activeId ainda aponta para ela.
+  const activeInConversations = useMemo(
+    () => Boolean(activeId && !isGroupChatId(activeId) && conversations.some((c) => c.id === activeId)),
+    [activeId, conversations],
+  )
+  useEffect(() => {
+    if (!activeId || isGroupChatId(activeId) || activeInConversations) return undefined
+    let cancelled = false
+    getCrmConversation(activeId)
+      .then(({ data }) => {
+        if (cancelled || activeIdRef.current !== activeId) return
+        const convo = data?.conversation
+        if (!convo) return
+        if (
+          !canKeepActiveConversation(convo, {
+            userId: userIdRef.current,
+            isOrgOwner: scopeRef.current.isOrgOwner,
+            orgUserIds: scopeRef.current.orgUserIds,
+          })
+        ) {
+          return
+        }
+        setConversations((prev) => {
+          if (prev.some((c) => c.id === activeId)) return prev
+          return [convo, ...prev]
+        })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [activeId, activeInConversations])
 
   useEffect(() => {
     if (!activeId || !isGroupChatId(activeId)) return undefined
@@ -2596,7 +2647,13 @@ export function Chat() {
                 {!isRecording && (
                   <ChatQuickRepliesMenu
                     quickReplies={quickReplies}
-                    onQuickRepliesChange={setQuickReplies}
+                    onQuickRepliesChange={(updater) => {
+                      setQuickReplies((prev) => {
+                        const next = typeof updater === 'function' ? updater(prev) : updater
+                        setCrmBootstrapCache({ quickReplies: next }, user?.id)
+                        return next
+                      })
+                    }}
                     onApply={applyQuickReply}
                     draft={draft}
                   />
@@ -3181,7 +3238,9 @@ export function Chat() {
         onConfirm={handleBulkDeleteLeads}
         loading={deletingLeads}
         title="Excluir leads selecionados"
-        message={`Excluir ${selectedContactIds.size} lead(s) do CRM? A conversa, mensagens e histórico serão removidos permanentemente. Esta ação não pode ser desfeita.`}
+        requireTypedPhrase="EXCLUIR"
+        confirmLabel="Excluir definitivamente"
+        message={`Excluir ${selectedContactIds.size} lead(s) do nosso banco? Conversas, mensagens e histórico do CRM serão removidos. O WhatsApp do celular NÃO é alterado. Prefira arquivar. Se o lead mandar mensagem de novo, volta como conversa nova.`}
       />
     </div>
     </>

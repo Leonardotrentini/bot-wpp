@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Tag, Download, RefreshCw, Plus, X, CheckSquare, Eraser, Pencil, Trash2, Check, MessageCircle, Users, Calendar, Loader2, Info, Megaphone, CheckCircle2, Upload } from 'lucide-react'
+import { Tag, Download, RefreshCw, Plus, X, CheckSquare, Eraser, Pencil, Trash2, Check, MessageCircle, Users, Calendar, Loader2, Info, Megaphone, CheckCircle2, Upload, Archive, ArchiveRestore } from 'lucide-react'
 import { Card } from '../../components/common/Card.jsx'
 import { Button } from '../../components/common/Button.jsx'
 import { Input } from '../../components/common/Input.jsx'
@@ -9,7 +9,14 @@ import { DarkDropdown } from '../../components/common/DarkDropdown.jsx'
 import { Badge } from '../../components/common/Badge.jsx'
 import { Modal, ConfirmModal } from '../../components/common/Modal.jsx'
 import { DateRangeCalendar } from '../../components/common/DateRangeCalendar.jsx'
-import { getMembers, syncMembersParticipants, bulkDeleteCrmContacts, getCrmStages } from '../../services/api.js'
+import {
+  getMembers,
+  syncMembersParticipants,
+  bulkDeleteCrmContacts,
+  bulkArchiveCrmContacts,
+  bulkUnarchiveCrmContacts,
+  getCrmStages,
+} from '../../services/api.js'
 import { ImportContactsModal } from '../../components/crm/ImportContactsModal.jsx'
 import { useToast } from '../../contexts/ToastContext.jsx'
 import { useAuth } from '../../contexts/AuthContext.jsx'
@@ -315,6 +322,8 @@ export function Members() {
   const [selected, setSelected] = useState(() => new Set())
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
   const [deletingLeads, setDeletingLeads] = useState(false)
+  const [archivingLeads, setArchivingLeads] = useState(false)
+  const [showArchived, setShowArchived] = useState(false)
   const [tagsModal, setTagsModal] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [importStages, setImportStages] = useState([])
@@ -402,6 +411,7 @@ export function Members() {
       if (tagFilter && (dateFrom || dateTo)) params.dateMode = 'tag'
       else if (dateFrom || dateTo) params.dateMode = 'activity'
       if (debouncedQ.trim()) params.q = debouncedQ.trim()
+      if (showArchived) params.showArchived = '1'
       const { data } = await getMembers(params, { signal: controller.signal })
       if (controller.signal.aborted) return
       setLoadProgress(96)
@@ -429,7 +439,7 @@ export function Members() {
         window.setTimeout(() => setLoadProgress(0), 450)
       }
     }
-  }, [activeGroupsOnly, groupId, tagFilter, originFilter, dateFrom, dateTo, debouncedQ, toast, userId])
+  }, [activeGroupsOnly, groupId, tagFilter, originFilter, dateFrom, dateTo, debouncedQ, showArchived, toast, userId])
 
   useEffect(() => {
     // Feedback imediato ao mudar filtro (antes do debounce da API).
@@ -578,14 +588,14 @@ export function Members() {
     }
     setDeletingLeads(true)
     try {
-      const { data } = await bulkDeleteCrmContacts(contactIds)
+      const { data } = await bulkDeleteCrmContacts(contactIds, { confirmPhrase: 'EXCLUIR' })
       const deletedIds = new Set(data?.deletedIds || contactIds)
       setApiMembers((prev) => prev.filter((m) => !deletedIds.has(m.crmContactId)))
       setMembers((prev) => prev.filter((m) => !deletedIds.has(m.crmContactId)))
       setSelected(new Set())
       setBulkDeleteOpen(false)
       const deleted = data?.deleted ?? deletedIds.size
-      toast.success(`${deleted} lead(s) excluído(s) do CRM.`)
+      toast.success(`${deleted} lead(s) excluído(s) do CRM (WhatsApp do celular intacto).`)
       if (data?.notFound?.length) {
         toast.info(`${data.notFound.length} lead(s) já não existiam.`)
       }
@@ -597,6 +607,30 @@ export function Members() {
       toast.error(err?.response?.data?.message || 'Falha ao excluir leads.')
     } finally {
       setDeletingLeads(false)
+    }
+  }
+
+  const handleBulkArchiveLeads = async () => {
+    const contactIds = selectedWithCrm.map((m) => m.crmContactId)
+    if (!contactIds.length) {
+      toast.error('Selecione leads CRM para arquivar.')
+      return
+    }
+    setArchivingLeads(true)
+    try {
+      if (showArchived) {
+        const { data } = await bulkUnarchiveCrmContacts(contactIds)
+        toast.success(`${data?.unarchived ?? contactIds.length} lead(s) desarquivado(s).`)
+      } else {
+        const { data } = await bulkArchiveCrmContacts(contactIds)
+        toast.success(`${data?.archived ?? contactIds.length} lead(s) arquivado(s).`)
+      }
+      setSelected(new Set())
+      await loadMembers()
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Falha ao arquivar/desarquivar.')
+    } finally {
+      setArchivingLeads(false)
     }
   }
 
@@ -857,16 +891,49 @@ export function Members() {
         </Button>
         <Button
           size="sm"
+          variant={showArchived ? 'secondary' : 'outline'}
+          className="gap-1.5"
+          onClick={() => setShowArchived((v) => !v)}
+          title={showArchived ? 'Voltar para leads ativos' : 'Mostrar apenas leads arquivados'}
+        >
+          <Archive className="h-4 w-4" />
+          {showArchived ? 'Arquivados' : 'Mostrar arquivados'}
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          className="gap-1.5"
+          onClick={handleBulkArchiveLeads}
+          disabled={selectedWithCrm.length === 0 || archivingLeads}
+          title={
+            showArchived
+              ? `Desarquivar ${selectedWithCrm.length} lead(s)`
+              : `Arquivar ${selectedWithCrm.length} lead(s) (recomendado; não apaga dados)`
+          }
+        >
+          {showArchived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+          {showArchived
+            ? selectedWithCrm.length > 0
+              ? `Desarquivar ${selectedWithCrm.length}`
+              : 'Desarquivar'
+            : selectedWithCrm.length > 0
+              ? `Arquivar ${selectedWithCrm.length}`
+              : 'Arquivar'}
+        </Button>
+        <Button
+          size="sm"
           variant="danger"
           className="gap-1.5"
           onClick={() => setBulkDeleteOpen(true)}
-          disabled={selectedWithCrm.length === 0 || deletingLeads}
+          disabled={selectedWithCrm.length === 0 || deletingLeads || showArchived}
           title={
-            selected.size === 0
-              ? 'Selecione leads com conversa CRM para excluir'
-              : selectedWithCrm.length === 0
-                ? 'Leads só de grupo não têm CRM 1:1 para excluir'
-                : `Excluir ${selectedWithCrm.length} lead(s) do CRM`
+            showArchived
+              ? 'Desarquive antes ou use exclusão só em leads ativos'
+              : selected.size === 0
+                ? 'Selecione leads CRM. Prefira arquivar.'
+                : selectedWithCrm.length === 0
+                  ? 'Leads só de grupo não têm CRM 1:1 para excluir'
+                  : `Excluir ${selectedWithCrm.length} lead(s) do CRM (definitivo; WhatsApp intacto)`
           }
         >
           <Trash2 className="h-4 w-4" />
@@ -1402,8 +1469,10 @@ export function Members() {
         onClose={() => setBulkDeleteOpen(false)}
         onConfirm={handleBulkDeleteLeads}
         loading={deletingLeads}
-        title="Excluir leads do CRM"
-        message={`Excluir ${selectedWithCrm.length} lead(s) do CRM? Conversas, mensagens e histórico serão removidos permanentemente. Leads que existem só como participante de grupo permanecem na lista.`}
+        title="Excluir leads do CRM (definitivo)"
+        requireTypedPhrase="EXCLUIR"
+        confirmLabel="Excluir definitivamente"
+        message={`Excluir ${selectedWithCrm.length} lead(s) do nosso banco? Conversas, mensagens, orçamentos, vendas e lembretes do CRM serão removidos. O WhatsApp do celular NÃO é alterado. Prefira Arquivar quando possível. Se o lead mandar mensagem de novo, volta como conversa nova (pode disparar BOAS VINDAS).`}
       />
 
       <ImportContactsModal
