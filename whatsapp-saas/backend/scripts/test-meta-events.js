@@ -136,34 +136,26 @@ function testPayloads() {
   const ctwaMode = resolveTrackingMode(mockContactCtwa)
   assert(ctwaMode.mode === "ctwa", "CTWA contact should use ctwa mode")
 
-  const ctwaQuote = buildQuoteEvent({
-    contact: mockContactCtwa,
-    amount: 500,
-    eventId: "test-quote-ctwa-1",
-    userId: "user-1",
-    integration: mockIntegration,
-    mode: ctwaMode,
-  })
-  assert(ctwaQuote.event_name === QUOTE_EVENT, "CTWA Quote keeps contract name by default")
-  assert(ctwaQuote.action_source === "system_generated", "CTWA no pixel usa system_generated")
-  assert(ctwaQuote.user_data.whatsapp_business_account_id === 61586091841500, "CTWA WABA id")
-  assert(!ctwaQuote.user_data.page_id, "CTWA must not send page_id")
-  assert(ctwaQuote.user_data.ctwa_clid, "CTWA ctwa_clid")
-  assert(ctwaQuote.custom_data.event_source === "ctwa", "CTWA event_source")
-  assert(ctwaQuote.custom_data.content_category === CONTENT_CATEGORY.QUOTE, "CTWA Quote content_category")
-  assert(ctwaQuote.event_source_url, "CTWA no pixel envia event_source_url")
+  const prevCtwaSrc = process.env.META_CTWA_ACTION_SOURCE
+  delete process.env.META_CTWA_ACTION_SOURCE
 
-  const ctwaQualified = buildLeadQualifiedEvent({
+  // Padrão atual: business_messaging + nomes oficiais Meta
+  const ctwaBmDefault = buildLeadQualifiedEvent({
     contact: mockContactCtwa,
-    eventId: "test-qualified-ctwa-1",
+    eventId: "test-qualified-ctwa-bm-default",
     userId: "user-1",
     integration: mockIntegration,
     mode: ctwaMode,
   })
-  assert(ctwaQualified.event_name === LEAD_QUALIFIED_EVENT, "CTWA LeadQualified keeps contract name by default")
-  assert(ctwaQualified.action_source === "system_generated", "CTWA no pixel usa system_generated")
-  assert(ctwaQualified.event_source_url, "CTWA no pixel envia event_source_url")
-  assert(ctwaQualified.custom_data.content_category === CONTENT_CATEGORY.QUALIFIED_LEAD, "CTWA qualified category")
+  assert(ctwaBmDefault.action_source === "business_messaging", "CTWA padrão business_messaging")
+  assert(ctwaBmDefault.messaging_channel === "whatsapp", "CTWA padrão messaging_channel=whatsapp")
+  assert(ctwaBmDefault.event_name === "QualifiedLead", "CTWA padrão → QualifiedLead")
+  assert(ctwaBmDefault.user_data.ctwa_clid, "CTWA ctwa_clid")
+  assert(ctwaBmDefault.user_data.whatsapp_business_account_id === 61586091841500, "CTWA WABA id")
+  assert(ctwaBmDefault.user_data.ph?.length, "CTWA ph hash")
+  assert(ctwaBmDefault.user_data.external_id?.length, "CTWA external_id")
+  assert(!ctwaBmDefault.user_data.page_id, "CTWA must not send page_id")
+  assert(ctwaBmDefault.custom_data.content_category === CONTENT_CATEGORY.QUALIFIED_LEAD, "CTWA qualified category")
 
   const ctwaConversation = buildConversationStartedEvent({
     contact: mockContactCtwa,
@@ -172,7 +164,48 @@ function testPayloads() {
     integration: mockIntegration,
     mode: ctwaMode,
   })
-  assert(ctwaConversation.event_name === CONVERSATION_STARTED_EVENT, "CTWA ConversationStarted keeps contract name by default")
+  assert(ctwaConversation.event_name === "LeadSubmitted", "CTWA padrão → LeadSubmitted")
+  assert(ctwaConversation.action_source === "business_messaging", "CTWA conversation BM")
+
+  const ctwaPurchase = buildPurchaseEvent({
+    contact: mockContactCtwa,
+    amount: 199,
+    ticket: "PED-CTWA",
+    eventId: "test-purchase-ctwa-1",
+    userId: "user-1",
+    integration: mockIntegration,
+    mode: ctwaMode,
+  })
+  assert(ctwaPurchase.event_name === "Purchase", "CTWA Purchase")
+  assert(ctwaPurchase.action_source === "business_messaging", "CTWA Purchase BM")
+
+  // Legado Pixel (opt-out)
+  process.env.META_CTWA_ACTION_SOURCE = "system_generated"
+  const ctwaQuote = buildQuoteEvent({
+    contact: mockContactCtwa,
+    amount: 500,
+    eventId: "test-quote-ctwa-1",
+    userId: "user-1",
+    integration: mockIntegration,
+    mode: ctwaMode,
+  })
+  assert(ctwaQuote.event_name === "Quote", "CTWA Pixel Quote (coluna Ads)")
+  assert(ctwaQuote.action_source === "system_generated", "opt-out system_generated")
+  assert(!ctwaQuote.messaging_channel, "Pixel sem messaging_channel")
+  assert(ctwaQuote.event_source_url, "CTWA system_generated com event_source_url")
+
+  const ctwaQualifiedPixel = buildLeadQualifiedEvent({
+    contact: mockContactCtwa,
+    eventId: "test-qualified-ctwa-pixel",
+    userId: "user-1",
+    integration: mockIntegration,
+    mode: ctwaMode,
+  })
+  assert(ctwaQualifiedPixel.event_name === "LeadQualified", "Pixel LeadQualified")
+  assert(ctwaQualifiedPixel.action_source === "system_generated", "Pixel qualified system_generated")
+
+  if (prevCtwaSrc == null) delete process.env.META_CTWA_ACTION_SOURCE
+  else process.env.META_CTWA_ACTION_SOURCE = prevCtwaSrc
 
   const crmPurchase = buildPurchaseEvent({
     contact: mockContactCrm,
@@ -206,7 +239,19 @@ function testPayloads() {
   })
   assert(bareEvt.event_source_url === VESTO_EVENT_SOURCE_URL, "Fallback VESTO_EVENT_SOURCE_URL sem pageUrl")
 
-  console.log("✓ Payload tests passed (CRM + CTWA custom funnel + Contact EMQ)")
+  const { sanitizeCtwaPayloadForTarget } = require("../src/lib/metaConversions")
+  const withWaba = {
+    action_source: "business_messaging",
+    messaging_channel: "whatsapp",
+    user_data: { ctwa_clid: "Afxx", whatsapp_business_account_id: 123 },
+  }
+  const stripped = sanitizeCtwaPayloadForTarget(withWaba, { pixelId: "pix1" }, "pix1")
+  assert(!stripped.user_data.whatsapp_business_account_id, "Pixel CTWA remove waba_id (evita 2804132)")
+  assert(stripped.user_data.ctwa_clid === "Afxx", "mantém ctwa_clid no Pixel")
+  const kept = sanitizeCtwaPayloadForTarget(withWaba, { pixelId: "pix1" }, "dataset99")
+  assert(kept.user_data.whatsapp_business_account_id === 123, "dataset WABA mantém waba_id")
+
+  console.log("✓ Payload tests passed (CRM + CTWA BM/QualifiedLead + Pixel opt-out + Contact EMQ)")
 }
 
 async function testLiveApi() {

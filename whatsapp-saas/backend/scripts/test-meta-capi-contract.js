@@ -171,63 +171,58 @@ function testCrmPayloads() {
   console.log("✓ payloads CRM com content_category")
 }
 
-function testCtwaPayloadsDefaultNames() {
-  const prev = process.env.META_USE_CTWA_EVENT_ALIASES
+function testCtwaPayloadsOfficialNames() {
+  const prevAlias = process.env.META_USE_CTWA_EVENT_ALIASES
+  const prevSrc = process.env.META_CTWA_ACTION_SOURCE
   delete process.env.META_USE_CTWA_EVENT_ALIASES
+  delete process.env.META_CTWA_ACTION_SOURCE
   try {
     const ctwaMode = resolveTrackingMode(mockContactCtwa)
     assert(ctwaMode.mode === "ctwa", "modo ctwa")
 
-    const stages = [
-      () =>
-        buildConversationStartedEvent({
-          contact: mockContactCtwa,
-          eventId: "vesto-conversation-started-contact-ctwa-1",
-          userId: "user-1",
-          integration: mockIntegration,
-          mode: ctwaMode,
-        }),
-      () =>
-        buildLeadQualifiedEvent({
-          contact: mockContactCtwa,
-          eventId: "vesto-lead-qualified-contact-ctwa-1",
-          userId: "user-1",
-          integration: mockIntegration,
-          mode: ctwaMode,
-        }),
-      () =>
-        buildQuoteEvent({
-          contact: mockContactCtwa,
-          amount: 500,
-          eventId: "vesto-quote-contact-ctwa-1",
-          userId: "user-1",
-          integration: mockIntegration,
-          mode: ctwaMode,
-        }),
-      () =>
-        buildPurchaseEvent({
-          contact: mockContactCtwa,
-          amount: 800,
-          ticket: "PED-CTWA",
-          eventId: "vesto-purchase-contact-ctwa-1-PED-CTWA",
-          userId: "user-1",
-          integration: mockIntegration,
-          mode: ctwaMode,
-        }),
-    ]
+    const conversation = buildConversationStartedEvent({
+      contact: mockContactCtwa,
+      eventId: "vesto-conversation-started-contact-ctwa-1",
+      userId: "user-1",
+      integration: mockIntegration,
+      mode: ctwaMode,
+    })
+    const qualified = buildLeadQualifiedEvent({
+      contact: mockContactCtwa,
+      eventId: "vesto-lead-qualified-contact-ctwa-1",
+      userId: "user-1",
+      integration: mockIntegration,
+      mode: ctwaMode,
+    })
+    const quote = buildQuoteEvent({
+      contact: mockContactCtwa,
+      amount: 500,
+      eventId: "vesto-quote-contact-ctwa-1",
+      userId: "user-1",
+      integration: mockIntegration,
+      mode: ctwaMode,
+    })
+    const purchase = buildPurchaseEvent({
+      contact: mockContactCtwa,
+      amount: 800,
+      ticket: "PED-CTWA",
+      eventId: "vesto-purchase-contact-ctwa-1-PED-CTWA",
+      userId: "user-1",
+      integration: mockIntegration,
+      mode: ctwaMode,
+    })
 
-    for (const build of stages) {
-      const payload = build()
-      assert(payload.action_source === "system_generated", "CTWA no pixel usa system_generated")
-      assert(payload.event_source_url, "CTWA no pixel inclui event_source_url")
-      assert(!payload.messaging_channel, "CTWA no pixel sem messaging_channel")
+    // Padrão BM: business_messaging + nomes oficiais Meta + ctwa_clid
+    for (const payload of [conversation, qualified, quote, purchase]) {
+      assert(payload.action_source === "business_messaging", "CTWA padrão business_messaging")
+      assert(payload.messaging_channel === "whatsapp", "CTWA padrão messaging_channel")
       assert(payload.user_data?.ctwa_clid, "CTWA user_data.ctwa_clid")
       assert(payload.custom_data?.content_category, "CTWA content_category")
-      assert(
-        resolveMetaPayloadEventName(payload.event_name, ctwaMode) === payload.event_name,
-        "nomes do contrato sem alias",
-      )
     }
+    assert(conversation.event_name === "LeadSubmitted", "BM: LeadSubmitted")
+    assert(qualified.event_name === "QualifiedLead", "BM: QualifiedLead")
+    assert(quote.event_name === "InitiateCheckout", "BM: InitiateCheckout")
+    assert(purchase.event_name === "Purchase", "Purchase permanece Purchase")
 
     const integrationNoWaba = { ...mockIntegration, facebookPageId: "" }
     const quoteNoWaba = buildQuoteEvent({
@@ -240,11 +235,34 @@ function testCtwaPayloadsDefaultNames() {
     })
     assert(quoteNoWaba.user_data.ctwa_clid, "CTWA sem WABA configurado ainda envia ctwa_clid")
     assert(!quoteNoWaba.user_data.whatsapp_business_account_id, "sem WABA id quando não configurado")
+
+    // Opt-out Pixel legado
+    process.env.META_CTWA_ACTION_SOURCE = "system_generated"
+    const pixelQualified = buildLeadQualifiedEvent({
+      contact: mockContactCtwa,
+      eventId: "vesto-lead-qualified-pixel",
+      userId: "user-1",
+      integration: mockIntegration,
+      mode: ctwaMode,
+    })
+    assert(pixelQualified.action_source === "system_generated", "opt-out Pixel")
+    assert(pixelQualified.event_name === "LeadQualified", "Pixel → LeadQualified")
+    const pixelConversation = buildConversationStartedEvent({
+      contact: mockContactCtwa,
+      eventId: "vesto-conversation-pixel",
+      userId: "user-1",
+      integration: mockIntegration,
+      mode: ctwaMode,
+    })
+    assert(pixelConversation.event_name === "ConversationStarted", "Pixel → ConversationStarted")
+    delete process.env.META_CTWA_ACTION_SOURCE
   } finally {
-    if (prev == null) delete process.env.META_USE_CTWA_EVENT_ALIASES
-    else process.env.META_USE_CTWA_EVENT_ALIASES = prev
+    if (prevAlias == null) delete process.env.META_USE_CTWA_EVENT_ALIASES
+    else process.env.META_USE_CTWA_EVENT_ALIASES = prevAlias
+    if (prevSrc == null) delete process.env.META_CTWA_ACTION_SOURCE
+    else process.env.META_CTWA_ACTION_SOURCE = prevSrc
   }
-  console.log("✓ payloads CTWA com nomes do contrato + ctwa_clid + content_category")
+  console.log("✓ payloads CTWA BM (LeadSubmitted/QualifiedLead) + Pixel opt-out")
 }
 
 function testCrmLpAttributionPayloads() {
@@ -404,7 +422,7 @@ async function main() {
   testStableEventIds()
   testTestEventCodeEnv()
   testCrmPayloads()
-  testCtwaPayloadsDefaultNames()
+  testCtwaPayloadsOfficialNames()
   testCrmLpAttributionPayloads()
   testSendMetaGuardrail()
   testCrmFunnelNoBrowserTwin()
