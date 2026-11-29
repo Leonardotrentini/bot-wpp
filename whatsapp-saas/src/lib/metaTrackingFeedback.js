@@ -31,6 +31,16 @@ export function toastMetaTracking(toast, tracking, fallbackLabel = 'Evento') {
     return true
   }
 
+  if (tracking.skipped && tracking.reason === 'tag_already_present') {
+    toast.info(tracking.message || `⚠️ tag já aplicada — nenhum evento novo (${eventName})`)
+    return true
+  }
+
+  if (tracking.skipped && tracking.reason === 'test_phone_blocked') {
+    toast.info(`⚠️ não enviado: telefone de teste bloqueado (${eventName})`)
+    return true
+  }
+
   if (tracking.skipped && tracking.reason === 'expirado') {
     toast.info(`⚠️ não enviado: expirado >7d (${eventName})`)
     return true

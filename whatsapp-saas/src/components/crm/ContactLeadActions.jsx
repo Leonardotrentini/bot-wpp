@@ -434,9 +434,10 @@ export function ContactLeadActions({ contact, onContactUpdate, onConversationUpd
     <>
       <div>
         <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-stone-500">Lead</p>
-        {contact.metaFunnel && (
-          <p className="mb-2 text-[11px] leading-snug text-stone-500">{metaFunnelLabel(contact.metaFunnel)}</p>
-        )}
+        <p className="mb-2 text-[11px] leading-snug text-stone-500">
+          {metaFunnelLabel(contact.metaFunnel) ||
+            'Meta: nenhum evento enviado ainda — ao marcar QUALIFICADO aparece um aviso ✅/⚠️'}
+        </p>
         {(contact.customFields?.wa_categoria ||
           contact.customFields?.wa_descricao ||
           contact.customFields?.instagram ||

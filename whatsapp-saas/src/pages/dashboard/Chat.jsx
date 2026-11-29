@@ -1358,8 +1358,11 @@ export function Chat() {
     const activeAttachment = attachmentOverride || attachment
     if ((!body && !activeAttachment) || !activeId || sending) return
 
-    if (isGroupChatId(activeId)) {
-      const groupJid = parseGroupChatId(activeId)
+    // Congela o destino no momento do envio — após await a UI pode estar em outra conversa.
+    const sentToId = activeId
+
+    if (isGroupChatId(sentToId)) {
+      const groupJid = parseGroupChatId(sentToId)
       if (activeAttachment && !['image', 'video', 'audio', 'document'].includes(activeAttachment.type)) {
         toastRef.current.error('Tipo de arquivo não suportado no grupo.')
         return
@@ -1368,6 +1371,7 @@ export function Chat() {
       const tempId = `temp-${Date.now()}`
       const optimistic = {
         id: tempId,
+        conversationId: sentToId,
         fromMe: true,
         type: activeAttachment?.type || 'text',
         mediaKind: activeAttachment?.type || null,
@@ -1412,17 +1416,21 @@ export function Chat() {
             if (activeIdRef.current !== groupChatId(groupJid)) return
             setMessages(fresh.messages)
           } catch {
-            setMessages((prev) => prev.filter((m) => m.id !== tempId))
+            if (activeIdRef.current === sentToId) {
+              setMessages((prev) => prev.filter((m) => m.id !== tempId))
+            }
           }
         }, 2500)
       } catch (err) {
-        setMessages((prev) => prev.filter((m) => m.id !== tempId))
-        setDraft(savedDraft)
-        if (savedAttachment) setAttachment(savedAttachment)
+        if (activeIdRef.current === sentToId) {
+          setMessages((prev) => prev.filter((m) => m.id !== tempId))
+          setDraft(savedDraft)
+          if (savedAttachment) setAttachment(savedAttachment)
+        }
         toastRef.current.error(err?.response?.data?.message || 'Falha ao enviar mensagem ao grupo.')
       } finally {
         setSending(false)
-        inputRef.current?.focus()
+        if (activeIdRef.current === sentToId) inputRef.current?.focus()
       }
       return
     }
@@ -1431,7 +1439,7 @@ export function Chat() {
     const quotedSnapshot = replyTo
     const optimistic = {
       id: tempId,
-      conversationId: activeId,
+      conversationId: sentToId,
       fromMe: true,
       type: activeAttachment?.type || 'text',
       mediaKind: activeAttachment?.type || null,
@@ -1456,7 +1464,7 @@ export function Chat() {
 
     scrollToEndRef.current = true
     setMessages((prev) => [...prev, optimistic])
-    appendCachedMessage(activeId, optimistic, userIdRef.current)
+    appendCachedMessage(sentToId, optimistic, userIdRef.current)
 
     const savedDraft = draft
     const savedAttachment = activeAttachment
@@ -1476,20 +1484,25 @@ export function Chat() {
         payload.mediaName = savedAttachment.name
       }
       if (savedQuotedId) payload.quotedMessageId = savedQuotedId
-      const { data } = await sendCrmMessage(activeId, payload)
+      const { data } = await sendCrmMessage(sentToId, payload)
       if (data.message) {
         if (savedAttachment?.base64) {
           primeCrmMessageMediaCache(data.message.id, savedAttachment.mime, savedAttachment.base64)
         }
-        setMessages((prev) => {
-          const withoutTemp = prev.filter((m) => m.id !== tempId)
-          if (withoutTemp.some((m) => m.id === data.message.id)) return withoutTemp
-          replaceCachedMessage(activeId, tempId, data.message, userIdRef.current)
-          return [...withoutTemp, data.message]
-        })
+        // Cache sempre na conversa de origem; UI só se ainda estivermos nela.
+        replaceCachedMessage(sentToId, tempId, data.message, userIdRef.current)
+        if (activeIdRef.current === sentToId) {
+          setMessages((prev) => {
+            const withoutTemp = prev.filter((m) => m.id !== tempId)
+            if (withoutTemp.some((m) => m.id === data.message.id)) return withoutTemp
+            return [...withoutTemp, data.message]
+          })
+        }
       } else {
-        setMessages((prev) => prev.filter((m) => m.id !== tempId))
-        removeCachedMessage(activeId, tempId, userIdRef.current)
+        removeCachedMessage(sentToId, tempId, userIdRef.current)
+        if (activeIdRef.current === sentToId) {
+          setMessages((prev) => prev.filter((m) => m.id !== tempId))
+        }
       }
       if (data.conversation) {
         setConversations((prev) => {
@@ -1498,14 +1511,16 @@ export function Chat() {
         })
       }
     } catch (err) {
-      setMessages((prev) => prev.filter((m) => m.id !== tempId))
-      removeCachedMessage(activeId, tempId, userIdRef.current)
-      setDraft(savedDraft)
-      if (savedAttachment) setAttachment(savedAttachment)
+      removeCachedMessage(sentToId, tempId, userIdRef.current)
+      if (activeIdRef.current === sentToId) {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId))
+        setDraft(savedDraft)
+        if (savedAttachment) setAttachment(savedAttachment)
+      }
       toastRef.current.error(err?.response?.data?.message || 'Falha ao enviar mensagem.')
     } finally {
       setSending(false)
-      inputRef.current?.focus()
+      if (activeIdRef.current === sentToId) inputRef.current?.focus()
     }
   }, [draft, attachment, activeId, sending, fetchGroupMessagesPage, refreshGroupInList])
 
@@ -1722,8 +1737,12 @@ export function Chat() {
         if (data.contact) {
           setConversations((prev) => prev.map((c) => (c.id === activeId ? { ...c, contact: data.contact } : c)))
         }
-        if (!has && data.metaTracking) {
-          toastMetaTracking(toastRef.current, data.metaTracking)
+        if (!has) {
+          const shown = toastMetaTracking(toastRef.current, data.metaTracking)
+          // Fallback se a API não trouxe tracking (build antigo / tag sem Meta)
+          if (!shown && (tag.name || '').trim().toUpperCase() === 'QUALIFICADO') {
+            toastRef.current.info('QUALIFICADO aplicado. Sem retorno da Meta neste toque — confira “Eventos Meta” no painel do lead.')
+          }
         }
       } catch (err) {
         setConversations((prev) =>

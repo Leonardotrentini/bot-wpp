@@ -1118,7 +1118,8 @@ async function onCrmMessage(deps, { conversation, message, isNewConversation, di
       raw: message.raw,
     })
     if (autoReply) {
-      // Não cancela FU / não dispara QUALIFICANDO / contact_reply / keyword.
+      // Skip SÓ desta mensagem. Tag AUTO-RESPOSTA é marcador informativo —
+      // não pausa fluxos nem bloqueia respostas reais posteriores do mesmo contato.
       try {
         if (conversation.contactId && conversation.userId) {
           let tag = await prisma.crmTag.findFirst({

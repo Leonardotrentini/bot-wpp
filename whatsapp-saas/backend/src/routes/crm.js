@@ -1947,35 +1947,62 @@ function createCrmRouter({ io }) {
       }).catch((err) => console.error("[crm-activity] tag_added:", err?.message || err))
     }
 
-    const updated = await prisma.crmContact.findUnique({
+    let updated = await prisma.crmContact.findUnique({
       where: { id: contact.id },
       include: { tags: { include: { tag: true } } },
     })
 
-    // Meta / fluxos / WA labels em background — resposta imediata pro toque da tag no mobile
-    if (tagWasCreated) {
-      if (isQualifiedTagName(tag.name) || isQuoteTagName(tag.name) || tag.name === "Comprou") {
-        trackMetaForContactTag(prisma, { userId, contact: updated, tagName: tag.name })
-          .then((metaTracking) => {
-            if (metaTracking) {
-              emitCrmEvent(io, userId, "crm:tag_meta", {
-                contactId: contact.id,
-                metaTracking,
-              })
-            }
+    // Meta CAPI: aguarda e devolve no HTTP (toast confiável). Fluxos/WA labels seguem em background.
+    let metaTracking = null
+    const tracksMeta =
+      isQualifiedTagName(tag.name) || isQuoteTagName(tag.name) || tag.name === "Comprou"
+    if (tracksMeta) {
+      if (tagWasCreated) {
+        try {
+          metaTracking = await trackMetaForContactTag(prisma, {
+            userId,
+            contact: updated,
+            tagName: tag.name,
           })
-          .catch((err) => {
-            console.error("[crm-tag] meta:", err?.message || err)
-            emitCrmEvent(io, userId, "crm:tag_meta", {
-              contactId: contact.id,
-              metaTracking: {
-                sent: false,
-                error: err?.message || "Falha ao enviar evento à Meta.",
-                eventName: isQualifiedTagName(tag.name) ? "LeadQualified" : tag.name,
-              },
-            })
+        } catch (err) {
+          console.error("[crm-tag] meta:", err?.message || err)
+          metaTracking = {
+            sent: false,
+            error: err?.message || "Falha ao enviar evento à Meta.",
+            eventName: isQualifiedTagName(tag.name) ? "LeadQualified" : tag.name,
+          }
+        }
+        if (metaTracking) {
+          emitCrmEvent(io, userId, "crm:tag_meta", {
+            contactId: contact.id,
+            metaTracking,
           })
+        }
+        // Refresh p/ metaFunnel + histórico no painel lateral
+        updated =
+          (await prisma.crmContact.findUnique({
+            where: { id: contact.id },
+            include: { tags: { include: { tag: true } } },
+          })) || updated
+      } else {
+        const alreadySent = Boolean(updated.qualifiedEventSentAt) && isQualifiedTagName(tag.name)
+        metaTracking = {
+          sent: false,
+          skipped: true,
+          reason: alreadySent ? "already_sent" : "tag_already_present",
+          eventName: isQualifiedTagName(tag.name)
+            ? "LeadQualified"
+            : isQuoteTagName(tag.name)
+              ? "Quote"
+              : tag.name,
+          message: alreadySent
+            ? "Evento já enviado antes à Meta para este contato"
+            : "Tag já estava aplicada — nenhum evento novo",
+        }
       }
+    }
+
+    if (tagWasCreated) {
       notifyTagAddedForContact({ prisma, io, sendText }, { userId, contactId: contact.id, tagId: tag.id }).catch(
         (err) => console.error("[crm-flow] tag_added:", err?.message || err),
       )
@@ -1988,7 +2015,7 @@ function createCrmRouter({ io }) {
 
     return res.json({
       contact: formatContactRow(updated),
-      metaTracking: null,
+      metaTracking,
     })
   })
 
