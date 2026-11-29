@@ -32,6 +32,7 @@ const { gerarLinkExportacao } = require("../lib/mcpExportLink")
 const { relatorioPeriodo, listarLembretes, listarVendas } = require("../lib/mcpVestoReports")
 const { getAdminToolHandlers, criarLembreteLigacao, MAX_BATCH: MAX_ADMIN_BATCH } = require("../lib/mcpAdmin")
 const { listarAlertas } = require("../lib/leadAlert")
+const { saudeEventosMeta } = require("../lib/mcpMetaHealth")
 const { getMcpCrmDeps } = require("./deps")
 
 const ADMIN_SUFFIX =
@@ -720,6 +721,23 @@ function createCrmMcpServer(userId) {
     async (args) => {
       logToolCall("listar_alertas", { desde: args?.desde }, userId)
       return textResult(await listarAlertas(userId, args || {}))
+    },
+  )
+
+  server.registerTool(
+    "saude_eventos_meta",
+    {
+      title: "Saúde dos eventos Meta",
+      description:
+        "Somente leitura (conta VESTO). Auditoria cross-tenant de MetaEventDelivery: enviados/aceitos/recusados por destino, action_source e nome; contagem fallback_2804117 e expirados. Opcional filtrar por empresa (nome ou e-mail).",
+      inputSchema: {
+        desde: z.string().optional().describe("Início (YYYY-MM-DD ou ISO). Padrão: 7 dias."),
+        empresa: z.string().optional().describe("Nome da empresa ou e-mail do dono (opcional)"),
+      },
+    },
+    async (args) => {
+      logToolCall("saude_eventos_meta", { desde: args?.desde, empresa: args?.empresa }, userId)
+      return textResult(await saudeEventosMeta(userId, args || {}))
     },
   )
 

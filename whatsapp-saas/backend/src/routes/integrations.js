@@ -14,6 +14,7 @@ const {
   getMetaIntegrationCredentials,
   updateMetaLpIntegration,
 } = require("../lib/metaConversions")
+const { validateCtwaIntegration } = require("../lib/metaCtwaValidate")
 const { fetchMetaAdsDashboard, testMetaAdsConnection } = require("../lib/metaAds")
 
 function createIntegrationsRouter() {
@@ -61,6 +62,10 @@ function createIntegrationsRouter() {
       accessToken: z.string().max(512).optional().nullable(),
       facebookPageId: z.string().max(32).optional().nullable(),
       wabaIds: z.array(z.string().max(32)).max(20).optional().nullable(),
+      sendMode: z
+        .enum(["pixel_site", "dataset_whatsapp", "automatico_por_origem"])
+        .optional()
+        .nullable(),
       enabled: z.boolean().optional(),
       sendQuotes: z.boolean().optional(),
       sendPurchases: z.boolean().optional(),
@@ -144,6 +149,39 @@ function createIntegrationsRouter() {
       return res.status(502).json({ error: result.error, message: result.message })
     }
     return res.json(result)
+  })
+
+  /** Valida WABA + token + dataset WhatsApp (campanhas de mensagem / CTWA). */
+  router.post("/meta/validate-ctwa", async (req, res) => {
+    try {
+      const schema = z.object({
+        wabaIds: z.array(z.string().max(32)).max(20).optional().nullable(),
+        accessToken: z.string().max(2048).optional().nullable(),
+        pixelId: z.string().max(32).optional().nullable(),
+        runBmProbe: z.boolean().optional(),
+      })
+      const parsed = schema.safeParse(req.body || {})
+      if (!parsed.success) {
+        return res.status(400).json({ error: "VALIDATION_ERROR", message: "Dados inválidos." })
+      }
+
+      const result = await validateCtwaIntegration(prisma, req.user.sub, {
+        wabaIds: parsed.data.wabaIds || undefined,
+        accessToken: parsed.data.accessToken || undefined,
+        pixelId: parsed.data.pixelId || undefined,
+        runBmProbe: parsed.data.runBmProbe,
+      })
+      if (result.error === "NOT_CONFIGURED") {
+        return res.status(400).json({ error: result.error, message: result.message })
+      }
+      return res.json(result)
+    } catch (err) {
+      console.error("[integrations/meta/validate-ctwa]", err)
+      return res.status(500).json({
+        error: "INTERNAL_ERROR",
+        message: err?.message || "Falha ao validar CTWA/WABA.",
+      })
+    }
   })
 
   router.get("/meta/ads", async (req, res) => {

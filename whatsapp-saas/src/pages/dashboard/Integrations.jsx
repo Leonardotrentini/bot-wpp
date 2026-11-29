@@ -6,7 +6,13 @@ import { Input } from '../../components/common/Input.jsx'
 import { Badge } from '../../components/common/Badge.jsx'
 import { Toggle } from '../../components/common/Toggle.jsx'
 import { useToast } from '../../contexts/ToastContext.jsx'
-import { getMetaIntegration, saveMetaIntegration, saveMetaLpSettings, testMetaIntegration } from '../../services/api.js'
+import {
+  getMetaIntegration,
+  saveMetaIntegration,
+  saveMetaLpSettings,
+  testMetaIntegration,
+  validateMetaCtwa,
+} from '../../services/api.js'
 import { initMetaPixel } from '../../lib/metaPixel.js'
 import { MetaLpAttributionPanel } from '../../components/integrations/MetaLpAttributionPanel.jsx'
 import {
@@ -56,6 +62,7 @@ function applyIntegrationToForm(integration) {
     pixelId: integration.pixelId || '',
     wabaIds: wabaIds.length ? wabaIds : [''],
     accessToken: '',
+    sendMode: integration.sendMode || 'pixel_site',
     enabled: integration.enabled !== false,
     sendQuotes: integration.sendQuotes !== false,
     sendPurchases: integration.sendPurchases !== false,
@@ -85,10 +92,13 @@ export function Integrations() {
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
   const [testResults, setTestResults] = useState(null)
+  const [validatingCtwa, setValidatingCtwa] = useState(false)
+  const [ctwaValidation, setCtwaValidation] = useState(null)
   const [form, setForm] = useState({
     pixelId: '',
     wabaIds: [''],
     accessToken: '',
+    sendMode: 'pixel_site',
     enabled: true,
     sendQuotes: true,
     sendPurchases: true,
@@ -179,6 +189,7 @@ export function Integrations() {
         pixelId: form.pixelId.trim(),
         wabaIds,
         facebookPageId: wabaIds[0] || null,
+        sendMode: form.sendMode || 'pixel_site',
         enabled: form.enabled,
         sendQuotes: form.sendQuotes,
         sendPurchases: form.sendPurchases,
@@ -295,6 +306,33 @@ export function Integrations() {
     }
   }
 
+  const handleValidateCtwa = async () => {
+    setValidatingCtwa(true)
+    try {
+      const wabaIds = (form.wabaIds || []).map((id) => String(id || '').trim()).filter(Boolean)
+      const payload = {
+        wabaIds,
+        pixelId: form.pixelId.trim() || undefined,
+        runBmProbe: true,
+      }
+      if (form.accessToken.trim()) payload.accessToken = form.accessToken.trim()
+      const { data } = await validateMetaCtwa(payload)
+      setCtwaValidation(data)
+      if (data.readyForMessagingCampaigns) {
+        toastSuccess(data.summary || 'WABA/CTWA válidos.')
+      } else if (data.overall === 'warn') {
+        toastError(data.summary || 'CTWA parcial — veja os checks.')
+      } else {
+        toastError(data.summary || 'WABA/token inválidos para campanha de mensagem.')
+      }
+    } catch (err) {
+      setCtwaValidation(null)
+      toastError(err?.response?.data?.message || 'Falha ao validar WABA/CTWA.')
+    } finally {
+      setValidatingCtwa(false)
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex justify-center py-16">
@@ -325,7 +363,8 @@ export function Integrations() {
             <div>
               <h3 className="text-lg font-semibold text-stone-50">Meta (Facebook)</h3>
               <p className="mt-1 text-sm text-stone-500">
-                API de Conversões — funil automático: ConversationStarted, LeadQualified, Quote e Purchase.
+                API de Conversões — LP e CTWA no Pixel: ConversationStarted / LeadQualified / Quote / Purchase. Campanha
+                de mensagem com dataset WABA (quando validado) usa LeadSubmitted / QualifiedLead.
               </p>
               <Badge variant={connected ? 'success' : 'muted'} className="mt-2">
                 {connected ? 'Conectado' : 'Não configurado'}
@@ -349,6 +388,28 @@ export function Integrations() {
             value={form.pixelId}
             onChange={(e) => setForm((f) => ({ ...f, pixelId: e.target.value }))}
           />
+
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-stone-300">Modo de envio (CAPI)</label>
+            <select
+              className="w-full rounded-lg border border-brand-800 bg-brand-950/60 px-3 py-2.5 text-sm text-stone-100"
+              value={form.sendMode || 'pixel_site'}
+              onChange={(e) => setForm((f) => ({ ...f, sendMode: e.target.value }))}
+            >
+              <option value="pixel_site">Pixel do site — LP e CTWA no Pixel (clássico)</option>
+              <option value="dataset_whatsapp">Dataset WhatsApp — tudo via WABA (business_messaging)</option>
+              <option value="automatico_por_origem">
+                Automático por origem — CTWA→WABA; LP/orgânico→Pixel
+              </option>
+            </select>
+            <p className="text-xs text-stone-500">
+              {form.sendMode === 'dataset_whatsapp'
+                ? 'Todos os eventos vão ao dataset do WABA com nomes oficiais (LeadSubmitted/QualifiedLead).'
+                : form.sendMode === 'automatico_por_origem'
+                  ? 'Lead com ctwa_clid usa dataset WABA; lead de LP (fbc/fbp) ou orgânico usa o Pixel.'
+                  : 'Comportamento clássico: tudo no Pixel (website com cookies da LP, system_generated no CTWA/orgânico).'}
+            </p>
+          </div>
 
           <div className="space-y-3 rounded-xl border border-[#25D366]/30 bg-[#25D366]/5 p-4">
             <div>
@@ -410,27 +471,86 @@ export function Integrations() {
               <strong className="text-stone-400">ID da conta</strong>. Não use ID da Página nem do Pixel. Se a conta de
               anúncios tiver vários números, adicione um WABA por WhatsApp.
             </p>
-            {(form.wabaIds || []).some((id) => String(id || '').trim()) ? (
-              <div className="space-y-1 text-xs">
-                <p className="text-emerald-400/90">
-                  WABA configurado: {(form.wabaIds || []).map((id) => String(id || '').trim()).filter(Boolean).join(', ')}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleValidateCtwa}
+                disabled={validatingCtwa || (!(form.wabaIds || []).some((id) => String(id || '').trim()) && !meta?.hasAccessToken)}
+              >
+                {validatingCtwa ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Validar WABA / CTWA'}
+              </Button>
+              <span className="text-[11px] text-stone-500">
+                Confere se o ID é WABA de verdade, se o token tem permissão e se o dataset WhatsApp existe.
+              </span>
+            </div>
+            {ctwaValidation ? (
+              <div
+                className={`space-y-2 rounded-lg border px-3 py-2.5 text-xs ${
+                  ctwaValidation.overall === 'ok'
+                    ? 'border-emerald-800/50 bg-emerald-950/20'
+                    : ctwaValidation.overall === 'warn'
+                      ? 'border-amber-800/50 bg-amber-950/20'
+                      : 'border-red-800/50 bg-red-950/20'
+                }`}
+              >
+                <p
+                  className={
+                    ctwaValidation.overall === 'ok'
+                      ? 'font-medium text-emerald-300'
+                      : ctwaValidation.overall === 'warn'
+                        ? 'font-medium text-amber-200'
+                        : 'font-medium text-red-300'
+                  }
+                >
+                  {ctwaValidation.overall === 'ok'
+                    ? 'Pronto para campanha de mensagem'
+                    : ctwaValidation.overall === 'warn'
+                      ? 'Parcial — Pixel pode receber, campanha de mensagem ainda não'
+                      : 'Inválido para campanha de mensagem'}
                 </p>
-                {meta?.wabaDatasetId ? (
-                  <p className="text-stone-400">
-                    Dataset WhatsApp (META_USE_WABA_DATASET=true):{' '}
-                    <code className="text-stone-300">{meta.wabaDatasetId}</code>
-                  </p>
-                ) : meta?.wabaDatasetError ? (
-                  <p className="text-stone-500">Dataset WABA (opcional): {meta.wabaDatasetError}</p>
-                ) : (
-                  <p className="text-stone-500">
-                    Eventos CTWA vão ao pixel com ctwa_clid — dataset WABA só com META_USE_WABA_DATASET=true.
-                  </p>
-                )}
+                <p className="text-stone-400">{ctwaValidation.summary}</p>
+                <ul className="space-y-1.5 pt-1">
+                  {(ctwaValidation.checks || []).map((c) => (
+                    <li key={c.id} className="flex items-start gap-2 text-stone-500">
+                      {c.status === 'ok' ? (
+                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                      ) : c.status === 'warn' ? (
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                      ) : (
+                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
+                      )}
+                      <span>
+                        <span className="text-stone-300">{c.label}</span>
+                        {c.detail ? <span className="block text-[11px] text-stone-500">{c.detail}</span> : null}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {(ctwaValidation.nextSteps || []).length > 0 ? (
+                  <div className="pt-1">
+                    <p className="font-medium text-stone-400">Próximos passos</p>
+                    <ol className="mt-1 list-inside list-decimal space-y-1 text-stone-500">
+                      {ctwaValidation.nextSteps.map((step) => (
+                        <li key={step}>{step}</li>
+                      ))}
+                    </ol>
+                  </div>
+                ) : null}
               </div>
+            ) : (form.wabaIds || []).some((id) => String(id || '').trim()) ? (
+              <p className="text-xs text-stone-500">
+                WABA preenchido:{' '}
+                <code className="text-stone-400">
+                  {(form.wabaIds || []).map((id) => String(id || '').trim()).filter(Boolean).join(', ')}
+                </code>
+                . Clique em <strong className="text-stone-400">Validar WABA / CTWA</strong> para confirmar se a Meta
+                aceita este ID (evita gravar ID errado).
+              </p>
             ) : (
               <p className="text-xs text-stone-500">
-                Opcional para CTWA — o pixel já recebe ctwa_clid. Informe o WABA se usar dataset WhatsApp no futuro.
+                Para anúncio WhatsApp direto / campanha de mensagem, informe o ID da conta (WABA) e valide antes de
+                confiar nas colunas do Ads.
               </p>
             )}
           </div>
@@ -493,22 +613,24 @@ export function Integrations() {
             <p className="font-medium text-stone-400">Eventos enviados automaticamente</p>
             <ul className="mt-2 list-inside list-disc space-y-1">
               <li>
-                <strong className="text-stone-400">ConversationStarted</strong> — 1ª mensagem inbound de contato novo
-                (com integração ativa)
+                <strong className="text-stone-400">1ª mensagem</strong> —{' '}
+                <strong className="text-stone-300">ConversationStarted</strong> (Pixel). Com dataset WABA validado:{' '}
+                LeadSubmitted.
               </li>
               <li>
-                <strong className="text-stone-400">LeadQualified</strong> — tag QUALIFICADO aplicada (1x por contato)
+                <strong className="text-stone-400">QUALIFICADO</strong> —{' '}
+                <strong className="text-stone-300">LeadQualified</strong> (Pixel). Com dataset WABA: QualifiedLead.
               </li>
               <li>
-                <strong className="text-stone-400">Quote</strong> — orçamento salvo no chat (1x por contato, se toggle
-                ativo)
+                <strong className="text-stone-400">Orçamento</strong> — Quote (Pixel) / InitiateCheckout (dataset WABA)
               </li>
               <li>
                 <strong className="text-stone-400">Purchase</strong> — compra confirmada (se toggle ativo)
               </li>
             </ul>
             <p className="mt-2">
-              Na LP: <strong className="text-stone-400">Contact</strong> no clique — não Lead. Detalhes no guia abaixo.
+              Campanha de <strong className="text-stone-400">mensagem WhatsApp</strong>: valide o WABA acima. Sem dataset
+              WhatsApp verde, o Pixel pode aceitar o evento e a coluna da campanha ainda não computar.
             </p>
           </div>
 

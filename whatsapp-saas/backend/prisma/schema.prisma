@@ -1068,6 +1068,8 @@ model MetaIntegration {
   facebookPageId  String?
   /// IDs WABA (CTWA) — um cliente pode ter várias contas WhatsApp na Meta.
   wabaIds         String[]  @default([])
+  /// pixel_site | dataset_whatsapp | automatico_por_origem
+  sendMode        String    @default("pixel_site")
   enabled         Boolean   @default(true)
   sendQuotes      Boolean   @default(true)
   sendPurchases   Boolean   @default(true)

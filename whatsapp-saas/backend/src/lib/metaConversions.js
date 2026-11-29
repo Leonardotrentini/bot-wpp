@@ -7,14 +7,11 @@
  * - Quote — orçamento salvo (1x por contato)
  * - Purchase — compra confirmada
  *
- * Modos:
- * - CRM (LP/orgânico): website (com fbc/fbp) ou system_generated + cookies quando houver
- * - CTWA (anúncio WhatsApp → mensagem direta) — Conversions API for Business Messaging:
- *   action_source=business_messaging + messaging_channel=whatsapp
- *   nomes oficiais: LeadSubmitted / QualifiedLead / InitiateCheckout / Purchase
- *   destino: dataset vinculado ao WABA (GET/POST /{wabaId}/dataset)
- *   opt-out legado Pixel: META_CTWA_ACTION_SOURCE=system_generated
- *   fallback Pixel só com META_CTWA_ALLOW_PIXEL_FALLBACK=true
+ * Modos de envio POR EMPRESA (MetaIntegration.sendMode):
+ * - pixel_site: tudo no Pixel (pré-93ad56c)
+ * - dataset_whatsapp: tudo no dataset WABA (business_messaging + aliases)
+ * - automatico_por_origem: CTWA→WABA; LP/orgânico→Pixel
+ * Flags env META_CTWA_* / META_USE_WABA_* não controlam mais o roteamento por tenant.
  */
 
 const crypto = require("crypto")
@@ -42,6 +39,20 @@ const {
 } = require("./metaMessaging")
 const { getStoredClickAt, ensureAttributionBeforeMetaEvent, contactHasLpAttribution } = require("./metaAttributionLead")
 const { recordMetaEventDelivery, isMetaDeliveryAccepted } = require("./metaEventDelivery")
+const {
+  SEND_MODE_PIXEL_SITE,
+  SEND_MODE_DATASET_WHATSAPP,
+  SEND_MODE_AUTO,
+  SEND_MODES,
+  SEND_MODE_LABELS,
+  normalizeSendMode,
+  resolveSendMode,
+  shouldUseBusinessMessaging,
+  shouldUseWabaDataset,
+  shouldUseCtwaEventAliases,
+  extractCtwaReferralIds,
+  simulateRoutingDecision,
+} = require("./metaSendMode")
 
 const GRAPH_API_VERSION = "v22.0"
 const VESTO_USER_AGENT = "Mozilla/5.0 (compatible; VestoCRM/1.0; +https://vesto.group)"
@@ -100,44 +111,35 @@ const CTWA_META_EVENT_NAMES = {
 }
 
 /**
- * Aliases oficiais Meta (LeadSubmitted/QualifiedLead) — padrão com business_messaging.
- * No Pixel (system_generated) mantemos ConversationStarted/LeadQualified/Quote.
- * META_FORCE_CTWA_EVENT_ALIASES=true força aliases mesmo no Pixel.
+ * @deprecated Prefer shouldUseCtwaEventAliases(integration, mode). Mantido p/ scripts.
+ * Env META_FORCE_CTWA_EVENT_ALIASES só força aliases; não redefine modo por empresa.
  */
 function useCtwaEventAliases() {
   const force = String(process.env.META_FORCE_CTWA_EVENT_ALIASES || "").toLowerCase()
-  if (force === "true" || force === "1" || force === "on") return true
-  const raw = String(process.env.META_USE_CTWA_EVENT_ALIASES ?? "").toLowerCase()
-  if (raw === "false" || raw === "0" || raw === "off") return false
-  return useCtwaBusinessMessaging()
+  return force === "true" || force === "1" || force === "on"
 }
 
-/**
- * Destino CTWA: dataset do WABA (padrão quando BM está ativo).
- * META_USE_WABA_DATASET=false força Pixel mesmo com BM (não recomendado — Events Manager mostra WEB).
- */
+/** @deprecated Prefer shouldUseWabaDataset(integration, mode). */
 function useWabaDatasetTarget() {
-  const raw = String(process.env.META_USE_WABA_DATASET ?? "").toLowerCase()
-  if (raw === "false" || raw === "0" || raw === "off") return false
-  if (raw === "true" || raw === "1" || raw === "on") return true
-  // Padrão: dataset WABA sempre que CTWA for business_messaging.
-  return useCtwaBusinessMessaging()
+  return false
 }
 
-/**
- * CTWA: business_messaging por padrão (CAPI for Business Messaging / atribuição CTWA).
- * Legado Pixel: META_CTWA_ACTION_SOURCE=system_generated.
- */
+/** @deprecated Prefer shouldUseBusinessMessaging(integration, mode). */
 function useCtwaBusinessMessaging() {
-  const raw = String(process.env.META_CTWA_ACTION_SOURCE || "business_messaging").toLowerCase()
-  if (raw === "system_generated" || raw === "system-generated" || raw === "pixel") return false
-  return raw === "business_messaging" || raw === "business-messaging" || raw === "true" || raw === "1" || raw === "on"
+  return false
 }
 
-/** Fallback BM→Pixel (system_generated) — opt-in; polui o dataset/pixel como canal WEB. */
+/** Fallback genérico BM→Pixel (subcódigos ≠ 2804117). 2804117 sempre faz fallback. */
 function allowCtwaPixelFallback() {
   const raw = String(process.env.META_CTWA_ALLOW_PIXEL_FALLBACK || "").toLowerCase()
   return raw === "true" || raw === "1" || raw === "on"
+}
+
+function isMetaErrorSubcode(err, code) {
+  const sub = Number(err?.metaResponse?.error?.error_subcode)
+  if (sub === code) return true
+  const msg = String(err?.message || err?.metaResponse?.error?.error_user_msg || "")
+  return msg.includes(String(code))
 }
 
 /** Telefones de teste que NUNCA disparam CAPI (produção). */
@@ -165,10 +167,13 @@ function isMetaBlockedTestContact(contact) {
   return false
 }
 
-/** Subcódigos Meta em que BM no Pixel falha e system_generated + ctwa_clid ainda funciona. */
+/** Subcódigos Meta em que BM falha e system_generated + ctwa_clid ainda funciona (opt-in env). */
 const CTWA_BM_PIXEL_FALLBACK_SUBCODES = new Set([2804116, 2804132, 2804070, 2804066])
+/** Clique CTWA de outra Página/WABA — sempre reenvia pelo Pixel. */
+const CTWA_WRONG_PAGE_SUBCODE = 2804117
 
 function shouldFallbackCtwaBusinessMessaging(err) {
+  if (isMetaErrorSubcode(err, CTWA_WRONG_PAGE_SUBCODE)) return true
   const sub = Number(err?.metaResponse?.error?.error_subcode)
   if (CTWA_BM_PIXEL_FALLBACK_SUBCODES.has(sub)) return true
   const msg = String(err?.message || err?.metaResponse?.error?.error_user_msg || "")
@@ -195,7 +200,13 @@ function rebuildCtwaPayloadAsSystemGenerated(payload, contact = null) {
   return next
 }
 
-function resolveMetaPayloadEventName(internalEventName, mode) {
+function resolveMetaPayloadEventName(internalEventName, mode, integration = null) {
+  if (integration) {
+    if (shouldUseCtwaEventAliases(integration, mode) || useCtwaEventAliases()) {
+      return CTWA_META_EVENT_NAMES[internalEventName] || internalEventName
+    }
+    return internalEventName
+  }
   if (mode?.mode === "ctwa" && useCtwaEventAliases()) {
     return CTWA_META_EVENT_NAMES[internalEventName] || internalEventName
   }
@@ -367,10 +378,9 @@ function eventSourceForMode(mode) {
   return mode.mode === "ctwa" ? "ctwa" : "crm"
 }
 
-/** action_source por origem e destino CAPI (pixel vs WABA dataset). */
-function buildActionSourceFields(mode, contact = null) {
-  // CTWA (mensagem direta do anúncio): business_messaging + canal WhatsApp.
-  if (mode.mode === "ctwa" && useCtwaBusinessMessaging()) {
+/** action_source por sendMode da empresa + origem do lead. */
+function buildActionSourceFields(mode, contact = null, integration = null) {
+  if (shouldUseBusinessMessaging(integration, mode)) {
     return {
       action_source: "business_messaging",
       messaging_channel: META_MESSAGING_CHANNEL,
@@ -384,7 +394,7 @@ function buildActionSourceFields(mode, contact = null) {
       event_source_url: resolveEventSourceUrl(contact),
     }
   }
-  // Fallback CTWA legado (META_CTWA_ACTION_SOURCE=system_generated) ou CRM orgânico.
+  // pixel_site CTWA ou CRM orgânico → system_generated (pré-93ad56c).
   return {
     action_source: "system_generated",
     event_source_url: resolveEventSourceUrl(contact),
@@ -451,11 +461,15 @@ function attachLpAttributionToUserData(userData, contact) {
 }
 
 function buildContactEvent({ contact, eventId, userId, integration, mode, eventTime }) {
-  const sourceFields = buildActionSourceFields(mode, contact)
-  // Contact do clique LP deve ser website quando temos cookies/URL
-  if (resolveFbc(contact) || resolveFbp(contact) || resolvePageUrl(contact)) {
+  const sourceFields = buildActionSourceFields(mode, contact, integration)
+  // Contact do clique LP deve ser website quando temos cookies/URL (exceto BM).
+  if (
+    sourceFields.action_source !== "business_messaging" &&
+    (resolveFbc(contact) || resolveFbp(contact) || resolvePageUrl(contact))
+  ) {
     sourceFields.action_source = "website"
     sourceFields.event_source_url = resolveEventSourceUrl(contact)
+    delete sourceFields.messaging_channel
   }
 
   const clickSec = getStoredClickAt(contact)
@@ -485,22 +499,25 @@ function buildFunnelEvent({
 }) {
   const eventSource = eventSourceForMode(mode)
   const eventTimeSec = eventTime != null ? eventTime : Math.floor(Date.now() / 1000)
+  const useBm = shouldUseBusinessMessaging(integration, mode)
 
   const base = {
-    event_name: resolveMetaPayloadEventName(eventName, mode),
+    event_name: resolveMetaPayloadEventName(eventName, mode, integration),
     event_time: eventTimeSec,
     event_id: eventId,
     custom_data: { ...customData, event_source: eventSource },
-    ...buildActionSourceFields(mode, contact),
+    ...buildActionSourceFields(mode, contact, integration),
   }
 
+  // CTWA user_data (ctwa_clid) em qualquer modo — no pixel_site também, como pré-93ad56c.
   if (mode.mode === "ctwa") {
     const wabaIds = listIntegrationWabaIds(integration)
     return {
       ...base,
       user_data: buildCtwaUserData(contact, {
         userId,
-        whatsappBusinessAccountId: wabaIds[0] || integration.facebookPageId,
+        // waba_id no payload só faz sentido no destino BM/dataset; no Pixel polui (2804132).
+        whatsappBusinessAccountId: useBm ? wabaIds[0] || integration.facebookPageId : null,
         ctwaClid: mode.ctwaClid,
       }),
     }
@@ -530,7 +547,7 @@ function buildConversationStartedEvent({ contact, eventId, userId, integration, 
   })
 }
 
-function buildLeadQualifiedEvent({ contact, eventId, userId, integration, mode }) {
+function buildLeadQualifiedEvent({ contact, eventId, userId, integration, mode, eventTime }) {
   const stage = getFunnelStage(LEAD_QUALIFIED_EVENT)
   return buildFunnelEvent({
     eventName: stage.eventName,
@@ -539,6 +556,7 @@ function buildLeadQualifiedEvent({ contact, eventId, userId, integration, mode }
     userId,
     integration,
     mode,
+    eventTime,
     customData: buildFunnelCustomData({
       contentCategory: stage.contentCategory,
       eventSource: eventSourceForMode(mode),
@@ -619,10 +637,14 @@ function formatIntegrationRow(row) {
   if (!row) return null
   const token = String(row.accessToken || "")
   const wabaIds = listIntegrationWabaIds(row)
+  const sendMode = resolveSendMode(row)
   return {
     pixelId: row.pixelId,
     facebookPageId: wabaIds[0] || row.facebookPageId || "",
     wabaIds,
+    sendMode,
+    sendModeLabel: SEND_MODE_LABELS[sendMode] || sendMode,
+    sendModes: SEND_MODES.map((id) => ({ id, label: SEND_MODE_LABELS[id] })),
     enabled: row.enabled,
     sendQuotes: row.sendQuotes,
     sendPurchases: row.sendPurchases,
@@ -657,7 +679,9 @@ async function getMetaIntegrationEnriched(prisma, userId) {
   const integration = formatIntegrationRow(row)
   if (!integration) return null
 
-  if (!useWabaDatasetTarget()) {
+  const sendMode = resolveSendMode(row)
+  // Dataset WABA só importa se a empresa pode enviar por BM.
+  if (sendMode === SEND_MODE_PIXEL_SITE) {
     return { ...integration, wabaDatasetId: null, wabaDatasetSkipped: true }
   }
 
@@ -812,6 +836,16 @@ async function upsertMetaIntegration(prisma, userId, data) {
 
   const vestoPublicKey = existing?.vestoPublicKey || generateVestoPublicKey()
 
+  const prevSendMode = resolveSendMode(existing)
+  const nextSendMode =
+    data.sendMode != null ? normalizeSendMode(data.sendMode) || prevSendMode : prevSendMode
+  if (data.sendMode != null && !normalizeSendMode(data.sendMode)) {
+    return {
+      error: "VALIDATION",
+      message: `modo_envio inválido. Use: ${SEND_MODES.join(" | ")}`,
+    }
+  }
+
   const row = await prisma.metaIntegration.upsert({
     where: { userId },
     create: {
@@ -820,6 +854,7 @@ async function upsertMetaIntegration(prisma, userId, data) {
       accessToken,
       facebookPageId,
       wabaIds,
+      sendMode: nextSendMode,
       enabled: data.enabled !== false,
       sendQuotes: data.sendQuotes !== false,
       sendPurchases: data.sendPurchases !== false,
@@ -839,6 +874,7 @@ async function upsertMetaIntegration(prisma, userId, data) {
       accessToken,
       facebookPageId: data.wabaIds != null || data.facebookPageId != null ? facebookPageId : undefined,
       wabaIds: data.wabaIds != null || data.facebookPageId != null ? wabaIds : undefined,
+      sendMode: data.sendMode != null ? nextSendMode : undefined,
       enabled: data.enabled !== false,
       sendQuotes: data.sendQuotes !== false,
       sendPurchases: data.sendPurchases !== false,
@@ -855,7 +891,37 @@ async function upsertMetaIntegration(prisma, userId, data) {
     },
   })
 
+  if (prevSendMode !== nextSendMode) {
+    await logSendModeChange(prisma, userId, prevSendMode, nextSendMode).catch(() => {})
+  }
+
   return { integration: formatIntegrationRow(row) }
+}
+
+async function logSendModeChange(prisma, userId, before, after) {
+  console.warn(
+    JSON.stringify({
+      tag: "meta-send-mode",
+      userId,
+      before,
+      after,
+      at: new Date().toISOString(),
+    }),
+  )
+  const member = await prisma.organizationMember.findUnique({
+    where: { userId },
+    select: { organizationId: true },
+  })
+  if (!member?.organizationId) return
+  const { recordChange } = require("./mcpAdminCore")
+  await recordChange(prisma, {
+    orgId: member.organizationId,
+    entidade: "metaIntegration",
+    entidadeId: userId,
+    acao: "sendMode",
+    antes: { sendMode: before },
+    depois: { sendMode: after },
+  })
 }
 
 function normalizeLpGroupInviteUrl(raw) {
@@ -995,18 +1061,16 @@ async function resolveWabaDatasetId(wabaId, accessToken) {
 }
 
 /**
- * CTWA + business_messaging: tenta dataset da conta WhatsApp (exigência Meta / erro 2804132).
- * Se o dataset não existir ou o token não tiver permissão → Pixel (sem waba_id no payload).
+ * Destino CAPI conforme sendMode da empresa.
+ * pixel_site → sempre Pixel; dataset/auto(CTWA) → dataset WABA.
  */
 async function resolveEventTargetId(integration, mode) {
-  const wantWabaDataset =
-    mode?.mode === "ctwa" && (useWabaDatasetTarget() || useCtwaBusinessMessaging())
-  if (wantWabaDataset) {
+  if (shouldUseWabaDataset(integration, mode)) {
     const wabaIds = listIntegrationWabaIds(integration)
     const wabaId = wabaIds[0] ? parseFacebookPageId(wabaIds[0]) : null
     if (!wabaId) {
       const err = new Error(
-        "CTWA business_messaging exige WABA na integração. Vincule o WhatsApp Business Account (Events Manager → Data sources → WhatsApp → Connect dataset) ou preencha wabaIds/facebookPageId.",
+        "Modo dataset/automático exige WABA na integração. Vincule o WhatsApp Business Account ou preencha wabaIds.",
       )
       err.code = "MISSING_WABA_FOR_CTWA"
       throw err
@@ -1015,7 +1079,7 @@ async function resolveEventTargetId(integration, mode) {
       return await resolveWabaDatasetId(wabaId, integration.accessToken)
     } catch (err) {
       console.error(
-        `[meta] dataset WABA ${wabaId} indisponível — não enviando para o Pixel (evita canal WEB sem atribuição CTWA):`,
+        `[meta] dataset WABA ${wabaId} indisponível (sendMode=${resolveSendMode(integration)}):`,
         err?.message || err,
       )
       err.code = err.code || "WABA_DATASET_UNAVAILABLE"
@@ -1023,6 +1087,16 @@ async function resolveEventTargetId(integration, mode) {
     }
   }
   return integration.pixelId
+}
+
+/** Meta rejeita event_time > 7 dias. */
+function isEventTimeExpired(eventTimeSec, nowSec = Math.floor(Date.now() / 1000)) {
+  const t = Number(eventTimeSec)
+  if (!Number.isFinite(t) || t <= 0) return false
+  const maxAgeSec = Math.floor(
+    Number(process.env.META_EVENT_MAX_AGE_MS || 7 * 24 * 60 * 60 * 1000) / 1000,
+  )
+  return nowSec - t > maxAgeSec
 }
 
 /** Pixel + whatsapp_business_account_id sem vínculo = erro Meta 2804132. */
@@ -1128,6 +1202,49 @@ async function dispatchMetaEvent(prisma, {
   let eventTargetId = null
   try {
     payload = buildPayload({ eventId, mode })
+
+    if (isEventTimeExpired(payload?.event_time)) {
+      const ageDays = Math.round((Date.now() / 1000 - Number(payload.event_time)) / 86400)
+      console.warn(
+        JSON.stringify({
+          tag: "meta-event-expired",
+          userId,
+          contactId: contact?.id,
+          eventName,
+          eventId,
+          event_time: payload.event_time,
+          ageDays,
+        }),
+      )
+      await recordMetaEventDelivery(prisma, {
+        userId,
+        contactId: contact?.id,
+        activityId,
+        eventName,
+        eventId,
+        pixelId: integration?.pixelId || null,
+        actionSource: payload?.action_source || null,
+        eventTime: payload?.event_time ?? null,
+        value: amount,
+        hasFbc: Boolean(payload?.user_data?.fbc),
+        hasFbp: Boolean(payload?.user_data?.fbp),
+        hasAdsAttribution: contactHasAdsAttribution(contact),
+        httpOk: false,
+        eventsReceived: 0,
+        error: `expirado: event_time com ${ageDays}d (>7d)`,
+        metaMessages: { reason: "expirado", ageDays },
+        testMode: false,
+      }).catch(() => {})
+      return {
+        skipped: true,
+        reason: "expirado",
+        eventName,
+        eventId,
+        ageDays,
+        ...extraReturn,
+      }
+    }
+
     eventTargetId = await resolveEventTargetId(integration, mode)
     payload = sanitizeCtwaPayloadForTarget(payload, integration, eventTargetId)
 
@@ -1135,15 +1252,29 @@ async function dispatchMetaEvent(prisma, {
     try {
       result = await sendMetaEvent(integration, payload, { eventTargetId })
     } catch (bmErr) {
-      // Fallback Pixel (system_generated) só com META_CTWA_ALLOW_PIXEL_FALLBACK=true.
-      if (
-        allowCtwaPixelFallback() &&
-        mode?.mode === "ctwa" &&
+      const is2804117 = isMetaErrorSubcode(bmErr, CTWA_WRONG_PAGE_SUBCODE)
+      const allowGeneric = allowCtwaPixelFallback()
+      const canFallback =
         payload?.action_source === "business_messaging" &&
-        shouldFallbackCtwaBusinessMessaging(bmErr)
-      ) {
+        shouldFallbackCtwaBusinessMessaging(bmErr) &&
+        (is2804117 || allowGeneric)
+
+      if (canFallback) {
+        const referral = extractCtwaReferralIds(contact)
+        const fallbackTag = is2804117 ? "fallback_2804117" : "fallback_bm_pixel"
         console.warn(
-          `[meta] CTWA business_messaging rejeitado (${bmErr?.metaResponse?.error?.error_subcode || "?"}) — fallback system_generated + ctwa_clid (ALLOW_PIXEL_FALLBACK)`,
+          JSON.stringify({
+            tag: fallbackTag,
+            userId,
+            contactId: contact?.id,
+            eventName,
+            eventId,
+            subcode: bmErr?.metaResponse?.error?.error_subcode || null,
+            ad_id: referral.ad_id,
+            source_id: referral.source_id,
+            ctwa_clid_prefix: referral.ctwa_clid ? String(referral.ctwa_clid).slice(0, 12) : null,
+            sendMode: resolveSendMode(integration),
+          }),
         )
         await recordMetaEventDelivery(prisma, {
           userId,
@@ -1161,12 +1292,20 @@ async function dispatchMetaEvent(prisma, {
           httpOk: false,
           eventsReceived: 0,
           fbtraceId: bmErr?.metaResponse?.error?.fbtrace_id || bmErr?.metaResponse?.fbtrace_id || null,
-          error: `BM_FALLBACK: ${bmErr.message}`,
-          metaMessages: bmErr?.metaResponse?.messages || bmErr?.metaResponse || null,
+          error: `${fallbackTag}: ${bmErr.message}`,
+          metaMessages: {
+            ...(bmErr?.metaResponse || {}),
+            fallback: fallbackTag,
+            ad_id: referral.ad_id,
+            source_id: referral.source_id,
+          },
           testMode: false,
         }).catch(() => {})
 
         payload = rebuildCtwaPayloadAsSystemGenerated(payload, contact)
+        if (payload?.user_data?.whatsapp_business_account_id != null) {
+          delete payload.user_data.whatsapp_business_account_id
+        }
         eventTargetId = integration.pixelId
         result = await sendMetaEvent(integration, payload, { eventTargetId })
       } else {
@@ -1646,7 +1785,7 @@ async function replayConversationStartedGap(prisma, {
   return stats
 }
 
-async function trackLeadQualifiedEvent(prisma, { userId, contact }) {
+async function trackLeadQualifiedEvent(prisma, { userId, contact, eventTime = null }) {
   const { integration, metaUserId, skipped, reason } = await getEnabledIntegration(prisma, userId)
   if (skipped) return { sent: false, skipped: true, reason }
 
@@ -1656,6 +1795,9 @@ async function trackLeadQualifiedEvent(prisma, { userId, contact }) {
     attributionUserId: metaUserId,
   })
 
+  // Momento real da qualificação (agora), nunca data de criação do lead / clique.
+  const eventTimeSec = toEventTimeSec(eventTime != null ? eventTime : new Date())
+
   return dispatchIdempotentMetaEvent(prisma, {
     userId: metaUserId,
     contact: contactReady,
@@ -1664,7 +1806,14 @@ async function trackLeadQualifiedEvent(prisma, { userId, contact }) {
     eventIdPrefix: "vesto-lead-qualified",
     idempotencyField: "qualifiedEventSentAt",
     buildPayload: ({ eventId, mode }) =>
-      buildLeadQualifiedEvent({ contact: contactReady, eventId, userId: metaUserId, integration, mode }),
+      buildLeadQualifiedEvent({
+        contact: contactReady,
+        eventId,
+        userId: metaUserId,
+        integration,
+        mode,
+        eventTime: eventTimeSec,
+      }),
     gate: true,
   })
 }
@@ -1977,7 +2126,7 @@ async function testMetaIntegration(prisma, userId) {
   }
 
   const testWabaIds = listIntegrationWabaIds(integration)
-  if (useWabaDatasetTarget() && testWabaIds.length) {
+  if (resolveSendMode(integration) !== SEND_MODE_PIXEL_SITE && testWabaIds.length) {
     for (const rawId of testWabaIds) {
       const wabaId = parseFacebookPageId(rawId)
       try {
@@ -2122,4 +2271,17 @@ module.exports = {
   isMetaBlockedTestContact,
   listMetaBlockedTestPhones,
   CTWA_META_EVENT_NAMES,
+  resolveSendMode,
+  normalizeSendMode,
+  shouldUseBusinessMessaging,
+  shouldUseWabaDataset,
+  shouldUseCtwaEventAliases,
+  simulateRoutingDecision,
+  SEND_MODES,
+  SEND_MODE_LABELS,
+  SEND_MODE_PIXEL_SITE,
+  SEND_MODE_DATASET_WHATSAPP,
+  SEND_MODE_AUTO,
+  isEventTimeExpired,
+  extractCtwaReferralIds,
 }
