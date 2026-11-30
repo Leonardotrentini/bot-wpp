@@ -219,6 +219,87 @@ export const REPORT_METRIC_CATALOG = [
     defaultColSpan: 1,
   },
   {
+    id: 'crm.sales_new_count',
+    label: 'Vendas de clientes novos',
+    description: 'Compras marcadas como cliente novo no período',
+    category: 'crm',
+    chartType: 'kpi',
+    format: 'number',
+    defaultColSpan: 1,
+  },
+  {
+    id: 'crm.sales_new_revenue',
+    label: 'Total em vendas de novos',
+    description: 'Soma das compras de clientes novos',
+    category: 'crm',
+    chartType: 'kpi',
+    format: 'currency',
+    defaultColSpan: 1,
+  },
+  {
+    id: 'crm.sales_new_ticket',
+    label: 'Ticket médio de novos',
+    description: 'Valor médio por compra de cliente novo',
+    category: 'crm',
+    chartType: 'kpi',
+    format: 'currency',
+    defaultColSpan: 1,
+  },
+  {
+    id: 'attr.cost_per_new_sale',
+    label: 'CPA de novos',
+    description: 'Gasto em anúncios dividido pelas compras de clientes novos',
+    category: 'attr',
+    chartType: 'kpi',
+    format: 'currency',
+    defaultColSpan: 1,
+  },
+  {
+    id: 'crm.roas_new',
+    label: 'ROAS de novos',
+    description: 'Retorno dos anúncios só com vendas de clientes novos (vendas de novos ÷ gasto Meta)',
+    category: 'crm',
+    chartType: 'kpi',
+    format: 'number',
+    defaultColSpan: 1,
+  },
+  {
+    id: 'crm.sales_returning_count',
+    label: 'Vendas de clientes recorrentes',
+    description: 'Compras marcadas como cliente antigo no período',
+    category: 'crm',
+    chartType: 'kpi',
+    format: 'number',
+    defaultColSpan: 1,
+  },
+  {
+    id: 'crm.sales_returning_revenue',
+    label: 'Total em vendas de recorrentes',
+    description: 'Soma das compras da base (cliente antigo)',
+    category: 'crm',
+    chartType: 'kpi',
+    format: 'currency',
+    defaultColSpan: 1,
+  },
+  {
+    id: 'crm.sales_returning_ticket',
+    label: 'Ticket médio de recorrentes',
+    description: 'Valor médio por compra de cliente recorrente',
+    category: 'crm',
+    chartType: 'kpi',
+    format: 'currency',
+    defaultColSpan: 1,
+  },
+  {
+    id: 'crm.sales_returning_share',
+    label: 'Participação da base no faturamento',
+    description: 'Percentual do valor vendido que veio de clientes recorrentes',
+    category: 'crm',
+    chartType: 'kpi',
+    format: 'percent',
+    defaultColSpan: 1,
+  },
+  {
     id: 'crm.roas',
     label: 'ROAS',
     description: 'Retorno sobre investimento em anúncios (vendas ÷ gasto Meta)',
@@ -403,6 +484,15 @@ export const DEFAULT_REPORT_WIDGETS = [
   { id: 'w8', metricId: 'attr.cost_per_sale', colSpan: 1 },
   { id: 'w9', metricId: 'crm.sales_revenue', colSpan: 1 },
   { id: 'w10', metricId: 'crm.roas', colSpan: 1 },
+  { id: 'w13', metricId: 'crm.sales_new_count', colSpan: 1 },
+  { id: 'w14', metricId: 'crm.sales_new_revenue', colSpan: 1 },
+  { id: 'w15', metricId: 'crm.sales_new_ticket', colSpan: 1 },
+  { id: 'w16', metricId: 'attr.cost_per_new_sale', colSpan: 1 },
+  { id: 'w21', metricId: 'crm.roas_new', colSpan: 1 },
+  { id: 'w17', metricId: 'crm.sales_returning_count', colSpan: 1 },
+  { id: 'w18', metricId: 'crm.sales_returning_revenue', colSpan: 1 },
+  { id: 'w19', metricId: 'crm.sales_returning_ticket', colSpan: 1 },
+  { id: 'w20', metricId: 'crm.sales_returning_share', colSpan: 1 },
   { id: 'w11', metricId: 'meta.top_ads_clicks', colSpan: 2 },
   { id: 'w12', metricId: 'meta.conversions', colSpan: 2 },
 ]
@@ -535,6 +625,27 @@ export function resolveMetricData(metricId, data) {
       }
     case 'crm.avg_ticket':
       return { value: c?.sales?.summary?.averageAmount ?? 0 }
+    case 'crm.sales_new_count':
+      return { value: c?.sales?.summary?.byCustomerType?.new?.count ?? 0 }
+    case 'crm.sales_new_revenue':
+      return { value: c?.sales?.summary?.byCustomerType?.new?.totalAmount ?? 0 }
+    case 'crm.sales_new_ticket':
+      return { value: c?.sales?.summary?.byCustomerType?.new?.averageAmount ?? 0 }
+    case 'crm.sales_returning_count':
+      return { value: c?.sales?.summary?.byCustomerType?.returning?.count ?? 0 }
+    case 'crm.sales_returning_revenue':
+      return { value: c?.sales?.summary?.byCustomerType?.returning?.totalAmount ?? 0 }
+    case 'crm.sales_returning_ticket':
+      return { value: c?.sales?.summary?.byCustomerType?.returning?.averageAmount ?? 0 }
+    case 'crm.sales_returning_share': {
+      const totalRevenue = c?.sales?.summary?.totalAmount ?? 0
+      const baseRevenue = c?.sales?.summary?.byCustomerType?.returning?.totalAmount ?? 0
+      const share = totalRevenue > 0 ? Math.round((baseRevenue / totalRevenue) * 1000) / 10 : null
+      return {
+        value: share,
+        hint: totalRevenue > 0 ? `${formatCurrency(baseRevenue)} ÷ ${formatCurrency(totalRevenue)}` : 'Sem vendas no período',
+      }
+    }
     case 'crm.roas': {
       const revenue = c?.sales?.summary?.totalAmount ?? 0
       const spend = m?.summary?.spend ?? 0
@@ -542,6 +653,17 @@ export function resolveMetricData(metricId, data) {
       return {
         value: roas,
         hint: spend > 0 ? `${formatCurrency(revenue)} ÷ ${formatCurrency(spend)}` : 'Requer gasto em anúncios',
+      }
+    }
+    case 'crm.roas_new': {
+      const revenue = c?.sales?.summary?.byCustomerType?.new?.totalAmount ?? 0
+      const spend = m?.summary?.spend ?? 0
+      const roas = comp?.roasNew ?? (spend > 0 && revenue > 0 ? Math.round((revenue / spend) * 100) / 100 : null)
+      return {
+        value: roas,
+        hint: spend > 0 && revenue > 0
+          ? `${formatCurrency(revenue)} ÷ ${formatCurrency(spend)}`
+          : 'Requer anúncios e vendas de clientes novos',
       }
     }
     case 'crm.funnel_stages':
@@ -681,6 +803,16 @@ export function resolveMetricData(metricId, data) {
         value: comp?.costPerSale ?? null,
         unavailable: !m?.summary,
         hint: spend > 0 && sales > 0 ? `${formatCurrency(spend)} ÷ ${sales} compras` : 'Requer anúncios e compras',
+      }
+    }
+    case 'attr.cost_per_new_sale': {
+      const spend = m?.summary?.spend ?? 0
+      const sales = c?.sales?.summary?.byCustomerType?.new?.count ?? 0
+      const fallback = spend > 0 && sales > 0 ? Math.round((spend / sales) * 100) / 100 : null
+      return {
+        value: comp?.costPerNewSale ?? fallback,
+        unavailable: !m?.summary,
+        hint: spend > 0 && sales > 0 ? `${formatCurrency(spend)} ÷ ${sales} compras de novos` : 'Requer anúncios e compras de clientes novos',
       }
     }
     case 'attr.leads_count':
