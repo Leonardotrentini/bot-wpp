@@ -72,12 +72,13 @@ async function buildCrmFunnelByStage(userIds) {
   })
   if (!stages.length) return []
 
+  // _count.id fica ambíguo no Postgres quando o where faz join com contact (ambos têm "id").
   const counts = await prisma.crmConversation.groupBy({
     by: ["kanbanStageId"],
     where: { ...uFilter(userIds), contact: { archived: false } },
-    _count: { id: true },
+    _count: { _all: true },
   })
-  const countMap = new Map(counts.map((c) => [c.kanbanStageId, c._count.id]))
+  const countMap = new Map(counts.map((c) => [c.kanbanStageId, c._count._all]))
 
   if (ids.length === 1) {
     return stages.map((s) => ({
