@@ -13,7 +13,7 @@ for (const [k, v] of Object.entries(be)) {
 const { PrismaClient } = require("@prisma/client")
 const { recordChange } = require("../src/lib/mcpAdminCore")
 const {
-  getMetaIntegration,
+  getMetaIntegrationCredentials,
   buildConversationStartedEvent,
   buildLeadQualifiedEvent,
   rebuildCtwaPayloadAsSystemGenerated,
@@ -38,9 +38,9 @@ function toPixelEventName(name) {
 
 async function main() {
   const prisma = new PrismaClient()
-  const integration = await getMetaIntegration(prisma, VESTO)
-  if (!integration?.enabled || !integration.pixelId) {
-    throw new Error("Meta integration / pixel ausente")
+  const integration = await getMetaIntegrationCredentials(prisma, VESTO)
+  if (!integration?.enabled || !integration.pixelId || !integration.accessToken) {
+    throw new Error("Meta integration / pixel / token ausente")
   }
 
   const dels = await prisma.metaEventDelivery.findMany({
