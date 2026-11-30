@@ -330,7 +330,11 @@ async function buildReportDashboard(scopeUserIds, options = {}) {
     costPerLead: costPerMetric(spend, leadTotal),
     costPerQualifiedLead: costPerMetric(spend, qualified),
     costPerSale: costPerMetric(spend, purchases),
+    costPerNewSale: costPerMetric(spend, crm?.sales?.summary?.byCustomerType?.new?.count ?? 0),
     roas: spend > 0 && revenue > 0 ? Math.round((revenue / spend) * 100) / 100 : null,
+    roasNew: spend > 0 && (crm?.sales?.summary?.byCustomerType?.new?.totalAmount ?? 0) > 0
+      ? Math.round(((crm?.sales?.summary?.byCustomerType?.new?.totalAmount ?? 0) / spend) * 100) / 100
+      : null,
   }
 
   return {
