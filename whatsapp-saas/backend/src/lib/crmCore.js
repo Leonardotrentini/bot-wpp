@@ -651,7 +651,7 @@ async function ensureContactAndConversation(prisma, userId, remoteJid, { pushNam
 }
 
 const { unwrapBaileysMessage, mergeInboundMessageRaw } = require("./crmMedia")
-const { extractCtwaClidFromRecord, storeContactCtwaClid } = require("./metaMessaging")
+const { extractCtwaReferralFromRecord, storeContactCtwaClid } = require("./metaMessaging")
 const {
   resolveAndApplyAttributionFromMessage,
   resolveAndApplyAttributionFromPendingLead,
@@ -739,9 +739,9 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
   })
 
   if (!mapped.fromMe) {
-    const ctwaClid = extractCtwaClidFromRecord(record)
-    if (ctwaClid) {
-      const withCtwa = await storeContactCtwaClid(prisma, conversation.contact, ctwaClid).catch(() => null)
+    const ctwaReferral = extractCtwaReferralFromRecord(record)
+    if (ctwaReferral?.ctwaClid) {
+      const withCtwa = await storeContactCtwaClid(prisma, conversation.contact, ctwaReferral).catch(() => null)
       if (withCtwa) conversation.contact = withCtwa
     }
     if (mapped.body) {

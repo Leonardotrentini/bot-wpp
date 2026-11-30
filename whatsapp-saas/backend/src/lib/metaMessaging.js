@@ -55,6 +55,24 @@ function isValidCtwaClid(value) {
   return /^(ARA|AF)[A-Za-z0-9_-]+$/i.test(s)
 }
 
+/** Extrai campos úteis do externalAdReply (clid + ad/campaign ids). */
+function normalizeExternalAdReply(ad) {
+  if (!ad || typeof ad !== "object") return null
+  const ctwaClid = ad.ctwaClid || ad.ctwa_clid
+  if (!isValidCtwaClid(ctwaClid)) return null
+  const sourceId = ad.sourceId || ad.source_id || null
+  return {
+    ctwaClid: String(ctwaClid).trim(),
+    // Em CTWA Baileys, sourceId = ad_id do anúncio.
+    adId: sourceId ? String(sourceId).replace(/\D/g, "") || String(sourceId) : null,
+    sourceId: sourceId ? String(sourceId) : null,
+    sourceApp: ad.sourceApp || ad.source_app || null,
+    sourceType: ad.sourceType || ad.source_type || null,
+    sourceUrl: ad.sourceUrl || ad.sourceURL || ad.source_url || null,
+    adTitle: ad.title ? String(ad.title).slice(0, 200) : null,
+  }
+}
+
 function extractCtwaFromBaileysMessage(message) {
   if (!message || typeof message !== "object") return null
 
@@ -68,19 +86,11 @@ function extractCtwaFromBaileysMessage(message) {
   ].filter(Boolean)
 
   for (const part of parts) {
-    const ad = part.contextInfo?.externalAdReply
-    if (!ad) continue
-    const clid = ad.ctwaClid || ad.ctwa_clid
-    if (isValidCtwaClid(clid)) return String(clid).trim()
+    const found = normalizeExternalAdReply(part.contextInfo?.externalAdReply)
+    if (found) return found
   }
 
-  const topAd = message.contextInfo?.externalAdReply
-  if (topAd) {
-    const clid = topAd.ctwaClid || topAd.ctwa_clid
-    if (isValidCtwaClid(clid)) return String(clid).trim()
-  }
-
-  return null
+  return normalizeExternalAdReply(message.contextInfo?.externalAdReply)
 }
 
 function resolveCtwaClid(contact) {
@@ -157,27 +167,36 @@ function resolveContactEventId(contact) {
   return null
 }
 
-function extractCtwaClidFromRecord(record) {
+/** Referral CTWA completo (clid + ad_id) a partir do webhook/raw. */
+function extractCtwaReferralFromRecord(record) {
   if (!record || typeof record !== "object") return null
 
   const fromBaileys = extractCtwaFromBaileysMessage(record.message)
   if (fromBaileys) return fromBaileys
 
   // Evolution v2: contextInfo costuma vir no topo do evento, não só em message.*.
-  const topAd = record?.contextInfo?.externalAdReply
-  if (topAd) {
-    const topClid = topAd.ctwaClid || topAd.ctwa_clid
-    if (isValidCtwaClid(topClid)) return String(topClid).trim()
-  }
+  const top = normalizeExternalAdReply(record?.contextInfo?.externalAdReply)
+  if (top) return top
 
-  const direct = [
-    record?.referral?.ctwa_clid,
-    record?.referral?.ctwaClid,
-    record?.context?.referral?.ctwa_clid,
-    record?.data?.referral?.ctwa_clid,
-  ]
-  for (const value of direct) {
-    if (isValidCtwaClid(value)) return String(value).trim()
+  const referralNodes = [
+    record?.referral,
+    record?.context?.referral,
+    record?.data?.referral,
+  ].filter(Boolean)
+
+  for (const ref of referralNodes) {
+    const clid = ref.ctwa_clid || ref.ctwaClid
+    if (!isValidCtwaClid(clid)) continue
+    const sourceId = ref.source_id || ref.sourceId || ref.ad_id || ref.adId || null
+    return {
+      ctwaClid: String(clid).trim(),
+      adId: sourceId ? String(sourceId).replace(/\D/g, "") || String(sourceId) : null,
+      sourceId: sourceId ? String(sourceId) : null,
+      sourceApp: ref.source_app || ref.sourceApp || null,
+      sourceType: ref.source_type || ref.sourceType || null,
+      sourceUrl: ref.source_url || ref.sourceUrl || null,
+      adTitle: ref.headline || ref.title || null,
+    }
   }
 
   const seen = new Set()
@@ -186,8 +205,8 @@ function extractCtwaClidFromRecord(record) {
     if (seen.has(node)) return null
     seen.add(node)
 
-    if (isValidCtwaClid(node.ctwa_clid)) return String(node.ctwa_clid).trim()
-    if (isValidCtwaClid(node.ctwaClid)) return String(node.ctwaClid).trim()
+    const fromAd = normalizeExternalAdReply(node.externalAdReply || node)
+    if (fromAd) return fromAd
 
     for (const value of Object.values(node)) {
       const found = walk(value, depth + 1)
@@ -199,11 +218,22 @@ function extractCtwaClidFromRecord(record) {
   return walk(record.message) || walk(record)
 }
 
+function extractCtwaClidFromRecord(record) {
+  const referral = extractCtwaReferralFromRecord(record)
+  return referral?.ctwaClid || null
+}
+
 async function storeContactMetaAttribution(
   prisma,
   contact,
   {
     ctwaClid,
+    adId,
+    sourceId,
+    sourceApp,
+    sourceType,
+    sourceUrl,
+    adTitle,
     fbclid,
     fbc,
     fbp,
@@ -231,6 +261,12 @@ async function storeContactMetaAttribution(
   }
 
   set("ctwaClid", ctwaClid)
+  set("adId", adId)
+  set("sourceId", sourceId)
+  set("sourceApp", sourceApp)
+  set("sourceType", sourceType)
+  set("sourceUrl", sourceUrl)
+  set("adTitle", adTitle)
   set("fbclid", fbclid)
   set("fbc", fbc)
   set("fbp", fbp)
@@ -262,9 +298,20 @@ async function storeContactMetaAttribution(
   })
 }
 
-async function storeContactCtwaClid(prisma, contact, ctwaClid) {
-  if (!contact?.id || !ctwaClid) return contact
-  return storeContactMetaAttribution(prisma, contact, { ctwaClid })
+async function storeContactCtwaClid(prisma, contact, ctwaClidOrReferral) {
+  if (!contact?.id || !ctwaClidOrReferral) return contact
+  if (typeof ctwaClidOrReferral === "object") {
+    return storeContactMetaAttribution(prisma, contact, {
+      ctwaClid: ctwaClidOrReferral.ctwaClid,
+      adId: ctwaClidOrReferral.adId,
+      sourceId: ctwaClidOrReferral.sourceId,
+      sourceApp: ctwaClidOrReferral.sourceApp,
+      sourceType: ctwaClidOrReferral.sourceType,
+      sourceUrl: ctwaClidOrReferral.sourceUrl,
+      adTitle: ctwaClidOrReferral.adTitle,
+    })
+  }
+  return storeContactMetaAttribution(prisma, contact, { ctwaClid: ctwaClidOrReferral })
 }
 
 module.exports = {
@@ -283,6 +330,7 @@ module.exports = {
   resolveContactEmail,
   resolveContactEventId,
   extractCtwaClidFromRecord,
+  extractCtwaReferralFromRecord,
   storeContactCtwaClid,
   storeContactMetaAttribution,
 }

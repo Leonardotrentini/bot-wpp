@@ -1,5 +1,5 @@
 /**
- * Reenvia ao PIXEL do site (1112…) os ConversationStarted / LeadQualified de hoje (VESTO),
+ * Reenvia ao PIXEL do site (1112…) CS / LQ / Quote / Purchase de hoje (VESTO),
  * para as colunas do Ads. Não manda WhatsApp. SEND=1 para aplicar.
  */
 const { execSync } = require("child_process")
@@ -16,11 +16,15 @@ const {
   getMetaIntegrationCredentials,
   buildConversationStartedEvent,
   buildLeadQualifiedEvent,
+  buildQuoteEvent,
+  buildPurchaseEvent,
   rebuildCtwaPayloadAsSystemGenerated,
   sendMetaEvent,
   resolveTrackingMode,
   CONVERSATION_STARTED_EVENT,
   LEAD_QUALIFIED_EVENT,
+  QUOTE_EVENT,
+  PURCHASE_EVENT,
 } = require("../src/lib/metaConversions")
 const { recordMetaEventDelivery } = require("../src/lib/metaEventDelivery")
 
@@ -33,6 +37,8 @@ function toPixelEventName(name) {
   const n = String(name || "")
   if (n === "LeadSubmitted" || n === CONVERSATION_STARTED_EVENT) return CONVERSATION_STARTED_EVENT
   if (n === "QualifiedLead" || n === LEAD_QUALIFIED_EVENT) return LEAD_QUALIFIED_EVENT
+  if (n === "InitiateCheckout" || n === QUOTE_EVENT) return QUOTE_EVENT
+  if (n === PURCHASE_EVENT) return PURCHASE_EVENT
   return null
 }
 
@@ -52,8 +58,11 @@ async function main() {
         in: [
           CONVERSATION_STARTED_EVENT,
           LEAD_QUALIFIED_EVENT,
+          QUOTE_EVENT,
+          PURCHASE_EVENT,
           "LeadSubmitted",
           "QualifiedLead",
+          "InitiateCheckout",
         ],
       },
     },
@@ -70,16 +79,26 @@ async function main() {
     },
   })
 
-  // 1 por contato+evento pixel (prioriza BM / dataset)
+  // Já espelhados hoje no pixel do site (evita reenvio / duplicata).
+  const alreadyOnPixel = new Set()
+  for (const d of dels) {
+    const pixelEvent = toPixelEventName(d.eventName)
+    if (!pixelEvent || !d.contactId) continue
+    if (String(d.pixelId) === String(integration.pixelId) && d.actionSource !== "business_messaging") {
+      alreadyOnPixel.add(`${d.contactId}|${pixelEvent}`)
+    }
+  }
+
+  // 1 por contato+evento pixel (prioriza BM / dataset); pula se pixel já tem.
   const picked = new Map()
   for (const d of dels) {
     const pixelEvent = toPixelEventName(d.eventName)
     if (!pixelEvent || !d.contactId) continue
-    // pula se já foi espelho no pixel do site
+    const key = `${d.contactId}|${pixelEvent}`
+    if (alreadyOnPixel.has(key)) continue
     if (String(d.pixelId) === String(integration.pixelId) && d.actionSource !== "business_messaging") {
       continue
     }
-    const key = `${d.contactId}|${pixelEvent}`
     const prev = picked.get(key)
     if (!prev || d.actionSource === "business_messaging") picked.set(key, { ...d, pixelEvent })
   }
@@ -101,24 +120,46 @@ async function main() {
         : Math.floor(new Date(row.createdAt).getTime() / 1000)
     const eventId = `vesto-pixel-mirror-${row.pixelEvent}-${contact.id}-${Date.now()}`
 
-    let payload =
-      row.pixelEvent === LEAD_QUALIFIED_EVENT
-        ? buildLeadQualifiedEvent({
-            contact,
-            eventId,
-            userId: VESTO,
-            integration,
-            mode,
-            eventTime,
-          })
-        : buildConversationStartedEvent({
-            contact,
-            eventId,
-            userId: VESTO,
-            integration,
-            mode,
-            eventTime,
-          })
+    let payload
+    if (row.pixelEvent === LEAD_QUALIFIED_EVENT) {
+      payload = buildLeadQualifiedEvent({
+        contact,
+        eventId,
+        userId: VESTO,
+        integration,
+        mode,
+        eventTime,
+      })
+    } else if (row.pixelEvent === QUOTE_EVENT) {
+      payload = buildQuoteEvent({
+        contact,
+        amount: null,
+        eventId,
+        userId: VESTO,
+        integration,
+        mode,
+      })
+    } else if (row.pixelEvent === PURCHASE_EVENT) {
+      payload = buildPurchaseEvent({
+        contact,
+        amount: null,
+        ticket: null,
+        eventId,
+        userId: VESTO,
+        integration,
+        mode,
+        eventTime,
+      })
+    } else {
+      payload = buildConversationStartedEvent({
+        contact,
+        eventId,
+        userId: VESTO,
+        integration,
+        mode,
+        eventTime,
+      })
+    }
 
     if (payload.action_source === "business_messaging") {
       payload = rebuildCtwaPayloadAsSystemGenerated(payload, contact)

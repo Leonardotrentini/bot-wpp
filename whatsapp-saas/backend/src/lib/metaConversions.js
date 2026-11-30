@@ -201,13 +201,14 @@ function rebuildCtwaPayloadAsSystemGenerated(payload, contact = null) {
 }
 
 function resolveMetaPayloadEventName(internalEventName, mode, integration = null) {
+  // BM/dataset exige aliases oficiais (LeadSubmitted/QualifiedLead/InitiateCheckout).
   if (integration) {
     if (shouldUseCtwaEventAliases(integration, mode) || useCtwaEventAliases()) {
       return CTWA_META_EVENT_NAMES[internalEventName] || internalEventName
     }
     return internalEventName
   }
-  if (mode?.mode === "ctwa" && useCtwaEventAliases()) {
+  if (mode?.mode === "ctwa" && (useCtwaEventAliases() || shouldUseBusinessMessaging(null, mode))) {
     return CTWA_META_EVENT_NAMES[internalEventName] || internalEventName
   }
   return internalEventName
@@ -401,7 +402,7 @@ function buildActionSourceFields(mode, contact = null, integration = null) {
   }
 }
 
-function buildFunnelCustomData({ contentCategory, eventSource, amount, contentName, ticket }) {
+function buildFunnelCustomData({ contentCategory, eventSource, amount, contentName, ticket, contact = null }) {
   if (!contentCategory || typeof contentCategory !== "string") {
     throw new Error("custom_data.content_category é obrigatório em todos os eventos do funil")
   }
@@ -416,6 +417,10 @@ function buildFunnelCustomData({ contentCategory, eventSource, amount, contentNa
     custom.value = amount
   }
   if (ticket) custom.order_id = String(ticket).slice(0, 120)
+  // ad_id ajuda o Ads a amarrar o evento na coluna certa da campanha (além do ctwa_clid).
+  const referral = extractCtwaReferralIds(contact)
+  if (referral.ad_id) custom.ad_id = referral.ad_id
+  if (referral.source_id && referral.source_id !== referral.ad_id) custom.source_id = referral.source_id
   return custom
 }
 
@@ -508,6 +513,10 @@ function buildFunnelEvent({
     custom_data: { ...customData, event_source: eventSource },
     ...buildActionSourceFields(mode, contact, integration),
   }
+  // Guardrail: BM/dataset NUNCA sai com nomes do pixel (CS/LQ/Quote).
+  if (base.action_source === "business_messaging") {
+    base.event_name = CTWA_META_EVENT_NAMES[eventName] || base.event_name
+  }
 
   // CTWA user_data (ctwa_clid) em qualquer modo — no pixel_site também, como pré-93ad56c.
   if (mode.mode === "ctwa") {
@@ -543,6 +552,7 @@ function buildConversationStartedEvent({ contact, eventId, userId, integration, 
     customData: buildFunnelCustomData({
       contentCategory: stage.contentCategory,
       eventSource: eventSourceForMode(mode),
+      contact,
     }),
   })
 }
@@ -560,6 +570,7 @@ function buildLeadQualifiedEvent({ contact, eventId, userId, integration, mode, 
     customData: buildFunnelCustomData({
       contentCategory: stage.contentCategory,
       eventSource: eventSourceForMode(mode),
+      contact,
     }),
   })
 }
@@ -579,6 +590,7 @@ function buildQuoteEvent({ contact, amount, eventId, userId, integration, mode }
       eventSource,
       amount,
       contentName: mode.mode === "ctwa" ? contactDisplayName(contact) : "Orçamento WhatsApp",
+      contact,
     }),
   })
 }
@@ -600,6 +612,7 @@ function buildPurchaseEvent({ contact, amount, ticket, eventId, userId, integrat
       amount,
       contentName: mode.mode === "ctwa" ? contactDisplayName(contact) : "Compra WhatsApp",
       ticket,
+      contact,
     }),
   })
 }
@@ -1161,16 +1174,19 @@ async function recordIntegrationResult(prisma, userId, { eventName, error, event
     .catch(() => {})
 }
 
-/** Eventos do funil que as colunas custom do Pixel/Ads esperam. */
+/** Eventos do funil que as colunas custom do Pixel/Ads esperam (espelho BM→pixel). */
 const PIXEL_MIRROR_EVENT_NAMES = new Set([
   CONVERSATION_STARTED_EVENT,
   LEAD_QUALIFIED_EVENT,
+  QUOTE_EVENT,
+  PURCHASE_EVENT,
   "LeadSubmitted",
   "QualifiedLead",
+  "InitiateCheckout",
 ])
 
 /**
- * Cópia BM → Pixel do site (ConversationStarted / LeadQualified) para colunas do Ads.
+ * Cópia BM → Pixel do site (CS/LQ/Quote/Purchase) para colunas do Ads.
  * event_id sufixo -pixel evita dedupe com o envio do dataset.
  */
 async function mirrorBmEventToSitePixel(

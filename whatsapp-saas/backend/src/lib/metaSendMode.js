@@ -47,12 +47,16 @@ function resolveSendMode(integration) {
   return SEND_MODE_PIXEL_SITE
 }
 
-/** CTWA tracking mode + sendMode pedem business_messaging + aliases oficiais. */
+/** CTWA tracking mode + sendMode pedem business_messaging + aliases oficiais.
+ * LP/orgânico NUNCA usa BM — mesmo em dataset_whatsapp — senão as colunas do pixel somem.
+ */
 function shouldUseBusinessMessaging(integration, trackingMode) {
   const sendMode = resolveSendMode(integration)
   if (sendMode === SEND_MODE_PIXEL_SITE) return false
+  // Só CTWA (com ctwa_clid) vai para BM/dataset; LP permanece no Pixel.
+  if (trackingMode?.mode !== "ctwa") return false
   if (sendMode === SEND_MODE_DATASET_WHATSAPP) return true
-  return trackingMode?.mode === "ctwa"
+  return sendMode === SEND_MODE_AUTO
 }
 
 function shouldUseWabaDataset(integration, trackingMode) {
