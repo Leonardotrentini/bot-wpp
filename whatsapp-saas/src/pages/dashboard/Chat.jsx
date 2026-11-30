@@ -275,6 +275,16 @@ export function Chat() {
   const toastRef = useRef(toastApi)
   toastRef.current = toastApi
   const tagMetaToastAtRef = useRef({ key: '', at: 0 })
+  /** Dedup HTTP + socket crm:tag_meta (mesmo QUALIFICADO gerava 2 toasts iguais). */
+  const showTagMetaToast = useCallback((metaTracking, contactId = '') => {
+    if (!metaTracking) return false
+    const key = `${contactId || ''}:${metaTracking.eventName || ''}:${metaTracking.sent ? '1' : '0'}:${metaTracking.reason || ''}:${metaTracking.eventsReceived ?? ''}`
+    const now = Date.now()
+    const prev = tagMetaToastAtRef.current
+    if (prev.key === key && now - prev.at < 4000) return false
+    tagMetaToastAtRef.current = { key, at: now }
+    return toastMetaTracking(toastRef.current, metaTracking)
+  }, [])
   const { user, isImpersonating, isOrgOwner } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const isMobileLayout = useMobileLayout()
@@ -1279,14 +1289,8 @@ export function Chat() {
       loadConversationsRef.current()
     })
     const offTagMeta = onSocketEvent('crm:tag_meta', ({ contactId, metaTracking }) => {
-      if (!metaTracking) return
-      // Dedup: OWNER pode estar em user:+org: e receber o mesmo evento 2x (legado / race).
-      const key = `${contactId || ''}:${metaTracking.eventName || ''}:${metaTracking.sent ? '1' : '0'}:${metaTracking.reason || ''}:${metaTracking.eventsReceived ?? ''}`
-      const now = Date.now()
-      const prev = tagMetaToastAtRef.current
-      if (prev.key === key && now - prev.at < 4000) return
-      tagMetaToastAtRef.current = { key, at: now }
-      toastMetaTracking(toastRef.current, metaTracking)
+      // Mesmo payload que a resposta HTTP do add-tag — dedupe evita toast duplo.
+      showTagMetaToast(metaTracking, contactId)
     })
     const offRemoved = onSocketEvent('crm:conversation_removed', ({ conversationId, contactId }) => {
       setConversations((prev) =>
@@ -1332,7 +1336,7 @@ export function Chat() {
       offRemoved()
       offReconnect()
     }
-  }, [markReadDebounced, fetchMessagesPage])
+  }, [markReadDebounced, fetchMessagesPage, showTagMetaToast])
 
   useEffect(() => {
     scrollToEndRef.current = true
@@ -1738,9 +1742,9 @@ export function Chat() {
           setConversations((prev) => prev.map((c) => (c.id === activeId ? { ...c, contact: data.contact } : c)))
         }
         if (!has) {
-          const shown = toastMetaTracking(toastRef.current, data.metaTracking)
+          const shown = showTagMetaToast(data.metaTracking, contactId)
           // Fallback se a API não trouxe tracking (build antigo / tag sem Meta)
-          if (!shown && (tag.name || '').trim().toUpperCase() === 'QUALIFICADO') {
+          if (!shown && data.metaTracking == null && (tag.name || '').trim().toUpperCase() === 'QUALIFICADO') {
             toastRef.current.info('QUALIFICADO aplicado. Sem retorno da Meta neste toque — confira “Eventos Meta” no painel do lead.')
           }
         }
@@ -1757,7 +1761,7 @@ export function Chat() {
         })
       }
     },
-    [active, activeId, tagBusyIds],
+    [active, activeId, tagBusyIds, showTagMetaToast],
   )
 
   const handleCreateTag = useCallback(async () => {
