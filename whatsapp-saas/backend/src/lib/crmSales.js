@@ -55,7 +55,7 @@ function formatSaleRow(row, sellerById = {}) {
   }
 }
 
-function buildSalesWhere(userIds, { from, to, q, sellerUserId, tagName }) {
+function buildSalesWhere(userIds, { from, to, q, sellerUserId, tagName, customerType }) {
   const where = {
     ...uFilter(userIds),
     type: "purchase_confirmed",
@@ -68,6 +68,13 @@ function buildSalesWhere(userIds, { from, to, q, sellerUserId, tagName }) {
       {
         OR: [{ userId: sid }, { payload: { path: ["actorUserId"], equals: sid } }],
       },
+    ]
+  }
+
+  if (customerType === "new" || customerType === "returning") {
+    where.AND = [
+      ...(where.AND || []),
+      { payload: { path: ["customerType"], equals: customerType } },
     ]
   }
 
@@ -118,7 +125,7 @@ async function loadSellersMap(prisma, userIds) {
   return Object.fromEntries(users.map((u) => [u.id, { userId: u.id, name: u.name, email: u.email }]))
 }
 
-async function listCrmSales(prisma, userIds, { from, to, q, page = 1, limit = 50, sellerUserId, tagId } = {}) {
+async function listCrmSales(prisma, userIds, { from, to, q, page = 1, limit = 50, sellerUserId, tagId, customerType } = {}) {
   const safePage = Math.max(1, Number(page) || 1)
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50))
   const skip = (safePage - 1) * safeLimit
@@ -132,7 +139,7 @@ async function listCrmSales(prisma, userIds, { from, to, q, page = 1, limit = 50
     tagName = tag?.name || null
   }
 
-  const where = buildSalesWhere(userIds, { from, to, q, sellerUserId, tagName })
+  const where = buildSalesWhere(userIds, { from, to, q, sellerUserId, tagName, customerType })
 
   const [rows, total, amountRows] = await Promise.all([
     prisma.crmContactActivity.findMany({
@@ -165,16 +172,34 @@ async function listCrmSales(prisma, userIds, { from, to, q, page = 1, limit = 50
 
   let totalAmount = 0
   let amountCount = 0
+  const byType = {
+    new: { count: 0, amountCount: 0, totalAmount: 0 },
+    returning: { count: 0, amountCount: 0, totalAmount: 0 },
+  }
   for (const row of amountRows) {
-    const amount = parsePayloadAmount(row.payload)
+    const payload = row.payload && typeof row.payload === "object" && !Array.isArray(row.payload) ? row.payload : {}
+    const amount = parsePayloadAmount(payload)
     if (amount != null) {
       totalAmount += amount
       amountCount += 1
+    }
+    const kind = payload.customerType === "new" || payload.customerType === "returning" ? payload.customerType : null
+    if (!kind) continue
+    byType[kind].count += 1
+    if (amount != null) {
+      byType[kind].totalAmount += amount
+      byType[kind].amountCount += 1
     }
   }
 
   const count = total
   const averageAmount = amountCount > 0 ? Math.round((totalAmount / amountCount) * 100) / 100 : 0
+  const roundMoney = (value) => Math.round(value * 100) / 100
+  const typeSummary = (bucket) => ({
+    count: bucket.count,
+    totalAmount: roundMoney(bucket.totalAmount),
+    averageAmount: bucket.amountCount > 0 ? roundMoney(bucket.totalAmount / bucket.amountCount) : 0,
+  })
 
   return {
     sales: rows.map((row) => formatSaleRow(row, sellerById)),
@@ -186,8 +211,12 @@ async function listCrmSales(prisma, userIds, { from, to, q, page = 1, limit = 50
     },
     summary: {
       count,
-      totalAmount: Math.round(totalAmount * 100) / 100,
+      totalAmount: roundMoney(totalAmount),
       averageAmount,
+      byCustomerType: {
+        new: typeSummary(byType.new),
+        returning: typeSummary(byType.returning),
+      },
     },
   }
 }

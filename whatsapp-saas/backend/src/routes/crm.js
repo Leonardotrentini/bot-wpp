@@ -1972,12 +1972,8 @@ function createCrmRouter({ io }) {
             eventName: isQualifiedTagName(tag.name) ? "LeadQualified" : tag.name,
           }
         }
-        if (metaTracking) {
-          emitCrmEvent(io, userId, "crm:tag_meta", {
-            contactId: contact.id,
-            metaTracking,
-          })
-        }
+        // Não emite crm:tag_meta aqui — o HTTP já devolve metaTracking e o toast
+        // do clique. Emitir + toast HTTP gerava 2 notificações idênticas.
         // Refresh p/ metaFunnel + histórico no painel lateral
         updated =
           (await prisma.crmContact.findUnique({

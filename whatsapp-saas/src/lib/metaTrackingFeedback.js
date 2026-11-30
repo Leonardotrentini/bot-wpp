@@ -3,6 +3,10 @@
  * Formato: ✅ Evento <nome> enviado à Meta (<destino>) | ⚠️ não enviado: <motivo>
  */
 
+/** Dedup global (HTTP + socket + remount) — sobrevive a 2 handlers no mesmo evento. */
+const recentToastKeys = new Map()
+const TOAST_DEDUP_MS = 5000
+
 function destinationLabel(tracking) {
   if (tracking?.destination) return tracking.destination
   if (tracking?.actionSource === 'business_messaging' || tracking?.sendMode === 'dataset_whatsapp') {
@@ -13,11 +17,37 @@ function destinationLabel(tracking) {
   return tracking?.actionSource || 'Meta'
 }
 
+function trackingToastKey(tracking, fallbackLabel) {
+  const eventName = tracking?.eventName || tracking?.metaEventName || fallbackLabel || ''
+  const dest = destinationLabel(tracking)
+  return [
+    eventName,
+    dest,
+    tracking?.sent ? '1' : '0',
+    tracking?.reason || '',
+    tracking?.eventsReceived ?? '',
+    tracking?.eventId || '',
+  ].join('|')
+}
+
+function shouldSkipDuplicateToast(key) {
+  const now = Date.now()
+  for (const [k, at] of recentToastKeys) {
+    if (now - at > TOAST_DEDUP_MS) recentToastKeys.delete(k)
+  }
+  const prev = recentToastKeys.get(key)
+  if (prev != null && now - prev < TOAST_DEDUP_MS) return true
+  recentToastKeys.set(key, now)
+  return false
+}
+
 export function toastMetaTracking(toast, tracking, fallbackLabel = 'Evento') {
   if (!tracking) return false
 
   const eventName = tracking.eventName || tracking.metaEventName || fallbackLabel
   const dest = destinationLabel(tracking)
+  const dedupeKey = trackingToastKey(tracking, fallbackLabel)
+  if (shouldSkipDuplicateToast(dedupeKey)) return true
 
   if (tracking.sent) {
     const received =
