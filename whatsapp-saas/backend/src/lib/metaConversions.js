@@ -1161,6 +1161,100 @@ async function recordIntegrationResult(prisma, userId, { eventName, error, event
     .catch(() => {})
 }
 
+/** Eventos do funil que as colunas custom do Pixel/Ads esperam. */
+const PIXEL_MIRROR_EVENT_NAMES = new Set([
+  CONVERSATION_STARTED_EVENT,
+  LEAD_QUALIFIED_EVENT,
+  "LeadSubmitted",
+  "QualifiedLead",
+])
+
+/**
+ * Cópia BM → Pixel do site (ConversationStarted / LeadQualified) para colunas do Ads.
+ * event_id sufixo -pixel evita dedupe com o envio do dataset.
+ */
+async function mirrorBmEventToSitePixel(
+  prisma,
+  { userId, contact, integration, payload, eventId, amount = null, activityId = null },
+) {
+  const pixelId = integration?.pixelId ? String(integration.pixelId) : null
+  if (!pixelId || !payload || payload.action_source !== "business_messaging") {
+    return { sent: false, skipped: true, reason: "not_bm_or_no_pixel" }
+  }
+  if (!PIXEL_MIRROR_EVENT_NAMES.has(String(payload.event_name || ""))) {
+    return { sent: false, skipped: true, reason: "event_not_mirrored" }
+  }
+
+  const mirrorPayload = rebuildCtwaPayloadAsSystemGenerated(
+    {
+      ...payload,
+      event_id: `${eventId}-pixel`,
+      user_data: payload.user_data ? { ...payload.user_data } : undefined,
+      custom_data: payload.custom_data ? { ...payload.custom_data } : undefined,
+    },
+    contact,
+  )
+  if (mirrorPayload?.user_data?.whatsapp_business_account_id != null) {
+    delete mirrorPayload.user_data.whatsapp_business_account_id
+  }
+
+  try {
+    const result = await sendMetaEvent(integration, mirrorPayload, { eventTargetId: pixelId })
+    const accepted = isMetaDeliveryAccepted(result)
+    const eventsReceived = Number(result.events_received) || 0
+    await recordMetaEventDelivery(prisma, {
+      userId,
+      contactId: contact?.id,
+      activityId,
+      eventName: mirrorPayload.event_name,
+      eventId: mirrorPayload.event_id,
+      pixelId,
+      actionSource: mirrorPayload.action_source || "system_generated",
+      eventTime: mirrorPayload.event_time ?? null,
+      value: amount,
+      hasFbc: Boolean(mirrorPayload?.user_data?.fbc),
+      hasFbp: Boolean(mirrorPayload?.user_data?.fbp),
+      hasAdsAttribution: contactHasAdsAttribution(contact),
+      httpOk: true,
+      eventsReceived,
+      fbtraceId: result.fbtrace_id || null,
+      error: accepted ? null : "META_ZERO_EVENTS_RECEIVED",
+      metaMessages: { ...(result.messages || {}), mirror: "bm_to_site_pixel" },
+      testMode: Boolean(result.testMode),
+    }).catch(() => {})
+
+    return {
+      sent: accepted,
+      eventName: mirrorPayload.event_name,
+      eventId: mirrorPayload.event_id,
+      pixelId,
+      eventsReceived,
+      error: accepted ? null : "META_ZERO_EVENTS_RECEIVED",
+    }
+  } catch (err) {
+    await recordMetaEventDelivery(prisma, {
+      userId,
+      contactId: contact?.id,
+      activityId,
+      eventName: mirrorPayload?.event_name || payload.event_name,
+      eventId: `${eventId}-pixel`,
+      pixelId,
+      actionSource: "system_generated",
+      eventTime: payload?.event_time ?? null,
+      value: amount,
+      hasFbc: Boolean(payload?.user_data?.fbc),
+      hasFbp: Boolean(payload?.user_data?.fbp),
+      hasAdsAttribution: contactHasAdsAttribution(contact),
+      httpOk: false,
+      eventsReceived: 0,
+      error: `pixel_mirror: ${err.message}`,
+      metaMessages: { ...(err?.metaResponse || {}), mirror: "bm_to_site_pixel" },
+      testMode: false,
+    }).catch(() => {})
+    return { sent: false, error: err.message, eventName: mirrorPayload?.event_name }
+  }
+}
+
 async function dispatchMetaEvent(prisma, {
   userId,
   contact,
@@ -1338,6 +1432,29 @@ async function dispatchMetaEvent(prisma, {
       testMode: Boolean(result.testMode),
     })
 
+    // Espelho no Pixel do site: colunas Ads (ConversationStarted/LeadQualified) enxergam o pixel,
+    // enquanto CTWA vai ao dataset WABA. Não substitui o BM — é cópia com nomes do pixel.
+    let pixelMirror = null
+    if (
+      accepted &&
+      payload?.action_source === "business_messaging" &&
+      integration?.pixelId &&
+      String(eventTargetId || "") !== String(integration.pixelId)
+    ) {
+      pixelMirror = await mirrorBmEventToSitePixel(prisma, {
+        userId,
+        contact,
+        integration,
+        payload,
+        eventId,
+        amount,
+        activityId,
+      }).catch((err) => {
+        console.warn("[meta] pixel mirror:", err?.message || err)
+        return { sent: false, error: err?.message || String(err) }
+      })
+    }
+
     // Histórico curto no painel do contato (VESTO / geral)
     if (contact?.id && accepted) {
       try {
@@ -1358,6 +1475,16 @@ async function dispatchMetaEvent(prisma, {
           ok: true,
           eventsReceived,
         })
+        if (pixelMirror?.sent) {
+          hist.unshift({
+            name: pixelMirror.eventName || LEAD_QUALIFIED_EVENT,
+            destination: `pixel ${integration.pixelId}`,
+            at: new Date().toISOString(),
+            ok: true,
+            eventsReceived: pixelMirror.eventsReceived ?? 1,
+            mirror: true,
+          })
+        }
         cf.meta_event_history = hist.slice(0, 12)
         await prisma.crmContact.update({ where: { id: contact.id }, data: { customFields: cf } })
       } catch {
@@ -1411,6 +1538,7 @@ async function dispatchMetaEvent(prisma, {
       metaTargetId: eventTargetId,
       metaResponse: result,
       hasAdsAttribution: contactHasAdsAttribution(contact),
+      pixelMirror,
       payload,
       ...extraReturn,
     }
