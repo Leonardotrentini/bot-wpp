@@ -108,11 +108,16 @@ async function pump() {
  * @param {{ priority?: 'high'|'normal' }} [opts]
  */
 function enqueueWebhookJob(label, fn, opts = {}) {
+  // Modo persistente: a fila HTTP vai para WebhookInbox, mas side-effects internos
+  // (crm-side: Meta/fluxos) ainda usam este helper — NUNCA descartar.
   if (!USE_MEMORY) {
-    console.warn(
-      `[webhook-queue] enqueueWebhookJob legado ignorado (inbox persistente). label=${label}`,
-    )
-    return inbox.webhookInboxStats()
+    const priority = normalizePriority(opts.priority)
+    Promise.resolve()
+      .then(() => (typeof fn === "function" ? fn() : null))
+      .catch((err) => {
+        console.error(`[webhook-queue] inline job failed (${label}):`, err?.message || err)
+      })
+    return { ...inbox.webhookInboxStats(), mode: "persistent+inline", lastLabel: String(label || ""), priority }
   }
   const priority = normalizePriority(opts.priority)
   while (totalQueued() >= WEBHOOK_QUEUE_MAX) {
