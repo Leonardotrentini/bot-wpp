@@ -264,6 +264,14 @@ app.use((req, res, next) => {
 })
 
 const { enqueueWebhookJob, webhookQueueStats } = require("./lib/webhookQueue")
+const {
+  initWebhookInbox,
+  enqueueWebhookInbox,
+  extractMessageKey,
+  setWebhookInboxDraining,
+  waitForWebhookInboxIdle,
+  webhookInboxStats,
+} = require("./lib/webhookInbox")
 const { createSemaphore } = require("./lib/semaphore")
 const mediaDownloadSemaphore = createSemaphore(Number(process.env.MEDIA_DOWNLOAD_CONCURRENCY || 2))
 
@@ -321,6 +329,7 @@ app.get("/health", async (_req, res) => {
       service: "vesto-backend",
       db: "ok",
       webhookQueue: webhookQueueStats(),
+      webhookInbox: webhookInboxStats(),
       ts: new Date().toISOString(),
     })
   } catch (err) {
@@ -4979,7 +4988,7 @@ function webhookJobPriority(event) {
   return "normal"
 }
 
-app.post("/api/evolution/webhook", (req, res) => {
+app.post("/api/evolution/webhook", async (req, res) => {
   try {
     if (!isValidEvolutionWebhook(req)) {
       return res.status(401).json({ error: "INVALID_WEBHOOK_SECRET" })
@@ -5002,57 +5011,109 @@ app.post("/api/evolution/webhook", (req, res) => {
         })
     }
 
-    // Mensagens / grupos / ACK: ACK imediato + fila (evita timeout/retry/OOM).
-    res.json({ ok: true, queued: true })
+    // Inbox persistente: grava ANTES do 200 — deploy/crash não perde o payload.
+    const messageKey = extractMessageKey(instanceName, body)
+    const jobs = []
 
-    // 1:1 CRM separado e prioritário — flood de grupo/labels não rouba a fila.
     if (event === "MESSAGES_UPSERT" || event === "MESSAGES_SET") {
-      // Touch uma vez por request (prova de vida), fora da fila duplicada CRM/grupos.
-      enqueueWebhookJob(
-        `${label}:sync-health`,
-        async () => {
-          // Passa o body para ignorar replay/histórico antigo (não marca HEALTHY falso).
-          const touch = await touchLastWebhookAt(prisma, instanceName, { body })
-          if (touch?.skippedReplay) return
-          if (touch?.recoveredFromStale) {
-            emitWhatsAppToUser(touch.conn.userId, "whatsapp:status", formatConnectionPayload(touch.conn))
-            scheduleCrmBackfillAfterRecovery(touch.conn.userId, instanceName, "webhook-resume")
-          }
-        },
-        { priority: "high" },
-      )
       const { hasCrm, hasGroup } = classifyMessageWebhookRecords(body)
+      jobs.push(
+        enqueueWebhookInbox({
+          instanceName,
+          event,
+          payload: body,
+          priority: "high",
+          jobKind: "sync-health",
+          messageKey,
+        }),
+      )
       if (hasCrm) {
-        enqueueWebhookJob(
-          `${label}:crm`,
-          () => processEvolutionWebhookEvent(event, instanceName, body, { onlyCrm: true }),
-          { priority: "high" },
+        jobs.push(
+          enqueueWebhookInbox({
+            instanceName,
+            event,
+            payload: body,
+            priority: "high",
+            jobKind: "crm",
+            messageKey,
+          }),
         )
       }
       if (hasGroup || !hasCrm) {
-        // Sem CRM parseável: ainda processa (no-op/log) em prioridade normal.
-        enqueueWebhookJob(
-          `${label}${hasGroup ? ":groups" : ""}`,
-          () =>
-            processEvolutionWebhookEvent(event, instanceName, body, {
-              onlyGroups: hasCrm && hasGroup,
-            }),
-          { priority: "normal" },
+        jobs.push(
+          enqueueWebhookInbox({
+            instanceName,
+            event,
+            payload: body,
+            priority: "normal",
+            jobKind: hasGroup && hasCrm ? "groups" : "full",
+            messageKey,
+          }),
         )
       }
-      return
+    } else {
+      jobs.push(
+        enqueueWebhookInbox({
+          instanceName,
+          event,
+          payload: body,
+          priority: webhookJobPriority(event),
+          jobKind: "full",
+          messageKey,
+        }),
+      )
     }
 
-    enqueueWebhookJob(label, () => processEvolutionWebhookEvent(event, instanceName, body), {
-      priority: webhookJobPriority(event),
-    })
+    await Promise.all(jobs)
+    return res.json({ ok: true, queued: true, inbox: true, jobs: jobs.length, label })
   } catch (err) {
     console.error("[evolution-webhook]", err?.message || err)
+    // Fallback inline se inbox/DB falhar — ACK 200 + processa em background (Evolution não re-tenta forever).
+    try {
+      if (!res.headersSent) {
+        const event = getWebhookEvent(req.body)
+        const instanceName = getWebhookInstanceName(req.body)
+        if (instanceName && event !== "CONNECTION_UPDATE" && event !== "QRCODE_UPDATED") {
+          void processEvolutionWebhookEvent(event, instanceName, req.body).catch((e) =>
+            console.error("[evolution-webhook] fallback inline:", e?.message || e),
+          )
+          return res.json({ ok: true, queued: true, inbox: false, fallback: "inline" })
+        }
+      }
+    } catch {
+      /* ignore */
+    }
     if (!res.headersSent) {
       return res.status(500).json({ ok: false, error: "WEBHOOK_PROCESSING_FAILED" })
     }
   }
 })
+
+async function processWebhookInboxRow(row) {
+  const event = row.event
+  const instanceName = row.instanceName
+  const body = row.payload
+  const kind = String(row.jobKind || "full")
+
+  if (kind === "sync-health") {
+    const touch = await touchLastWebhookAt(prisma, instanceName, { body })
+    if (touch?.skippedReplay) return
+    if (touch?.recoveredFromStale) {
+      emitWhatsAppToUser(touch.conn.userId, "whatsapp:status", formatConnectionPayload(touch.conn))
+      scheduleCrmBackfillAfterRecovery(touch.conn.userId, instanceName, "webhook-resume")
+    }
+    return
+  }
+  if (kind === "crm") {
+    await processEvolutionWebhookEvent(event, instanceName, body, { onlyCrm: true })
+    return
+  }
+  if (kind === "groups") {
+    await processEvolutionWebhookEvent(event, instanceName, body, { onlyGroups: true })
+    return
+  }
+  await processEvolutionWebhookEvent(event, instanceName, body)
+}
 
 async function markConnectionDisconnected(userId, existing, { clearQr = false } = {}) {
   if (existing?.status === "NUMBER_CONFLICT") {
@@ -5444,6 +5505,37 @@ async function warmAllEvolutionHosts() {
 }
 
 httpServer.listen(port, () => {
+  initWebhookInbox({
+    prisma,
+    processRow: processWebhookInboxRow,
+  })
+
+  let shuttingDown = false
+  const gracefulShutdown = async (signal) => {
+    if (shuttingDown) return
+    shuttingDown = true
+    console.warn(`[shutdown] ${signal} — drenando webhook inbox…`)
+    setWebhookInboxDraining(true)
+    try {
+      const drain = await waitForWebhookInboxIdle(25_000)
+      console.warn(JSON.stringify({ tag: "shutdown", signal, ...drain }))
+    } catch (err) {
+      console.warn("[shutdown] drain error:", err?.message || err)
+    }
+    try {
+      httpServer.close()
+    } catch {
+      /* ignore */
+    }
+    setTimeout(() => process.exit(0), 500).unref?.()
+  }
+  process.on("SIGTERM", () => {
+    void gracefulShutdown("SIGTERM")
+  })
+  process.on("SIGINT", () => {
+    void gracefulShutdown("SIGINT")
+  })
+
   void ensureDefaultPlans().catch((err) => console.error("[bootstrap] ensureDefaultPlans:", err?.message || err))
   void backfillAllUserOrganizations()
     .then((r) => {

@@ -112,11 +112,11 @@ const keepAliveLastAt = new Map()
 const keepAliveFailStreak = new Map()
 /** Evita flood de zombie events quando syncSingleChat não resolve (circular dep). */
 const syncUnavailableCooldown = new Map()
-/** Cooldown de backfill disparado por chat_activity (gap Evo>CRM sem restart). */
-const chatActivityBackfillCooldown = new Map()
+/** Cooldown de backfill disparado por chat_activity — agora também em WhatsAppConnection.lastChatActivityBackfillAt. */
 const CHAT_ACTIVITY_BACKFILL_COOLDOWN_MS = Number(
   process.env.WHATSAPP_CHAT_ACTIVITY_BACKFILL_COOLDOWN_MS || 5 * 60 * 1000,
 )
+const BACKFILL_COOLDOWN_MS = Number(process.env.WHATSAPP_BACKFILL_COOLDOWN_MS || 5 * 60 * 1000)
 /** Backfill pós-recovery: curto de propósito (não dispara sync full de milhares de chats). */
 const BACKFILL_CHAT_LIMIT = Math.max(5, Math.min(80, Number(process.env.WHATSAPP_STALE_BACKFILL_CHATS || 50)))
 /** Reconexão matinal: menos chats / delay menor (store ainda esquentando). */
@@ -893,6 +893,15 @@ async function backfillRecentCrmAfterRecovery(
     evolutionHost = conn.evolutionHost || evolutionHost
     bindInstanceHost(instanceName, evolutionHost)
 
+    // Cooldown persistente (sobrevive deploy).
+    const lastBf = conn.lastBackfillAt ? new Date(conn.lastBackfillAt).getTime() : 0
+    if (lastBf && Date.now() - lastBf < BACKFILL_COOLDOWN_MS && !(extraTargets && extraTargets.length)) {
+      return { skipped: true, reason: "backfill_cooldown", cooldownMs: BACKFILL_COOLDOWN_MS }
+    }
+    await prisma.whatsAppConnection
+      .update({ where: { userId }, data: { lastBackfillAt: new Date() } })
+      .catch(() => {})
+
     // Reconexão: se findChats ainda vazio, não gasta N×delay puxando 0 msgs.
     if (reconnectMode) {
       try {
@@ -1050,6 +1059,20 @@ async function backfillRecentCrmAfterRecovery(
     } catch {
       /* ignore */
     }
+    if (importedTotal > 0) {
+      try {
+        const { notifyWebhookLossConfirmed } = require("./webhookLossAlert")
+        await notifyWebhookLossConfirmed(deps, {
+          userId,
+          instanceName,
+          host: evolutionHost,
+          messagesRecovered: importedTotal,
+          meta: { chatsTried, mode },
+        })
+      } catch (err) {
+        console.warn("[webhook-loss-alert]", err?.message || err)
+      }
+    }
     return {
       ok: true,
       chatsTried,
@@ -1126,6 +1149,9 @@ async function runWhatsappSyncHealthWatchdog(ctx) {
       staleDetectedAt: true,
       staleRecoveryCount: true,
       staleLastRecoveryAt: true,
+      lastSoftRestartAt: true,
+      lastBackfillAt: true,
+      lastChatActivityBackfillAt: true,
       createdAt: true,
       groupSyncStatus: true,
       groupSyncProgress: true,
@@ -1232,11 +1258,18 @@ async function runWhatsappSyncHealthWatchdog(ctx) {
         )
         // chat_activity/findMessages: Evo tem msg que o CRM não tem → backfill (não restart).
         if (proof?.sampleJid && scheduleBackfill) {
-          const coolKey = `${row.instanceName}:${proof.sampleJid}`
-          const lastBf = chatActivityBackfillCooldown.get(coolKey) || 0
-          if (Date.now() - lastBf >= CHAT_ACTIVITY_BACKFILL_COOLDOWN_MS) {
-            chatActivityBackfillCooldown.set(coolKey, Date.now())
+          const lastCa = row.lastChatActivityBackfillAt
+            ? new Date(row.lastChatActivityBackfillAt).getTime()
+            : 0
+          if (Date.now() - lastCa >= CHAT_ACTIVITY_BACKFILL_COOLDOWN_MS) {
             try {
+              await prisma.whatsAppConnection
+                .update({
+                  where: { userId: row.userId },
+                  data: { lastChatActivityBackfillAt: new Date() },
+                })
+                .catch(() => {})
+              row.lastChatActivityBackfillAt = new Date()
               scheduleBackfill(row.userId, row.instanceName, String(proof.reason || "chat_activity"), {
                 extraTargets: [{ remoteJid: proof.sampleJid }],
               })
@@ -1394,6 +1427,7 @@ async function runWhatsappSyncHealthWatchdog(ctx) {
             staleDetectedAt: row.staleDetectedAt || new Date(),
             staleRecoveryCount: recoveryCount + 1,
             staleLastRecoveryAt: new Date(),
+            lastSoftRestartAt: new Date(),
           },
         })
         emitWhatsAppToUser(row.userId, "whatsapp:status", formatConnectionPayload(recoveringConn))
@@ -1533,6 +1567,7 @@ async function runWhatsappSyncHealthWatchdog(ctx) {
           staleDetectedAt: row.staleDetectedAt || new Date(),
           staleRecoveryCount: recoveryCount + 1,
           staleLastRecoveryAt: new Date(),
+          lastSoftRestartAt: new Date(),
         },
       })
       emitWhatsAppToUser(row.userId, "whatsapp:status", formatConnectionPayload(recoveringConn))

@@ -48,11 +48,42 @@ function extractDisconnectCode(body) {
   return m ? Number(m[1]) : null
 }
 
+function isLegitimateBannerQrProof(proofReason, disconnectCode) {
+  const proof = String(proofReason || "")
+  const code = Number(disconnectCode)
+  if (code === 401) return true
+  if (/^statusCode_401$/i.test(proof)) return true
+  if (/^evo_close_/i.test(proof)) return true
+  if (/loggedOut|logout/i.test(proof)) return true
+  return false
+}
+
 async function recordZombieEvent(prisma, input = {}) {
   if (!prisma?.whatsAppZombieEvent) return null
   const instanceName = String(input.instanceName || "").trim()
   if (!instanceName) return null
-  const eventType = String(input.eventType || "").trim() || "unknown"
+  let eventType = String(input.eventType || "").trim() || "unknown"
+  let outcome = input.outcome ? String(input.outcome).slice(0, 80) : null
+  let proofReason = input.proofReason ? String(input.proofReason).slice(0, 120) : null
+
+  // Banner QR só em logout/close real — bloqueia regressão mutual_freeze/chat_activity.
+  if (eventType === "banner_qr" || outcome === "banner_qr") {
+    if (!isLegitimateBannerQrProof(proofReason, input.disconnectCode)) {
+      console.warn(
+        JSON.stringify({
+          tag: "zombie-event",
+          action: "banner_qr_blocked",
+          instance: instanceName,
+          proofReason,
+          disconnectCode: input.disconnectCode ?? null,
+        }),
+      )
+      eventType = "banner_qr_blocked"
+      outcome = "ignored"
+      proofReason = proofReason || "invalid_banner_proof"
+    }
+  }
+
   try {
     return await prisma.whatsAppZombieEvent.create({
       data: {
@@ -60,8 +91,8 @@ async function recordZombieEvent(prisma, input = {}) {
         userId: input.userId || null,
         host: normalizeHostId(input.host || "primary"),
         eventType,
-        proofReason: input.proofReason ? String(input.proofReason).slice(0, 120) : null,
-        outcome: input.outcome ? String(input.outcome).slice(0, 80) : null,
+        proofReason,
+        outcome,
         softRestartsTried: Math.max(0, Number(input.softRestartsTried) || 0),
         messagesRecovered:
           input.messagesRecovered == null ? null : Math.max(0, Number(input.messagesRecovered) || 0),
