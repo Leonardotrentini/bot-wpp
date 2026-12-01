@@ -5,9 +5,9 @@
  *
  * Padrão (híbrido / always-on):
  * - Silêncio quieto (sem baseline de tráfego) → NÃO é bug (limpa STALE falso)
- * - Prova DURA (Evo>CRM | empty_store | mutual_freeze) → soft-restart SEM logout + webhook reassert + backfill
- * - Conta quente + no_gap → NÃO limpa pra HEALTHY (anti falso-positivo Outlet)
- * - Soft-restarts esgotados COM prova dura → banner UI pedindo Reconectar
+ * - Prova DURA = só sonda de socket (WHATSAPP_PROBE_AS_HARD_PROOF) → soft-restart SEM logout
+ * - mutual_freeze / empty_store / chat_activity → só evento informativo (nunca restart/banner)
+ * - Banner QR só com loggedOut 401 ou state close confirmado (não por esgotar soft-restart)
  * - RECOVERING não gera banner de erro (só chip discreto)
  * - HEALTHY só via webhook de mensagem realtime (não via CONNECTION_UPDATE open)
  *
@@ -29,13 +29,38 @@ const {
 } = require("./evolution")
 const { connectionPhoneData } = require("./whatsappPhoneClaim")
 
-/** Lazy require: evita circular dep whatsappSyncHealth ↔ crmSync (syncSingleChat virava undefined). */
-let _crmSyncCache = null
-function crmSyncApi() {
-  if (_crmSyncCache && typeof _crmSyncCache.syncSingleChat === "function") return _crmSyncCache
-  const mod = require("./crmSync")
-  if (typeof mod?.syncSingleChat === "function") _crmSyncCache = mod
-  return mod
+/**
+ * Resolve syncSingleChat / extractIndividualChats sem cache quebrado por circular dep.
+ * Preferir deps injetados (server.js); fallback require a cada chamada (nunca cacheia módulo incompleto).
+ */
+function resolveCrmSyncFns(deps = {}) {
+  const fromDeps = {
+    syncSingleChat: typeof deps?.syncSingleChat === "function" ? deps.syncSingleChat : null,
+    extractIndividualChats:
+      typeof deps?.extractIndividualChats === "function" ? deps.extractIndividualChats : null,
+  }
+  if (fromDeps.syncSingleChat && fromDeps.extractIndividualChats) return fromDeps
+  try {
+    const mod = require("./crmSync")
+    return {
+      syncSingleChat: fromDeps.syncSingleChat || (typeof mod?.syncSingleChat === "function" ? mod.syncSingleChat : null),
+      extractIndividualChats:
+        fromDeps.extractIndividualChats ||
+        (typeof mod?.extractIndividualChats === "function" ? mod.extractIndividualChats : null),
+      _keys: mod && typeof mod === "object" ? Object.keys(mod) : [],
+    }
+  } catch (err) {
+    return { ...fromDeps, _error: err?.message || String(err) }
+  }
+}
+
+/** @deprecated use resolveCrmSyncFns — mantido pra callers internos legados */
+function crmSyncApi(deps) {
+  const fns = resolveCrmSyncFns(deps)
+  return {
+    syncSingleChat: fns.syncSingleChat,
+    extractIndividualChats: fns.extractIndividualChats,
+  }
 }
 
 /**
@@ -87,22 +112,28 @@ const keepAliveLastAt = new Map()
 const keepAliveFailStreak = new Map()
 /** Backfill pós-recovery: curto de propósito (não dispara sync full de milhares de chats). */
 const BACKFILL_CHAT_LIMIT = Math.max(5, Math.min(80, Number(process.env.WHATSAPP_STALE_BACKFILL_CHATS || 50)))
+/** Reconexão matinal: menos chats / delay menor (store ainda esquentando). */
+const BACKFILL_RECONNECT_CHAT_LIMIT = Math.max(
+  5,
+  Math.min(30, Number(process.env.WHATSAPP_STALE_BACKFILL_RECONNECT_CHATS || 15)),
+)
 const BACKFILL_LOOKBACK_MS = Number(process.env.WHATSAPP_STALE_BACKFILL_LOOKBACK_MS || 48 * 60 * 60 * 1000)
 const BACKFILL_CHAT_DELAY_MS = Number(process.env.WHATSAPP_STALE_BACKFILL_DELAY_MS || 1200)
+const BACKFILL_RECONNECT_DELAY_MS = Number(process.env.WHATSAPP_STALE_BACKFILL_RECONNECT_DELAY_MS || 350)
 /**
- * Motivos que autorizam soft-restart / banner de “bug real”.
- * empty_store_zombie: Evolution open + findChats vazio + CRM com volume — caso Baseset/Luis.
- * mutual_freeze_zombie: Evo e CRM congelados juntos após conta quente — caso Outlet.
+ * Única prova DURA que autoriza soft-restart: sonda de socket (timeout / Connection Closed).
+ * mutual_freeze / empty_store / chat_activity / findMessages → informativo apenas.
  */
-const HARD_ZOMBIE_PROOF_REASONS = new Set([
+const HARD_ZOMBIE_PROOF_REASONS = new Set(["socket_probe_fail"])
+/** @deprecated provas de store local não disparam mais recovery one-shot. */
+const ONE_SHOT_RECOVERY_REASONS = new Set()
+/** Motivos que ainda registramos como evento, sem restart/banner. */
+const INFO_ONLY_PROOF_REASONS = new Set([
   "chat_activity",
   "findMessages",
   "empty_store_zombie",
   "mutual_freeze_zombie",
-  "socket_probe_fail",
 ])
-/** Motivos em que soft-restart quase nunca cura → 1 tentativa → banner QR. */
-const ONE_SHOT_RECOVERY_REASONS = new Set(["empty_store_zombie", "mutual_freeze_zombie"])
 /**
  * Quais hosts persistem chats no DB da Evolution (findChats confiável).
  * Evo1 produção: DATABASE_SAVE_DATA_CHATS=false → findChats=0 mesmo open/saudável.
@@ -175,8 +206,11 @@ function wait(ms) {
 function needsManualReconnect(conn) {
   const health = String(conn?.syncHealth || "").toUpperCase()
   if (health !== SYNC_HEALTH.STALE) return false
-  // Banner só depois de soft-restarts esgotados (cada um exige prova dura Evo>CRM).
-  return Number(conn?.staleRecoveryCount || 0) >= MAX_SOFT_RECOVERIES
+  // Banner QR só quando a sessão realmente caiu (401/close). OPEN+STALE = falso positivo antigo.
+  const status = String(conn?.status || "").toUpperCase()
+  if (conn?.connected === false) return true
+  if (["CLOSE", "CLOSED", "DISCONNECTED", "LOGOUT", "REFUSED"].includes(status)) return true
+  return false
 }
 
 function isRecoveringSync(conn) {
@@ -472,14 +506,30 @@ function newestActivityMsFromRawChats(raw) {
  * Silêncio sozinho NÃO prova — evita soft-restart em horário parado.
  */
 async function recentSocketProbeOk(prisma, instanceName, withinMs = 20 * 60 * 1000) {
-  if (!prisma?.whatsAppProbeResult || !instanceName) return false
+  if (!instanceName) return false
   try {
+    // Raw: Prisma `NOT: { error: "…" }` exclui error IS NULL (sondas OK) — bug que ignorava sonda.
+    if (typeof prisma?.$queryRawUnsafe === "function") {
+      const rows = await prisma.$queryRawUnsafe(
+        `SELECT id, "probedAt", "latencyMs" FROM "WhatsAppProbeResult"
+         WHERE "instanceName" = $1
+           AND "probeOk" = true
+           AND "probedAt" >= $2
+           AND (error IS NULL OR error <> 'skipped_not_open')
+         ORDER BY "probedAt" DESC
+         LIMIT 1`,
+        instanceName,
+        new Date(Date.now() - withinMs),
+      )
+      return Array.isArray(rows) && rows.length > 0
+    }
+    if (!prisma?.whatsAppProbeResult) return false
     const row = await prisma.whatsAppProbeResult.findFirst({
       where: {
         instanceName,
         probeOk: true,
         probedAt: { gte: new Date(Date.now() - withinMs) },
-        NOT: { error: "skipped_not_open" },
+        OR: [{ error: null }, { error: { not: "skipped_not_open" } }],
       },
       orderBy: { probedAt: "desc" },
       select: { id: true, probedAt: true, latencyMs: true },
@@ -497,7 +547,7 @@ async function proveEvolutionAheadOfCrm(prisma, row) {
   if (!crmNewestMs) return { proven: false, reason: "no_crm_baseline" }
 
   bindInstanceHost(row.instanceName, row.evolutionHost || "primary")
-  const { extractIndividualChats } = crmSyncApi()
+  const { extractIndividualChats } = resolveCrmSyncFns()
 
   // Webhook recente = socket entregando ao CRM — não é zumbi para restart/banner.
   const lastWhMs = row.lastWebhookAt ? new Date(row.lastWebhookAt).getTime() : 0
@@ -513,7 +563,6 @@ async function proveEvolutionAheadOfCrm(prisma, row) {
   }
 
   // Sonda socket OK recente: store/findChats local NÃO autoriza restart/banner.
-  // (mutual_freeze / chat_activity / empty_store podem mentir com socket vivo)
   if (await recentSocketProbeOk(prisma, row.instanceName)) {
     return {
       proven: false,
@@ -525,7 +574,7 @@ async function proveEvolutionAheadOfCrm(prisma, row) {
     }
   }
 
-  // Prova opcional por sonda de socket (flag WHATSAPP_PROBE_AS_HARD_PROOF — desligada por padrão).
+  // Única prova dura: sonda (flag WHATSAPP_PROBE_AS_HARD_PROOF).
   try {
     const { getProbeHardProof } = require("./whatsappSocketProbe")
     const probeProof = getProbeHardProof(row.instanceName)
@@ -544,17 +593,16 @@ async function proveEvolutionAheadOfCrm(prisma, row) {
     /* ignore */
   }
 
-  // 1) findChats: lastActivityAt à frente do CRM — ou store vazio com CRM cheio (sessão morta).
+  // Provas de store local: só informativas (nunca proven:true para restart/banner).
   let evoNewestFromChats = null
   let contactCountCache = null
   try {
     const raw = await findChats(row.instanceName, { limit: 80 })
     evoNewestFromChats = newestActivityMsFromRawChats(raw)
-    const chats = extractIndividualChats(raw, { limit: 80 })
+    const chats =
+      typeof extractIndividualChats === "function" ? extractIndividualChats(raw, { limit: 80 }) : []
     if (!chats.length && evoNewestFromChats == null) {
       contactCountCache = await prisma.crmContact.count({ where: { userId: row.userId } })
-      // Evo1 (SAVE_DATA_CHATS=false): findChats=0 é NORMAL mesmo com sessão viva.
-      // Usar isso como empty_store_zombie causa soft-restart/QR falso.
       if (!hostPersistsChats(row.evolutionHost)) {
         console.warn(
           JSON.stringify({
@@ -566,11 +614,10 @@ async function proveEvolutionAheadOfCrm(prisma, row) {
             message: "findChats vazio ignorado — host sem persistência de chats",
           }),
         )
-        // segue para probes findMessages / no_gap (sem marcar empty_store)
       } else if (contactCountCache >= EMPTY_STORE_CONTACT_MIN) {
-        // Store vazio + CRM maduro + silêncio já filtrado = zombie (só hosts que persistem).
         return {
-          proven: true,
+          proven: false,
+          infoOnly: true,
           reason: "empty_store_zombie",
           sampleJid: null,
           evoNewestMs: null,
@@ -598,7 +645,8 @@ async function proveEvolutionAheadOfCrm(prisma, row) {
       const evoMs = chat.lastActivityAt ? new Date(chat.lastActivityAt).getTime() : 0
       if (evoMs && evoMs > crmNewestMs + ZOMBIE_GAP_MS) {
         return {
-          proven: true,
+          proven: false,
+          infoOnly: true,
           reason: "chat_activity",
           sampleJid: chat.remoteJid,
           evoNewestMs: evoMs,
@@ -608,7 +656,6 @@ async function proveEvolutionAheadOfCrm(prisma, row) {
       }
     }
 
-    // Mutual freeze: Evo e CRM parados juntos após conta quente (Outlet).
     const nowMs = Date.now()
     const crmSilenceMs = nowMs - crmNewestMs
     const evoSilenceMs = evoNewestFromChats ? nowMs - evoNewestFromChats : null
@@ -627,7 +674,8 @@ async function proveEvolutionAheadOfCrm(prisma, row) {
       const baseline = await accountHadBaselineTraffic(prisma, row.userId, crmNewestMs)
       if (contactCountCache >= EMPTY_STORE_CONTACT_MIN && baseline.hot) {
         return {
-          proven: true,
+          proven: false,
+          infoOnly: true,
           reason: "mutual_freeze_zombie",
           sampleJid: null,
           evoNewestMs: evoNewestFromChats,
@@ -685,7 +733,8 @@ async function proveEvolutionAheadOfCrm(prisma, row) {
       )
       if (evoMs && evoMs > baseline + ZOMBIE_GAP_MS) {
         return {
-          proven: true,
+          proven: false,
+          infoOnly: true,
           reason: "findMessages",
           sampleJid: remoteJid,
           evoNewestMs: evoMs,
@@ -776,7 +825,7 @@ function shouldEvaluateStale(conn, now = Date.now()) {
   return age >= effectiveWebhookSilenceMs(now)
 }
 
-async function backfillRecentCrmAfterRecovery(deps, { userId, instanceName, sinceMs }) {
+async function backfillRecentCrmAfterRecovery(deps, { userId, instanceName, sinceMs, mode = "default" } = {}) {
   if (!userId || !instanceName) return { skipped: true, reason: "missing" }
   if (activeBackfills.has(userId)) {
     pendingBackfill.add(userId)
@@ -785,6 +834,9 @@ async function backfillRecentCrmAfterRecovery(deps, { userId, instanceName, sinc
 
   const { prisma, io } = deps
   activeBackfills.add(userId)
+  const reconnectMode = mode === "reconnect" || mode === "connection-update"
+  const chatLimit = reconnectMode ? BACKFILL_RECONNECT_CHAT_LIMIT : BACKFILL_CHAT_LIMIT
+  const chatDelayMs = reconnectMode ? BACKFILL_RECONNECT_DELAY_MS : BACKFILL_CHAT_DELAY_MS
   const cutoffMs = Date.now() - (sinceMs || BACKFILL_LOOKBACK_MS)
   let importedTotal = 0
   let chatsTried = 0
@@ -796,6 +848,28 @@ async function backfillRecentCrmAfterRecovery(deps, { userId, instanceName, sinc
     evolutionHost = conn.evolutionHost || evolutionHost
     bindInstanceHost(instanceName, evolutionHost)
 
+    // Reconexão: se findChats ainda vazio, não gasta N×delay puxando 0 msgs.
+    if (reconnectMode) {
+      try {
+        const probe = await findChats(instanceName, { limit: 5 })
+        const probeList = Array.isArray(probe) ? probe : probe?.records || probe?.chats || probe?.data || []
+        if (!Array.isArray(probeList) || probeList.length === 0) {
+          console.warn(
+            JSON.stringify({
+              tag: "sync-health",
+              action: "backfill_skip_empty_store",
+              instance: instanceName,
+              mode,
+            }),
+          )
+          return { skipped: true, reason: "empty_store", chatsTried: 0, imported: 0, chats: 0 }
+        }
+      } catch (err) {
+        console.warn(`[sync-health] backfill probe ${instanceName}:`, err?.message || err)
+        return { skipped: true, reason: "probe_failed", chatsTried: 0, imported: 0, chats: 0 }
+      }
+    }
+
     // Preferir conversas recentes do CRM (Evo muitas vezes não persiste findChats).
     // Evitar `{ not: null }` no Prisma 6 — filtrar remoteJid em JS.
     const recentConvos = await prisma.crmConversation.findMany({
@@ -804,7 +878,7 @@ async function backfillRecentCrmAfterRecovery(deps, { userId, instanceName, sinc
         lastMessageAt: { gte: new Date(cutoffMs - 7 * 24 * 3600e3) },
       },
       orderBy: { lastMessageAt: "desc" },
-      take: BACKFILL_CHAT_LIMIT * 2,
+      take: chatLimit * 2,
       select: {
         remoteJid: true,
         contact: { select: { remoteJid: true, lidJid: true, phone: true } },
@@ -819,35 +893,38 @@ async function backfillRecentCrmAfterRecovery(deps, { userId, instanceName, sinc
         ),
       }))
       .filter((t) => t.remoteJid && !String(t.remoteJid).endsWith("@g.us"))
-      .slice(0, BACKFILL_CHAT_LIMIT)
+      .slice(0, chatLimit)
 
-    let api = crmSyncApi()
-    let syncSingleChat = api?.syncSingleChat
-    let extractIndividualChats = api?.extractIndividualChats
-    // Sem delete de cache (piora corrida). Retry curto se export ainda incompleto no boot.
+    let { syncSingleChat, extractIndividualChats, _keys, _error } = resolveCrmSyncFns(deps)
     if (typeof syncSingleChat !== "function") {
-      await wait(1500)
-      _crmSyncCache = null
-      api = crmSyncApi()
-      syncSingleChat = api?.syncSingleChat
-      extractIndividualChats = api?.extractIndividualChats
+      await wait(800)
+      ;({ syncSingleChat, extractIndividualChats, _keys, _error } = resolveCrmSyncFns(deps))
     }
     if (typeof syncSingleChat !== "function") {
-      console.error(`[sync-health] backfill aborted ${instanceName}: syncSingleChat unavailable`)
-      const { recordZombieEvent } = require("./zombieEvents")
-      await recordZombieEvent(prisma, {
-        instanceName,
-        userId,
-        host: evolutionHost,
-        eventType: "backfill",
-        proofReason: "syncSingleChat_unavailable",
-        outcome: "failed",
-        messagesRecovered: 0,
-      })
-      // Reagenda uma vez — costuma ser corrida de boot/deploy.
-      setTimeout(() => {
-        void backfillRecentCrmAfterRecovery(deps, { userId, instanceName }).catch(() => {})
-      }, 10000)
+      // Cooldown: evita storm de zombie events + pool Prisma (derruba envio manual).
+      const coolKey = `nosync:${instanceName || userId}`
+      const last = syncUnavailableCooldown.get(coolKey) || 0
+      const nowMs = Date.now()
+      if (nowMs - last > 5 * 60 * 1000) {
+        syncUnavailableCooldown.set(coolKey, nowMs)
+        console.error(
+          `[sync-health] backfill aborted ${instanceName}: syncSingleChat unavailable keys=${JSON.stringify(
+            _keys || [],
+          )} err=${_error || ""} depsHas=${typeof deps?.syncSingleChat}`,
+        )
+        const { recordZombieEvent } = require("./zombieEvents")
+        await recordZombieEvent(prisma, {
+          instanceName,
+          userId,
+          host: evolutionHost,
+          eventType: "backfill",
+          proofReason: "syncSingleChat_unavailable",
+          outcome: "failed",
+          messagesRecovered: 0,
+          meta: { keys: _keys || [], depsHas: typeof deps?.syncSingleChat === "function" },
+        }).catch(() => {})
+      }
+      // NÃO reagenda em loop — storm de eventos. Caller/deploy deve injetar deps.syncSingleChat.
       return { ok: false, error: "syncSingleChat_unavailable", chatsTried: 0, importedTotal: 0 }
     }
 
@@ -855,7 +932,7 @@ async function backfillRecentCrmAfterRecovery(deps, { userId, instanceName, sinc
       try {
         const raw = await findChats(instanceName, { limit: 500 })
         targets = extractIndividualChats(raw)
-          .slice(0, BACKFILL_CHAT_LIMIT)
+          .slice(0, chatLimit)
           .map((c) => ({
             remoteJid: c.remoteJid,
             alternateJids: c.remoteJidAlt ? [c.remoteJidAlt] : [],
@@ -889,7 +966,7 @@ async function backfillRecentCrmAfterRecovery(deps, { userId, instanceName, sinc
       } catch (err) {
         console.warn(`[sync-health] backfill chat ${t.remoteJid}:`, err?.message || err)
       }
-      if (i < targets.length - 1) await wait(BACKFILL_CHAT_DELAY_MS)
+      if (i < targets.length - 1) await wait(chatDelayMs)
     }
 
     console.log(
@@ -916,7 +993,14 @@ async function backfillRecentCrmAfterRecovery(deps, { userId, instanceName, sinc
     } catch {
       /* ignore */
     }
-    return { ok: true, chatsTried, importedTotal, messagesRecovered: importedTotal }
+    return {
+      ok: true,
+      chatsTried,
+      chats: chatsTried,
+      imported: importedTotal,
+      importedTotal,
+      messagesRecovered: importedTotal,
+    }
   } catch (err) {
     console.error(`[sync-health] backfill failed ${instanceName}:`, err?.message || err)
     return { ok: false, error: err?.message || String(err) }
@@ -1057,6 +1141,54 @@ async function runWhatsappSyncHealthWatchdog(ctx) {
       const proof = await proveEvolutionAheadOfCrm(prisma, row)
       const hard = isHardZombieProof(proof)
 
+      // Provas de store/silêncio: só registram evento informativo — nunca restart/banner.
+      if (proof?.infoOnly || INFO_ONLY_PROOF_REASONS.has(String(proof?.reason || ""))) {
+        try {
+          const { recordZombieEvent } = require("./zombieEvents")
+          await recordZombieEvent(prisma, {
+            instanceName: row.instanceName,
+            userId: row.userId,
+            host: row.evolutionHost || "primary",
+            eventType: String(proof.reason || "info_proof"),
+            proofReason: proof.reason,
+            outcome: "info_only",
+            softRestartsTried: recoveryCount,
+            meta: {
+              gapMs: proof.gapMs || null,
+              sampleJid: proof.sampleJid || null,
+              contactCount: proof.contactCount || null,
+              baselineMsgs: proof.baselineMsgs || null,
+            },
+          })
+        } catch {
+          /* ignore */
+        }
+        console.warn(
+          JSON.stringify({
+            tag: "sync-health",
+            action: "info_only_proof",
+            instance: row.instanceName,
+            proof: proof?.reason || null,
+            message: "prova de store/silêncio — sem soft-restart nem banner",
+          }),
+        )
+        // Se estava STALE/RECOVERING por FP antigo e sonda OK → limpa.
+        if (unhealthy && (await recentSocketProbeOk(prisma, row.instanceName))) {
+          const cleared = await prisma.whatsAppConnection.update({
+            where: { userId: row.userId },
+            data: {
+              syncHealth: SYNC_HEALTH.HEALTHY,
+              staleDetectedAt: null,
+              staleRecoveryCount: 0,
+              staleLastRecoveryAt: null,
+            },
+          })
+          emitWhatsAppToUser(row.userId, "whatsapp:status", formatConnectionPayload(cleared))
+          console.warn(`[sync-health] cleared FP banner ${row.instanceName} (sonda OK + prova informativa)`)
+        }
+        continue
+      }
+
       if (!hard) {
         const silenceRef =
           silenceReferenceMs(row) ||
@@ -1091,8 +1223,22 @@ async function runWhatsappSyncHealthWatchdog(ctx) {
           continue
         }
 
-        // Conta quente + open + silêncio + sem prova dura ainda:
-        // NÃO limpar pra HEALTHY (falso positivo Outlet). Mantém observação.
+        // Conta quente + open + silêncio + sem prova dura: se sonda OK, limpa FP; senão observa.
+        if (unhealthy && (await recentSocketProbeOk(prisma, row.instanceName))) {
+          const cleared = await prisma.whatsAppConnection.update({
+            where: { userId: row.userId },
+            data: {
+              syncHealth: SYNC_HEALTH.HEALTHY,
+              staleDetectedAt: null,
+              staleRecoveryCount: 0,
+              staleLastRecoveryAt: null,
+            },
+          })
+          emitWhatsAppToUser(row.userId, "whatsapp:status", formatConnectionPayload(cleared))
+          console.warn(`[sync-health] cleared FP ${row.instanceName} (sonda OK, sem prova dura)`)
+          continue
+        }
+
         console.warn(
           JSON.stringify({
             tag: "sync-health",
@@ -1102,7 +1248,7 @@ async function runWhatsappSyncHealthWatchdog(ctx) {
             silenceMs: now - silenceRef,
             baselineMsgs: baseline.count,
             unhealthy,
-            message: "não limpa HEALTHY — aguarda mutual_freeze/gap ou mensagem realtime",
+            message: "sem prova dura de sonda — observa (sem restart/banner)",
           }),
         )
         continue
@@ -1143,8 +1289,7 @@ async function runWhatsappSyncHealthWatchdog(ctx) {
         /* ignore */
       }
 
-      // empty_store / mutual_freeze: soft-restart quase nunca basta → 1 tentativa → banner QR.
-      const maxRecoveries = ONE_SHOT_RECOVERY_REASONS.has(proof.reason) ? 1 : MAX_SOFT_RECOVERIES
+      const maxRecoveries = MAX_SOFT_RECOVERIES
 
       if (recoveryCount < maxRecoveries) {
         if (inBootGrace()) {
@@ -1236,63 +1381,31 @@ async function runWhatsappSyncHealthWatchdog(ctx) {
         continue
       }
 
-      // Soft-restarts esgotados COM prova dura: aí sim alerta UI (sem logout).
-      // Evita spam de banner_qr a cada tick do watchdog.
-      const alreadyBannered =
-        String(row.syncHealth || "").toUpperCase() === SYNC_HEALTH.STALE &&
-        recoveryCount >= Math.max(1, MAX_SOFT_RECOVERIES)
-      if (alreadyBannered) {
-        continue
-      }
-      markedStale += 1
-      const conn = await prisma.whatsAppConnection.update({
-        where: { userId: row.userId },
-        data: {
-          syncHealth: SYNC_HEALTH.STALE,
-          staleDetectedAt: row.staleDetectedAt || new Date(),
-          // needsManualReconnect exige >= MAX_SOFT_RECOVERIES (mesmo se empty_store usou max=1)
-          staleRecoveryCount: Math.max(recoveryCount, MAX_SOFT_RECOVERIES),
-        },
-      })
-      console.error(
+      // Soft-restarts esgotados: NÃO sobe banner QR (só 401/close confirmado fazem isso).
+      // Mantém RECOVERING/observação; espera Evolution reportar close ou nova falha de sonda.
+      console.warn(
         JSON.stringify({
           tag: "sync-health",
-          action: "stale",
+          action: "soft_restart_exhausted",
           instance: row.instanceName,
           proof: proof.reason,
           recoveries: recoveryCount,
-          message: "alert UI reconnect — soft-restart esgotado",
+          message: "sem banner QR — aguarda 401/close da Evolution",
         }),
       )
-      emitWhatsAppToUser(row.userId, "whatsapp:status", formatConnectionPayload(conn))
       try {
         const { recordZombieEvent } = require("./zombieEvents")
         await recordZombieEvent(prisma, {
           instanceName: row.instanceName,
           userId: row.userId,
           host: row.evolutionHost || "primary",
-          eventType: "banner_qr",
+          eventType: "soft_restart_exhausted",
           proofReason: proof.reason,
-          outcome: "banner_qr",
+          outcome: "observe",
           softRestartsTried: Math.max(recoveryCount, MAX_SOFT_RECOVERIES),
         })
       } catch {
         /* ignore */
-      }
-      try {
-        const { sendZombieExternalAlert } = require("./zombieAlerts")
-        await sendZombieExternalAlert(
-          { prisma },
-          {
-            userId: row.userId,
-            instanceName: row.instanceName,
-            host: row.evolutionHost || "primary",
-            proofReason: proof.reason,
-            softRestartsTried: Math.max(recoveryCount, MAX_SOFT_RECOVERIES),
-          },
-        )
-      } catch (err) {
-        console.warn("[sync-health] external alert:", err?.message || err)
       }
       continue
     }
