@@ -1496,6 +1496,27 @@ function createCrmRouter({ io }) {
         check = await numberExistsOnWhatsapp(conn.instanceName, phone)
       }
       if (!check.ok) {
+        // Sessão Evolution morta (Connection Closed) apesar de state=open — pede reconectar.
+        if (check.reason === "session_closed" || /connection\s*closed/i.test(String(check.error || ""))) {
+          try {
+            await prisma.whatsAppConnection.update({
+              where: { userId: targetUserId },
+              data: {
+                connected: false,
+                status: "CLOSE",
+                syncHealth: "STALE",
+                lastSync: new Date(),
+              },
+            })
+          } catch (_) {
+            /* best-effort */
+          }
+          return res.status(400).json({
+            error: "WHATSAPP_DISCONNECTED",
+            message:
+              "WhatsApp desconectado (sessão inválida). Reconecte o WhatsApp e tente adicionar o contato de novo.",
+          })
+        }
         // Não bloqueia criação: falha da API/sonda ≠ número inválido. Loga e segue.
         console.warn(
           JSON.stringify({
@@ -2112,6 +2133,10 @@ function createCrmRouter({ io }) {
         customerType: z.enum(["new", "returning"]),
         moveToClosed: z.boolean().optional().default(true),
         sellerUserId: z.string().min(1).optional().nullable(),
+        // Data da venda (ISO ou datetime-local). Dashboard/filtros usam activity.createdAt.
+        at: z.union([z.string().min(4), z.coerce.date()]).optional().nullable(),
+        soldAt: z.union([z.string().min(4), z.coerce.date()]).optional().nullable(),
+        confirmedAt: z.union([z.string().min(4), z.coerce.date()]).optional().nullable(),
       })
       .refine((d) => Boolean(d.contactId) || Boolean(d.phone), {
         message: "Informe o contato ou o telefone.",
@@ -2201,6 +2226,7 @@ function createCrmRouter({ io }) {
     }
 
     const actor = await resolveActorProfile(req)
+    const saleAt = parsed.data.at || parsed.data.soldAt || parsed.data.confirmedAt || null
     const result = await confirmContactPurchase(prisma, io, {
       userId: targetUserId,
       contactId: contact.id,
@@ -2210,6 +2236,7 @@ function createCrmRouter({ io }) {
       moveToClosed: parsed.data.moveToClosed,
       actorUserId: actor.actorUserId,
       actorName: actor.actorName,
+      at: saleAt,
     })
     if (result.error === "NOT_FOUND") {
       return res.status(404).json({ error: "NOT_FOUND", message: "Contato não encontrado." })
@@ -2223,6 +2250,12 @@ function createCrmRouter({ io }) {
         message: "Selecione se é Cliente Novo ou Cliente Antigo.",
       })
     }
+    if (result.error === "INVALID_AT") {
+      return res.status(400).json({
+        error: "VALIDATION_ERROR",
+        message: "Data da venda inválida. Use uma data nos últimos 5 anos (sem futuro distante).",
+      })
+    }
 
     return res.status(201).json({
       ok: true,
@@ -2230,6 +2263,7 @@ function createCrmRouter({ io }) {
       contact: result.contact,
       conversation: result.conversation || (conversation ? formatConversationRow(conversation) : null),
       tracking: result.tracking || null,
+      confirmedAt: result.confirmedAt || null,
       message: contactCreated
         ? "Contato criado e venda registrada."
         : "Venda registrada.",
@@ -2351,6 +2385,9 @@ function createCrmRouter({ io }) {
       ticket: z.string().max(120).optional().nullable(),
       customerType: z.enum(["new", "returning"]),
       moveToClosed: z.boolean().optional().default(true),
+      at: z.union([z.string().min(4), z.coerce.date()]).optional().nullable(),
+      soldAt: z.union([z.string().min(4), z.coerce.date()]).optional().nullable(),
+      confirmedAt: z.union([z.string().min(4), z.coerce.date()]).optional().nullable(),
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
@@ -2372,6 +2409,7 @@ function createCrmRouter({ io }) {
       moveToClosed: parsed.data.moveToClosed,
       actorUserId: actor.actorUserId,
       actorName: actor.actorName,
+      at: parsed.data.at || parsed.data.soldAt || parsed.data.confirmedAt || null,
     })
     if (result.error === "NOT_FOUND") {
       return res.status(404).json({ error: "NOT_FOUND", message: "Contato não encontrado." })
@@ -2385,7 +2423,18 @@ function createCrmRouter({ io }) {
         message: "Selecione se é Cliente Novo ou Cliente Antigo.",
       })
     }
-    return res.json({ contact: result.contact, conversation: result.conversation, tracking: result.tracking || null })
+    if (result.error === "INVALID_AT") {
+      return res.status(400).json({
+        error: "VALIDATION_ERROR",
+        message: "Data da venda inválida. Use uma data nos últimos 5 anos (sem futuro distante).",
+      })
+    }
+    return res.json({
+      contact: result.contact,
+      conversation: result.conversation,
+      tracking: result.tracking || null,
+      confirmedAt: result.confirmedAt || null,
+    })
   })
 
   router.get("/contacts/:id/reminders", async (req, res) => {

@@ -546,6 +546,21 @@ function whatsappNumberCheckVariants(phoneDigits) {
   })
 }
 
+function evolutionErrSignalsClosedSession(err) {
+  if (!err) return false
+  const payloadMsg = err?.details?.output?.payload?.message || err?.details?.message || ""
+  const msg = `${err.message || ""} ${payloadMsg}`
+  return /connection\s*closed|precondition\s*required/i.test(msg)
+}
+
+function formatEvolutionCheckError(err) {
+  if (!err) return null
+  const payloadMsg = err?.details?.output?.payload?.message || err?.details?.message || null
+  const base = err.message || String(err)
+  if (payloadMsg && !String(base).includes(String(payloadMsg))) return `${base}: ${payloadMsg}`
+  return base
+}
+
 /** true se o número tem conta WhatsApp; false se não; null se não deu para verificar. */
 async function numberExistsOnWhatsapp(instanceName, phoneDigits) {
   const digits = String(phoneDigits || "").replace(/\D/g, "")
@@ -566,6 +581,15 @@ async function numberExistsOnWhatsapp(instanceName, phoneDigits) {
       return { ok: true, exists: true, jid, checkedAs: candidate }
     } catch (err) {
       lastErr = err
+      // Sessão morta (Baileys closed) — não adianta tentar outras variantes.
+      if (evolutionErrSignalsClosedSession(err)) {
+        return {
+          ok: false,
+          exists: null,
+          reason: "session_closed",
+          error: formatEvolutionCheckError(err),
+        }
+      }
     }
   }
   // Nenhuma variante com exists:true — confirma "não tem WA" só se a API respondeu ok.
@@ -578,11 +602,12 @@ async function numberExistsOnWhatsapp(instanceName, phoneDigits) {
     if (!hit) return { ok: true, exists: false, reason: "not_found" }
     return { ok: true, exists: Boolean(hit.exists || hit.jid), jid: hit.jid || `${digits}@s.whatsapp.net` }
   } catch (err) {
+    const closed = evolutionErrSignalsClosedSession(lastErr || err)
     return {
       ok: false,
       exists: null,
-      reason: "check_failed",
-      error: (lastErr || err)?.message || String(lastErr || err),
+      reason: closed ? "session_closed" : "check_failed",
+      error: formatEvolutionCheckError(lastErr || err),
     }
   }
 }
@@ -727,7 +752,14 @@ async function fetchGroupMessages(instanceName, groupJid, { page = 1, pageSize =
   const targets = [groupJid, ...(alternateJids || [])]
     .map((j) => String(j || "").trim())
     .filter(Boolean)
-  const uniqueTargets = [...new Set(targets)]
+  // Preferir @lid primeiro: CTWA/inbound recente costuma viver só no LID; telefone pode ter
+  // 1 outbound e, no return early antigo, escondia o restante.
+  const uniqueTargets = [
+    ...new Set([
+      ...targets.filter((j) => /@lid$/i.test(j)),
+      ...targets.filter((j) => !/@lid$/i.test(j)),
+    ]),
+  ]
 
   const bodies = []
   for (const jid of uniqueTargets) {
@@ -740,23 +772,42 @@ async function fetchGroupMessages(instanceName, groupJid, { page = 1, pageSize =
     })
   }
 
+  // Mescla TODOS os JIDs (telefone + LID). Return-on-first escondia inbound CTWA no @lid
+  // quando o JID de telefone já tinha 1 outbound.
+  const mergedById = new Map()
   let lastPayload = null
+  let source = "none"
+  const pushRecords = (list, src) => {
+    for (const r of list || []) {
+      const id = String(r?.key?.id || r?.id || "").trim()
+      const key = id || `anon:${mergedById.size}:${String(r?.messageTimestamp || "")}`
+      if (!mergedById.has(key)) {
+        mergedById.set(key, r)
+        source = src
+      }
+    }
+  }
+
   for (const body of bodies) {
     try {
       const payload = await requestFindMessages(instanceName, body)
       lastPayload = payload
       const records = filterMessagesForGroup(normalizeEvolutionMessages(payload), groupJid, uniqueTargets)
-      if (records.length) return { payload, records, source: "filtered" }
-      // Query por alt/LID: se a Evolution já filtrou no where, aceita batch bruto.
+      if (records.length) {
+        pushRecords(records, "filtered-merged")
+        continue
+      }
       const rawRecords = normalizeEvolutionMessages(payload)
       if (rawRecords.length) {
         const matched = filterMessagesForGroup(rawRecords, groupJid, uniqueTargets)
-        if (matched.length) return { payload, records: matched, source: "filtered" }
-        // Último recurso: where já apontava para este chat — não descartar por domínio lid≠pn.
+        if (matched.length) {
+          pushRecords(matched, "filtered-merged")
+          continue
+        }
         const queriedJid =
           body?.where?.key?.remoteJid || body?.where?.key?.remoteJidAlt || null
         if (queriedJid && uniqueTargets.some((t) => jidsMatch(t, queriedJid) || normalizeJid(t) === normalizeJid(queriedJid))) {
-          return { payload, records: rawRecords, source: "unfiltered-query-match" }
+          pushRecords(rawRecords, "unfiltered-query-match")
         }
       }
     } catch {
@@ -764,11 +815,8 @@ async function fetchGroupMessages(instanceName, groupJid, { page = 1, pageSize =
     }
   }
 
-  if (lastPayload) {
-    const records = filterMessagesForGroup(normalizeEvolutionMessages(lastPayload), groupJid, uniqueTargets)
-    if (records.length) return { payload: lastPayload, records, source: "filtered-partial" }
-  }
-
+  const all = [...mergedById.values()]
+  if (all.length) return { payload: lastPayload || {}, records: all, source }
   return { payload: lastPayload || {}, records: [], source: "none" }
 }
 
@@ -1151,6 +1199,9 @@ function isBenignLogoutError(err) {
   if (msg.includes("not connected") || details.includes("not connected")) return true
   if (msg.includes("does not exist") || details.includes("does not exist")) return true
   if (msg.includes("instance not found") || details.includes("instance not found")) return true
+  // Sessão zumbi: logout/API já está closed — segue pro QR.
+  if (msg.includes("connection closed") || details.includes("connection closed")) return true
+  if (status === 428 || details.includes("precondition required")) return true
   return false
 }
 

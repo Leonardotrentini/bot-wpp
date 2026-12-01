@@ -163,7 +163,8 @@ async function enrichContactsFromDirectory(prisma, userId, directory) {
     const info = lookupDirectoryInfo(directory, contact)
     if (!info) continue
     const data = {}
-    if (info.pushName && info.pushName !== contact.pushName) data.pushName = info.pushName
+    // Só preenche nome vazio — evita sync da Evolution trocar "Leonardo" por nome do dono (ex. Martha).
+    if (info.pushName && !sanitizePushName(contact.pushName, contact.phone)) data.pushName = info.pushName
     if (info.avatarUrl && info.avatarUrl !== contact.avatarUrl) data.avatarUrl = info.avatarUrl
     if (info.phone && !contact.phone) data.phone = info.phone
     if (!Object.keys(data).length) continue
@@ -203,29 +204,42 @@ async function applyLidPhoneMap(deps, userId, lidPhoneMap) {
   const { prisma, io } = deps || {}
   if (!prisma || !lidPhoneMap?.size) return 0
 
+  const { ensureContactAndConversation } = require("./crmCore")
   let updated = 0
   for (const [remoteJid, phone] of lidPhoneMap.entries()) {
     if (!phone) continue
     let contact = await prisma.crmContact.findUnique({
       where: { userId_remoteJid: { userId, remoteJid } },
-      select: { id: true, phone: true },
+      select: { id: true, phone: true, remoteJid: true },
     })
     if (!contact) {
       const { findContactByLidJid } = require("./crmContactMerge")
       contact = await findContactByLidJid(prisma, { userId, lidJid: remoteJid })
     }
     if (!contact) continue
-    if (!contact.phone) {
+
+    const beforePhone = contact.phone
+    const { contact: ensured, unification } = await ensureContactAndConversation(prisma, userId, remoteJid, {
+      phone,
+      lidJid: /@lid$/i.test(remoteJid) ? remoteJid : null,
+    }).catch(() => ({ contact: null, unification: null }))
+    if (ensured) {
+      contact = ensured
+      if (!beforePhone && ensured.phone) updated += 1
+      else if (beforePhone !== ensured.phone || contact.remoteJid !== remoteJid) updated += 1
+    } else if (!contact.phone) {
       await prisma.crmContact.update({ where: { id: contact.id }, data: { phone } }).catch(() => {})
       updated += 1
     }
 
     const { unifyContactSiblings, emitUnificationEvents } = require("./crmContactMerge")
-    const unification = await unifyContactSiblings(prisma, { userId, contactId: contact.id }).catch(() => null)
-    emitUnificationEvents(emitCrmEvent, io, userId, unification)
+    const unificationFinal =
+      unification ||
+      (await unifyContactSiblings(prisma, { userId, contactId: contact.id }).catch(() => null))
+    emitUnificationEvents(emitCrmEvent, io, userId, unificationFinal)
 
     if (io) {
-      const keptRemoteJid = unification?.contact?.remoteJid || remoteJid
+      const keptRemoteJid = unificationFinal?.contact?.remoteJid || contact.remoteJid || remoteJid
       const conversation = await prisma.crmConversation.findUnique({
         where: { userId_remoteJid: { userId, remoteJid: keptRemoteJid } },
         include: CONVERSATION_INCLUDE,
@@ -238,15 +252,39 @@ async function applyLidPhoneMap(deps, userId, lidPhoneMap) {
   return updated
 }
 
-/** Busca findChats e resolve telefones de contatos @lid via remoteJidAlt. */
+/** Busca findChats (+ findContacts) e resolve telefones de contatos @lid via remoteJidAlt. */
 async function resolveLidPhonesFromChats(deps, { userId, instanceName } = {}) {
-  const { findChats } = deps || {}
-  if (!findChats || !instanceName) return { resolved: 0, mapSize: 0 }
+  const { findChats, findContacts, findChatsPaginated } = deps || {}
+  if ((!findChats && !findChatsPaginated) || !instanceName) return { resolved: 0, mapSize: 0 }
 
   try {
-    const payload = await findChats(instanceName)
-    const { extractLidPhoneMap } = require("./crmSync")
+    const { extractLidPhoneMap, normalizeChatList } = require("./crmSync")
+    let payload
+    if (typeof findChatsPaginated === "function") {
+      const rows = await findChatsPaginated(instanceName, { pageSize: 500, maxTotal: 10000 })
+      payload = rows
+    } else {
+      payload = await findChats(instanceName)
+    }
     const map = extractLidPhoneMap(payload)
+    if (typeof findContacts === "function") {
+      try {
+        const contactsPayload = await findContacts(instanceName)
+        for (const [jid, phone] of extractLidPhoneMap(contactsPayload).entries()) {
+          if (!map.has(jid)) map.set(jid, phone)
+        }
+        // Contatos com id @lid e remoteJidAlt phone
+        for (const row of normalizeChatList(contactsPayload)) {
+          const jid = String(row?.remoteJid || row?.id || "").trim()
+          if (!/@lid$/i.test(jid)) continue
+          const { phoneFromChatItem } = require("./crmCore")
+          const phone = phoneFromChatItem(row)
+          if (phone && !map.has(jid)) map.set(jid, phone)
+        }
+      } catch (err) {
+        console.warn("[crm-profile] resolveLid findContacts:", err?.message || err)
+      }
+    }
     const resolved = await applyLidPhoneMap(deps, userId, map)
     return { resolved, mapSize: map.size, payload }
   } catch (err) {
@@ -341,7 +379,9 @@ async function reidentifyContactsFromMessages(deps, userId) {
     if (!phone) phone = phoneFromJid(contact.remoteJid) || phoneDigitsFromJid(contact.remoteJid)
 
     const data = {}
-    if (pushName && pushName !== contact.pushName) data.pushName = pushName
+    if (pushName && pushName !== contact.pushName && !sanitizePushName(contact.pushName, contact.phone)) {
+      data.pushName = pushName
+    }
     if (phone && !contact.phone) data.phone = phone
     if (!Object.keys(data).length) continue
 
@@ -349,6 +389,11 @@ async function reidentifyContactsFromMessages(deps, userId) {
     updated += 1
 
     if (data.phone) {
+      const { ensureContactAndConversation } = require("./crmCore")
+      await ensureContactAndConversation(prisma, userId, contact.remoteJid, {
+        phone: data.phone,
+        pushName: data.pushName || contact.pushName,
+      }).catch(() => null)
       const { unifyContactSiblings, emitUnificationEvents } = require("./crmContactMerge")
       const unification = await unifyContactSiblings(prisma, { userId, contactId: contact.id }).catch(() => null)
       emitUnificationEvents(emitCrmEvent, io, userId, unification)
@@ -562,15 +607,20 @@ function scheduleProfileFetch(deps, { userId, instanceName, remoteJid, avatarRef
       if (!contactBefore) return
 
       const data = {}
-      if (pushName && pushName !== contactBefore.pushName) data.pushName = pushName
+      if (pushName && !sanitizePushName(contactBefore.pushName, contactBefore.phone)) data.pushName = pushName
       if (avatarUrl && avatarUrl !== contactBefore.avatarUrl) data.avatarUrl = avatarUrl
       if (phoneHint && !contactBefore.phone) data.phone = phoneHint
       if (!Object.keys(data).length) return
 
       await prisma.crmContact.update({ where: { id: contactBefore.id }, data })
 
+      const { unifyContactSiblings, emitUnificationEvents } = require("./crmContactMerge")
+      const unification = await unifyContactSiblings(prisma, { userId, contactId: contactBefore.id }).catch(() => null)
+      emitUnificationEvents(emitCrmEvent, io, userId, unification)
+
+      const keptRemoteJid = unification?.contact?.remoteJid || remoteJid
       const conversation = await prisma.crmConversation.findUnique({
-        where: { userId_remoteJid: { userId, remoteJid } },
+        where: { userId_remoteJid: { userId, remoteJid: keptRemoteJid } },
         include: CONVERSATION_INCLUDE,
       })
       if (conversation) {

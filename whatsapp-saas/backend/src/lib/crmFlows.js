@@ -227,7 +227,7 @@ async function conditionsPass(prisma, flow, conversation) {
       const anchor = conversation.noReplySinceAt || conversation.lastMessageAt
       if (!anchor || new Date(anchor) >= threshold) return false
     } else if (type === "respostas_incompletas") {
-      // VESTO QUALIFICANDO: FU QUAL só se <3 das 4 respostas salvas no contato.
+      // VESTO: FU QUAL só se <3 respostas (estruturadas OU freestyle textual).
       const contact = await prisma.crmContact.findUnique({
         where: { id: conversation.contactId },
         select: { customFields: true },
@@ -238,6 +238,38 @@ async function conditionsPass(prisma, flow, conversation) {
       if (bucket.respostas_completas === true) return false
       const count = Number(bucket.respostas_count)
       if (Number.isFinite(count) && count >= 3) return false
+      // Recalcula freestyle a partir das msgs após as 4Q (caso customFields atrasado).
+      try {
+        const { isFourQuestionsMessage, parseAnswerFields } = require("./leadAlertParse")
+        const outs = await prisma.crmMessage.findMany({
+          where: {
+            conversationId: conversation.id,
+            fromMe: true,
+            source: { in: ["flow", "ai"] },
+          },
+          orderBy: { timestamp: "desc" },
+          take: 30,
+          select: { body: true, timestamp: true },
+        })
+        const fourQ = outs.find((m) => isFourQuestionsMessage(m.body))
+        if (fourQ) {
+          const replies = await prisma.crmMessage.findMany({
+            where: {
+              conversationId: conversation.id,
+              fromMe: false,
+              source: { notIn: ["flow", "ai", "import"] },
+              timestamp: { gt: fourQ.timestamp },
+            },
+            orderBy: { timestamp: "asc" },
+            take: 20,
+            select: { body: true },
+          })
+          const parsed = parseAnswerFields(replies.map((m) => m.body).filter(Boolean))
+          if (parsed.answeredCount >= 3) return false
+        }
+      } catch (err) {
+        console.warn("[crm-flow] respostas_incompletas freestyle:", err?.message || err)
+      }
     }
   }
   return true
@@ -252,11 +284,52 @@ const PROD_RUN_WHERE = {
   NOT: { detail: { startsWith: "test:" } },
 }
 
+const VESTO_USER_ID = "cmwehh3490rbpmt01rfyypirl"
+const TAG_ATENDIMENTO_HUMANO = "ATENDIMENTO HUMANO"
+const TAG_LISTA_BROADCAST = "LISTA/BROADCAST"
+
+/** FU QUAL 1–4 e FU REC 1–3 — cadências que param quando Leo assume. */
+function isVestoFuCadenceFlow(flow) {
+  const name = String(flow?.name || "")
+  return /^(FU\s*QUALIFICANDO|FU\s*QUAL\b|FU\s*RECEP[CÇ][AÃ]O|FU\s*REC\b)/i.test(name.trim())
+}
+
+async function contactHasTagNamed(prisma, contactId, userId, tagName) {
+  if (!contactId || !userId || !tagName) return false
+  const row = await prisma.crmContactTag.findFirst({
+    where: { contactId, tag: { userId, name: tagName } },
+    select: { id: true },
+  })
+  return Boolean(row)
+}
+
+async function ensureContactTagNamed(prisma, { contactId, userId, tagName, color = "#64748b" }) {
+  if (!contactId || !userId || !tagName) return null
+  let tag = await prisma.crmTag.findFirst({ where: { userId, name: tagName } })
+  if (!tag) {
+    tag = await prisma.crmTag.create({ data: { userId, name: tagName, color } })
+  }
+  await prisma.crmContactTag.upsert({
+    where: { contactId_tagId: { contactId, tagId: tag.id } },
+    create: { contactId, tagId: tag.id },
+    update: {},
+  })
+  return tag
+}
+
 /** Por que runFlow não executou — null = pode rodar. */
 async function getFlowBlockReason(prisma, flow, conversation) {
   if (isFlowsStopped(conversation?.contact)) return "flows_stopped"
   if (await isFlowsStoppedForContact(prisma, conversation?.contactId, conversation?.contact)) {
     return "flows_stopped"
+  }
+  // VESTO: Leo assumiu (manual/MCP) → FU QUAL / FU REC param.
+  if (
+    String(conversation?.userId) === VESTO_USER_ID &&
+    isVestoFuCadenceFlow(flow) &&
+    (await contactHasTagNamed(prisma, conversation.contactId, conversation.userId, TAG_ATENDIMENTO_HUMANO))
+  ) {
+    return "human_attendance"
   }
   // Quiet hours não bloqueiam o fluxo — só adiam mensagens na fila (CrmDelivery).
   if (!(await conditionsPass(prisma, flow, conversation))) return "conditions"
@@ -333,7 +406,15 @@ async function recordSkippedFlowRun(prisma, flow, conversation, reason, blockRea
   if (!flow?.id) return
 
   // Skips rotineiros (cooldown/conditions) não gravam no DB — inundavam disco e I/O.
-  const noisy = new Set(["cooldown_contact", "conditions", "daily_cap", "flows_stopped", "disabled", "race_lost"])
+  const noisy = new Set([
+    "cooldown_contact",
+    "conditions",
+    "daily_cap",
+    "flows_stopped",
+    "disabled",
+    "race_lost",
+    "human_attendance",
+  ])
   if (noisy.has(String(blockReason || ""))) return
 
   const triggerKey = `skip:${buildTriggerKey(flow, reason)}:${blockReason || "x"}`
@@ -538,10 +619,11 @@ async function executeActions(deps, flow, conversation, options = {}) {
       if (type === "send_message") {
         let { body, variantIndex } = resolveSendMessageBodyWithMeta(action, conversation.contact)
         lastVariantIndex = variantIndex
-        // VESTO QUALIFICANDO: 1ª linha contextual (nunca responde preço).
+        // VESTO: abertura contextual SOMENTE no fluxo QUALIFICANDO (msg das 4 perguntas).
+        // NÃO aplicar em FU QUALIFICANDO / FU REC / FU AGEND / DESQUALIFICADO.
         if (
           body &&
-          /qualificando/i.test(String(flow?.name || "")) &&
+          /^QUALIFICANDO$/i.test(String(flow?.name || "").trim()) &&
           String(conversation.userId) === "cmwehh3490rbpmt01rfyypirl"
         ) {
           try {
@@ -1086,6 +1168,47 @@ async function onCrmMessage(deps, { conversation, message, isNewConversation, di
 
   const eventAt = message.timestamp || message.createdAt || new Date()
 
+  // VESTO: lista/broadcast (catálogo/promo) — não conta como resposta, não dispara fluxos.
+  if (String(conversation.userId) === VESTO_USER_ID) {
+    try {
+      const { isBroadcastListMessage } = require("./leadAlertParse")
+      if (isBroadcastListMessage(message.body)) {
+        const alreadyTagged = await contactHasTagNamed(
+          prisma,
+          conversation.contactId,
+          conversation.userId,
+          TAG_LISTA_BROADCAST,
+        )
+        await ensureContactTagNamed(prisma, {
+          contactId: conversation.contactId,
+          userId: conversation.userId,
+          tagName: TAG_LISTA_BROADCAST,
+          color: "#f59e0b",
+        }).catch((err) => console.warn("[crm-flow] LISTA/BROADCAST tag:", err?.message || err))
+        // Alerta leve ao Leo (1x) — nunca envia nada ao lead.
+        if (!alreadyTagged && deps?.sendText) {
+          try {
+            const { sendAlertToLeo, formatAlertMessage, VESTO_USER_ID: VU } = require("./leadAlert")
+            if (String(conversation.userId) === String(VU)) {
+              const text = formatAlertMessage({
+                kind: "broadcast",
+                contact: conversation.contact,
+              })
+              sendAlertToLeo(deps, { userId: conversation.userId, text }).catch((err) =>
+                console.warn("[crm-flow] broadcast alert:", err?.message || err),
+              )
+            }
+          } catch (alertErr) {
+            console.warn("[crm-flow] broadcast alert require:", alertErr?.message || alertErr)
+          }
+        }
+        return { skipped: true, reason: "broadcast_list" }
+      }
+    } catch (err) {
+      console.warn("[crm-flow] broadcast check:", err?.message || err)
+    }
+  }
+
   // Auto-resposta / ausência WA Business: ANTES de cancelar no_reply ou disparar contact_reply.
   // Regra: <15s após nossa msg + (padrão | texto repetido | flag automática da API).
   try {
@@ -1268,14 +1391,50 @@ async function cancelPendingFlowDeliveries(prisma, conversationId, opts = {}) {
   return { cancelled: result.count || 0 }
 }
 
-/** Humano enviou mensagem na conversa (CRM manual ou WhatsApp fromMe não-flow/ai). */
+/**
+ * Humano enviou mensagem (CRM manual, celular/webhook, ou Claude MCP).
+ * Cancela fila cancelIfHumanReplies; na VESTO marca ATENDIMENTO HUMANO (bloqueia FU QUAL/FU REC).
+ */
 async function onHumanOutboundMessage(deps, { conversationId, userId = null }) {
   const { prisma } = deps
   if (!conversationId) return { cancelled: 0 }
-  return cancelPendingFlowDeliveries(prisma, conversationId, {
+  const cancelled = await cancelPendingFlowDeliveries(prisma, conversationId, {
     onlyCancelIfHumanReplies: true,
     reason: "Humano respondeu antes do envio automático.",
   })
+
+  try {
+    const convo =
+      userId
+        ? { id: conversationId, userId, contactId: null }
+        : await prisma.crmConversation.findUnique({
+            where: { id: conversationId },
+            select: { id: true, userId: true, contactId: true },
+          })
+    const uid = userId || convo?.userId
+    let contactId = convo?.contactId
+    if (String(uid) === VESTO_USER_ID) {
+      if (!contactId) {
+        const full = await prisma.crmConversation.findUnique({
+          where: { id: conversationId },
+          select: { contactId: true },
+        })
+        contactId = full?.contactId
+      }
+      if (contactId) {
+        await ensureContactTagNamed(prisma, {
+          contactId,
+          userId: uid,
+          tagName: TAG_ATENDIMENTO_HUMANO,
+          color: "#38bdf8",
+        })
+      }
+    }
+  } catch (err) {
+    console.warn("[crm-flow] ATENDIMENTO HUMANO tag:", err?.message || err)
+  }
+
+  return cancelled
 }
 
 /** Extrai stageId / tagIds que o fluxo exige como condição de disparo. */

@@ -112,6 +112,11 @@ const keepAliveLastAt = new Map()
 const keepAliveFailStreak = new Map()
 /** Evita flood de zombie events quando syncSingleChat não resolve (circular dep). */
 const syncUnavailableCooldown = new Map()
+/** Cooldown de backfill disparado por chat_activity (gap Evo>CRM sem restart). */
+const chatActivityBackfillCooldown = new Map()
+const CHAT_ACTIVITY_BACKFILL_COOLDOWN_MS = Number(
+  process.env.WHATSAPP_CHAT_ACTIVITY_BACKFILL_COOLDOWN_MS || 5 * 60 * 1000,
+)
 /** Backfill pós-recovery: curto de propósito (não dispara sync full de milhares de chats). */
 const BACKFILL_CHAT_LIMIT = Math.max(5, Math.min(80, Number(process.env.WHATSAPP_STALE_BACKFILL_CHATS || 50)))
 /** Reconexão matinal: menos chats / delay menor (store ainda esquentando). */
@@ -827,7 +832,45 @@ function shouldEvaluateStale(conn, now = Date.now()) {
   return age >= effectiveWebhookSilenceMs(now)
 }
 
-async function backfillRecentCrmAfterRecovery(deps, { userId, instanceName, sinceMs, mode = "default" } = {}) {
+function normalizeBackfillTarget(t) {
+  const remoteJid = String(t?.remoteJid || t || "").trim()
+  if (!remoteJid || remoteJid.endsWith("@g.us")) return null
+  const alts = Array.isArray(t?.alternateJids)
+    ? t.alternateJids
+    : t?.remoteJidAlt
+      ? [t.remoteJidAlt]
+      : []
+  return {
+    remoteJid,
+    alternateJids: [...new Set(alts.map((j) => String(j || "").trim()).filter(Boolean))],
+  }
+}
+
+/** Une alvos priorizando JIDs extras (ex.: sampleJid do chat_activity) e evitando duplicata. */
+function mergeBackfillTargets(priority = [], evo = [], crm = [], limit = BACKFILL_CHAT_LIMIT) {
+  const byKey = new Map()
+  const order = []
+  const add = (raw) => {
+    const t = normalizeBackfillTarget(raw)
+    if (!t) return
+    const prev = byKey.get(t.remoteJid)
+    if (!prev) {
+      byKey.set(t.remoteJid, t)
+      order.push(t.remoteJid)
+      return
+    }
+    prev.alternateJids = [...new Set([...prev.alternateJids, ...t.alternateJids, t.remoteJid].filter((j) => j !== prev.remoteJid))]
+  }
+  for (const t of priority) add(t)
+  for (const t of evo) add(t)
+  for (const t of crm) add(t)
+  return order.slice(0, limit).map((k) => byKey.get(k))
+}
+
+async function backfillRecentCrmAfterRecovery(
+  deps,
+  { userId, instanceName, sinceMs, mode = "default", extraTargets = [] } = {},
+) {
   if (!userId || !instanceName) return { skipped: true, reason: "missing" }
   if (activeBackfills.has(userId)) {
     pendingBackfill.add(userId)
@@ -887,15 +930,15 @@ async function backfillRecentCrmAfterRecovery(deps, { userId, instanceName, sinc
       },
     })
 
-    let targets = recentConvos
+    const crmTargets = recentConvos
       .map((c) => ({
         remoteJid: c.contact?.remoteJid || c.remoteJid,
-        alternateJids: [c.contact?.lidJid, c.contact?.phone ? `${String(c.contact.phone).replace(/\D/g, "")}@s.whatsapp.net` : null].filter(
-          Boolean,
-        ),
+        alternateJids: [
+          c.contact?.lidJid,
+          c.contact?.phone ? `${String(c.contact.phone).replace(/\D/g, "")}@s.whatsapp.net` : null,
+        ].filter(Boolean),
       }))
       .filter((t) => t.remoteJid && !String(t.remoteJid).endsWith("@g.us"))
-      .slice(0, chatLimit)
 
     let { syncSingleChat, extractIndividualChats, _keys, _error } = resolveCrmSyncFns(deps)
     if (typeof syncSingleChat !== "function") {
@@ -930,19 +973,31 @@ async function backfillRecentCrmAfterRecovery(deps, { userId, instanceName, sinc
       return { ok: false, error: "syncSingleChat_unavailable", chatsTried: 0, importedTotal: 0 }
     }
 
-    if (!targets.length && typeof extractIndividualChats === "function") {
+    // SEMPRE mesclar findChats recentes da Evo — leads novos (CTWA) não existem no CRM ainda.
+    let evoTargets = []
+    if (typeof extractIndividualChats === "function") {
       try {
-        const raw = await findChats(instanceName, { limit: 500 })
-        targets = extractIndividualChats(raw)
-          .slice(0, chatLimit)
+        const raw = await findChats(instanceName, { limit: Math.max(200, chatLimit * 4) })
+        evoTargets = extractIndividualChats(raw, { limit: chatLimit * 2 })
+          .filter((c) => {
+            const act = c.lastActivityAt ? new Date(c.lastActivityAt).getTime() : 0
+            return !act || act >= cutoffMs
+          })
           .map((c) => ({
-            remoteJid: c.remoteJid,
-            alternateJids: c.remoteJidAlt ? [c.remoteJidAlt] : [],
+            // Preferir LID como primário quando a Evo guarda o histórico nele.
+            remoteJid: /@lid$/i.test(c.remoteJid) ? c.remoteJid : c.remoteJidAlt && /@lid$/i.test(c.remoteJidAlt) ? c.remoteJidAlt : c.remoteJid,
+            alternateJids: [c.remoteJid, c.remoteJidAlt].filter(Boolean),
           }))
       } catch (err) {
         console.warn(`[sync-health] findChats backfill ${instanceName}:`, err?.message || err)
       }
     }
+
+    const priorityTargets = (Array.isArray(extraTargets) ? extraTargets : [])
+      .map((j) => (typeof j === "string" ? { remoteJid: j } : j))
+      .filter(Boolean)
+
+    let targets = mergeBackfillTargets(priorityTargets, evoTargets, crmTargets, chatLimit)
 
     const syncDeps = {
       prisma,
@@ -1143,7 +1198,7 @@ async function runWhatsappSyncHealthWatchdog(ctx) {
       const proof = await proveEvolutionAheadOfCrm(prisma, row)
       const hard = isHardZombieProof(proof)
 
-      // Provas de store/silêncio: só registram evento informativo — nunca restart/banner.
+      // Provas de store/silêncio: sem soft-restart/banner — mas backfill o sampleJid (cura real).
       if (proof?.infoOnly || INFO_ONLY_PROOF_REASONS.has(String(proof?.reason || ""))) {
         try {
           const { recordZombieEvent } = require("./zombieEvents")
@@ -1171,9 +1226,25 @@ async function runWhatsappSyncHealthWatchdog(ctx) {
             action: "info_only_proof",
             instance: row.instanceName,
             proof: proof?.reason || null,
-            message: "prova de store/silêncio — sem soft-restart nem banner",
+            sampleJid: proof?.sampleJid || null,
+            message: "prova de store/silêncio — sem soft-restart; agenda backfill do gap",
           }),
         )
+        // chat_activity/findMessages: Evo tem msg que o CRM não tem → backfill (não restart).
+        if (proof?.sampleJid && scheduleBackfill) {
+          const coolKey = `${row.instanceName}:${proof.sampleJid}`
+          const lastBf = chatActivityBackfillCooldown.get(coolKey) || 0
+          if (Date.now() - lastBf >= CHAT_ACTIVITY_BACKFILL_COOLDOWN_MS) {
+            chatActivityBackfillCooldown.set(coolKey, Date.now())
+            try {
+              scheduleBackfill(row.userId, row.instanceName, String(proof.reason || "chat_activity"), {
+                extraTargets: [{ remoteJid: proof.sampleJid }],
+              })
+            } catch (err) {
+              console.warn(`[sync-health] schedule backfill gap ${row.instanceName}:`, err?.message || err)
+            }
+          }
+        }
         // Se estava STALE/RECOVERING por FP antigo e sonda OK → limpa.
         if (unhealthy && (await recentSocketProbeOk(prisma, row.instanceName))) {
           const cleared = await prisma.whatsAppConnection.update({

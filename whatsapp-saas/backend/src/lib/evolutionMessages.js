@@ -22,17 +22,34 @@ function extractReactionTargetMessageId(record) {
 
 function extractMessageText(message) {
   if (!message || typeof message !== "object") return ""
+  const { unwrapBaileysMessage } = require("./crmMedia")
+  const unwrapped = unwrapBaileysMessage(message) || message
   return (
-    message.conversation ||
-    message.extendedTextMessage?.text ||
-    message.imageMessage?.caption ||
-    message.videoMessage?.caption ||
-    message.documentMessage?.caption ||
-    message.buttonsResponseMessage?.selectedDisplayText ||
-    message.listResponseMessage?.title ||
-    message.templateButtonReplyMessage?.selectedDisplayText ||
+    unwrapped.conversation ||
+    unwrapped.extendedTextMessage?.text ||
+    unwrapped.imageMessage?.caption ||
+    unwrapped.videoMessage?.caption ||
+    unwrapped.documentMessage?.caption ||
+    unwrapped.buttonsResponseMessage?.selectedDisplayText ||
+    unwrapped.listResponseMessage?.title ||
+    unwrapped.templateButtonReplyMessage?.selectedDisplayText ||
     ""
   )
+}
+
+function inferMappedMessageType(message, fallbackType) {
+  const { unwrapBaileysMessage } = require("./crmMedia")
+  const unwrapped = unwrapBaileysMessage(message) || message || {}
+  if (unwrapped.conversation) return "conversation"
+  if (unwrapped.extendedTextMessage) return "extendedTextMessage"
+  if (unwrapped.imageMessage) return "image"
+  if (unwrapped.videoMessage) return "video"
+  if (unwrapped.audioMessage || unwrapped.pttMessage) return "audio"
+  if (unwrapped.documentMessage) return "document"
+  if (unwrapped.stickerMessage) return "sticker"
+  const fb = String(fallbackType || "").trim()
+  if (fb && !/ephemeral|viewonce|documentwithcaption|editedmessage/i.test(fb)) return fb
+  return "text"
 }
 
 function unwrapMessageList(value) {
@@ -80,14 +97,78 @@ function normalizeJid(jid) {
     .toLowerCase()
 }
 
+function jidUserPart(jid) {
+  const n = normalizeJid(jid)
+  if (!n) return ""
+  return n.split("@")[0] || ""
+}
+
 function jidsMatch(a, b) {
   const left = normalizeJid(a)
   const right = normalizeJid(b)
   if (!left || !right) return false
   if (left === right) return true
-  const leftBase = left.split("@")[0]
-  const rightBase = right.split("@")[0]
+  const leftBase = jidUserPart(left)
+  const rightBase = jidUserPart(right)
   return Boolean(leftBase && leftBase === rightBase)
+}
+
+/** JIDs equivalentes (telefone ↔ @lid): mesma user-part OU remoteJidAlt cruzado. */
+function jidsEquivalent(a, b) {
+  if (jidsMatch(a, b)) return true
+  return false
+}
+
+function messageRemoteJid(record) {
+  return record?.key?.remoteJid || record?.remoteJid || null
+}
+
+function messageRemoteJidAlt(record) {
+  const key = record?.key || {}
+  return (
+    key.remoteJidAlt ||
+    record?.remoteJidAlt ||
+    key.senderPn ||
+    key.participantAlt ||
+    record?.senderPn ||
+    null
+  )
+}
+
+/** Todos os JIDs conhecidos no registro (principal + alt + senderLid). */
+function messageJidCandidates(record) {
+  const key = record?.key || {}
+  const out = []
+  const push = (v) => {
+    const s = String(v || "").trim()
+    if (!s) return
+    if (!out.some((x) => normalizeJid(x) === normalizeJid(s))) out.push(s)
+  }
+  push(messageRemoteJid(record))
+  push(messageRemoteJidAlt(record))
+  push(key.senderLid)
+  push(key.participant)
+  push(key.participantAlt)
+  return out
+}
+
+/**
+ * Record casa com o alvo se remoteJid OU remoteJidAlt equivalem.
+ * Evita sync telefone → Evolution devolve @lid → filtro antigo zerar o batch.
+ */
+function recordMatchesTargetJid(record, targetJid, extraTargets = []) {
+  const targets = [targetJid, ...(extraTargets || [])]
+    .map((j) => String(j || "").trim())
+    .filter(Boolean)
+  if (!targets.length) return true
+  const candidates = messageJidCandidates(record)
+  if (!candidates.length) return false
+  for (const target of targets) {
+    for (const cand of candidates) {
+      if (jidsMatch(cand, target)) return true
+    }
+  }
+  return false
 }
 
 /** Extrai registros de webhook (Evolution envia `messages.upsert` com formatos variados). */
@@ -111,17 +192,10 @@ function collectWebhookMessageRecords(body) {
   return out
 }
 
-function messageRemoteJid(record) {
-  return record?.key?.remoteJid || record?.remoteJid || null
-}
-
-function filterMessagesForGroup(records, groupJid) {
+function filterMessagesForGroup(records, groupJid, extraTargets = []) {
   const target = String(groupJid || "")
-  if (!target) return records || []
-  return (records || []).filter((record) => {
-    const remote = messageRemoteJid(record)
-    return remote && jidsMatch(remote, target)
-  })
+  if (!target && !(extraTargets || []).length) return records || []
+  return (records || []).filter((record) => recordMatchesTargetJid(record, target, extraTargets))
 }
 
 function extractTimestampRaw(record) {
@@ -149,6 +223,7 @@ function mapEvolutionMessage(record) {
     ? key.participant || record?.participant || null
     : key.remoteJid || key.participant || record?.participant || null
   const body = extractMessageText(record?.message) || record?.body || ""
+  const type = inferMappedMessageType(record?.message, record?.messageType)
 
   let senderName = fromMe ? "Você" : record?.pushName || null
   if (!fromMe && !senderName && senderJid) {
@@ -160,7 +235,7 @@ function mapEvolutionMessage(record) {
     fromMe,
     senderJid: senderJid ? String(senderJid) : null,
     senderName,
-    type: record?.messageType || "text",
+    type,
     body: body ? String(body).slice(0, 4000) : "",
     timestamp: iso ? new Date(iso) : null,
     raw: sanitizeMessageRaw(serializeJson(record)),
@@ -202,9 +277,14 @@ module.exports = {
   filterMessagesForGroup,
   mapEvolutionMessage,
   extractMessageText,
+  inferMappedMessageType,
   messageRemoteJid,
+  messageRemoteJidAlt,
+  messageJidCandidates,
+  recordMatchesTargetJid,
   toIsoFromEvolutionTimestamp,
   jidsMatch,
+  jidsEquivalent,
   normalizeJid,
   isReactionRecord,
   extractReactionTargetMessageId,

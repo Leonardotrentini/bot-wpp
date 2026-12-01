@@ -187,10 +187,128 @@ async function findContactByAvatarFingerprint(client, { userId, avatarUrl, exclu
   return matches[0]
 }
 
+/**
+ * Gêmeo por messageId inbound único: na reconexão o mesmo texto chega em @lid e no telefone.
+ * Ignora IDs de template (greeting em massa) que batem em várias conversas.
+ */
+async function findTwinByUniqueInboundMessageId(client, { userId, contact }) {
+  const convo =
+    contact.conversation ||
+    (await client.crmConversation.findUnique({
+      where: { contactId: contact.id },
+      select: { id: true },
+    }))
+  if (!convo?.id) return null
+
+  const inbound = await client.crmMessage.findMany({
+    where: { conversationId: convo.id, fromMe: false },
+    select: { messageId: true },
+    orderBy: { timestamp: "desc" },
+    take: 12,
+  })
+  for (const row of inbound) {
+    const mid = String(row.messageId || "").trim()
+    if (!mid || mid.length < 8) continue
+    const hits = await client.crmMessage.findMany({
+      where: {
+        userId,
+        messageId: mid,
+        conversationId: { not: convo.id },
+        conversation: {
+          contact: {
+            isLid: false,
+            OR: [{ phone: { not: null } }, { remoteJid: { endsWith: "@s.whatsapp.net" } }],
+          },
+        },
+      },
+      take: 3,
+      select: {
+        conversation: {
+          select: {
+            contact: {
+              select: {
+                id: true,
+                remoteJid: true,
+                lidJid: true,
+                phone: true,
+                avatarUrl: true,
+                name: true,
+                pushName: true,
+                isLid: true,
+                userId: true,
+              },
+            },
+          },
+        },
+      },
+    })
+    const phones = hits
+      .map((h) => h.conversation?.contact)
+      .filter((c) => c && !isMasqueradingLidContact(c) && isLikelyPhoneDigits(digitsOnly(c.phone || phoneFromPnJid(c.remoteJid) || "")))
+    if (phones.length === 1) return phones[0]
+  }
+  return null
+}
+
+/**
+ * Fantasma de reconexão: @lid só com outbound de template (mesmo messageId em várias conversas)
+ * ou conversa vazia — não é lead real, só polui "Contato / Buscando número…".
+ */
+async function isReconnectGhostLid(client, { userId, contact }) {
+  if (!contact || !isMasqueradingLidContact(contact)) return false
+  if (isLikelyPhoneDigits(digitsOnly(contact.phone || phoneFromPnJid(contact.remoteJid) || ""))) return false
+  const convo =
+    contact.conversation ||
+    (await client.crmConversation.findUnique({
+      where: { contactId: contact.id },
+      select: { id: true, unreadCount: true, lastMessagePreview: true },
+    }))
+  if (!convo?.id) return true
+
+  const msgs = await client.crmMessage.findMany({
+    where: { conversationId: convo.id },
+    select: { messageId: true, fromMe: true },
+    take: 20,
+    orderBy: { timestamp: "desc" },
+  })
+  if (!msgs.length) return true
+  // Tem inbound real → não é fantasma (pode unificar depois por messageId/avatar).
+  if (msgs.some((m) => !m.fromMe)) return false
+
+  // Só outbound: greeting/template repetido em dezenas de chats na reconexão
+  // (messageId costuma ser único por chat, então usamos o preview em massa).
+  const preview = String(convo.lastMessagePreview || "").trim()
+  if (isDistinctPreview(preview)) {
+    const samePreview = await client.crmConversation.count({
+      where: {
+        userId,
+        id: { not: convo.id },
+        lastMessagePreview: preview,
+      },
+    })
+    if (samePreview >= 5) return true
+  }
+
+  let templateHits = 0
+  for (const m of msgs.slice(0, 6)) {
+    const mid = String(m.messageId || "").trim()
+    if (!mid) continue
+    const others = await client.crmMessage.count({
+      where: { userId, messageId: mid, conversationId: { not: convo.id } },
+    })
+    if (others >= 2) templateHits += 1
+    else return false
+  }
+  return templateHits >= 1
+}
+
 async function findOrphanLidTwin(client, { userId, contact }) {
   if (!contact || !isMasqueradingLidContact(contact)) return null
   // Se já tem telefone real, não é órfão.
   if (isLikelyPhoneDigits(digitsOnly(contact.phone || phoneFromPnJid(contact.remoteJid) || ""))) return null
+
+  const byMsg = await findTwinByUniqueInboundMessageId(client, { userId, contact })
+  if (byMsg) return byMsg
 
   if (contact.avatarUrl) {
     const byAvatar = await findContactByAvatarFingerprint(client, {
@@ -422,7 +540,8 @@ async function unifyContactSiblings(prisma, { userId, contactId }) {
   const masquerading = isMasqueradingLidContact(contact)
   const phone = contact.phone || phoneFromPnJid(contact.remoteJid)
   let sibling = null
-  if (phone && !masquerading && isLikelyPhoneDigits(digitsOnly(phone))) {
+  // Phone real: casa mesmo se o contato atual ainda está @lid (reconexão Baseset).
+  if (phone && isLikelyPhoneDigits(digitsOnly(phone))) {
     sibling = await findContactByPhone(prisma, { userId, phone, excludeId: contact.id })
   }
   if (!sibling && masquerading) {
@@ -458,16 +577,86 @@ async function unifyContactSiblings(prisma, { userId, contactId }) {
 }
 
 /**
+ * Arquiva em lote @lid abertos cujo preview de saudação/template aparece em massa.
+ * Muito mais barato que isReconnectGhostLid um-a-um (Baseset reconexão).
+ */
+async function archiveMassGreetingLidGhosts(prisma, { userId, userIds, minCopies = 5, limit = 500 } = {}) {
+  const ids = (userId ? [userId] : userIds || []).filter(Boolean)
+  if (!ids.length || !prisma) return { archived: 0, previews: 0 }
+
+  const openLids = await prisma.crmConversation.findMany({
+    where: {
+      userId: ids.length === 1 ? ids[0] : { in: ids },
+      status: { not: "archived" },
+      remoteJid: { endsWith: "@lid" },
+      lastMessagePreview: { not: null },
+      lastMessageFromMe: true,
+      contact: {
+        OR: [{ isLid: true }, { phone: null }],
+      },
+    },
+    select: { id: true, lastMessagePreview: true, contactId: true },
+    take: Math.min(2000, Math.max(100, limit * 4)),
+    orderBy: { updatedAt: "desc" },
+  })
+  if (!openLids.length) return { archived: 0, previews: 0 }
+
+  const byPreview = new Map()
+  for (const row of openLids) {
+    const preview = String(row.lastMessagePreview || "").trim()
+    if (!isDistinctPreview(preview)) continue
+    if (!byPreview.has(preview)) byPreview.set(preview, [])
+    byPreview.get(preview).push(row.id)
+  }
+
+  const toArchive = []
+  for (const [preview, convoIds] of byPreview) {
+    if (convoIds.length >= minCopies) {
+      toArchive.push(...convoIds)
+      continue
+    }
+    // Poucos @lid com esse texto, mas o template aparece em massa na inbox (phone+lid).
+    const total = await prisma.crmConversation.count({
+      where: {
+        userId: ids.length === 1 ? ids[0] : { in: ids },
+        lastMessagePreview: preview,
+      },
+    })
+    if (total >= minCopies) toArchive.push(...convoIds)
+  }
+  const uniqueIds = [...new Set(toArchive)].slice(0, limit)
+  if (!uniqueIds.length) return { archived: 0, previews: byPreview.size }
+
+  const result = await prisma.crmConversation.updateMany({
+    where: { id: { in: uniqueIds }, status: { not: "archived" } },
+    data: { status: "archived", unreadCount: 0 },
+  })
+  return { archived: result.count || 0, previews: byPreview.size }
+}
+
+/**
  * Varre @lid da inbox e mescla no contato de telefone quando der para identificar.
  */
-async function unifyLidPhoneDuplicates(prisma, { userId, userIds, limit = 40 } = {}) {
+async function unifyLidPhoneDuplicates(prisma, { userId, userIds, limit = 40, archiveGhosts = true } = {}) {
   const ids = (userId ? [userId] : userIds || []).filter(Boolean)
-  if (!ids.length || !prisma) return { merged: 0, results: [] }
+  if (!ids.length || !prisma) return { merged: 0, archived: 0, results: [] }
+
+  // Atalho em lote antes do loop fino.
+  let archived = 0
+  if (archiveGhosts) {
+    const batch = await archiveMassGreetingLidGhosts(prisma, {
+      userIds: ids,
+      minCopies: 5,
+      limit: Math.min(500, limit * 3),
+    }).catch(() => null)
+    archived += batch?.archived || 0
+  }
 
   const lids = await prisma.crmContact.findMany({
     where: {
       userId: ids.length === 1 ? ids[0] : { in: ids },
       OR: [{ isLid: true }, { remoteJid: { endsWith: "@lid" } }],
+      conversation: { is: { status: { not: "archived" } } },
     },
     select: { id: true, userId: true },
     take: Math.max(1, Math.min(200, limit)),
@@ -497,14 +686,42 @@ async function unifyLidPhoneDuplicates(prisma, { userId, userIds, limit = 40 } =
   }
 
   const results = []
-  for (const row of queue.slice(0, Math.max(1, Math.min(200, limit)))) {
+  const slice = queue.slice(0, Math.max(1, Math.min(200, limit)))
+  const concurrency = Math.max(1, Math.min(6, Number(process.env.CRM_LID_UNIFY_CONCURRENCY || 4)))
+
+  async function handleRow(row) {
     const out = await unifyContactSiblings(prisma, { userId: row.userId, contactId: row.id }).catch((err) => {
       console.warn("[crm-merge] unifyContactSiblings:", err?.message || err)
       return null
     })
-    if (out?.merged) results.push(out)
+    if (out?.merged) return { kind: "merged", out }
+    if (!archiveGhosts) return null
+    const contact = await loadMergeContact(prisma, row.id)
+    if (!contact) return null
+    if (contact.conversation?.status === "archived") return null
+    const ghost = await isReconnectGhostLid(prisma, { userId: row.userId, contact }).catch(() => false)
+    if (!ghost) return null
+    const convoId = contact.conversation?.id
+    if (!convoId) return null
+    await prisma.crmConversation
+      .update({ where: { id: convoId }, data: { status: "archived", unreadCount: 0 } })
+      .catch(() => null)
+    return {
+      kind: "archived",
+      out: { merged: false, archived: true, contactId: contact.id, conversationId: convoId },
+    }
   }
-  return { merged: results.length, results }
+
+  for (let i = 0; i < slice.length; i += concurrency) {
+    const batch = slice.slice(i, i + concurrency)
+    const settled = await Promise.all(batch.map((row) => handleRow(row)))
+    for (const item of settled) {
+      if (!item) continue
+      results.push(item.out)
+      if (item.kind === "archived") archived += 1
+    }
+  }
+  return { merged: results.filter((r) => r.merged).length, archived, results }
 }
 
 function emitUnificationEvents(emitCrmEvent, io, userId, unification) {
@@ -524,6 +741,9 @@ module.exports = {
   pickOrphanLidTwin,
   contactMergeScore,
   isMasqueradingLidContact,
+  isReconnectGhostLid,
+  findTwinByUniqueInboundMessageId,
+  archiveMassGreetingLidGhosts,
   MERGE_INCLUDE,
   findContactByPhone,
   findContactByLidJid,

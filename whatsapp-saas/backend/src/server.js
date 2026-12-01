@@ -4011,11 +4011,18 @@ function formatConnectionPayload(conn, groupsCount = 0) {
   })
 }
 
-function scheduleCrmBackfillAfterRecovery(userId, instanceName, reason = "recovery") {
+function scheduleCrmBackfillAfterRecovery(userId, instanceName, reason = "recovery", opts = {}) {
   if (!userId || !instanceName) return
   console.log(`[sync-health] scheduling CRM backfill for ${instanceName} (${reason})`)
   setTimeout(() => {
-    const { syncSingleChat, extractIndividualChats } = require("./lib/crmSync")
+    const crmSync = require("./lib/crmSync")
+    const { syncSingleChat, extractIndividualChats } = crmSync
+    if (typeof syncSingleChat !== "function") {
+      console.error(
+        `[sync-health] FATAL: crmSync.syncSingleChat missing — backfill morto. keys=${JSON.stringify(Object.keys(crmSync || {}))}`,
+      )
+      return
+    }
     const deps = {
       ...getCrmDeps(),
       syncSingleChat,
@@ -4069,10 +4076,12 @@ function scheduleCrmBackfillAfterRecovery(userId, instanceName, reason = "recove
         console.warn(`[sync-health] skip evo resolve ${instanceName}: store ainda vazio`)
       }
       // 3) Backfill leve (pula sozinho se empty_store).
+      // extraTargets: sampleJid do chat_activity (lead novo sob @lid que ainda não existe no CRM).
       const backfill = await backfillRecentCrmAfterRecovery(deps, {
         userId,
         instanceName,
         mode: reason === "connection-update" ? "reconnect" : "default",
+        extraTargets: opts.extraTargets || opts.priorityJids || [],
       })
       // NÃO dispara startCrmSync(all) em todo reconnect.
       if (backfill && (backfill.imported != null || backfill.skipped)) {
@@ -5527,6 +5536,17 @@ httpServer.listen(port, () => {
     console.log(
       `Reconciliação WhatsApp ativa (a cada ${WHATSAPP_RECONCILE_INTERVAL_MS / 60000} min — detecta Evo morta).`,
     )
+
+    {
+      const crmSyncBoot = require("./lib/crmSync")
+      if (typeof crmSyncBoot.syncSingleChat !== "function") {
+        console.error(
+          `[sync-health] FATAL no boot: crmSync.syncSingleChat não exportado — recuperação pós-zombie morta. keys=${JSON.stringify(Object.keys(crmSyncBoot || {}))}`,
+        )
+      } else {
+        console.log("[sync-health] crmSync.syncSingleChat OK no boot")
+      }
+    }
 
     let syncHealthBusy = false
     setInterval(() => {

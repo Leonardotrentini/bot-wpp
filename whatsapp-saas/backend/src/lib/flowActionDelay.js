@@ -1,4 +1,4 @@
-/** Delay configurável antes de cada ação do fluxo (a partir da 2ª). */
+/** Delay configurável antes de cada ação do fluxo (inclusive a 1ª — "aguardar antes de começar"). */
 
 const MAX_ACTION_DELAY_SECONDS = 3600
 const MAX_ACTION_DELAY_MINUTES = 24 * 60
