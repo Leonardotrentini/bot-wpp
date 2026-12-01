@@ -5514,20 +5514,25 @@ httpServer.listen(port, () => {
   const gracefulShutdown = async (signal) => {
     if (shuttingDown) return
     shuttingDown = true
-    console.warn(`[shutdown] ${signal} — drenando webhook inbox…`)
+    // Railway envia SIGKILL após RAILWAY_DEPLOYMENT_DRAINING_SECONDS (default config=40).
+    const drainBudgetMs = Math.max(
+      5_000,
+      Math.min(120_000, (Number(process.env.RAILWAY_DEPLOYMENT_DRAINING_SECONDS) || 40) * 1000 - 5_000),
+    )
+    console.warn(`[shutdown] ${signal} — drenando webhook inbox até ${drainBudgetMs}ms…`)
     setWebhookInboxDraining(true)
     try {
-      const drain = await waitForWebhookInboxIdle(25_000)
-      console.warn(JSON.stringify({ tag: "shutdown", signal, ...drain }))
+      const drain = await waitForWebhookInboxIdle(drainBudgetMs)
+      console.warn(JSON.stringify({ tag: "shutdown", signal, drainBudgetMs, ...drain }))
     } catch (err) {
       console.warn("[shutdown] drain error:", err?.message || err)
     }
     try {
-      httpServer.close()
+      await new Promise((resolve) => httpServer.close(() => resolve()))
     } catch {
       /* ignore */
     }
-    setTimeout(() => process.exit(0), 500).unref?.()
+    process.exit(0)
   }
   process.on("SIGTERM", () => {
     void gracefulShutdown("SIGTERM")
