@@ -110,6 +110,8 @@ const WATCHDOG_BATCH = Math.max(5, Math.min(40, Number(process.env.WHATSAPP_STAL
 const keepAliveLastAt = new Map()
 /** instanceName → falhas seguidas de “ainda fechado” (anti-loop). */
 const keepAliveFailStreak = new Map()
+/** Evita flood de zombie events quando syncSingleChat não resolve (circular dep). */
+const syncUnavailableCooldown = new Map()
 /** Backfill pós-recovery: curto de propósito (não dispara sync full de milhares de chats). */
 const BACKFILL_CHAT_LIMIT = Math.max(5, Math.min(80, Number(process.env.WHATSAPP_STALE_BACKFILL_CHATS || 50)))
 /** Reconexão matinal: menos chats / delay menor (store ainda esquentando). */
