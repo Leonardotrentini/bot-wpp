@@ -2035,7 +2035,10 @@ export function Chat() {
               }
             : isMobileLayout
               ? {
-                  height: isImpersonating ? 'calc(100dvh - 6.75rem)' : 'calc(100dvh - 4rem)',
+                  // Header mobile = 3.5rem + safe-area; evita lista “entrar” debaixo do menu/avatar
+                  height: isImpersonating
+                    ? 'calc(100dvh - 6.75rem - env(safe-area-inset-top, 0px))'
+                    : 'calc(100dvh - 3.5rem - env(safe-area-inset-top, 0px))',
                   minHeight: 320,
                 }
               : isImpersonating
