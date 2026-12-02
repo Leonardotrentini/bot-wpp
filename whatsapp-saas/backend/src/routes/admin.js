@@ -1040,6 +1040,30 @@ router.get("/zombie-events", authMiddleware, requireAdmin, async (req, res) => {
 })
 
 /**
+ * Status operacional por conta: OK / ZOMBIE / MODO_PONTE / PRECISA_QR
+ * GET /api/admin/zombie-status
+ */
+router.get("/zombie-status", authMiddleware, requireAdmin, async (_req, res) => {
+  try {
+    const { listZombieStatuses } = require("../lib/zombieUpsertSilence")
+    const accounts = await listZombieStatuses(prisma)
+    const summary = {
+      OK: accounts.filter((a) => a.state === "OK").length,
+      ZOMBIE: accounts.filter((a) => a.state === "ZOMBIE" || a.state === "ZOMBIE_RECOVERING").length,
+      MODO_PONTE: accounts.filter((a) => a.state === "MODO_PONTE").length,
+      PRECISA_QR: accounts.filter((a) => a.state === "PRECISA_QR").length,
+    }
+    return res.json({ ok: true, summary, accounts, ts: new Date().toISOString() })
+  } catch (err) {
+    console.error("[admin] zombie-status:", err)
+    return res.status(500).json({
+      error: "ZOMBIE_STATUS_FAILED",
+      message: err?.message || "Falha ao listar status zombie.",
+    })
+  }
+})
+
+/**
  * Relatório agregado (peça em 3–5 dias):
  * GET /api/admin/zombie-report?days=5
  * GET /api/admin/zombie-report?days=5&host=primary

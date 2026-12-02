@@ -325,11 +325,22 @@ model WhatsAppConnection {
   lastBackfillAt      DateTime?
   /// Último backfill disparado por prova chat_activity/findMessages.
   lastChatActivityBackfillAt DateTime?
+  /// Último MESSAGES_UPDATE (prova de vida parcial — UPSERT pode estar morto).
+  lastMessageUpdateAt DateTime?
+  /// Modo ponte: backfill periódico enquanto UPSERT não volta.
+  bridgeMode          Boolean   @default(false)
+  bridgeModeAt        DateTime?
+  /// Precisa QR / reconexão manual (soft-restart não curou).
+  needsReconnectQr    Boolean   @default(false)
+  needsReconnectQrAt  DateTime?
+  /// Último alerta de zombie/ponte enviado (agrupa 30 min).
+  lastZombieAlertAt   DateTime?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
   @@index([instanceName])
   @@index([connected, syncHealth])
+  @@index([bridgeMode, needsReconnectQr])
 }
 
 model WhatsAppGroup {

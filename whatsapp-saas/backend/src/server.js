@@ -5095,6 +5095,16 @@ async function processWebhookInboxRow(row) {
   const body = row.payload
   const kind = String(row.jobKind || "full")
 
+  // UPDATE sem UPSERT = sinal clássico de zombie — grava prova de vida parcial.
+  if (event === "MESSAGES_UPDATE") {
+    try {
+      const { markUpdateWebhook } = require("./lib/zombieUpsertSilence")
+      await markUpdateWebhook(prisma, instanceName)
+    } catch {
+      /* ignore */
+    }
+  }
+
   if (kind === "sync-health") {
     const touch = await touchLastWebhookAt(prisma, instanceName, { body })
     if (touch?.skippedReplay) return
@@ -5718,6 +5728,36 @@ httpServer.listen(port, () => {
         `Sonda socket WhatsApp ativa (a cada ${PROBE_INTERVAL_MS / 1000}s — whatsappNumbers self, sem envio; hardProof=${PROBE_AS_HARD_PROOF}).`,
       )
     }
+
+    // Zombie por silêncio de UPSERT (UPDATE chega, UPSERT não) + modo ponte.
+    const {
+      runZombieUpsertSilenceTick,
+      TICK_MS: ZOMBIE_UPSERT_TICK_MS,
+    } = require("./lib/zombieUpsertSilence")
+    let zombieUpsertBusy = false
+    const runZombieUpsert = () => {
+      if (zombieUpsertBusy) return
+      zombieUpsertBusy = true
+      void runZombieUpsertSilenceTick({
+        ...getCrmDeps(),
+        emitWhatsAppToUser,
+        formatConnectionPayload,
+      })
+        .then((r) => {
+          if (r?.marked || (r?.bridge && r.bridge.length)) {
+            console.warn(JSON.stringify({ tag: "zombie-upsert-silence", ...r }))
+          }
+        })
+        .catch((err) => console.error("[zombie-upsert]", err?.message || err))
+        .finally(() => {
+          zombieUpsertBusy = false
+        })
+    }
+    setTimeout(runZombieUpsert, 120_000)
+    setInterval(runZombieUpsert, ZOMBIE_UPSERT_TICK_MS)
+    console.log(
+      `Detector upsert_silence ativo (a cada ${ZOMBIE_UPSERT_TICK_MS / 1000}s — UPDATE sem UPSERT → restart/ponte/QR).`,
+    )
 
     // Após subir, limpa mídia legada em entregas já concluídas (recuperação pós disco cheio).
     setTimeout(() => {
