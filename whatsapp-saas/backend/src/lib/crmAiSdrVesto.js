@@ -16,6 +16,7 @@ const {
   HUMAN_TAG,
   isSdrGloballyEnabled,
   getSdrMode,
+  resolveSdrMode,
   debounceMs,
   isWithinSendWindow,
   nextSendWindowAt,
@@ -238,7 +239,8 @@ async function maybeReplyWithSdr(deps, { conversation, message }) {
   }
 
   armBurst(deps, conversation.id, Math.max(0, scheduledAt.getTime() - Date.now()))
-  return { queued: true, burstMs: wait, mode: getSdrMode(), sdr: true }
+  const st = await getSdrState(prisma, conversation.id)
+  return { queued: true, burstMs: wait, mode: resolveSdrMode(st?.modeOverride), sdr: true }
 }
 
 async function buildSdrMessages(prisma, conversation) {
@@ -491,7 +493,8 @@ async function materializeSdrDelivery(deps, delivery) {
       return null
     }
 
-    const mode = getSdrMode()
+    const stMode = await getSdrState(prisma, conversation.id)
+    const mode = resolveSdrMode(stMode?.modeOverride)
     if (mode === "draft") {
       if (prisma.crmAiSdrDraft) {
         await prisma.crmAiSdrDraft.updateMany({
@@ -670,6 +673,14 @@ async function setConversationSdrEnabled(deps, { conversationId, userId, enabled
   return { ok: true, enabled: Boolean(enabled) }
 }
 
+async function setConversationSdrMode(deps, { conversationId, userId, mode }) {
+  const { prisma } = deps
+  const normalized = String(mode || "").trim().toLowerCase()
+  const value = normalized === "auto" || normalized === "draft" ? normalized : null
+  await upsertSdrState(prisma, conversationId, userId, { modeOverride: value })
+  return { ok: true, modeOverride: value, effective: resolveSdrMode(value) }
+}
+
 module.exports = {
   KIND,
   SOURCE_ID,
@@ -682,8 +693,10 @@ module.exports = {
   sendDraft,
   discardDraft,
   setConversationSdrEnabled,
+  setConversationSdrMode,
   composeSdrReply,
   loadKnowledgeText,
   getSdrMode,
+  resolveSdrMode,
   isSdrGloballyEnabled,
 }

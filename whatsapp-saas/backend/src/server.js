@@ -284,7 +284,9 @@ const jsonParserLarge = express.json({ limit: JSON_LIMIT_LARGE })
 function needsLargeJsonBody(req) {
   if (!["POST", "PUT", "PATCH"].includes(req.method)) return false
   const p = String(req.path || "")
-  if (p.includes("/evolution/webhook")) return false
+  // Webhooks Evolution (MESSAGES_SET / mídia) frequentemente passam de 5mb; rejeitar
+  // com PayloadTooLarge gera 500 → retry storm na Evo e satura o pool Prisma dela.
+  if (p.includes("/evolution/webhook") || p.includes("/webhook")) return true
   return (
     /\/(send|quick-replies|flows|packs|templates|automations|agents)/.test(p) ||
     p.includes("/x1") ||
@@ -312,6 +314,41 @@ app.use((req, res, next) => {
 
 app.use("/api/admin", adminRoutes)
 app.use("/api/org", createOrgRouter())
+
+// OAuth Google Calendar callback (público — Google redireciona sem JWT; state assinado)
+app.get("/api/crm/sdr/google/callback", async (req, res) => {
+  const frontend = String(process.env.FRONTEND_URL || "https://vestogroup.up.railway.app").replace(/\/+$/, "")
+  const fail = (msg) => res.redirect(`${frontend}/dashboard/settings?googleCalendar=error&msg=${encodeURIComponent(msg)}`)
+  try {
+    const code = String(req.query.code || "")
+    const state = String(req.query.state || "")
+    const errQ = String(req.query.error || "")
+    if (errQ) return fail(errQ)
+    if (!code || !state) return fail("missing_code_or_state")
+    const { verifyState, exchangeCode, fetchTokenEmail, saveRefreshToken } = require("./lib/crmAiGoogleOAuth")
+    const st = verifyState(state)
+    if (!st?.orgId) return fail("invalid_state")
+    const tokens = await exchangeCode(code)
+    if (!tokens.refresh_token) {
+      return fail("no_refresh_token_reconsent")
+    }
+    const email = await fetchTokenEmail(tokens.access_token)
+    await saveRefreshToken(prisma, {
+      organizationId: st.orgId,
+      userId: st.userId,
+      refreshToken: tokens.refresh_token,
+      accessToken: tokens.access_token,
+      email,
+    })
+    const { setCalendarPrisma } = require("./lib/crmAiGoogleCalendar")
+    setCalendarPrisma(prisma)
+    return res.redirect(`${frontend}/dashboard/settings?googleCalendar=connected`)
+  } catch (err) {
+    console.error("[sdr-google-oauth]", err?.message || err)
+    return fail(err?.message || "oauth_failed")
+  }
+})
+
 app.use("/api/crm", createCrmRouter({ io }))
   app.use("/api/reports", createReportsRouter())
   app.use("/api/integrations", createIntegrationsRouter())
@@ -5523,6 +5560,12 @@ async function warmAllEvolutionHosts() {
 }
 
 httpServer.listen(port, () => {
+  try {
+    const { setCalendarPrisma } = require("./lib/crmAiGoogleCalendar")
+    setCalendarPrisma(prisma)
+  } catch (err) {
+    console.warn("[sdr-calendar] init:", err?.message || err)
+  }
   initWebhookInbox({
     prisma,
     processRow: processWebhookInboxRow,

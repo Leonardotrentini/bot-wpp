@@ -357,7 +357,7 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
   }
 
   if (name === "criar_evento_call") {
-    if (!calendarConfigured()) {
+    if (!(await calendarConfigured())) {
       return { ok: false, error: "Google Calendar não configurado", escalate: false }
     }
     const leadName = String(args?.leadName || contact?.name || "Lead").trim()
@@ -366,6 +366,7 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
       startAt: args.startAt,
       endAt: args.endAt,
       description: `Agendado pelo SDR Vesto. Conversa ${conversation.id}`,
+      prisma,
     })
     if (args.holdId) await bindHoldToConversation(prisma, args.holdId, conversation.id)
     await prisma.crmContact.update({
@@ -412,8 +413,12 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
   }
 
   if (name === "remarcar_evento_call") {
-    if (!calendarConfigured()) return { ok: false, error: "Google Calendar não configurado" }
-    const moved = await moveCallEvent(args.eventId, { startAt: args.startAt, endAt: args.endAt })
+    if (!(await calendarConfigured())) return { ok: false, error: "Google Calendar não configurado" }
+    const moved = await moveCallEvent(args.eventId, {
+      startAt: args.startAt,
+      endAt: args.endAt,
+      prisma,
+    })
     if (prisma.crmAiSdrState) {
       await prisma.crmAiSdrState.updateMany({
         where: { conversationId: conversation.id },

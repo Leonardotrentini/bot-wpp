@@ -1873,6 +1873,33 @@ export async function setSdrConversationEnabled(conversationId, enabled) {
   return { data: { ok: false } }
 }
 
+export async function setSdrConversationMode(conversationId, mode) {
+  if (resolveUseRealApi()) {
+    return apiClient.patch(`/crm/sdr/conversations/${encodeURIComponent(conversationId)}`, { mode })
+  }
+  return { data: { ok: false } }
+}
+
+export async function getGoogleCalendarStatus() {
+  if (resolveUseRealApi()) return apiClient.get('/crm/sdr/google/status')
+  return { data: { connected: false } }
+}
+
+export async function startGoogleCalendarConnect() {
+  if (resolveUseRealApi()) return apiClient.get('/crm/sdr/google/connect')
+  return { data: { url: null } }
+}
+
+export async function disconnectGoogleCalendar() {
+  if (resolveUseRealApi()) return apiClient.delete('/crm/sdr/google/connect')
+  return { data: { ok: false } }
+}
+
+export async function testGoogleCalendar() {
+  if (resolveUseRealApi()) return apiClient.post('/crm/sdr/google/test', {}, { timeout: 60000 })
+  return { data: { ok: false } }
+}
+
 export async function getCrmAgents() {
   if (resolveUseRealApi()) return apiClient.get('/crm/agents')
   return mockResponse({ agents: [], aiConfigured: false, aiKeyLast4: null })

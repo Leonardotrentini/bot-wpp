@@ -32,6 +32,13 @@ function getSdrMode() {
   return mode === "auto" ? "auto" : "draft"
 }
 
+/** Resolve modo efetivo: override por conversa > env global. */
+function resolveSdrMode(modeOverride) {
+  const o = String(modeOverride || "").trim().toLowerCase()
+  if (o === "auto" || o === "draft") return o
+  return getSdrMode()
+}
+
 function debounceMs() {
   const min = Number(process.env.AI_SDR_DEBOUNCE_MIN_MS || 60000)
   const max = Number(process.env.AI_SDR_DEBOUNCE_MAX_MS || 90000)
@@ -108,6 +115,7 @@ module.exports = {
   INVITE_REVENUE,
   isSdrGloballyEnabled,
   getSdrMode,
+  resolveSdrMode,
   debounceMs,
   isWithinSendWindow,
   nextSendWindowAt,

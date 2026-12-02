@@ -181,13 +181,29 @@ model PushSubscription {
 }
 
 model Organization {
-  id        String                @id @default(cuid())
-  name      String
-  createdAt DateTime              @default(now())
-  updatedAt DateTime              @updatedAt
-  members   OrganizationMember[]
-  invites   OrgInvite[]
-  aiConfig  OrganizationAiConfig?
+  id              String                      @id @default(cuid())
+  name            String
+  createdAt       DateTime                    @default(now())
+  updatedAt       DateTime                    @updatedAt
+  members         OrganizationMember[]
+  invites         OrgInvite[]
+  aiConfig        OrganizationAiConfig?
+  googleCalendar  OrganizationGoogleCalendar?
+}
+
+/// OAuth Google Calendar da org (refresh token cifrado). Nunca expor o token.
+model OrganizationGoogleCalendar {
+  id                 String       @id @default(cuid())
+  organizationId     String       @unique
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  connectedByUserId  String?
+  refreshTokenEnc    String       @db.Text
+  refreshTokenLast4  String?
+  accountEmail       String?
+  calendarId         String       @default("primary")
+  connectedAt        DateTime     @default(now())
+  revokedAt          DateTime?
+  updatedAt          DateTime     @updatedAt
 }
 
 model OrganizationMember {
@@ -1398,6 +1414,8 @@ model CrmAiSdrState {
   conversationId     String    @unique
   userId             String
   enabled            Boolean   @default(true)
+  /// null = usa AI_SDR_MODE global; "draft" | "auto" sobrescreve só esta conversa
+  modeOverride       String?
   pausedUntil        DateTime?
   calendarEventId    String?
   meetLink           String?

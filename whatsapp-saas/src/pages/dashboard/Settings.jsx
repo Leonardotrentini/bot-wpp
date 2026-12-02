@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, MessageSquareText, Shield, Users } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { Calendar, Camera, MessageSquareText, Shield, Users } from 'lucide-react'
 import { Card } from '../../components/common/Card.jsx'
 import { Input } from '../../components/common/Input.jsx'
 import { Button } from '../../components/common/Button.jsx'
@@ -8,7 +9,15 @@ import { Toggle } from '../../components/common/Toggle.jsx'
 import { UserAvatar } from '../../components/common/UserAvatar.jsx'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import { useToast } from '../../contexts/ToastContext.jsx'
-import { updateProfile, fetchOrgMembers, updateOrgMemberAvatar } from '../../services/api.js'
+import {
+  updateProfile,
+  fetchOrgMembers,
+  updateOrgMemberAvatar,
+  getGoogleCalendarStatus,
+  startGoogleCalendarConnect,
+  disconnectGoogleCalendar,
+  testGoogleCalendar,
+} from '../../services/api.js'
 import { AVATAR_MAX_INPUT_BYTES, resizeAvatarFile } from '../../lib/avatarImage.js'
 import { PushNotificationsCard } from '../../components/pwa/PushNotificationsCard.jsx'
 
@@ -23,6 +32,7 @@ function emptyProfileForm(user) {
 
 export function Settings() {
   const toast = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { user, setCurrentUser, isOrgOwner } = useAuth()
   const photoInputRef = useRef(null)
   const [profile, setProfile] = useState(() => emptyProfileForm(user))
@@ -35,9 +45,40 @@ export function Settings() {
   const [teamLoading, setTeamLoading] = useState(false)
   const [teamPhotoBusyId, setTeamPhotoBusyId] = useState(null)
   const [savingReadReceipts, setSavingReadReceipts] = useState(false)
+  const [googleCal, setGoogleCal] = useState(null)
+  const [googleBusy, setGoogleBusy] = useState(false)
   const teamPhotoInputRef = useRef(null)
   const teamPhotoTargetRef = useRef(null)
   const showReadReceipts = user?.showReadReceipts !== false
+
+  const refreshGoogleCal = async () => {
+    if (!isOrgOwner) return
+    try {
+      const { data } = await getGoogleCalendarStatus()
+      setGoogleCal(data || null)
+    } catch {
+      setGoogleCal(null)
+    }
+  }
+
+  useEffect(() => {
+    refreshGoogleCal()
+  }, [isOrgOwner])
+
+  useEffect(() => {
+    const flag = searchParams.get('googleCalendar')
+    if (!flag) return
+    if (flag === 'connected') {
+      toast.success('Google Agenda conectada.')
+      refreshGoogleCal()
+    } else if (flag === 'error') {
+      toast.error(searchParams.get('msg') || 'Falha ao conectar Google Agenda.')
+    }
+    const next = new URLSearchParams(searchParams)
+    next.delete('googleCalendar')
+    next.delete('msg')
+    setSearchParams(next, { replace: true })
+  }, [searchParams])
 
   useEffect(() => {
     setProfile(emptyProfileForm(user))
@@ -244,6 +285,101 @@ export function Settings() {
       </div>
 
       <PushNotificationsCard />
+
+      {isOrgOwner ? (
+        <Card className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Calendar className="h-5 w-5 text-accent-400" />
+            <div>
+              <h3 className="font-semibold text-stone-50">Google Agenda (SDR Vesto)</h3>
+              <p className="text-xs text-stone-500">
+                OAuth calendar — refresh token cifrado no banco. Só admin.
+              </p>
+            </div>
+          </div>
+          {googleCal?.connected ? (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">
+              Conectada{googleCal.accountEmail ? `: ${googleCal.accountEmail}` : ''}.
+              {googleCal.last4 ? ` · token …${googleCal.last4}` : ''}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-brand-700/70 bg-brand-950/30 px-4 py-3 text-sm text-stone-300">
+              Não conectada.
+              {!googleCal?.oauthConfigured && (
+                <span className="mt-1 block text-xs text-amber-200/90">
+                  Configure GOOGLE_CALENDAR_CLIENT_ID e CLIENT_SECRET no Railway.
+                </span>
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={googleBusy}
+              onClick={async () => {
+                try {
+                  setGoogleBusy(true)
+                  const { data } = await startGoogleCalendarConnect()
+                  if (!data?.url) throw new Error(data?.message || 'URL OAuth indisponível')
+                  window.location.href = data.url
+                } catch (err) {
+                  toast.error(err?.response?.data?.message || err?.message || 'Falha ao iniciar OAuth')
+                  setGoogleBusy(false)
+                }
+              }}
+            >
+              {googleCal?.connected ? 'Reconectar Google Agenda' : 'Conectar Google Agenda'}
+            </Button>
+            {googleCal?.connected && (
+              <>
+                <Button
+                  variant="secondary"
+                  disabled={googleBusy}
+                  onClick={async () => {
+                    try {
+                      setGoogleBusy(true)
+                      const { data } = await testGoogleCalendar()
+                      toast.success(
+                        data?.ok
+                          ? `Teste OK — Meet ${data.created?.meetLink ? 'criado' : 'sem link'}, evento apagado.`
+                          : 'Teste incompleto',
+                      )
+                    } catch (err) {
+                      toast.error(err?.response?.data?.message || 'Falha no teste da agenda')
+                    } finally {
+                      setGoogleBusy(false)
+                    }
+                  }}
+                >
+                  Testar agenda
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={googleBusy}
+                  onClick={async () => {
+                    try {
+                      setGoogleBusy(true)
+                      await disconnectGoogleCalendar()
+                      await refreshGoogleCal()
+                      toast.success('Google Agenda desconectada.')
+                    } catch (err) {
+                      toast.error(err?.response?.data?.message || 'Falha ao desconectar')
+                    } finally {
+                      setGoogleBusy(false)
+                    }
+                  }}
+                >
+                  Desconectar
+                </Button>
+              </>
+            )}
+          </div>
+          {googleCal?.redirectUri && (
+            <p className="break-all text-[11px] text-stone-500">
+              Redirect URI: <span className="text-stone-400">{googleCal.redirectUri}</span>
+            </p>
+          )}
+        </Card>
+      ) : null}
 
       <Card className="space-y-4">
         <div className="flex items-center gap-2">

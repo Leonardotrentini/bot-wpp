@@ -1,8 +1,7 @@
 /**
  * Google Calendar (vestocooficial@gmail.com) — freebusy, hold, create/move com Meet.
- * Credenciais via env (nunca logar tokens):
- *   GOOGLE_CALENDAR_CLIENT_ID, GOOGLE_CALENDAR_CLIENT_SECRET,
- *   GOOGLE_CALENDAR_REFRESH_TOKEN, GOOGLE_CALENDAR_ID (default primary)
+ * CLIENT_ID/SECRET: Railway env.
+ * Refresh token: banco cifrado (OrganizationGoogleCalendar). Fallback legado: GOOGLE_CALENDAR_REFRESH_TOKEN.
  */
 
 const TIME_ZONE = "America/Sao_Paulo"
@@ -11,33 +10,74 @@ const HOLD_MS = 2 * 60 * 60 * 1000
 const WORK_START = 9
 const WORK_END = 19
 
-function calendarConfigured() {
-  return Boolean(
-    process.env.GOOGLE_CALENDAR_CLIENT_ID &&
-      process.env.GOOGLE_CALENDAR_CLIENT_SECRET &&
-      process.env.GOOGLE_CALENDAR_REFRESH_TOKEN,
-  )
+const { getStoredRefreshToken, clientId, VESTO_ORG_ID } = require("./crmAiGoogleOAuth")
+
+function clientSecret() {
+  return String(process.env.GOOGLE_CALENDAR_CLIENT_SECRET || "").trim()
+}
+
+function envRefreshFallback() {
+  return String(process.env.GOOGLE_CALENDAR_REFRESH_TOKEN || "").trim()
+}
+
+let prismaRef = null
+let cachedCreds = { refreshToken: null, calendarId: "primary", accessToken: null, expiresAt: 0 }
+
+function setCalendarPrisma(prisma) {
+  prismaRef = prisma || null
+}
+
+async function resolveRefreshCreds() {
+  if (prismaRef) {
+    const stored = await getStoredRefreshToken(prismaRef, VESTO_ORG_ID)
+    if (stored?.refreshToken) {
+      return {
+        refreshToken: stored.refreshToken,
+        calendarId: stored.calendarId || process.env.GOOGLE_CALENDAR_ID || "primary",
+      }
+    }
+  }
+  const envTok = envRefreshFallback()
+  if (envTok) {
+    return {
+      refreshToken: envTok,
+      calendarId: process.env.GOOGLE_CALENDAR_ID || "primary",
+    }
+  }
+  return null
+}
+
+async function calendarConfigured() {
+  if (!clientId() || !clientSecret()) return false
+  const creds = await resolveRefreshCreds()
+  return Boolean(creds?.refreshToken)
+}
+
+function calendarConfiguredSync() {
+  // Best-effort sync check (env only). Prefer await calendarConfigured().
+  return Boolean(clientId() && clientSecret() && (cachedCreds.refreshToken || envRefreshFallback()))
 }
 
 function calendarId() {
-  return String(process.env.GOOGLE_CALENDAR_ID || "primary").trim()
+  return String(cachedCreds.calendarId || process.env.GOOGLE_CALENDAR_ID || "primary").trim()
 }
 
-let cachedToken = { accessToken: null, expiresAt: 0 }
-
 async function getAccessToken() {
-  if (cachedToken.accessToken && Date.now() < cachedToken.expiresAt - 60000) {
-    return cachedToken.accessToken
+  if (cachedCreds.accessToken && Date.now() < cachedCreds.expiresAt - 60000) {
+    return cachedCreds.accessToken
   }
-  if (!calendarConfigured()) {
-    const err = new Error("Google Calendar não configurado (faltam CLIENT_ID/SECRET/REFRESH_TOKEN).")
+  const creds = await resolveRefreshCreds()
+  if (!creds?.refreshToken || !clientId() || !clientSecret()) {
+    const err = new Error("Google Calendar não configurado (OAuth ou CLIENT_ID/SECRET).")
     err.code = "CALENDAR_NOT_CONFIGURED"
     throw err
   }
+  cachedCreds.refreshToken = creds.refreshToken
+  cachedCreds.calendarId = creds.calendarId
   const body = new URLSearchParams({
-    client_id: process.env.GOOGLE_CALENDAR_CLIENT_ID,
-    client_secret: process.env.GOOGLE_CALENDAR_CLIENT_SECRET,
-    refresh_token: process.env.GOOGLE_CALENDAR_REFRESH_TOKEN,
+    client_id: clientId(),
+    client_secret: clientSecret(),
+    refresh_token: creds.refreshToken,
     grant_type: "refresh_token",
   })
   const res = await fetch("https://oauth2.googleapis.com/token", {
@@ -51,11 +91,9 @@ async function getAccessToken() {
     err.code = "CALENDAR_AUTH_ERROR"
     throw err
   }
-  cachedToken = {
-    accessToken: data.access_token,
-    expiresAt: Date.now() + Number(data.expires_in || 3600) * 1000,
-  }
-  return cachedToken.accessToken
+  cachedCreds.accessToken = data.access_token
+  cachedCreds.expiresAt = Date.now() + Number(data.expires_in || 3600) * 1000
+  return cachedCreds.accessToken
 }
 
 async function gcalFetch(path, { method = "GET", body } = {}) {
@@ -145,6 +183,7 @@ async function loadDbHolds(prisma, timeMin, timeMax) {
  * Oferece até 2 horários livres (hoje/amanhã, seg–sex 09–19, 30 min).
  */
 async function offerFreeSlots(prisma, { count = 2, allowOutsideWindow = false } = {}) {
+  if (prisma) setCalendarPrisma(prisma)
   const now = new Date()
   const parts = spParts(now)
   const candidates = []
@@ -169,7 +208,8 @@ async function offerFreeSlots(prisma, { count = 2, allowOutsideWindow = false } 
   const rangeMin = candidates[0].start
   const rangeMax = candidates[candidates.length - 1].end
   let busy = []
-  if (calendarConfigured()) {
+  const calOk = await calendarConfigured()
+  if (calOk) {
     busy = await listBusy(rangeMin, rangeMax)
   }
   const holds = await loadDbHolds(prisma, rangeMin, rangeMax)
@@ -195,7 +235,7 @@ async function offerFreeSlots(prisma, { count = 2, allowOutsideWindow = false } 
 
   return {
     ok: true,
-    calendarConfigured: calendarConfigured(),
+    calendarConfigured: calOk,
     slots: picked.map((s) => ({
       startAt: s.start.toISOString(),
       endAt: s.end.toISOString(),
@@ -216,7 +256,8 @@ function formatSlotLabel(date) {
   }).format(date)
 }
 
-async function createCallEvent({ title, startAt, endAt, description, attendeeEmail }) {
+async function createCallEvent({ title, startAt, endAt, description, attendeeEmail, prisma }) {
+  if (prisma) setCalendarPrisma(prisma)
   const start = new Date(startAt)
   const end = new Date(endAt || start.getTime() + SLOT_MINUTES * 60 * 1000)
   const body = {
@@ -259,7 +300,8 @@ async function createCallEvent({ title, startAt, endAt, description, attendeeEma
   }
 }
 
-async function moveCallEvent(eventId, { startAt, endAt }) {
+async function moveCallEvent(eventId, { startAt, endAt, prisma }) {
+  if (prisma) setCalendarPrisma(prisma)
   const start = new Date(startAt)
   const end = new Date(endAt || start.getTime() + SLOT_MINUTES * 60 * 1000)
   const existing = await gcalFetch(`/calendars/${encodeURIComponent(calendarId())}/events/${encodeURIComponent(eventId)}`)
@@ -285,7 +327,8 @@ async function moveCallEvent(eventId, { startAt, endAt }) {
   }
 }
 
-async function deleteCallEvent(eventId) {
+async function deleteCallEvent(eventId, { prisma } = {}) {
+  if (prisma) setCalendarPrisma(prisma)
   if (!eventId) return { ok: true }
   const token = await getAccessToken()
   const res = await fetch(
@@ -320,7 +363,9 @@ async function releaseHold(prisma, holdId) {
 module.exports = {
   TIME_ZONE,
   SLOT_MINUTES,
+  setCalendarPrisma,
   calendarConfigured,
+  calendarConfiguredSync,
   offerFreeSlots,
   createCallEvent,
   moveCallEvent,

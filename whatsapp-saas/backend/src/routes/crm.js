@@ -3198,14 +3198,108 @@ function createCrmRouter({ io }) {
   router.get("/sdr/status", async (req, res) => {
     const sdr = require("../lib/crmAiSdrVesto")
     const { anthropicConfigured } = require("../lib/crmAiAnthropic")
-    const { calendarConfigured } = require("../lib/crmAiGoogleCalendar")
+    const { calendarConfigured, setCalendarPrisma } = require("../lib/crmAiGoogleCalendar")
+    const googleOAuth = require("../lib/crmAiGoogleOAuth")
+    setCalendarPrisma(prisma)
+    const orgId = req.dataScope?.orgId || googleOAuth.VESTO_ORG_ID
+    const calStatus = await googleOAuth.publicCalendarStatus(prisma, orgId)
     return res.json({
       enabled: sdr.isSdrGloballyEnabled(),
       mode: sdr.getSdrMode(),
       anthropic: anthropicConfigured(),
-      calendar: calendarConfigured(),
+      calendar: await calendarConfigured(),
+      google: calStatus,
       vestoOnly: true,
     })
+  })
+
+  router.get("/sdr/google/status", async (req, res) => {
+    if (!req.dataScope.isOwner) {
+      return res.status(403).json({ error: "FORBIDDEN", message: "Apenas admin/dono." })
+    }
+    const googleOAuth = require("../lib/crmAiGoogleOAuth")
+    const orgId = req.dataScope.orgId || googleOAuth.VESTO_ORG_ID
+    return res.json(await googleOAuth.publicCalendarStatus(prisma, orgId))
+  })
+
+  router.get("/sdr/google/connect", async (req, res) => {
+    if (!req.dataScope.isOwner) {
+      return res.status(403).json({ error: "FORBIDDEN", message: "Apenas admin/dono." })
+    }
+    const googleOAuth = require("../lib/crmAiGoogleOAuth")
+    const orgId = req.dataScope.orgId || googleOAuth.VESTO_ORG_ID
+    try {
+      const url = googleOAuth.buildAuthUrl({
+        organizationId: orgId,
+        userId: req.user.sub,
+      })
+      return res.json({ url, redirectUri: googleOAuth.redirectUri() })
+    } catch (err) {
+      return res.status(400).json({
+        error: err?.code || "OAUTH_ERROR",
+        message: err?.message || "Falha ao iniciar OAuth",
+        redirectUri: googleOAuth.redirectUri(),
+      })
+    }
+  })
+
+  router.delete("/sdr/google/connect", async (req, res) => {
+    if (!req.dataScope.isOwner) {
+      return res.status(403).json({ error: "FORBIDDEN", message: "Apenas admin/dono." })
+    }
+    const googleOAuth = require("../lib/crmAiGoogleOAuth")
+    const orgId = req.dataScope.orgId || googleOAuth.VESTO_ORG_ID
+    await googleOAuth.disconnectCalendar(prisma, orgId)
+    return res.json({ ok: true, connected: false })
+  })
+
+  router.post("/sdr/google/test", async (req, res) => {
+    if (!req.dataScope.isOwner) {
+      return res.status(403).json({ error: "FORBIDDEN", message: "Apenas admin/dono." })
+    }
+    const {
+      setCalendarPrisma,
+      offerFreeSlots,
+      createCallEvent,
+      moveCallEvent,
+      deleteCallEvent,
+      TIME_ZONE,
+    } = require("../lib/crmAiGoogleCalendar")
+    setCalendarPrisma(prisma)
+    try {
+      const slots = await offerFreeSlots(prisma, { count: 1 })
+      if (!slots?.ok || !slots.slots?.[0]) {
+        return res.status(400).json({ error: "NO_SLOTS", message: slots?.error || "Sem horário", slots })
+      }
+      const slot = slots.slots[0]
+      const created = await createCallEvent({
+        title: "Call Teste SDR (Vesto)",
+        startAt: slot.startAt,
+        endAt: slot.endAt,
+        description: `Teste OAuth SDR — apagar. TZ ${TIME_ZONE}`,
+        prisma,
+      })
+      const movedStart = new Date(new Date(slot.startAt).getTime() + 30 * 60 * 1000)
+      const moved = await moveCallEvent(created.eventId, {
+        startAt: movedStart.toISOString(),
+        endAt: new Date(movedStart.getTime() + 30 * 60 * 1000).toISOString(),
+        prisma,
+      })
+      await deleteCallEvent(created.eventId, { prisma })
+      return res.json({
+        ok: true,
+        freebusy: slots.slots,
+        created,
+        moved,
+        deleted: true,
+        timeZone: TIME_ZONE,
+      })
+    } catch (err) {
+      return res.status(502).json({
+        error: err?.code || "CALENDAR_TEST_FAILED",
+        message: err?.message || "Falha no teste",
+      })
+    }
   })
 
   router.get("/sdr/drafts", async (req, res) => {
@@ -3287,13 +3381,31 @@ function createCrmRouter({ io }) {
     const sdr = require("../lib/crmAiSdrVesto")
     const convo = await findScopedConversation(req, req.params.id)
     if (!convo) return res.status(404).json({ error: "NOT_FOUND" })
-    const schema = z.object({ enabled: z.boolean() })
+    const schema = z.object({
+      enabled: z.boolean().optional(),
+      mode: z.enum(["draft", "auto"]).nullable().optional(),
+    })
     const parsed = schema.safeParse(req.body || {})
     if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR" })
-    const out = await sdr.setConversationSdrEnabled(
-      { prisma, io },
-      { conversationId: convo.id, userId: convo.userId, enabled: parsed.data.enabled },
-    )
+    const out = {}
+    if (typeof parsed.data.enabled === "boolean") {
+      Object.assign(
+        out,
+        await sdr.setConversationSdrEnabled(
+          { prisma, io },
+          { conversationId: convo.id, userId: convo.userId, enabled: parsed.data.enabled },
+        ),
+      )
+    }
+    if (parsed.data.mode !== undefined) {
+      Object.assign(
+        out,
+        await sdr.setConversationSdrMode(
+          { prisma, io },
+          { conversationId: convo.id, userId: convo.userId, mode: parsed.data.mode },
+        ),
+      )
+    }
     return res.json(out)
   })
 
