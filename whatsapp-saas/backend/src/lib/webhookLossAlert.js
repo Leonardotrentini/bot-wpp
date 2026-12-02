@@ -1,16 +1,14 @@
 /**
- * Alerta interno quando backfill confirma perda de webhook (mensagens recuperadas > 0).
- * Destino: 5545999049134 (INTERNAL_NOTIFY). Máx. 1 alerta / conta / 30 min.
- * NÃO envia mensagem a leads — só ao número interno.
+ * Alerta quando backfill confirma perda de webhook (mensagens recuperadas > 0).
+ * KILL SWITCH: NUNCA envia WhatsApp. Só registra no banco/log/relatório.
  */
 
-const { isInternalNotifyPhone, normalizeNotifyDigits } = require("./internalNotify")
+const { normalizeNotifyDigits } = require("./internalNotify")
 const { recordZombieEvent, mapHostLabel } = require("./zombieEvents")
+const { recordSystemAlert, waAlertsDisabled } = require("./systemAlertReport")
 
 const LEO_PHONE = normalizeNotifyDigits(process.env.WEBHOOK_LOSS_ALERT_TO || "5545999049134")
 const COOLDOWN_MS = Number(process.env.WEBHOOK_LOSS_ALERT_COOLDOWN_MS || 30 * 60 * 1000)
-const FALLBACK_INSTANCE =
-  process.env.WEBHOOK_LOSS_ALERT_INSTANCE || "vesto-cmwehh3490rbpmt01rfyypirl"
 
 async function recentlyAlerted(prisma, userId, instanceName) {
   if (!prisma?.whatsAppZombieEvent) return false
@@ -40,12 +38,8 @@ async function notifyWebhookLossConfirmed(deps, payload = {}) {
   if (!prisma || !instanceName || recovered <= 0) {
     return { skipped: true, reason: "missing_or_zero" }
   }
-  if (!isInternalNotifyPhone(LEO_PHONE)) {
-    return { skipped: true, reason: "phone_not_internal" }
-  }
 
   if (await recentlyAlerted(prisma, payload.userId, instanceName)) {
-    // Ainda registra o evento de perda, sem reenviar WA.
     await recordZombieEvent(prisma, {
       instanceName,
       userId: payload.userId || null,
@@ -54,9 +48,9 @@ async function notifyWebhookLossConfirmed(deps, payload = {}) {
       proofReason: "backfill_recovered",
       outcome: "alert_cooldown",
       messagesRecovered: recovered,
-      meta: { ...(payload.meta || {}), alertSkipped: "cooldown" },
+      meta: { ...(payload.meta || {}), alertSkipped: "cooldown", waBlocked: true },
     }).catch(() => {})
-    return { skipped: true, reason: "cooldown" }
+    return { skipped: true, reason: "cooldown", waSent: false }
   }
 
   const user = payload.userId
@@ -68,49 +62,32 @@ async function notifyWebhookLossConfirmed(deps, payload = {}) {
   const evoLabel = mapHostLabel(payload.host || "primary")
   const text = `⚠️ CRM recuperou ${recovered} mensagens perdidas — conta ${accountLabel} (${evoLabel})`
 
-  await recordZombieEvent(prisma, {
+  await recordSystemAlert(prisma, {
+    kind: "webhook_loss_confirmed",
+    eventType: "webhook_loss_confirmed",
+    proofReason: "backfill_recovered",
+    text,
     instanceName,
     userId: payload.userId || null,
     host: payload.host || "primary",
-    eventType: "webhook_loss_confirmed",
-    proofReason: "backfill_recovered",
-    outcome: "alerted",
     messagesRecovered: recovered,
-    meta: { ...(payload.meta || {}), alertTo: LEO_PHONE, text },
-  }).catch(() => {})
+    meta: { ...(payload.meta || {}), accountLabel, evoLabel, wouldHaveSentTo: LEO_PHONE },
+  })
 
-  const sendText = deps?.sendText
-  if (typeof sendText !== "function") {
-    return { ok: false, error: "sendText_unavailable", recorded: true }
+  // HARD: nunca WhatsApp (kill switch permanente para este canal).
+  if (!waAlertsDisabled()) {
+    console.error(
+      JSON.stringify({
+        tag: "webhook-loss-alert",
+        blocked: true,
+        reason: "wa_channel_removed",
+        instance: instanceName,
+        recovered,
+      }),
+    )
   }
 
-  const trySend = async (inst) => {
-    try {
-      await sendText(inst, LEO_PHONE, text)
-      return { ok: true, via: inst }
-    } catch (err) {
-      return { ok: false, error: err?.message || String(err), via: inst }
-    }
-  }
-
-  let result = await trySend(instanceName)
-  if (!result.ok && FALLBACK_INSTANCE && FALLBACK_INSTANCE !== instanceName) {
-    result = await trySend(FALLBACK_INSTANCE)
-  }
-
-  console.warn(
-    JSON.stringify({
-      tag: "webhook-loss-alert",
-      instance: instanceName,
-      recovered,
-      account: accountLabel,
-      evo: evoLabel,
-      ok: Boolean(result.ok),
-      via: result.via || null,
-      error: result.error || null,
-    }),
-  )
-  return { ...result, recorded: true, text }
+  return { ok: true, recorded: true, waSent: false, text }
 }
 
 module.exports = {

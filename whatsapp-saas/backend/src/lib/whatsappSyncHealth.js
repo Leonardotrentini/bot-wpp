@@ -392,6 +392,12 @@ async function touchLastWebhookAt(prisma, instanceName, { at = new Date(), recor
     data.staleRecoveryCount = 0
     data.staleLastRecoveryAt = null
   }
+  // UPSERT realtime limpa modo ponte / PRECISA_QR (falso positivo Larissa etc.).
+  data.bridgeMode = false
+  data.bridgeModeAt = null
+  data.needsReconnectQr = false
+  data.needsReconnectQrAt = null
+  data.cureVerifyDueAt = null
 
   const conn = await prisma.whatsAppConnection.update({
     where: { instanceName },

@@ -5104,6 +5104,14 @@ async function processWebhookInboxRow(row) {
       /* ignore */
     }
   }
+  if (event === "MESSAGES_UPSERT" || event === "MESSAGES_SET") {
+    try {
+      const { markUpsertWebhook } = require("./lib/zombieUpsertSilence")
+      await markUpsertWebhook(prisma, instanceName)
+    } catch {
+      /* ignore */
+    }
+  }
 
   if (kind === "sync-health") {
     const touch = await touchLastWebhookAt(prisma, instanceName, { body })

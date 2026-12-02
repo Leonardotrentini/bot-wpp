@@ -1064,6 +1064,68 @@ router.get("/zombie-status", authMiddleware, requireAdmin, async (_req, res) => 
 })
 
 /**
+ * Leads que entraram via modo ponte (atendimento manual).
+ * GET /api/admin/bridge-leads?limit=100&attended=false
+ */
+router.get("/bridge-leads", authMiddleware, requireAdmin, async (req, res) => {
+  try {
+    const { listBridgeLeads } = require("../lib/zombieUpsertSilence")
+    const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100))
+    let attended = null
+    if (req.query.attended === "true") attended = true
+    if (req.query.attended === "false") attended = false
+    const leads = await listBridgeLeads(prisma, { limit, attended })
+    return res.json({ ok: true, count: leads.length, leads, ts: new Date().toISOString() })
+  } catch (err) {
+    console.error("[admin] bridge-leads:", err)
+    return res.status(500).json({
+      error: "BRIDGE_LEADS_FAILED",
+      message: err?.message || "Falha ao listar leads da ponte.",
+    })
+  }
+})
+
+/**
+ * Relatório de alertas do sistema (sem WhatsApp).
+ * GET /api/admin/system-alerts?limit=200
+ */
+router.get("/system-alerts", authMiddleware, requireAdmin, async (req, res) => {
+  try {
+    const { readRecentAlerts, waAlertsDisabled, REPORT_FILE } = require("../lib/systemAlertReport")
+    const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 200))
+    const fileAlerts = readRecentAlerts(limit)
+    const since = new Date(Date.now() - 7 * 24 * 3600e3)
+    const dbAlerts = await prisma.whatsAppZombieEvent
+      .findMany({
+        where: {
+          createdAt: { gte: since },
+          OR: [
+            { outcome: "recorded_no_wa" },
+            { eventType: { in: ["webhook_loss_confirmed", "system_alert", "upsert_silence"] } },
+          ],
+        },
+        orderBy: { createdAt: "desc" },
+        take: limit,
+      })
+      .catch(() => [])
+    return res.json({
+      ok: true,
+      waAlertsDisabled: waAlertsDisabled(),
+      reportFile: REPORT_FILE,
+      fileAlerts,
+      dbAlerts,
+      ts: new Date().toISOString(),
+    })
+  } catch (err) {
+    console.error("[admin] system-alerts:", err)
+    return res.status(500).json({
+      error: "SYSTEM_ALERTS_FAILED",
+      message: err?.message || "Falha ao ler alertas.",
+    })
+  }
+})
+
+/**
  * Relatório agregado (peça em 3–5 dias):
  * GET /api/admin/zombie-report?days=5
  * GET /api/admin/zombie-report?days=5&host=primary
