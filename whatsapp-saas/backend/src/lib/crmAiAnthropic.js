@@ -1,0 +1,172 @@
+/**
+ * Cliente Anthropic Messages API (SDR Vesto).
+ * Nunca loga ANTHROPIC_API_KEY. Registra custo por chamada.
+ */
+
+const PRIMARY_MODEL = process.env.AI_SDR_MODEL || "claude-opus-5-5"
+const FALLBACK_MODEL = process.env.AI_SDR_FALLBACK_MODEL || "claude-sonnet-5-5"
+const TIMEOUT_MS = Number(process.env.AI_SDR_TIMEOUT_MS || 90000)
+const ANTHROPIC_VERSION = process.env.ANTHROPIC_VERSION || "2023-06-01"
+
+/** USD / MTok — base Anthropic (prompt cache read = 10% input / Opus&Sonnet 5% per docs). */
+const PRICE = {
+  "claude-opus-5-5": { in: 4, out: 20, cacheWrite: 5, cacheRead: 0.4 },
+  "claude-sonnet-5-5": { in: 2, out: 10, cacheWrite: 2.5, cacheRead: 0.2 },
+}
+
+function getApiKey() {
+  return String(process.env.ANTHROPIC_API_KEY || "").trim()
+}
+
+function anthropicConfigured() {
+  return Boolean(getApiKey())
+}
+
+function estimateCostUsd(model, usage = {}) {
+  const p = PRICE[model] || PRICE["claude-sonnet-5-5"]
+  const input = Number(usage.input_tokens || 0)
+  const output = Number(usage.output_tokens || 0)
+  const cacheCreate = Number(usage.cache_creation_input_tokens || 0)
+  const cacheRead = Number(usage.cache_read_input_tokens || 0)
+  const usd =
+    (input / 1e6) * p.in +
+    (output / 1e6) * p.out +
+    (cacheCreate / 1e6) * (p.cacheWrite || p.in * 1.25) +
+    (cacheRead / 1e6) * (p.cacheRead || p.in * 0.1)
+  return Math.round(usd * 1e6) / 1e6
+}
+
+function toAnthropicTools(openaiTools = []) {
+  return (openaiTools || [])
+    .map((t) => {
+      const fn = t?.function || t
+      if (!fn?.name) return null
+      return {
+        name: fn.name,
+        description: fn.description || "",
+        input_schema: fn.parameters || { type: "object", properties: {} },
+      }
+    })
+    .filter(Boolean)
+}
+
+function extractText(content) {
+  if (typeof content === "string") return content.trim()
+  if (!Array.isArray(content)) return ""
+  return content
+    .filter((b) => b?.type === "text" && b.text)
+    .map((b) => b.text)
+    .join("\n")
+    .trim()
+}
+
+function extractToolUses(content) {
+  if (!Array.isArray(content)) return []
+  return content
+    .filter((b) => b?.type === "tool_use")
+    .map((b) => ({
+      id: b.id,
+      function: {
+        name: b.name,
+        arguments: JSON.stringify(b.input || {}),
+      },
+    }))
+}
+
+/**
+ * @param {object} opts
+ * @param {Array} opts.systemBlocks - [{type:'text', text, cache_control?}]
+ * @param {Array} opts.messages - Anthropic messages
+ * @param {Array} [opts.tools]
+ * @param {string} [opts.model]
+ * @param {number} [opts.maxTokens]
+ */
+async function callAnthropicMessages(opts = {}) {
+  const apiKey = getApiKey()
+  if (!apiKey) {
+    const err = new Error("ANTHROPIC_API_KEY não configurada.")
+    err.code = "AI_NOT_CONFIGURED"
+    throw err
+  }
+
+  const model = opts.model || PRIMARY_MODEL
+  const body = {
+    model,
+    max_tokens: opts.maxTokens || 800,
+    messages: opts.messages || [],
+  }
+  if (opts.systemBlocks?.length) body.system = opts.systemBlocks
+  else if (opts.system) body.system = opts.system
+  if (opts.tools?.length) {
+    body.tools = toAnthropicTools(opts.tools)
+    body.tool_choice = opts.toolChoice || { type: "auto" }
+  }
+  if (opts.effort) {
+    body.output_config = { effort: opts.effort }
+  }
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": ANTHROPIC_VERSION,
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    })
+    const data = await res.json().catch(() => null)
+    if (!res.ok) {
+      const err = new Error(data?.error?.message || `Anthropic HTTP ${res.status}`)
+      err.code = data?.error?.type || "AI_HTTP_ERROR"
+      err.status = res.status
+      err.raw = data
+      throw err
+    }
+    const usage = data.usage || {}
+    const costUsd = estimateCostUsd(model, usage)
+    return {
+      model,
+      content: extractText(data.content),
+      toolCalls: extractToolUses(data.content),
+      rawContent: data.content,
+      stopReason: data.stop_reason,
+      usage,
+      costUsd,
+      id: data.id,
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Tenta Opus; em falha de modelo/overload cai no Sonnet. */
+async function callSdrModel(opts = {}) {
+  try {
+    return await callAnthropicMessages({ ...opts, model: opts.model || PRIMARY_MODEL })
+  } catch (err) {
+    const msg = String(err?.message || "")
+    const retryable =
+      err?.status === 404 ||
+      err?.status === 529 ||
+      /not_found|overloaded|retired|unavailable/i.test(msg) ||
+      err?.code === "not_found_error" ||
+      err?.code === "overloaded_error"
+    if (!retryable || (opts.model || PRIMARY_MODEL) === FALLBACK_MODEL) throw err
+    console.warn(`[ai-sdr] fallback ${FALLBACK_MODEL}:`, msg.slice(0, 160))
+    return callAnthropicMessages({ ...opts, model: FALLBACK_MODEL })
+  }
+}
+
+module.exports = {
+  PRIMARY_MODEL,
+  FALLBACK_MODEL,
+  anthropicConfigured,
+  estimateCostUsd,
+  toAnthropicTools,
+  callAnthropicMessages,
+  callSdrModel,
+}

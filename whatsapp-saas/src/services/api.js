@@ -1559,7 +1559,7 @@ export async function saveCrmContactQuote(contactId, { amount }) {
 
 export async function confirmCrmContactPurchase(
   contactId,
-  { amount, ticket, customerType, moveToClosed = true },
+  { amount, ticket, customerType, moveToClosed = true, at },
 ) {
   if (resolveUseRealApi()) {
     return apiClient.post(`/crm/contacts/${encodeURIComponent(contactId)}/purchase/confirm`, {
@@ -1567,6 +1567,7 @@ export async function confirmCrmContactPurchase(
       ticket,
       customerType,
       moveToClosed,
+      at: at || undefined,
     })
   }
   return mockResponse({
@@ -1835,6 +1836,41 @@ export async function testCrmFlowDraft(flow, conversationId) {
     return apiClient.post('/crm/flows/test', { flow, conversationId }, { timeout: 120000 })
   }
   return mockResponse({ ok: true, detail: ['send_message'], message: 'Teste enviado (modo demonstração).' })
+}
+
+export async function getSdrStatus() {
+  if (resolveUseRealApi()) return apiClient.get('/crm/sdr/status')
+  return { data: { enabled: false, mode: 'draft' } }
+}
+
+export async function getSdrDrafts(conversationId) {
+  if (resolveUseRealApi()) {
+    return apiClient.get('/crm/sdr/drafts', {
+      params: conversationId ? { conversationId } : {},
+    })
+  }
+  return { data: { drafts: [] } }
+}
+
+export async function sendSdrDraft(draftId, text) {
+  if (resolveUseRealApi()) {
+    return apiClient.post(`/crm/sdr/drafts/${encodeURIComponent(draftId)}/send`, text != null ? { text } : {})
+  }
+  return { data: { ok: false } }
+}
+
+export async function discardSdrDraft(draftId) {
+  if (resolveUseRealApi()) {
+    return apiClient.post(`/crm/sdr/drafts/${encodeURIComponent(draftId)}/discard`)
+  }
+  return { data: { ok: false } }
+}
+
+export async function setSdrConversationEnabled(conversationId, enabled) {
+  if (resolveUseRealApi()) {
+    return apiClient.patch(`/crm/sdr/conversations/${encodeURIComponent(conversationId)}`, { enabled })
+  }
+  return { data: { ok: false } }
 }
 
 export async function getCrmAgents() {

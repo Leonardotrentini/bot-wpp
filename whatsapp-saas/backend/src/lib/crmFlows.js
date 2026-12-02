@@ -1688,10 +1688,21 @@ async function dispatchCrmMessageFlows(deps, result, { includeAi = false } = {})
   }).catch((err) => console.error("[crm-flow] dispatch:", err?.message || err))
 
   if (includeAi) {
-    const { maybeReplyWithAi } = require("./crmAiAgent")
-    await maybeReplyWithAi(deps, { conversation, message }).catch((err) =>
-      console.error("[crm-ai] dispatch:", err?.message || err),
-    )
+    try {
+      const sdr = require("./crmAiSdrVesto")
+      if (await sdr.isSdrCandidate(deps, conversation)) {
+        await sdr.maybeReplyWithSdr(deps, { conversation, message }).catch((err) =>
+          console.error("[ai-sdr] dispatch:", err?.message || err),
+        )
+      } else {
+        const { maybeReplyWithAi } = require("./crmAiAgent")
+        await maybeReplyWithAi(deps, { conversation, message }).catch((err) =>
+          console.error("[crm-ai] dispatch:", err?.message || err),
+        )
+      }
+    } catch (err) {
+      console.error("[crm-ai] dispatch gate:", err?.message || err)
+    }
   }
 }
 

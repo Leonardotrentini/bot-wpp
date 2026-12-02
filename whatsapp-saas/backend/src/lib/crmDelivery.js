@@ -264,6 +264,13 @@ async function processOneDelivery(deps, delivery, options = {}) {
     delivery = ready
   }
 
+  if (delivery.kind === "ai_sdr") {
+    const { materializeSdrDelivery } = require("./crmAiSdrVesto")
+    const ready = await materializeSdrDelivery(deps, delivery)
+    if (!ready) return
+    delivery = ready
+  }
+
   // Quiet hours do fluxo: se ainda estamos no silêncio, reagenda e não envia.
   if (delivery.kind === "flow" && delivery.sourceId) {
     const quietHours = await resolveFlowQuietHours(prisma, delivery)

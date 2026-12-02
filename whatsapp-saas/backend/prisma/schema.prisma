@@ -1392,6 +1392,113 @@ model WhatsAppZombieEvent {
   @@index([disconnectCode, createdAt])
 }
 
+/// Estado por conversa do Agente SDR Vesto (pause 24h, calendar, liga/desliga).
+model CrmAiSdrState {
+  id                 String    @id @default(cuid())
+  conversationId     String    @unique
+  userId             String
+  enabled            Boolean   @default(true)
+  pausedUntil        DateTime?
+  calendarEventId    String?
+  meetLink           String?
+  lastEscalateReason String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([pausedUntil])
+}
+
+/// Rascunhos do SDR (AI_SDR_MODE=draft) — só saem com Enviar no painel.
+model CrmAiSdrDraft {
+  id             String    @id @default(cuid())
+  userId         String
+  conversationId String
+  contactId      String?
+  originalText   String    @db.Text
+  editedText     String?   @db.Text
+  status         String    @default("pending") // pending | sent | discarded | superseded
+  model          String?
+  costUsd        Float?
+  meta           Json?
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([userId, status, createdAt])
+  @@index([conversationId, status])
+}
+
+/// Eventos de funil / custo / origem do SDR.
+model CrmAiSdrEvent {
+  id             String   @id @default(cuid())
+  userId         String
+  conversationId String
+  contactId      String?
+  type           String
+  payload        Json?
+  costUsd        Float?
+  model          String?
+  variantKey     String?
+  createdAt      DateTime @default(now())
+
+  @@index([userId, type, createdAt])
+  @@index([conversationId, createdAt])
+}
+
+/// Diff original × enviado (aprendizado semanal).
+model CrmAiSdrEdit {
+  id             String   @id @default(cuid())
+  userId         String
+  conversationId String
+  draftId        String?
+  originalText   String   @db.Text
+  editedText     String   @db.Text
+  action         String   @default("edit")
+  createdAt      DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([conversationId])
+}
+
+/// Reserva provisória de horário (2h) para não oferecer o mesmo slot a 2 leads.
+model CrmAiSdrSlotHold {
+  id             String   @id @default(cuid())
+  conversationId String?
+  startAt        DateTime
+  endAt          DateTime
+  expiresAt      DateTime
+  status         String   @default("provisional") // provisional | bound | released
+  createdAt      DateTime @default(now())
+
+  @@index([expiresAt, startAt])
+  @@index([conversationId])
+}
+
+/// Variantes A/B do SDR.
+model CrmAiSdrAbStat {
+  id           String @id @default(cuid())
+  situationKey String
+  variant      String
+  text         String? @db.Text
+  shown        Int     @default(0)
+  conversions  Int     @default(0)
+  updatedAt    DateTime @updatedAt
+
+  @@unique([situationKey, variant])
+}
+
+/// Versões da base sdr-vesto.md (desfazer).
+model CrmAiSdrKbVersion {
+  id        String   @id @default(cuid())
+  userId    String
+  content   String   @db.Text
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
 /// Inbox persistente de webhooks Evolution — ACK HTTP só depois de gravar.
 /// Worker processa com retry/backoff; sobrevive a deploy (SIGTERM drena in-flight).
 model WebhookInbox {

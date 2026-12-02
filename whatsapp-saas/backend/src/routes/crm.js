@@ -793,6 +793,15 @@ function createCrmRouter({ io }) {
         console.warn("[crm-flow] cancel on human send:", err?.message || err),
       )
 
+      try {
+        const { pauseSdrForManualReply } = require("../lib/crmAiSdrVesto")
+        pauseSdrForManualReply({ prisma, io }, convo.id, userId).catch((err) =>
+          console.warn("[ai-sdr] pause manual:", err?.message || err),
+        )
+      } catch {
+        /* SDR opcional */
+      }
+
       if (resp?._ackOk === false) {
         return res.status(502).json({
           error: "DELIVERY_NOT_CONFIRMED",
@@ -3183,6 +3192,143 @@ function createCrmRouter({ io }) {
       await prisma.organizationAiConfig.deleteMany({ where: { organizationId: req.dataScope.orgId } })
     }
     return res.json({ configured: false, last4: null, baseUrl: "https://api.openai.com/v1" })
+  })
+
+  // ——— Agente SDR Vesto (rascunhos / kill switch por conversa) ———
+  router.get("/sdr/status", async (req, res) => {
+    const sdr = require("../lib/crmAiSdrVesto")
+    const { anthropicConfigured } = require("../lib/crmAiAnthropic")
+    const { calendarConfigured } = require("../lib/crmAiGoogleCalendar")
+    return res.json({
+      enabled: sdr.isSdrGloballyEnabled(),
+      mode: sdr.getSdrMode(),
+      anthropic: anthropicConfigured(),
+      calendar: calendarConfigured(),
+      vestoOnly: true,
+    })
+  })
+
+  router.get("/sdr/drafts", async (req, res) => {
+    const sdr = require("../lib/crmAiSdrVesto")
+    const conversationId = req.query.conversationId ? String(req.query.conversationId) : null
+    let ownerUserId = req.user.sub
+    if (conversationId) {
+      const convo = await findScopedConversation(req, conversationId)
+      if (!convo) return res.status(404).json({ error: "NOT_FOUND" })
+      ownerUserId = convo.userId
+    }
+    const drafts = await sdr.listPendingDrafts(prisma, {
+      userId: ownerUserId,
+      conversationId,
+    })
+    return res.json({
+      drafts: drafts.map((d) => ({
+        id: d.id,
+        conversationId: d.conversationId,
+        text: d.originalText,
+        editedText: d.editedText,
+        status: d.status,
+        model: d.model,
+        costUsd: d.costUsd,
+        createdAt: d.createdAt,
+      })),
+    })
+  })
+
+  router.post("/sdr/drafts/:id/send", async (req, res) => {
+    const sdr = require("../lib/crmAiSdrVesto")
+    const schema = z.object({ text: z.string().max(4000).optional() })
+    const parsed = schema.safeParse(req.body || {})
+    if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR" })
+    const draft = await prisma.crmAiSdrDraft.findFirst({ where: { id: req.params.id } })
+    if (!draft) return res.status(404).json({ error: "NOT_FOUND" })
+    const convo = await findScopedConversation(req, draft.conversationId)
+    if (!convo) return res.status(404).json({ error: "NOT_FOUND" })
+    try {
+      const deps = {
+        prisma,
+        io,
+        sendText,
+        sendMedia,
+        sendWhatsAppAudio,
+        fetchChatMessages,
+        findMessageById,
+      }
+      const out = await sdr.sendDraft(deps, {
+        draftId: draft.id,
+        userId: draft.userId,
+        editedText: parsed.data.text,
+      })
+      return res.json(out)
+    } catch (err) {
+      const status = err?.code === "NOT_FOUND" ? 404 : err?.code === "SEND_FAILED" ? 502 : 400
+      return res.status(status).json({ error: err?.code || "ERROR", message: err?.message || "Falha" })
+    }
+  })
+
+  router.post("/sdr/drafts/:id/discard", async (req, res) => {
+    const sdr = require("../lib/crmAiSdrVesto")
+    const draft = await prisma.crmAiSdrDraft.findFirst({ where: { id: req.params.id } })
+    if (!draft) return res.status(404).json({ error: "NOT_FOUND" })
+    const convo = await findScopedConversation(req, draft.conversationId)
+    if (!convo) return res.status(404).json({ error: "NOT_FOUND" })
+    try {
+      const out = await sdr.discardDraft({ prisma, io }, { draftId: draft.id, userId: draft.userId })
+      return res.json(out)
+    } catch (err) {
+      return res.status(err?.code === "NOT_FOUND" ? 404 : 400).json({
+        error: err?.code || "ERROR",
+        message: err?.message || "Falha",
+      })
+    }
+  })
+
+  router.patch("/sdr/conversations/:id", async (req, res) => {
+    const sdr = require("../lib/crmAiSdrVesto")
+    const convo = await findScopedConversation(req, req.params.id)
+    if (!convo) return res.status(404).json({ error: "NOT_FOUND" })
+    const schema = z.object({ enabled: z.boolean() })
+    const parsed = schema.safeParse(req.body || {})
+    if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR" })
+    const out = await sdr.setConversationSdrEnabled(
+      { prisma, io },
+      { conversationId: convo.id, userId: convo.userId, enabled: parsed.data.enabled },
+    )
+    return res.json(out)
+  })
+
+  router.get("/sdr/knowledge", async (req, res) => {
+    const sdr = require("../lib/crmAiSdrVesto")
+    return res.json({ content: sdr.loadKnowledgeText() })
+  })
+
+  router.put("/sdr/knowledge", async (req, res) => {
+    if (!req.dataScope.isOwner) {
+      return res.status(403).json({ error: "FORBIDDEN", message: "Apenas o dono pode editar a base SDR." })
+    }
+    const schema = z.object({ content: z.string().min(20).max(200000), note: z.string().max(200).optional() })
+    const parsed = schema.safeParse(req.body || {})
+    if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR" })
+    const fs = require("fs")
+    const path = require("path")
+    const file = path.join(__dirname, "../../config/sdr-vesto.md")
+    if (prisma.crmAiSdrKbVersion) {
+      const prev = require("../lib/crmAiSdrVesto").loadKnowledgeText()
+      await prisma.crmAiSdrKbVersion.create({
+        data: { userId: req.user.sub, content: prev, note: "auto-before-edit" },
+      })
+    }
+    fs.writeFileSync(file, parsed.data.content, "utf8")
+    if (prisma.crmAiSdrKbVersion) {
+      await prisma.crmAiSdrKbVersion.create({
+        data: {
+          userId: req.user.sub,
+          content: parsed.data.content,
+          note: parsed.data.note || "edit",
+        },
+      })
+    }
+    return res.json({ ok: true })
   })
 
   router.post("/ai/generate-prompt", async (req, res) => {

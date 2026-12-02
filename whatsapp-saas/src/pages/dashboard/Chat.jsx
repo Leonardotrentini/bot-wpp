@@ -51,6 +51,7 @@ import { MessageDeliveryIcon } from '../../components/crm/MessageDeliveryIcon.js
 import { ChatQuickRepliesMenu } from '../../components/crm/ChatQuickRepliesMenu.jsx'
 import { ChatEmojiPicker } from '../../components/crm/ChatEmojiPicker.jsx'
 import { ContactLeadActions } from '../../components/crm/ContactLeadActions.jsx'
+import SdrDraftPanel from '../../components/crm/SdrDraftPanel.jsx'
 import { AddCrmContactModal } from '../../components/crm/AddCrmContactModal.jsx'
 import { AudioRecorderButton } from '../../components/crm/AudioRecorderButton.jsx'
 import { ChatAttachSheet } from '../../components/crm/ChatAttachSheet.jsx'
@@ -83,6 +84,7 @@ import {
   getCrmQuickReplies,
   getCrmQuickReplyContent,
   getCrmAgents,
+  setSdrConversationEnabled,
   startCrmSync,
   cancelCrmSync,
   getCrmSyncStatus,
@@ -2553,6 +2555,8 @@ export function Chat() {
               </div>
             </div>
 
+            {!activeIsGroup && active?.id ? <SdrDraftPanel conversationId={active.id} /> : null}
+
             {/* Composer */}
             <div
               className="relative shrink-0 border-t border-brand-800 bg-brand-950/90 p-3 max-lg:border-brand-800/50 max-lg:bg-[#0c1814] max-lg:px-2 max-lg:pt-2 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))]"
@@ -3130,9 +3134,16 @@ export function Chat() {
               </p>
               <Toggle
                 checked={active.aiEnabled}
-                onChange={(v) => updateConversation({ aiEnabled: v })}
-                label={active.aiEnabled ? 'IA respondendo' : 'Desligada'}
+                onChange={(v) => {
+                  updateConversation({ aiEnabled: v })
+                  setSdrConversationEnabled(active.id, v).catch(() => {})
+                }}
+                label={active.aiEnabled ? 'IA / SDR respondendo' : 'Desligada'}
               />
+              <p className="mt-1 text-[11px] text-stone-500">
+                SDR Vesto: kill switch global <code className="text-stone-400">AI_SDR_ENABLED</code>, modo{' '}
+                <code className="text-stone-400">AI_SDR_MODE=draft|auto</code>.
+              </p>
               {active.aiEnabled && agents.length > 0 && (
                 <div className="mt-2">
                   <Select
