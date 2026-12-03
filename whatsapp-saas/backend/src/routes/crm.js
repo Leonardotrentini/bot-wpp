@@ -1975,6 +1975,25 @@ function createCrmRouter({ io }) {
         type: "tag_added",
         payload: { tagId: tag.id, tagName: tag.name },
       }).catch((err) => console.error("[crm-activity] tag_added:", err?.message || err))
+      try {
+        const { onSdrTagAdded } = require("../lib/crmAiSdrVesto")
+        const { tagTriggersAutoOff } = require("../lib/crmAiSdrConfig")
+        if (tagTriggersAutoOff(tag.name)) {
+          const convos = await prisma.crmConversation.findMany({
+            where: { contactId: contact.id, userId },
+            select: { id: true },
+            take: 5,
+          })
+          for (const c of convos) {
+            await onSdrTagAdded(
+              { prisma, io },
+              { conversationId: c.id, userId, tagName: tag.name },
+            )
+          }
+        }
+      } catch (err) {
+        console.warn("[crm] sdr tag auto-off:", err?.message || err)
+      }
     }
 
     let updated = await prisma.crmContact.findUnique({
@@ -3315,13 +3334,19 @@ function createCrmRouter({ io }) {
       userId: ownerUserId,
       conversationId,
     })
+    const pendingCount = conversationId
+      ? drafts.filter((d) => d.status === "pending").length
+      : await sdr.countPendingDrafts(prisma, ownerUserId)
     return res.json({
+      pendingCount,
       drafts: drafts.map((d) => ({
         id: d.id,
         conversationId: d.conversationId,
-        text: d.originalText,
+        text: d.editedText || d.originalText,
+        originalText: d.originalText,
         editedText: d.editedText,
         status: d.status,
+        blockReason: d.blockReason || null,
         model: d.model,
         costUsd: d.costUsd,
         createdAt: d.createdAt,
@@ -3329,9 +3354,27 @@ function createCrmRouter({ io }) {
     })
   })
 
+  router.get("/sdr/metrics", async (req, res) => {
+    const sdr = require("../lib/crmAiSdrVesto")
+    const days = Math.min(90, Math.max(1, Number(req.query.days) || 7))
+    const metrics = await sdr.getSdrMetrics(prisma, { userId: req.user.sub, days })
+    return res.json(metrics)
+  })
+
+  router.get("/sdr/conversations/:id/state", async (req, res) => {
+    const sdr = require("../lib/crmAiSdrVesto")
+    const convo = await findScopedConversation(req, req.params.id)
+    if (!convo) return res.status(404).json({ error: "NOT_FOUND" })
+    const state = await sdr.getConversationSdrState(prisma, convo.id, convo.userId)
+    return res.json(state || { enabled: true, effectiveMode: "draft", autoContinueUntil: null })
+  })
+
   router.post("/sdr/drafts/:id/send", async (req, res) => {
     const sdr = require("../lib/crmAiSdrVesto")
-    const schema = z.object({ text: z.string().max(4000).optional() })
+    const schema = z.object({
+      text: z.string().max(4000).optional(),
+      acceptAndContinue: z.boolean().optional(),
+    })
     const parsed = schema.safeParse(req.body || {})
     if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR" })
     const draft = await prisma.crmAiSdrDraft.findFirst({ where: { id: req.params.id } })
@@ -3352,11 +3395,17 @@ function createCrmRouter({ io }) {
         draftId: draft.id,
         userId: draft.userId,
         editedText: parsed.data.text,
+        acceptAndContinue: Boolean(parsed.data.acceptAndContinue),
       })
       return res.json(out)
     } catch (err) {
       const status = err?.code === "NOT_FOUND" ? 404 : err?.code === "SEND_FAILED" ? 502 : 400
-      return res.status(status).json({ error: err?.code || "ERROR", message: err?.message || "Falha" })
+      return res.status(status).json({
+        error: err?.code || "ERROR",
+        message: err?.message || "Falha",
+        blockReason: err?.blockReason || err?.message || null,
+        partial: Boolean(err?.partial),
+      })
     }
   })
 
@@ -3383,7 +3432,8 @@ function createCrmRouter({ io }) {
     if (!convo) return res.status(404).json({ error: "NOT_FOUND" })
     const schema = z.object({
       enabled: z.boolean().optional(),
-      mode: z.enum(["draft", "auto"]).nullable().optional(),
+      mode: z.enum(["draft", "auto", "off_auto"]).nullable().optional(),
+      stopAutoContinue: z.boolean().optional(),
     })
     const parsed = schema.safeParse(req.body || {})
     if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR" })
@@ -3397,7 +3447,15 @@ function createCrmRouter({ io }) {
         ),
       )
     }
-    if (parsed.data.mode !== undefined) {
+    if (parsed.data.stopAutoContinue) {
+      Object.assign(
+        out,
+        await sdr.setConversationSdrMode(
+          { prisma, io },
+          { conversationId: convo.id, userId: convo.userId, mode: "off_auto" },
+        ),
+      )
+    } else if (parsed.data.mode !== undefined) {
       Object.assign(
         out,
         await sdr.setConversationSdrMode(

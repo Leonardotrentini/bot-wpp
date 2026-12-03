@@ -1849,14 +1849,38 @@ export async function getSdrDrafts(conversationId) {
       params: conversationId ? { conversationId } : {},
     })
   }
-  return { data: { drafts: [] } }
+  return { data: { drafts: [], pendingCount: 0 } }
 }
 
-export async function sendSdrDraft(draftId, text) {
+export async function sendSdrDraft(draftId, text, { acceptAndContinue = false } = {}) {
   if (resolveUseRealApi()) {
-    return apiClient.post(`/crm/sdr/drafts/${encodeURIComponent(draftId)}/send`, text != null ? { text } : {})
+    const body = {}
+    if (text != null) body.text = text
+    if (acceptAndContinue) body.acceptAndContinue = true
+    return apiClient.post(`/crm/sdr/drafts/${encodeURIComponent(draftId)}/send`, body)
   }
   return { data: { ok: false } }
+}
+
+export async function getSdrConversationState(conversationId) {
+  if (resolveUseRealApi()) {
+    return apiClient.get(`/crm/sdr/conversations/${encodeURIComponent(conversationId)}/state`)
+  }
+  return { data: { effectiveMode: 'draft', autoContinueUntil: null } }
+}
+
+export async function stopSdrAutoContinue(conversationId) {
+  if (resolveUseRealApi()) {
+    return apiClient.patch(`/crm/sdr/conversations/${encodeURIComponent(conversationId)}`, {
+      stopAutoContinue: true,
+    })
+  }
+  return { data: { ok: false } }
+}
+
+export async function getSdrMetrics(days = 7) {
+  if (resolveUseRealApi()) return apiClient.get('/crm/sdr/metrics', { params: { days } })
+  return { data: {} }
 }
 
 export async function discardSdrDraft(draftId) {

@@ -550,6 +550,12 @@ async function processPendingCrmDeliveries(deps) {
   busy = true
   try {
     await recoverStaleSendingDeliveries(deps.prisma)
+    try {
+      const { remindStaleSdrDrafts } = require("./crmAiSdrVesto")
+      await remindStaleSdrDrafts(deps)
+    } catch (err) {
+      console.warn("[crm-delivery] sdr remind:", err?.message || err)
+    }
     const pending = await pickEligibleDeliveries(deps.prisma, CRM_DELIVERY_BATCH)
     for (let i = 0; i < pending.length; i += 1) {
       await processOneDelivery(deps, pending[i])

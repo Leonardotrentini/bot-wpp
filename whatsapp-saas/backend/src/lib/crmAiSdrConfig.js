@@ -13,9 +13,25 @@ const EXCLUDED_STAGES = new Set(
 )
 const EXCLUDED_TAGS = new Set(["auto-resposta", "auto resposta", "atendimento humano"].map((s) => s.toLowerCase()))
 const HUMAN_TAG = "ATENDIMENTO HUMANO"
+/** Tags que desligam "Aceitar e continuar" (voltam para draft). */
+const AUTO_OFF_TAGS = new Set(
+  ["atendimento humano", "qualificado", "desqualificado"].map((s) => s.toLowerCase()),
+)
 const VIP_REVENUE = 60000
 const DISQUALIFY_REVENUE = 10000
 const INVITE_REVENUE = 20000
+
+const ACTIVE_IDLE_MS = Number(process.env.AI_SDR_ACTIVE_IDLE_MS || 30 * 60 * 1000)
+const AUTO_CONTINUE_MS = Number(process.env.AI_SDR_AUTO_CONTINUE_MS || 30 * 60 * 1000)
+const DRAFT_REMIND_MS = Number(process.env.AI_SDR_DRAFT_REMIND_MS || 5 * 60 * 1000)
+const ACTIVE_LOOP_MAX = Number(process.env.AI_SDR_ACTIVE_LOOP_MAX || 8)
+const ACTIVE_LOOP_WINDOW_MS = Number(process.env.AI_SDR_ACTIVE_LOOP_WINDOW_MS || 15 * 60 * 1000)
+const ACTIVE_TYPING_MIN_MS = Number(process.env.AI_SDR_ACTIVE_TYPING_MIN_MS || 3000)
+const ACTIVE_TYPING_MAX_MS = Number(process.env.AI_SDR_ACTIVE_TYPING_MAX_MS || 10000)
+const ACTIVE_WINDOW_START = Number(process.env.AI_SDR_ACTIVE_WINDOW_START || 8)
+const ACTIVE_WINDOW_END = Number(process.env.AI_SDR_ACTIVE_WINDOW_END || 22)
+const PROACTIVE_WINDOW_START = Number(process.env.AI_SDR_PROACTIVE_WINDOW_START || 8)
+const PROACTIVE_WINDOW_END = Number(process.env.AI_SDR_PROACTIVE_WINDOW_END || 21)
 
 function envFlag(name, fallback = false) {
   const raw = process.env[name]
@@ -39,6 +55,17 @@ function resolveSdrMode(modeOverride) {
   return getSdrMode()
 }
 
+/**
+ * Modo efetivo considerando "Aceitar e continuar" (autoContinueUntil).
+ * Se o prazo expirou, cai no modeOverride / global.
+ */
+function resolveEffectiveSdrMode(state) {
+  if (state?.autoContinueUntil && new Date(state.autoContinueUntil).getTime() > Date.now()) {
+    return "auto"
+  }
+  return resolveSdrMode(state?.modeOverride)
+}
+
 function debounceMs() {
   const min = Number(process.env.AI_SDR_DEBOUNCE_MIN_MS || 60000)
   const max = Number(process.env.AI_SDR_DEBOUNCE_MAX_MS || 90000)
@@ -47,25 +74,33 @@ function debounceMs() {
   return lo + Math.floor(Math.random() * (hi - lo + 1))
 }
 
-/** Janela de envio 08–21 America/Sao_Paulo. */
-function isWithinSendWindow(now = new Date()) {
+function getSaoPauloHour(now = new Date()) {
   try {
     const parts = new Intl.DateTimeFormat("en-US", {
       timeZone: "America/Sao_Paulo",
       hour: "numeric",
       hour12: false,
     }).formatToParts(now)
-    const hour = Number(parts.find((p) => p.type === "hour")?.value || 0)
-    return hour >= 8 && hour < 21
+    return Number(parts.find((p) => p.type === "hour")?.value || 0)
   } catch {
     const h = now.getUTCHours() - 3
-    const hour = (h + 24) % 24
-    return hour >= 8 && hour < 21
+    return (h + 24) % 24
   }
 }
 
+/** Janela proativa padrão 08–21 America/Sao_Paulo. */
+function isWithinSendWindow(now = new Date()) {
+  const hour = getSaoPauloHour(now)
+  return hour >= PROACTIVE_WINDOW_START && hour < PROACTIVE_WINDOW_END
+}
+
+/** Janela para resposta a lead ativo (padrão 08–22). */
+function isWithinActiveSendWindow(now = new Date()) {
+  const hour = getSaoPauloHour(now)
+  return hour >= ACTIVE_WINDOW_START && hour < ACTIVE_WINDOW_END
+}
+
 function nextSendWindowAt(now = new Date()) {
-  // Reagenda para 08:00 BRT do mesmo dia ou do próximo.
   const fmt = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",
     year: "numeric",
@@ -80,12 +115,23 @@ function nextSendWindowAt(now = new Date()) {
   let y = Number(parts.year)
   let m = Number(parts.month)
   let d = Number(parts.day)
-  if (hour >= 21) {
-    const dt = new Date(Date.UTC(y, m - 1, d + 1, 11, 0, 0)) // approx 08 BRT
-    return dt
+  if (hour >= PROACTIVE_WINDOW_END) {
+    return new Date(Date.UTC(y, m - 1, d + 1, 11, 0, 0))
   }
-  // Antes das 08h → hoje 08:00 BRT ≈ 11:00 UTC (sem DST BR)
   return new Date(Date.UTC(y, m - 1, d, 11, 0, 0))
+}
+
+function randomActiveTypingGapMs() {
+  const lo = Math.min(ACTIVE_TYPING_MIN_MS, ACTIVE_TYPING_MAX_MS)
+  const hi = Math.max(ACTIVE_TYPING_MIN_MS, ACTIVE_TYPING_MAX_MS)
+  return lo + Math.floor(Math.random() * (hi - lo + 1))
+}
+
+function tagTriggersAutoOff(tagName) {
+  const n = String(tagName || "")
+    .trim()
+    .toLowerCase()
+  return AUTO_OFF_TAGS.has(n)
 }
 
 function normalizePhone(value) {
@@ -110,15 +156,31 @@ module.exports = {
   EXCLUDED_STAGES,
   EXCLUDED_TAGS,
   HUMAN_TAG,
+  AUTO_OFF_TAGS,
   VIP_REVENUE,
   DISQUALIFY_REVENUE,
   INVITE_REVENUE,
+  ACTIVE_IDLE_MS,
+  AUTO_CONTINUE_MS,
+  DRAFT_REMIND_MS,
+  ACTIVE_LOOP_MAX,
+  ACTIVE_LOOP_WINDOW_MS,
+  ACTIVE_TYPING_MIN_MS,
+  ACTIVE_TYPING_MAX_MS,
+  ACTIVE_WINDOW_START,
+  ACTIVE_WINDOW_END,
+  PROACTIVE_WINDOW_START,
+  PROACTIVE_WINDOW_END,
   isSdrGloballyEnabled,
   getSdrMode,
   resolveSdrMode,
+  resolveEffectiveSdrMode,
   debounceMs,
   isWithinSendWindow,
+  isWithinActiveSendWindow,
   nextSendWindowAt,
+  randomActiveTypingGapMs,
+  tagTriggersAutoOff,
   normalizePhone,
   isVestoOfficialUser,
   isGroupOrBroadcast,

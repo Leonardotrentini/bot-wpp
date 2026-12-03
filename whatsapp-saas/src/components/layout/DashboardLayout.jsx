@@ -2,6 +2,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { DashboardSidebar } from './DashboardSidebar.jsx'
 import { DashboardHeader } from './DashboardHeader.jsx'
 import { ReminderAlertsProvider } from '../../contexts/ReminderAlertsContext.jsx'
+import { SdrDraftAlertsProvider } from '../../contexts/SdrDraftAlertsContext.jsx'
 import { MetaPixelLoader } from '../integrations/MetaPixelLoader.jsx'
 import { useEffect, useMemo } from 'react'
 import { useSidebar } from '../../contexts/SidebarContext.jsx'
@@ -56,6 +57,7 @@ export function DashboardLayout() {
   return (
     // Remonta lembretes + páginas ao trocar de conta (impersonação) — zero residual.
     <ReminderAlertsProvider key={user?.id || 'anon'}>
+      <SdrDraftAlertsProvider>
       <MetaPixelLoader />
       <div className="min-h-dvh min-h-screen overflow-x-hidden bg-brand-950">
         <DashboardSidebar />
@@ -96,6 +98,7 @@ export function DashboardLayout() {
         </div>
         <PushEnablePrompt />
       </div>
+      </SdrDraftAlertsProvider>
     </ReminderAlertsProvider>
   )
 }

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Bot, Check, Pencil, Trash2, X } from 'lucide-react'
+import { Bot, Check, Pencil, Play, Trash2, X } from 'lucide-react'
 import { discardSdrDraft, getSdrDrafts, sendSdrDraft } from '../../services/api'
 import { onSocketEvent } from '../../services/socket'
 
 /**
- * Painel de rascunho do SDR Vesto: [Enviar] [Editar] [Descartar].
- * Nada sai no WhatsApp sem clique em Enviar.
+ * Painel de rascunho do SDR Vesto: Aceitar / Aceitar e continuar / Editar / Descartar.
+ * Partes do mesmo rascunho saem juntas; se bloquear, mostra o motivo (sem envio parcial).
  */
 export default function SdrDraftPanel({ conversationId }) {
   const [drafts, setDrafts] = useState([])
@@ -42,17 +42,24 @@ export default function SdrDraftPanel({ conversationId }) {
   if (!conversationId || !drafts.length) return null
 
   const draft = drafts[0]
+  const blockReason = draft.blockReason || (draft.status === 'blocked' ? error : '')
 
-  async function handleSend() {
+  async function handleSend({ acceptAndContinue = false } = {}) {
     setBusy(true)
     setError('')
     try {
       const text = editingId === draft.id ? editText : undefined
-      await sendSdrDraft(draft.id, text)
+      await sendSdrDraft(draft.id, text, { acceptAndContinue })
       setEditingId(null)
       await load()
     } catch (err) {
-      setError(err?.response?.data?.message || err?.message || 'Falha ao enviar')
+      const msg =
+        err?.response?.data?.blockReason ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Falha ao enviar'
+      setError(msg)
+      await load()
     } finally {
       setBusy(false)
     }
@@ -73,10 +80,18 @@ export default function SdrDraftPanel({ conversationId }) {
   }
 
   return (
-    <div className="mx-3 mb-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 sm:mx-4">
+    <div
+      id={`sdr-draft-${draft.id}`}
+      className="mx-3 mb-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 sm:mx-4"
+    >
       <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-200">
         <Bot className="h-3.5 w-3.5" />
         Rascunho SDR
+        {draft.status === 'blocked' && (
+          <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold normal-case text-rose-200">
+            Bloqueado
+          </span>
+        )}
         {draft.costUsd != null && (
           <span className="ml-auto font-normal normal-case text-amber-200/70">
             ~${Number(draft.costUsd).toFixed(4)} · {draft.model || 'claude'}
@@ -95,17 +110,29 @@ export default function SdrDraftPanel({ conversationId }) {
         <p className="mb-2 whitespace-pre-wrap text-sm text-stone-100">{draft.text}</p>
       )}
 
-      {error && <p className="mb-2 text-xs text-rose-300">{error}</p>}
+      {(error || blockReason) && (
+        <p className="mb-2 text-xs text-rose-300">{error || blockReason}</p>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
           disabled={busy}
-          onClick={handleSend}
+          onClick={() => handleSend({ acceptAndContinue: false })}
           className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
         >
           <Check className="h-3.5 w-3.5" />
-          Enviar
+          Aceitar
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => handleSend({ acceptAndContinue: true })}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-50"
+          title="Envia e deixa o SDR responder sozinho enquanto o lead estiver ativo"
+        >
+          <Play className="h-3.5 w-3.5" />
+          Aceitar e continuar
         </button>
         {editingId === draft.id ? (
           <button

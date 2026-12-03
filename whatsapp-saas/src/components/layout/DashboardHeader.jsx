@@ -1,8 +1,9 @@
-import { Bell, ChevronDown, LogOut, Menu, User } from 'lucide-react'
+import { Bell, Bot, ChevronDown, LogOut, Menu, User } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import { useReminderAlerts } from '../../contexts/ReminderAlertsContext.jsx'
+import { useSdrDraftAlerts } from '../../contexts/SdrDraftAlertsContext.jsx'
 import { useSidebar } from '../../contexts/SidebarContext.jsx'
 import { UserAvatar } from '../common/UserAvatar.jsx'
 import { ensureNotificationPermission } from '../../lib/browserNotifications.js'
@@ -20,6 +21,7 @@ function formatWhen(iso) {
 export function DashboardHeader({ title, hideOnMobileChatThread = false }) {
   const { user, logout } = useAuth()
   const { alerts, unreadCount, dismissAlert, goToConversation, loading } = useReminderAlerts()
+  const { pendingCount: sdrPendingCount, goToLatest: goToSdrDraft } = useSdrDraftAlerts()
   const { isMobile, toggleMobile } = useSidebar()
   const [open, setOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
@@ -56,6 +58,21 @@ export function DashboardHeader({ title, hideOnMobileChatThread = false }) {
         </h1>
       </div>
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
+        {sdrPendingCount > 0 && (
+          <button
+            type="button"
+            onClick={() => goToSdrDraft()}
+            className="relative inline-flex h-10 items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-2.5 text-xs font-medium text-amber-100 transition hover:bg-amber-500/20"
+            title="Rascunhos SDR pendentes"
+            aria-label={`${sdrPendingCount} rascunhos pendentes`}
+          >
+            <Bot className="h-4 w-4" />
+            <span className="hidden sm:inline">Rascunhos</span>
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-brand-950">
+              {sdrPendingCount > 9 ? '9+' : sdrPendingCount}
+            </span>
+          </button>
+        )}
         <div className="relative" ref={notifRef}>
           <button
             type="button"

@@ -19,9 +19,21 @@ const {
   extractProviderMessageId,
 } = require("./crmOutboundSend")
 
+const {
+  ACTIVE_IDLE_MS,
+  ACTIVE_LOOP_MAX,
+  ACTIVE_LOOP_WINDOW_MS,
+  ACTIVE_WINDOW_START,
+  ACTIVE_WINDOW_END,
+  PROACTIVE_WINDOW_START,
+  PROACTIVE_WINDOW_END,
+  randomActiveTypingGapMs,
+  isWithinActiveSendWindow,
+} = require("./crmAiSdrConfig")
+
 const SP_TZ = "America/Sao_Paulo"
-const WINDOW_START_HOUR = 8
-const WINDOW_END_HOUR = 21
+const WINDOW_START_HOUR = PROACTIVE_WINDOW_START
+const WINDOW_END_HOUR = PROACTIVE_WINDOW_END
 const MAX_SENDS_PER_HOUR = 30
 const MIN_GAP_MS = 20_000
 const MAX_GAP_MS = 90_000
@@ -110,17 +122,11 @@ async function countSentLastHour(prisma, userId) {
 }
 
 /**
- * Cooldown de 2h: só para follow-up / agendamento / disparo (lead ainda não respondeu).
- * Resposta a lead ativo (última msg do lead, ou inbound recente) → sem cooldown de 2h.
+ * Conversa ativa = última mensagem é do lead OU lead mandou nos últimos ACTIVE_IDLE_MS (30 min).
  */
-async function recentOutboundCooldown(prisma, conversation, { bypass = false } = {}) {
-  if (bypass) return null
-  if (!conversation?.id) return null
-
-  // Flag rápida: se a conversa diz que a última é do lead, libera.
-  if (conversation.lastMessageFromMe === false) return null
-
-  // Prova real: se o lead escreveu depois do nosso último outbound (ou há pouco), é resposta ativa.
+async function isActiveConversation(prisma, conversation) {
+  if (!conversation?.id) return false
+  if (conversation.lastMessageFromMe === false) return true
   try {
     const [lastInbound, lastOutbound] = await Promise.all([
       prisma.crmMessage.findFirst({
@@ -136,15 +142,39 @@ async function recentOutboundCooldown(prisma, conversation, { bypass = false } =
     ])
     const inAt = lastInbound?.timestamp ? new Date(lastInbound.timestamp).getTime() : 0
     const outAt = lastOutbound?.timestamp ? new Date(lastOutbound.timestamp).getTime() : 0
-    if (inAt && inAt >= outAt) return null
-    // Lead escreveu nos últimos 30 min → trata como conversa ativa (só gap curto).
-    if (inAt && Date.now() - inAt < 30 * 60 * 1000) return null
+    if (inAt && inAt >= outAt) return true
+    if (inAt && Date.now() - inAt < ACTIVE_IDLE_MS) return true
   } catch {
-    if (!conversation?.lastMessageFromMe) return null
+    if (conversation.lastMessageFromMe === false) return true
   }
+  return false
+}
+
+async function countConversationOutboundSince(prisma, conversationId, sinceMs) {
+  const since = new Date(Date.now() - sinceMs)
+  return prisma.crmMessage.count({
+    where: {
+      conversationId,
+      fromMe: true,
+      timestamp: { gte: since },
+    },
+  })
+}
+
+/**
+ * Cooldown de 2h: só para follow-up / agendamento / disparo (lead ainda não respondeu).
+ * Resposta a lead ativo → sem cooldown de 2h.
+ */
+async function recentOutboundCooldown(prisma, conversation, { bypass = false } = {}) {
+  if (bypass) return null
+  if (!conversation?.id) return null
+
+  if (await isActiveConversation(prisma, conversation)) return null
 
   const at = conversation.lastMessageAt ? new Date(conversation.lastMessageAt).getTime() : 0
   if (!at) return null
+  // Só aplica se a última mensagem for nossa (proativo).
+  if (conversation.lastMessageFromMe === false) return null
   const age = Date.now() - at
   if (age < COOLDOWN_MS) {
     const mins = Math.ceil((COOLDOWN_MS - age) / 60000)
@@ -154,12 +184,93 @@ async function recentOutboundCooldown(prisma, conversation, { bypass = false } =
 }
 
 /**
+ * Pré-voo atômico de um burst (todas as partes ou nenhuma).
+ * modeHint: "active" | "proactive" | "auto" (auto detecta).
+ */
+async function assessOutboundBurstGate(prisma, conversation, { partsCount = 1, modeHint = "auto" } = {}) {
+  if (!conversation?.id) {
+    return { ok: false, error: "Conversa não encontrada.", code: "NO_CONVERSATION" }
+  }
+  const active =
+    modeHint === "active"
+      ? true
+      : modeHint === "proactive"
+        ? false
+        : await isActiveConversation(prisma, conversation)
+
+  const skipWindow = /^(1|true|yes)$/i.test(String(process.env.AI_SDR_SKIP_WINDOW_CHECK || ""))
+
+  if (active) {
+    if (!skipWindow && !isWithinActiveSendWindow()) {
+      return {
+        ok: false,
+        error: `Fora da janela ativa ${ACTIVE_WINDOW_START}:00–${ACTIVE_WINDOW_END}:00 (America/Sao_Paulo).`,
+        code: "OUTSIDE_ACTIVE_WINDOW",
+        isActive: true,
+      }
+    }
+    const recent = await countConversationOutboundSince(prisma, conversation.id, ACTIVE_LOOP_WINDOW_MS)
+    const need = Math.max(1, Number(partsCount) || 1)
+    if (recent + need > ACTIVE_LOOP_MAX) {
+      return {
+        ok: false,
+        error: `Limite anti-loop: no máximo ${ACTIVE_LOOP_MAX} mensagens nossas / 15 min nesta conversa (já saíram ${recent}).`,
+        code: "ACTIVE_LOOP_LIMIT",
+        isActive: true,
+        recentOutbound: recent,
+      }
+    }
+    return { ok: true, isActive: true, recentOutbound: recent }
+  }
+
+  // Proativo: janela 08–21, cooldown 2h, cota 30/h, gap 20–90s
+  if (!skipWindow && !isWithinSendWindow()) {
+    return {
+      ok: false,
+      error: `Fora da janela ${WINDOW_START_HOUR}:00–${WINDOW_END_HOUR}:00 (America/Sao_Paulo).`,
+      code: "OUTSIDE_WINDOW",
+      isActive: false,
+      outsideWindow: true,
+      nextWindowAt: clampToSendWindow(new Date()).toISOString(),
+    }
+  }
+  const cooldown = await recentOutboundCooldown(prisma, conversation)
+  if (cooldown) {
+    return { ok: false, error: cooldown, code: "COOLDOWN_2H", isActive: false }
+  }
+  const sentHour = await countSentLastHour(prisma, conversation.userId)
+  if (sentHour >= MAX_SENDS_PER_HOUR) {
+    return {
+      ok: false,
+      error: `Limite de ${MAX_SENDS_PER_HOUR} envios proativos/hora atingido.`,
+      code: "HOURLY_LIMIT",
+      isActive: false,
+    }
+  }
+  const eligibleAt = nextEligibleAtByUser.get(conversation.userId) || 0
+  if (Date.now() < eligibleAt) {
+    return {
+      ok: false,
+      error: `Aguarde o intervalo anti-spam (${Math.ceil((eligibleAt - Date.now()) / 1000)}s).`,
+      code: "GAP_WAIT",
+      isActive: false,
+      retryAfterMs: eligibleAt - Date.now(),
+    }
+  }
+  return { ok: true, isActive: false }
+}
+
+/**
  * Envia texto 1:1 pelo mesmo caminho do CRM manual.
  * options:
  *   bypassOutboundCooldown — ignora cooldown 2h (burst SDR / resposta a lead ativo)
  *   bypassGap — ignora intervalo 20–90s entre partes do mesmo envio
+ *   bypassHourlyLimit — não consome / não checa cota proativa ≤30/h
+ *   bypassWindow — pula checagem de janela (já feita no pré-voo)
  *   skipHumanHook — não dispara onHumanOutboundMessage (evita cancelar fluxos no meio do burst)
  *   applyGapAfter — arma o gap 20–90s depois deste envio (default true)
+ *   applyActiveTypingGapAfter — arma gap curto 3–10s (conversa ativa)
+ *   sendMode — "active" | "proactive"
  */
 async function sendCrmTextMessage(deps, { userId, conversationId, body, source = "mcp", options = {} }) {
   const { prisma, io, sendText, fetchChatMessages, findMessageById } = deps
@@ -167,8 +278,12 @@ async function sendCrmTextMessage(deps, { userId, conversationId, body, source =
   if (!text) return { ok: false, error: "Texto vazio." }
   const bypassOutboundCooldown = Boolean(options.bypassOutboundCooldown)
   const bypassGap = Boolean(options.bypassGap)
+  const bypassHourlyLimit = Boolean(options.bypassHourlyLimit)
+  const bypassWindow = Boolean(options.bypassWindow)
   const skipHumanHook = Boolean(options.skipHumanHook)
   const applyGapAfter = options.applyGapAfter !== false
+  const applyActiveTypingGapAfter = Boolean(options.applyActiveTypingGapAfter)
+  const sendMode = options.sendMode === "active" ? "active" : "proactive"
 
   const convo = await prisma.crmConversation.findFirst({
     where: {
@@ -183,15 +298,19 @@ async function sendCrmTextMessage(deps, { userId, conversationId, body, source =
   const { isInternalNotifyPhone } = require("./internalNotify")
   const notifyExempt = isInternalNotifyPhone(convo?.contact?.phone || convo?.remoteJid)
 
-  const cooldown = notifyExempt
+  const activeMode =
+    sendMode === "active" || (!notifyExempt && (await isActiveConversation(prisma, convo)))
+
+  const cooldown = notifyExempt || activeMode
     ? null
     : await recentOutboundCooldown(prisma, convo, { bypass: bypassOutboundCooldown })
   if (cooldown) return { ok: false, error: cooldown, canceled: true }
 
-  if (!notifyExempt) {
+  // Cota ≤30/h só para envio proativo (não consome resposta a lead ativo).
+  if (!notifyExempt && !bypassHourlyLimit && !activeMode) {
     const sentHour = await countSentLastHour(prisma, userId)
     if (sentHour >= MAX_SENDS_PER_HOUR) {
-      return { ok: false, error: `Limite de ${MAX_SENDS_PER_HOUR} envios/hora atingido.` }
+      return { ok: false, error: `Limite de ${MAX_SENDS_PER_HOUR} envios proativos/hora atingido.` }
     }
   }
 
@@ -204,12 +323,22 @@ async function sendCrmTextMessage(deps, { userId, conversationId, body, source =
     }
   }
 
-  if (!isWithinSendWindow()) {
-    return {
-      ok: false,
-      error: "Fora da janela 08:00–21:00 (America/Sao_Paulo).",
-      outsideWindow: true,
-      nextWindowAt: clampToSendWindow(new Date()).toISOString(),
+  if (!bypassWindow) {
+    if (activeMode) {
+      if (!isWithinActiveSendWindow()) {
+        return {
+          ok: false,
+          error: `Fora da janela ativa ${ACTIVE_WINDOW_START}:00–${ACTIVE_WINDOW_END}:00 (America/Sao_Paulo).`,
+          outsideWindow: true,
+        }
+      }
+    } else if (!isWithinSendWindow()) {
+      return {
+        ok: false,
+        error: `Fora da janela ${WINDOW_START_HOUR}:00–${WINDOW_END_HOUR}:00 (America/Sao_Paulo).`,
+        outsideWindow: true,
+        nextWindowAt: clampToSendWindow(new Date()).toISOString(),
+      }
     }
   }
 
@@ -295,7 +424,9 @@ async function sendCrmTextMessage(deps, { userId, conversationId, body, source =
       )
     }
 
-    if (applyGapAfter) {
+    if (applyActiveTypingGapAfter) {
+      nextEligibleAtByUser.set(userId, Date.now() + randomActiveTypingGapMs())
+    } else if (applyGapAfter) {
       nextEligibleAtByUser.set(userId, Date.now() + randomGapMs())
     }
 
@@ -311,18 +442,58 @@ async function sendCrmTextMessage(deps, { userId, conversationId, body, source =
   }
 }
 
-const BURST_PART_GAP_MS = Number(process.env.SDR_BURST_PART_GAP_MS || 1200)
-
 /**
- * Envia 1–N balões do mesmo rascunho/resposta SDR em sequência, como um único envio:
- * sem cooldown 2h entre partes, sem gap 20–90s entre partes, hook humano só no fim.
+ * Envia 1–N balões do mesmo rascunho como unidade atômica:
+ * pré-voo checa tudo; se bloquear, não envia nenhuma parte.
+ * Em conversa ativa: sem 2h / sem cota proativa; gap 3–10s entre balões.
  */
-async function sendCrmTextBurst(deps, { userId, conversationId, parts, source = "sdr" }) {
+async function sendCrmTextBurst(deps, { userId, conversationId, parts, source = "sdr", modeHint = "auto" }) {
+  const { prisma } = deps
   const balloons = (Array.isArray(parts) ? parts : [parts])
     .map((p) => String(p || "").trim())
     .filter(Boolean)
-  if (!balloons.length) return { ok: false, error: "Texto vazio." }
+  if (!balloons.length) return { ok: false, error: "Texto vazio.", sentParts: 0 }
 
+  const convo = await prisma.crmConversation.findFirst({
+    where: {
+      id: String(conversationId),
+      userId,
+      NOT: { remoteJid: { endsWith: "@g.us" } },
+    },
+    include: CONVERSATION_INCLUDE,
+  })
+  if (!convo) return { ok: false, error: "Conversa não encontrada.", sentParts: 0 }
+
+  const gate = await assessOutboundBurstGate(prisma, convo, {
+    partsCount: balloons.length,
+    modeHint,
+  })
+  if (!gate.ok) {
+    return {
+      ok: false,
+      error: gate.error,
+      code: gate.code,
+      sentParts: 0,
+      partial: false,
+      isActive: Boolean(gate.isActive),
+      blocked: true,
+    }
+  }
+
+  const conn = await ensureWhatsAppConnected(prisma, userId)
+  if (!conn) {
+    return {
+      ok: false,
+      error: "WhatsApp não está conectado.",
+      code: "WA_DISCONNECTED",
+      sentParts: 0,
+      partial: false,
+      blocked: true,
+      isActive: gate.isActive,
+    }
+  }
+
+  const isActive = Boolean(gate.isActive)
   const sent = []
   for (let i = 0; i < balloons.length; i += 1) {
     const isLast = i === balloons.length - 1
@@ -332,27 +503,40 @@ async function sendCrmTextBurst(deps, { userId, conversationId, parts, source = 
       body: balloons[i],
       source,
       options: {
-        // Resposta a lead / partes do mesmo rascunho: nunca 2h entre balões.
         bypassOutboundCooldown: true,
         bypassGap: true,
+        bypassHourlyLimit: isActive,
+        bypassWindow: true,
         skipHumanHook: !isLast,
-        applyGapAfter: isLast,
+        applyGapAfter: isLast && !isActive,
+        applyActiveTypingGapAfter: isLast && isActive,
+        sendMode: isActive ? "active" : "proactive",
       },
     })
     if (!result?.ok) {
+      // Pré-voo passou; falha de rede no meio — reporta o que saiu (não dá para desfazer WA).
       return {
         ok: false,
         error: result?.error || `Falha na parte ${i + 1}/${balloons.length}`,
+        code: "MID_BURST_FAIL",
         sentParts: sent.length,
-        partial: sent,
+        partial: sent.length > 0,
+        isActive,
       }
     }
     sent.push(result)
-    if (!isLast && BURST_PART_GAP_MS > 0) {
-      await new Promise((r) => setTimeout(r, BURST_PART_GAP_MS))
+    if (!isLast) {
+      const gap = isActive ? randomActiveTypingGapMs() : Math.min(1500, randomActiveTypingGapMs())
+      await new Promise((r) => setTimeout(r, gap))
     }
   }
-  return { ok: true, sentParts: sent.length, messages: sent }
+  return {
+    ok: true,
+    sentParts: sent.length,
+    messages: sent,
+    isActive,
+    elapsedMs: null,
+  }
 }
 
 async function processOneScheduled(deps, row) {
@@ -469,7 +653,12 @@ module.exports = {
   processPendingScheduledMessages,
   clampToSendWindow,
   isWithinSendWindow,
+  isWithinActiveSendWindow,
   recentOutboundCooldown,
+  isActiveConversation,
+  assessOutboundBurstGate,
   MAX_SENDS_PER_HOUR,
   COOLDOWN_MS,
+  ACTIVE_LOOP_MAX,
+  ACTIVE_LOOP_WINDOW_MS,
 }

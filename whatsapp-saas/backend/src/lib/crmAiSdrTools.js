@@ -279,6 +279,16 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
         payload: { tag: tag.name },
       })
     }
+    try {
+      const { onSdrTagAdded } = require("./crmAiSdrVesto")
+      await onSdrTagAdded(deps, {
+        conversationId: conversation.id,
+        userId: conversation.userId,
+        tagName: tag.name,
+      })
+    } catch (err) {
+      console.warn("[ai-sdr] onSdrTagAdded:", err?.message || err)
+    }
     return { ok: true, tagId: tag.id, tagName: tag.name }
   }
 

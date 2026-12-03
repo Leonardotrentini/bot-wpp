@@ -14,24 +14,32 @@ const {
   EXCLUDED_STAGES,
   EXCLUDED_TAGS,
   HUMAN_TAG,
+  AUTO_CONTINUE_MS,
+  DRAFT_REMIND_MS,
+  ACTIVE_IDLE_MS,
   isSdrGloballyEnabled,
   getSdrMode,
   resolveSdrMode,
+  resolveEffectiveSdrMode,
   debounceMs,
   isWithinSendWindow,
+  isWithinActiveSendWindow,
   nextSendWindowAt,
   normalizePhone,
   isVestoOfficialUser,
   isGroupOrBroadcast,
+  tagTriggersAutoOff,
 } = require("./crmAiSdrConfig")
 const { buildSdrTools, executeSdrTool, resolveStageBetween } = require("./crmAiSdrTools")
 const { trackEvent, saveEditDiff, pickVariant, bumpAbShown } = require("./crmAiSdrLearning")
 const { textForAgentMessage } = require("./crmAiAudio")
 const { emitCrmEvent, formatConversationRow, CONVERSATION_INCLUDE } = require("./crmCore")
+const { logContactActivity } = require("./crmContactActivity")
 
 const burstTimers = new Map()
 const MAX_OUTBOUND_WITHOUT_REPLY = 3
 const CONTEXT_LIMIT = 40
+const SCHEDULING_TOOLS = new Set(["horarios_livres", "criar_evento_call", "remarcar_evento_call"])
 
 function loadKnowledgeText() {
   const candidates = [
@@ -136,27 +144,182 @@ async function shouldSkipSdr(deps, conversation) {
   return { skip: false, conversation: full }
 }
 
+async function clearAutoContinue(prisma, conversationId, userId, reason) {
+  if (!prisma.crmAiSdrState) return null
+  const state = await getSdrState(prisma, conversationId)
+  if (!state?.autoContinueUntil && state?.modeOverride !== "auto") return state
+  const updated = await upsertSdrState(prisma, conversationId, userId, {
+    autoContinueUntil: null,
+    modeOverride: "draft",
+    lastEscalateReason: reason ? String(reason).slice(0, 200) : state.lastEscalateReason,
+  })
+  await trackEvent(prisma, {
+    conversationId,
+    userId,
+    type: "auto_continue_off",
+    payload: { reason: reason || "cleared" },
+  })
+  return updated
+}
+
+async function enableAutoContinue(prisma, conversationId, userId, { minutes } = {}) {
+  const ms = Number(minutes) > 0 ? Number(minutes) * 60_000 : AUTO_CONTINUE_MS
+  const until = new Date(Date.now() + ms)
+  const updated = await upsertSdrState(prisma, conversationId, userId, {
+    modeOverride: "auto",
+    autoContinueUntil: until,
+    enabled: true,
+    pausedUntil: null,
+  })
+  await trackEvent(prisma, {
+    conversationId,
+    userId,
+    type: "auto_continue_on",
+    payload: { until: until.toISOString() },
+  })
+  return updated
+}
+
+async function extendAutoContinueIfActive(prisma, conversationId, userId) {
+  const state = await getSdrState(prisma, conversationId)
+  if (!state?.autoContinueUntil) return state
+  if (new Date(state.autoContinueUntil).getTime() <= Date.now()) {
+    return clearAutoContinue(prisma, conversationId, userId, "idle_expired")
+  }
+  const until = new Date(Date.now() + AUTO_CONTINUE_MS)
+  return upsertSdrState(prisma, conversationId, userId, {
+    modeOverride: "auto",
+    autoContinueUntil: until,
+  })
+}
+
 async function pauseSdrForManualReply(deps, conversationId, userId) {
-  const { prisma } = deps
+  const { prisma, io } = deps
   if (!isVestoOfficialUser(userId)) return
   if (!isSdrGloballyEnabled()) return
   const until = new Date(Date.now() + 24 * 3600 * 1000)
-  await upsertSdrState(prisma, conversationId, userId, { pausedUntil: until })
+  await upsertSdrState(prisma, conversationId, userId, {
+    pausedUntil: until,
+    autoContinueUntil: null,
+    modeOverride: "draft",
+  })
   await prisma.crmDelivery.updateMany({
     where: { conversationId, kind: KIND, status: { in: ["pending", "sending"] } },
     data: { status: "cancelled", error: "paused_manual" },
   })
   if (prisma.crmAiSdrDraft) {
-    await prisma.crmAiSdrDraft.updateMany({
+    const discarded = await prisma.crmAiSdrDraft.updateMany({
       where: { conversationId, status: "pending" },
       data: { status: "discarded", reviewedAt: new Date() },
     })
+    if (discarded.count) {
+      await trackEvent(prisma, {
+        conversationId,
+        userId,
+        type: "draft_discarded",
+        payload: { reason: "human_outbound", count: discarded.count },
+      })
+    }
   }
   await trackEvent(prisma, {
     conversationId,
     userId,
     type: "paused_manual",
-    payload: { until: until.toISOString() },
+    payload: { until: until.toISOString(), autoContinueCleared: true },
+  })
+  if (io) {
+    io.to(`user:${userId}`).emit("crm:sdr_state", {
+      conversationId,
+      autoContinueUntil: null,
+      mode: "draft",
+      reason: "human_outbound",
+    })
+  }
+}
+
+async function onSdrTagAdded(deps, { conversationId, userId, tagName }) {
+  if (!tagTriggersAutoOff(tagName)) return null
+  const { prisma, io } = deps
+  const updated = await clearAutoContinue(prisma, conversationId, userId, `tag:${tagName}`)
+  if (/atendimento\s*humano|desqualificado/i.test(String(tagName || ""))) {
+    await upsertSdrState(prisma, conversationId, userId, { enabled: false })
+  }
+  if (io) {
+    io.to(`user:${userId}`).emit("crm:sdr_state", {
+      conversationId,
+      autoContinueUntil: null,
+      mode: "draft",
+      reason: `tag:${tagName}`,
+    })
+  }
+  return updated
+}
+
+function emitDraftSocket(io, userId, conversationId, draft) {
+  if (!io || !userId) return
+  io.to(`user:${userId}`).emit("crm:sdr_draft", {
+    conversationId,
+    draft,
+    pendingCountHint: true,
+  })
+}
+
+async function notifyDraftCreated(deps, { draft, conversation, leadPreview }) {
+  const { prisma, io } = deps
+  const leadName =
+    conversation?.contact?.name ||
+    conversation?.contact?.phone ||
+    conversation?.remoteJid?.split("@")[0] ||
+    "Lead"
+  const draftPreview = String(draft.originalText || "").slice(0, 120)
+  const bodyParts = []
+  if (leadPreview) bodyParts.push(`Lead: ${String(leadPreview).slice(0, 80)}`)
+  if (draftPreview) bodyParts.push(`Rascunho: ${draftPreview}`)
+  const chatUrl = `/dashboard/chat?c=${encodeURIComponent(draft.conversationId)}&sdrDraft=${encodeURIComponent(draft.id)}`
+
+  emitDraftSocket(io, draft.userId, draft.conversationId, {
+    id: draft.id,
+    text: draft.originalText,
+    status: draft.status,
+    model: draft.model,
+    costUsd: draft.costUsd,
+    createdAt: draft.createdAt,
+    blockReason: draft.blockReason || null,
+    leadName,
+    leadPreview: leadPreview || null,
+  })
+
+  try {
+    const { sendPushToUser } = require("./webPush")
+    await sendPushToUser(draft.userId, {
+      title: `Rascunho SDR · ${leadName}`,
+      body: bodyParts.join(" · ") || "Novo rascunho para aprovar",
+      tag: `sdr-draft-${draft.id}`,
+      requireInteraction: true,
+      data: {
+        url: chatUrl,
+        conversationId: draft.conversationId,
+        draftId: draft.id,
+        type: "sdr_draft",
+        actions: ["accept", "accept_continue", "open"],
+      },
+    })
+  } catch (err) {
+    console.warn("[ai-sdr] push draft:", err?.message || err)
+  }
+
+  await prisma.crmAiSdrDraft
+    .update({ where: { id: draft.id }, data: { notifiedAt: new Date() } })
+    .catch(() => {})
+
+  await trackEvent(prisma, {
+    conversationId: draft.conversationId,
+    contactId: draft.contactId,
+    userId: draft.userId,
+    type: "draft_created",
+    payload: { draftId: draft.id, balloons: draft.meta?.balloons?.length || 1 },
+    costUsd: draft.costUsd,
+    model: draft.model,
   })
 }
 
@@ -183,8 +346,34 @@ async function maybeReplyWithSdr(deps, { conversation, message }) {
   const gate = await shouldSkipSdr(deps, conversation)
   if (gate.skip) return { skipped: true, reason: gate.reason }
 
-  const { prisma } = deps
+  const { prisma, io } = deps
   conversation = gate.conversation
+
+  // Lead novo inbound com rascunho pendente → descarta o antigo (nunca enviar desatualizado).
+  if (prisma.crmAiSdrDraft) {
+    const superseded = await prisma.crmAiSdrDraft.updateMany({
+      where: { conversationId: conversation.id, status: "pending" },
+      data: { status: "superseded", reviewedAt: new Date() },
+    })
+    if (superseded.count) {
+      await trackEvent(prisma, {
+        conversationId: conversation.id,
+        contactId: conversation.contactId,
+        userId: conversation.userId,
+        type: "draft_superseded",
+        payload: { reason: "new_inbound", count: superseded.count },
+      })
+      if (io) {
+        io.to(`user:${conversation.userId}`).emit("crm:sdr_draft", {
+          conversationId: conversation.id,
+          draft: { status: "superseded", reason: "new_inbound" },
+        })
+      }
+    }
+  }
+
+  // Renova janela de "Aceitar e continuar" enquanto o lead responde.
+  await extendAutoContinueIfActive(prisma, conversation.id, conversation.userId)
 
   // Garante etapa Agendado no board (idempotente)
   await resolveStageBetween(prisma, conversation.userId).catch(() => {})
@@ -201,7 +390,14 @@ async function maybeReplyWithSdr(deps, { conversation, message }) {
 
   const wait = debounceMs()
   let scheduledAt = new Date(Date.now() + wait)
-  if (!isWithinSendWindow()) {
+  // Em conversa ativa usa janela 08–22; senão janela proativa.
+  const { isActiveConversation } = require("./mcpScheduledSend")
+  const active = await isActiveConversation(prisma, conversation)
+  if (active) {
+    if (!isWithinActiveSendWindow()) {
+      scheduledAt = nextSendWindowAt()
+    }
+  } else if (!isWithinSendWindow()) {
     scheduledAt = nextSendWindowAt()
   }
 
@@ -240,7 +436,13 @@ async function maybeReplyWithSdr(deps, { conversation, message }) {
 
   armBurst(deps, conversation.id, Math.max(0, scheduledAt.getTime() - Date.now()))
   const st = await getSdrState(prisma, conversation.id)
-  return { queued: true, burstMs: wait, mode: resolveSdrMode(st?.modeOverride), sdr: true }
+  return {
+    queued: true,
+    burstMs: wait,
+    mode: resolveEffectiveSdrMode(st),
+    sdr: true,
+    active,
+  }
 }
 
 async function buildSdrMessages(prisma, conversation) {
@@ -445,14 +647,6 @@ async function materializeSdrDelivery(deps, delivery) {
     }
   }
 
-  if (!isWithinSendWindow()) {
-    await prisma.crmDelivery.update({
-      where: { id: delivery.id },
-      data: { status: "pending", scheduledAt: nextSendWindowAt(), error: "outside_window" },
-    })
-    return null
-  }
-
   const conversation = await prisma.crmConversation.findUnique({
     where: { id: delivery.conversationId },
     include: { contact: { include: { tags: { include: { tag: true } } } }, kanbanStage: true },
@@ -465,6 +659,16 @@ async function materializeSdrDelivery(deps, delivery) {
     return null
   }
 
+  const { isActiveConversation } = require("./mcpScheduledSend")
+  const active = await isActiveConversation(prisma, conversation)
+  if (active ? !isWithinActiveSendWindow() : !isWithinSendWindow()) {
+    await prisma.crmDelivery.update({
+      where: { id: delivery.id },
+      data: { status: "pending", scheduledAt: nextSendWindowAt(), error: "outside_window" },
+    })
+    return null
+  }
+
   const gate = await shouldSkipSdr(deps, conversation)
   if (gate.skip) {
     await prisma.crmDelivery.update({
@@ -472,6 +676,20 @@ async function materializeSdrDelivery(deps, delivery) {
       data: { status: "cancelled", error: gate.reason },
     })
     return null
+  }
+
+  // Auto-continue expirou por silêncio do lead → volta a draft.
+  let stMode = await getSdrState(prisma, conversation.id)
+  if (stMode?.autoContinueUntil && new Date(stMode.autoContinueUntil).getTime() <= Date.now()) {
+    stMode = await clearAutoContinue(prisma, conversation.id, conversation.userId, "idle_30m")
+    if (io) {
+      io.to(`user:${conversation.userId}`).emit("crm:sdr_state", {
+        conversationId: conversation.id,
+        autoContinueUntil: null,
+        mode: "draft",
+        reason: "idle_30m",
+      })
+    }
   }
 
   await prisma.crmDelivery.update({ where: { id: delivery.id }, data: { status: "sending", error: null } })
@@ -493,8 +711,22 @@ async function materializeSdrDelivery(deps, delivery) {
       return null
     }
 
-    const stMode = await getSdrState(prisma, conversation.id)
-    const mode = resolveSdrMode(stMode?.modeOverride)
+    stMode = await getSdrState(prisma, conversation.id)
+    let mode = resolveEffectiveSdrMode(stMode)
+
+    // Agendamento (proposta de horário / criar call) sempre passa por aprovação humana.
+    const usedScheduling = (composed.toolResults || []).some((t) => SCHEDULING_TOOLS.has(t.name))
+    if (usedScheduling && mode === "auto") {
+      mode = "draft"
+      await trackEvent(prisma, {
+        conversationId: conversation.id,
+        contactId: conversation.contactId,
+        userId: conversation.userId,
+        type: "force_draft_scheduling",
+        payload: { tools: composed.toolResults.map((t) => t.name) },
+      })
+    }
+
     if (mode === "draft") {
       if (prisma.crmAiSdrDraft) {
         await prisma.crmAiSdrDraft.updateMany({
@@ -510,22 +742,23 @@ async function materializeSdrDelivery(deps, delivery) {
             status: "pending",
             model: composed.model,
             costUsd: composed.costUsd,
-            meta: { balloons: composed.balloons, tools: composed.toolResults?.map((t) => t.name) },
+            meta: {
+              balloons: composed.balloons,
+              tools: composed.toolResults?.map((t) => t.name),
+              scheduling: usedScheduling,
+            },
           },
         })
-        if (io) {
-          io.to(`user:${conversation.userId}`).emit("crm:sdr_draft", {
-            conversationId: conversation.id,
-            draft: {
-              id: draft.id,
-              text: draft.originalText,
-              status: draft.status,
-              model: draft.model,
-              costUsd: draft.costUsd,
-              createdAt: draft.createdAt,
-            },
-          })
-        }
+        const leadPreview = String(
+          (
+            await prisma.crmMessage.findFirst({
+              where: { conversationId: conversation.id, fromMe: false },
+              orderBy: { timestamp: "desc" },
+              select: { body: true },
+            })
+          )?.body || "",
+        ).slice(0, 120)
+        await notifyDraftCreated(deps, { draft, conversation, leadPreview })
       }
       await prisma.crmDelivery.update({
         where: { id: delivery.id },
@@ -534,7 +767,7 @@ async function materializeSdrDelivery(deps, delivery) {
       return null
     }
 
-    // auto: envia todos os balões juntos (burst) — sem 2h entre partes.
+    // auto: envia todos os balões juntos (burst atômico).
     const { sendCrmTextBurst } = require("./mcpScheduledSend")
     const parts =
       Array.isArray(composed.balloons) && composed.balloons.length
@@ -545,7 +778,45 @@ async function materializeSdrDelivery(deps, delivery) {
       conversationId: conversation.id,
       parts: parts.length ? parts : [composed.text],
       source: "sdr",
+      modeHint: "auto",
     })
+    if (!burst.ok) {
+      await trackEvent(prisma, {
+        conversationId: conversation.id,
+        contactId: conversation.contactId,
+        userId: conversation.userId,
+        type: "send_blocked",
+        payload: {
+          reason: burst.error,
+          code: burst.code,
+          partial: Boolean(burst.partial),
+          sentParts: burst.sentParts || 0,
+        },
+      })
+    } else {
+      await extendAutoContinueIfActive(prisma, conversation.id, conversation.userId)
+      if (conversation.contactId) {
+        await logContactActivity(prisma, {
+          contactId: conversation.contactId,
+          userId: conversation.userId,
+          type: "sdr_auto_sent",
+          payload: {
+            text: composed.text.slice(0, 1500),
+            parts: parts.length || 1,
+            model: composed.model,
+          },
+        }).catch(() => {})
+      }
+      await trackEvent(prisma, {
+        conversationId: conversation.id,
+        contactId: conversation.contactId,
+        userId: conversation.userId,
+        type: "auto_sent",
+        payload: { parts: burst.sentParts, isActive: burst.isActive },
+        costUsd: composed.costUsd,
+        model: composed.model,
+      })
+    }
     await prisma.crmDelivery.update({
       where: { id: delivery.id },
       data: {
@@ -555,7 +826,6 @@ async function materializeSdrDelivery(deps, delivery) {
         error: burst.ok ? null : String(burst.error || "burst_failed").slice(0, 500),
       },
     })
-    // Já enviado — worker não deve reenviar.
     return null
   } catch (err) {
     console.error("[ai-sdr] compose:", err?.message || err)
@@ -573,24 +843,43 @@ async function listPendingDrafts(prisma, { userId, conversationId }) {
     where: {
       userId,
       ...(conversationId ? { conversationId } : {}),
-      status: "pending",
+      status: { in: ["pending", "blocked"] },
     },
     orderBy: { createdAt: "desc" },
     take: 50,
   })
 }
 
-async function sendDraft(deps, { draftId, userId, editedText }) {
+async function countPendingDrafts(prisma, userId) {
+  if (!prisma.crmAiSdrDraft) return 0
+  return prisma.crmAiSdrDraft.count({
+    where: { userId, status: "pending" },
+  })
+}
+
+async function getConversationSdrState(prisma, conversationId, userId) {
+  const state = await getSdrState(prisma, conversationId)
+  if (state && userId && state.userId !== userId) return null
+  return {
+    enabled: state?.enabled !== false,
+    modeOverride: state?.modeOverride || null,
+    effectiveMode: resolveEffectiveSdrMode(state),
+    autoContinueUntil: state?.autoContinueUntil || null,
+    pausedUntil: state?.pausedUntil || null,
+  }
+}
+
+async function sendDraft(deps, { draftId, userId, editedText, acceptAndContinue = false }) {
   const { prisma, io } = deps
   const draft = await prisma.crmAiSdrDraft.findFirst({
-    where: { id: draftId, userId, status: "pending" },
+    where: { id: draftId, userId, status: { in: ["pending", "blocked"] } },
   })
   if (!draft) {
     const err = new Error("Rascunho não encontrado.")
     err.code = "NOT_FOUND"
     throw err
   }
-  const text = String(editedText != null ? editedText : draft.originalText).trim()
+  const text = String(editedText != null ? editedText : draft.editedText || draft.originalText).trim()
   if (!text) {
     const err = new Error("Texto vazio.")
     err.code = "VALIDATION"
@@ -607,23 +896,51 @@ async function sendDraft(deps, { draftId, userId, editedText }) {
     })
   }
 
+  const approveLatencyMs = Date.now() - new Date(draft.createdAt).getTime()
   const { sendCrmTextBurst } = require("./mcpScheduledSend")
-  // Partes do mesmo rascunho saem juntas (burst): sem cooldown 2h / gap entre balões.
   const balloons = splitBalloons(text)
+  const started = Date.now()
   const sent = await sendCrmTextBurst(deps, {
     userId: draft.userId,
     conversationId: draft.conversationId,
     parts: balloons.length ? balloons : [text],
     source: "sdr",
+    modeHint: "auto",
   })
   if (!sent?.ok) {
-    const err = new Error(
-      sent?.error ||
-        (sent?.sentParts
-          ? `Rascunho parcial: ${sent.sentParts}/${balloons.length} partes enviadas.`
-          : "Falha ao enviar rascunho."),
-    )
+    // Atômico: se nada saiu, marca blocked e mostra motivo no card (sem parcial).
+    if (!sent?.partial && (sent?.sentParts || 0) === 0) {
+      await prisma.crmAiSdrDraft.update({
+        where: { id: draft.id },
+        data: {
+          status: "blocked",
+          blockReason: String(sent?.error || "Bloqueado").slice(0, 500),
+          editedText: text !== draft.originalText ? text : draft.editedText,
+        },
+      })
+      await trackEvent(prisma, {
+        conversationId: draft.conversationId,
+        contactId: draft.contactId,
+        userId,
+        type: "send_blocked",
+        payload: {
+          draftId: draft.id,
+          reason: sent?.error,
+          code: sent?.code,
+          approveLatencyMs,
+        },
+      })
+      emitDraftSocket(io, userId, draft.conversationId, {
+        id: draft.id,
+        status: "blocked",
+        blockReason: sent?.error,
+        text,
+      })
+    }
+    const err = new Error(sent?.error || "Falha ao enviar rascunho.")
     err.code = "SEND_FAILED"
+    err.blockReason = sent?.error
+    err.partial = Boolean(sent?.partial)
     throw err
   }
 
@@ -631,24 +948,71 @@ async function sendDraft(deps, { draftId, userId, editedText }) {
     where: { id: draft.id },
     data: {
       status: "sent",
+      blockReason: null,
       editedText: text !== draft.originalText ? text : null,
       reviewedAt: new Date(),
     },
   })
 
-  if (io) {
-    io.to(`user:${userId}`).emit("crm:sdr_draft", {
-      conversationId: draft.conversationId,
-      draft: { id: draft.id, status: "sent" },
-    })
+  await trackEvent(prisma, {
+    conversationId: draft.conversationId,
+    contactId: draft.contactId,
+    userId,
+    type: "draft_approved",
+    payload: {
+      draftId: draft.id,
+      approveLatencyMs,
+      sendMs: Date.now() - started,
+      parts: sent.sentParts,
+      isActive: sent.isActive,
+      acceptAndContinue: Boolean(acceptAndContinue),
+    },
+  })
+
+  let autoContinueUntil = null
+  if (acceptAndContinue) {
+    const st = await enableAutoContinue(prisma, draft.conversationId, userId)
+    autoContinueUntil = st?.autoContinueUntil || null
+    if (io) {
+      io.to(`user:${userId}`).emit("crm:sdr_state", {
+        conversationId: draft.conversationId,
+        autoContinueUntil,
+        mode: "auto",
+        reason: "accept_and_continue",
+      })
+    }
   }
-  return { ok: true, draftId: draft.id }
+
+  if (draft.contactId) {
+    await logContactActivity(prisma, {
+      contactId: draft.contactId,
+      userId,
+      type: "sdr_draft_sent",
+      payload: {
+        draftId: draft.id,
+        text: text.slice(0, 1500),
+        parts: sent.sentParts,
+        acceptAndContinue: Boolean(acceptAndContinue),
+      },
+    }).catch(() => {})
+  }
+
+  emitDraftSocket(io, userId, draft.conversationId, { id: draft.id, status: "sent" })
+  return {
+    ok: true,
+    draftId: draft.id,
+    sentParts: sent.sentParts,
+    isActive: sent.isActive,
+    sendMs: Date.now() - started,
+    approveLatencyMs,
+    autoContinueUntil,
+  }
 }
 
 async function discardDraft(deps, { draftId, userId }) {
   const { prisma, io } = deps
   const draft = await prisma.crmAiSdrDraft.findFirst({
-    where: { id: draftId, userId, status: "pending" },
+    where: { id: draftId, userId, status: { in: ["pending", "blocked"] } },
   })
   if (!draft) {
     const err = new Error("Rascunho não encontrado.")
@@ -667,18 +1031,25 @@ async function discardDraft(deps, { draftId, userId }) {
     where: { id: draft.id },
     data: { status: "discarded", reviewedAt: new Date() },
   })
-  if (io) {
-    io.to(`user:${userId}`).emit("crm:sdr_draft", {
-      conversationId: draft.conversationId,
-      draft: { id: draft.id, status: "discarded" },
-    })
-  }
+  await trackEvent(prisma, {
+    conversationId: draft.conversationId,
+    contactId: draft.contactId,
+    userId,
+    type: "draft_discarded",
+    payload: { draftId: draft.id, ageMs: Date.now() - new Date(draft.createdAt).getTime() },
+  })
+  emitDraftSocket(io, userId, draft.conversationId, { id: draft.id, status: "discarded" })
   return { ok: true }
 }
 
 async function setConversationSdrEnabled(deps, { conversationId, userId, enabled }) {
   const { prisma, io } = deps
-  await upsertSdrState(prisma, conversationId, userId, { enabled: Boolean(enabled) })
+  const data = { enabled: Boolean(enabled) }
+  if (!enabled) {
+    data.autoContinueUntil = null
+    data.modeOverride = "draft"
+  }
+  await upsertSdrState(prisma, conversationId, userId, data)
   if (!enabled) {
     await prisma.crmDelivery.updateMany({
       where: { conversationId, kind: KIND, status: { in: ["pending", "sending"] } },
@@ -691,16 +1062,166 @@ async function setConversationSdrEnabled(deps, { conversationId, userId, enabled
   })
   if (io && updated) {
     emitCrmEvent(io, userId, "crm:conversation", { conversation: formatConversationRow(updated) })
+    io.to(`user:${userId}`).emit("crm:sdr_state", {
+      conversationId,
+      autoContinueUntil: null,
+      enabled: Boolean(enabled),
+      mode: "draft",
+    })
   }
   return { ok: true, enabled: Boolean(enabled) }
 }
 
 async function setConversationSdrMode(deps, { conversationId, userId, mode }) {
-  const { prisma } = deps
+  const { prisma, io } = deps
   const normalized = String(mode || "").trim().toLowerCase()
+  if (normalized === "off_auto" || normalized === "stop_auto") {
+    await clearAutoContinue(prisma, conversationId, userId, "manual_stop")
+    if (io) {
+      io.to(`user:${userId}`).emit("crm:sdr_state", {
+        conversationId,
+        autoContinueUntil: null,
+        mode: "draft",
+        reason: "manual_stop",
+      })
+    }
+    return { ok: true, modeOverride: "draft", autoContinueUntil: null, effective: "draft" }
+  }
   const value = normalized === "auto" || normalized === "draft" ? normalized : null
-  await upsertSdrState(prisma, conversationId, userId, { modeOverride: value })
-  return { ok: true, modeOverride: value, effective: resolveSdrMode(value) }
+  const data = { modeOverride: value }
+  if (value === "auto") {
+    data.autoContinueUntil = new Date(Date.now() + AUTO_CONTINUE_MS)
+    data.pausedUntil = null
+    data.enabled = true
+  } else if (value === "draft" || value == null) {
+    data.autoContinueUntil = null
+  }
+  const st = await upsertSdrState(prisma, conversationId, userId, data)
+  if (io) {
+    io.to(`user:${userId}`).emit("crm:sdr_state", {
+      conversationId,
+      autoContinueUntil: st?.autoContinueUntil || null,
+      mode: resolveEffectiveSdrMode(st),
+    })
+  }
+  return {
+    ok: true,
+    modeOverride: value,
+    autoContinueUntil: st?.autoContinueUntil || null,
+    effective: resolveEffectiveSdrMode(st),
+  }
+}
+
+/** Re-notifica rascunhos pendentes >5min com lead ainda ativo (uma vez). */
+async function remindStaleSdrDrafts(deps) {
+  const { prisma } = deps
+  if (!prisma.crmAiSdrDraft) return 0
+  const { isActiveConversation } = require("./mcpScheduledSend")
+  const cutoff = new Date(Date.now() - DRAFT_REMIND_MS)
+  const rows = await prisma.crmAiSdrDraft.findMany({
+    where: {
+      status: "pending",
+      createdAt: { lte: cutoff },
+      lastRemindedAt: null,
+    },
+    take: 20,
+    orderBy: { createdAt: "asc" },
+  })
+  let n = 0
+  for (const draft of rows) {
+    const convo = await prisma.crmConversation.findUnique({
+      where: { id: draft.conversationId },
+      include: { contact: true },
+    })
+    if (!convo) continue
+    const active = await isActiveConversation(prisma, convo)
+    if (!active) continue
+    const leadPreview = String(
+      (
+        await prisma.crmMessage.findFirst({
+          where: { conversationId: draft.conversationId, fromMe: false },
+          orderBy: { timestamp: "desc" },
+          select: { body: true },
+        })
+      )?.body || "",
+    ).slice(0, 80)
+    try {
+      const { sendPushToUser } = require("./webPush")
+      await sendPushToUser(draft.userId, {
+        title: `Rascunho SDR ainda pendente · ${convo.contact?.name || "Lead"}`,
+        body: leadPreview || String(draft.originalText || "").slice(0, 100),
+        tag: `sdr-draft-remind-${draft.id}`,
+        requireInteraction: true,
+        data: {
+          url: `/dashboard/chat?c=${encodeURIComponent(draft.conversationId)}&sdrDraft=${encodeURIComponent(draft.id)}`,
+          conversationId: draft.conversationId,
+          draftId: draft.id,
+          type: "sdr_draft_remind",
+        },
+      })
+    } catch {
+      /* ignore */
+    }
+    await prisma.crmAiSdrDraft.update({
+      where: { id: draft.id },
+      data: { lastRemindedAt: new Date() },
+    })
+    await trackEvent(prisma, {
+      conversationId: draft.conversationId,
+      contactId: draft.contactId,
+      userId: draft.userId,
+      type: "draft_reminded",
+      payload: { draftId: draft.id, ageMs: Date.now() - new Date(draft.createdAt).getTime() },
+    })
+    n += 1
+  }
+  return n
+}
+
+async function getSdrMetrics(prisma, { userId, days = 7 } = {}) {
+  if (!prisma.crmAiSdrEvent) return { events: [] }
+  const since = new Date(Date.now() - Math.max(1, days) * 86400_000)
+  const types = [
+    "draft_created",
+    "draft_approved",
+    "draft_discarded",
+    "draft_superseded",
+    "draft_reminded",
+    "send_blocked",
+    "auto_sent",
+    "auto_continue_on",
+    "auto_continue_off",
+  ]
+  const rows = await prisma.crmAiSdrEvent.findMany({
+    where: { userId, createdAt: { gte: since }, type: { in: types } },
+    orderBy: { createdAt: "desc" },
+    take: 500,
+  })
+  const approveLatencies = rows
+    .filter((r) => r.type === "draft_approved" && r.payload?.approveLatencyMs != null)
+    .map((r) => Number(r.payload.approveLatencyMs))
+  const avgApproveMs = approveLatencies.length
+    ? Math.round(approveLatencies.reduce((a, b) => a + b, 0) / approveLatencies.length)
+    : null
+  const count = (t) => rows.filter((r) => r.type === t).length
+  const blockedReasons = {}
+  for (const r of rows.filter((x) => x.type === "send_blocked")) {
+    const key = String(r.payload?.code || r.payload?.reason || "unknown").slice(0, 120)
+    blockedReasons[key] = (blockedReasons[key] || 0) + 1
+  }
+  return {
+    since: since.toISOString(),
+    pendingDrafts: await countPendingDrafts(prisma, userId),
+    draftCreated: count("draft_created"),
+    draftApproved: count("draft_approved"),
+    draftDiscarded: count("draft_discarded"),
+    draftSuperseded: count("draft_superseded"),
+    draftReminded: count("draft_reminded"),
+    sendBlocked: count("send_blocked"),
+    autoSent: count("auto_sent"),
+    avgApproveLatencyMs: avgApproveMs,
+    blockedReasons,
+  }
 }
 
 module.exports = {
@@ -711,14 +1232,24 @@ module.exports = {
   maybeReplyWithSdr,
   materializeSdrDelivery,
   pauseSdrForManualReply,
+  onSdrTagAdded,
+  clearAutoContinue,
+  enableAutoContinue,
   listPendingDrafts,
+  countPendingDrafts,
+  getConversationSdrState,
   sendDraft,
   discardDraft,
   setConversationSdrEnabled,
   setConversationSdrMode,
+  remindStaleSdrDrafts,
+  getSdrMetrics,
   composeSdrReply,
   loadKnowledgeText,
   getSdrMode,
   resolveSdrMode,
+  resolveEffectiveSdrMode,
   isSdrGloballyEnabled,
+  splitBalloons,
+  ACTIVE_IDLE_MS,
 }

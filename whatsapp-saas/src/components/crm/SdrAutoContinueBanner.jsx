@@ -1,0 +1,78 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Bot, X } from 'lucide-react'
+import { getSdrConversationState, stopSdrAutoContinue } from '../../services/api'
+import { onSocketEvent } from '../../services/socket'
+
+function formatUntil(iso) {
+  if (!iso) return ''
+  return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+}
+
+/** Selo "SDR automático até HH:MM" no topo da conversa. */
+export default function SdrAutoContinueBanner({ conversationId }) {
+  const [until, setUntil] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    if (!conversationId) return
+    try {
+      const { data } = await getSdrConversationState(conversationId)
+      const raw = data?.autoContinueUntil
+      if (raw && new Date(raw).getTime() > Date.now()) setUntil(raw)
+      else setUntil(null)
+    } catch {
+      setUntil(null)
+    }
+  }, [conversationId])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  useEffect(() => {
+    if (!conversationId) return undefined
+    const off = onSocketEvent('crm:sdr_state', (payload) => {
+      if (payload?.conversationId !== conversationId) return
+      const raw = payload?.autoContinueUntil
+      if (raw && new Date(raw).getTime() > Date.now()) setUntil(raw)
+      else setUntil(null)
+    })
+    const t = setInterval(load, 60_000)
+    return () => {
+      if (typeof off === 'function') off()
+      clearInterval(t)
+    }
+  }, [conversationId, load])
+
+  if (!conversationId || !until) return null
+
+  async function handleStop() {
+    setBusy(true)
+    try {
+      await stopSdrAutoContinue(conversationId)
+      setUntil(null)
+    } catch {
+      /* ignore */
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mx-3 mb-1 flex items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs text-sky-100 sm:mx-4">
+      <Bot className="h-3.5 w-3.5 shrink-0" />
+      <span className="min-w-0 flex-1 truncate">
+        SDR automático até <strong className="font-semibold">{formatUntil(until)}</strong>
+      </span>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={handleStop}
+        className="inline-flex items-center gap-1 rounded-md border border-sky-500/40 px-2 py-0.5 text-[11px] hover:bg-sky-500/20 disabled:opacity-50"
+      >
+        <X className="h-3 w-3" />
+        Desligar
+      </button>
+    </div>
+  )
+}

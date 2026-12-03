@@ -1416,6 +1416,8 @@ model CrmAiSdrState {
   enabled            Boolean   @default(true)
   /// null = usa AI_SDR_MODE global; "draft" | "auto" sobrescreve só esta conversa
   modeOverride       String?
+  /// "Aceitar e continuar": auto até este horário (renova a cada reply do lead)
+  autoContinueUntil  DateTime?
   pausedUntil        DateTime?
   calendarEventId    String?
   meetLink           String?
@@ -1425,6 +1427,7 @@ model CrmAiSdrState {
 
   @@index([userId])
   @@index([pausedUntil])
+  @@index([autoContinueUntil])
 }
 
 /// Rascunhos do SDR (AI_SDR_MODE=draft) — só saem com Enviar no painel.
@@ -1435,10 +1438,14 @@ model CrmAiSdrDraft {
   contactId      String?
   originalText   String    @db.Text
   editedText     String?   @db.Text
-  status         String    @default("pending") // pending | sent | discarded | superseded
+  status         String    @default("pending") // pending | sent | discarded | superseded | blocked
   model          String?
   costUsd        Float?
   meta           Json?
+  /// Motivo se envio atômico foi bloqueado (nada parcial)
+  blockReason    String?
+  notifiedAt     DateTime?
+  lastRemindedAt DateTime?
   reviewedAt     DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt

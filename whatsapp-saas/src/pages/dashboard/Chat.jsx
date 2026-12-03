@@ -52,6 +52,7 @@ import { ChatQuickRepliesMenu } from '../../components/crm/ChatQuickRepliesMenu.
 import { ChatEmojiPicker } from '../../components/crm/ChatEmojiPicker.jsx'
 import { ContactLeadActions } from '../../components/crm/ContactLeadActions.jsx'
 import SdrDraftPanel from '../../components/crm/SdrDraftPanel.jsx'
+import SdrAutoContinueBanner from '../../components/crm/SdrAutoContinueBanner.jsx'
 import { AddCrmContactModal } from '../../components/crm/AddCrmContactModal.jsx'
 import { AudioRecorderButton } from '../../components/crm/AudioRecorderButton.jsx'
 import { ChatAttachSheet } from '../../components/crm/ChatAttachSheet.jsx'
@@ -1130,6 +1131,17 @@ export function Chat() {
     }
     if (fromUrl && fromUrl !== activeIdRef.current) openConversation(fromUrl)
   }, [searchParams, openConversation])
+
+  // Deep link do rascunho SDR (?sdrDraft=) → foca o card.
+  useEffect(() => {
+    const draftId = searchParams.get('sdrDraft')
+    if (!draftId) return undefined
+    const t = setTimeout(() => {
+      const el = document.getElementById(`sdr-draft-${draftId}`)
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 400)
+    return () => clearTimeout(t)
+  }, [searchParams, activeId])
 
   // Poll da inbox às vezes tira a conversa deep-linked do state → thread some ao “rolar”.
   // Reanexa se activeId ainda aponta para ela.
@@ -2555,6 +2567,7 @@ export function Chat() {
               </div>
             </div>
 
+            {!activeIsGroup && active?.id ? <SdrAutoContinueBanner conversationId={active.id} /> : null}
             {!activeIsGroup && active?.id ? <SdrDraftPanel conversationId={active.id} /> : null}
 
             {/* Composer */}
