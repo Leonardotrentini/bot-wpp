@@ -109,9 +109,40 @@ async function countSentLastHour(prisma, userId) {
   })
 }
 
-function recentOutboundCooldown(conversation) {
-  // Se a última msg da conversa é do lead, cooldown NÃO bloqueia (Claude/manual pode responder).
-  if (!conversation?.lastMessageFromMe) return null
+/**
+ * Cooldown de 2h: só para follow-up / agendamento / disparo (lead ainda não respondeu).
+ * Resposta a lead ativo (última msg do lead, ou inbound recente) → sem cooldown de 2h.
+ */
+async function recentOutboundCooldown(prisma, conversation, { bypass = false } = {}) {
+  if (bypass) return null
+  if (!conversation?.id) return null
+
+  // Flag rápida: se a conversa diz que a última é do lead, libera.
+  if (conversation.lastMessageFromMe === false) return null
+
+  // Prova real: se o lead escreveu depois do nosso último outbound (ou há pouco), é resposta ativa.
+  try {
+    const [lastInbound, lastOutbound] = await Promise.all([
+      prisma.crmMessage.findFirst({
+        where: { conversationId: conversation.id, fromMe: false },
+        orderBy: { timestamp: "desc" },
+        select: { timestamp: true },
+      }),
+      prisma.crmMessage.findFirst({
+        where: { conversationId: conversation.id, fromMe: true },
+        orderBy: { timestamp: "desc" },
+        select: { timestamp: true },
+      }),
+    ])
+    const inAt = lastInbound?.timestamp ? new Date(lastInbound.timestamp).getTime() : 0
+    const outAt = lastOutbound?.timestamp ? new Date(lastOutbound.timestamp).getTime() : 0
+    if (inAt && inAt >= outAt) return null
+    // Lead escreveu nos últimos 30 min → trata como conversa ativa (só gap curto).
+    if (inAt && Date.now() - inAt < 30 * 60 * 1000) return null
+  } catch {
+    if (!conversation?.lastMessageFromMe) return null
+  }
+
   const at = conversation.lastMessageAt ? new Date(conversation.lastMessageAt).getTime() : 0
   if (!at) return null
   const age = Date.now() - at
@@ -124,11 +155,20 @@ function recentOutboundCooldown(conversation) {
 
 /**
  * Envia texto 1:1 pelo mesmo caminho do CRM manual.
+ * options:
+ *   bypassOutboundCooldown — ignora cooldown 2h (burst SDR / resposta a lead ativo)
+ *   bypassGap — ignora intervalo 20–90s entre partes do mesmo envio
+ *   skipHumanHook — não dispara onHumanOutboundMessage (evita cancelar fluxos no meio do burst)
+ *   applyGapAfter — arma o gap 20–90s depois deste envio (default true)
  */
-async function sendCrmTextMessage(deps, { userId, conversationId, body, source = "mcp" }) {
+async function sendCrmTextMessage(deps, { userId, conversationId, body, source = "mcp", options = {} }) {
   const { prisma, io, sendText, fetchChatMessages, findMessageById } = deps
   const text = String(body || "").trim()
   if (!text) return { ok: false, error: "Texto vazio." }
+  const bypassOutboundCooldown = Boolean(options.bypassOutboundCooldown)
+  const bypassGap = Boolean(options.bypassGap)
+  const skipHumanHook = Boolean(options.skipHumanHook)
+  const applyGapAfter = options.applyGapAfter !== false
 
   const convo = await prisma.crmConversation.findFirst({
     where: {
@@ -143,7 +183,9 @@ async function sendCrmTextMessage(deps, { userId, conversationId, body, source =
   const { isInternalNotifyPhone } = require("./internalNotify")
   const notifyExempt = isInternalNotifyPhone(convo?.contact?.phone || convo?.remoteJid)
 
-  const cooldown = notifyExempt ? null : recentOutboundCooldown(convo)
+  const cooldown = notifyExempt
+    ? null
+    : await recentOutboundCooldown(prisma, convo, { bypass: bypassOutboundCooldown })
   if (cooldown) return { ok: false, error: cooldown, canceled: true }
 
   if (!notifyExempt) {
@@ -154,7 +196,7 @@ async function sendCrmTextMessage(deps, { userId, conversationId, body, source =
   }
 
   const eligibleAt = nextEligibleAtByUser.get(userId) || 0
-  if (Date.now() < eligibleAt) {
+  if (!bypassGap && Date.now() < eligibleAt) {
     return {
       ok: false,
       error: `Aguarde o intervalo anti-spam (${Math.ceil((eligibleAt - Date.now()) / 1000)}s).`,
@@ -247,11 +289,15 @@ async function sendCrmTextMessage(deps, { userId, conversationId, body, source =
       message: formatMessageRow(message),
     })
 
-    onHumanOutboundMessage(deps, { conversationId: convo.id, userId }).catch((err) =>
-      console.warn("[mcp-send] cancel on human send:", err?.message || err),
-    )
+    if (!skipHumanHook) {
+      onHumanOutboundMessage(deps, { conversationId: convo.id, userId }).catch((err) =>
+        console.warn("[mcp-send] cancel on human send:", err?.message || err),
+      )
+    }
 
-    nextEligibleAtByUser.set(userId, Date.now() + randomGapMs())
+    if (applyGapAfter) {
+      nextEligibleAtByUser.set(userId, Date.now() + randomGapMs())
+    }
 
     return {
       ok: true,
@@ -263,6 +309,50 @@ async function sendCrmTextMessage(deps, { userId, conversationId, body, source =
     console.error("[mcp-send] falhou:", err?.message || err)
     return { ok: false, error: err?.message || "Falha ao enviar." }
   }
+}
+
+const BURST_PART_GAP_MS = Number(process.env.SDR_BURST_PART_GAP_MS || 1200)
+
+/**
+ * Envia 1–N balões do mesmo rascunho/resposta SDR em sequência, como um único envio:
+ * sem cooldown 2h entre partes, sem gap 20–90s entre partes, hook humano só no fim.
+ */
+async function sendCrmTextBurst(deps, { userId, conversationId, parts, source = "sdr" }) {
+  const balloons = (Array.isArray(parts) ? parts : [parts])
+    .map((p) => String(p || "").trim())
+    .filter(Boolean)
+  if (!balloons.length) return { ok: false, error: "Texto vazio." }
+
+  const sent = []
+  for (let i = 0; i < balloons.length; i += 1) {
+    const isLast = i === balloons.length - 1
+    const result = await sendCrmTextMessage(deps, {
+      userId,
+      conversationId,
+      body: balloons[i],
+      source,
+      options: {
+        // Resposta a lead / partes do mesmo rascunho: nunca 2h entre balões.
+        bypassOutboundCooldown: true,
+        bypassGap: true,
+        skipHumanHook: !isLast,
+        applyGapAfter: isLast,
+      },
+    })
+    if (!result?.ok) {
+      return {
+        ok: false,
+        error: result?.error || `Falha na parte ${i + 1}/${balloons.length}`,
+        sentParts: sent.length,
+        partial: sent,
+      }
+    }
+    sent.push(result)
+    if (!isLast && BURST_PART_GAP_MS > 0) {
+      await new Promise((r) => setTimeout(r, BURST_PART_GAP_MS))
+    }
+  }
+  return { ok: true, sentParts: sent.length, messages: sent }
 }
 
 async function processOneScheduled(deps, row) {
@@ -279,7 +369,7 @@ async function processOneScheduled(deps, row) {
     return { handled: true }
   }
 
-  const cooldown = recentOutboundCooldown(convo)
+  const cooldown = await recentOutboundCooldown(prisma, convo)
   if (cooldown) {
     await prisma.scheduledMessage.update({
       where: { id: row.id },
@@ -375,6 +465,7 @@ async function processPendingScheduledMessages(deps) {
 
 module.exports = {
   sendCrmTextMessage,
+  sendCrmTextBurst,
   processPendingScheduledMessages,
   clampToSendWindow,
   isWithinSendWindow,

@@ -534,11 +534,29 @@ async function materializeSdrDelivery(deps, delivery) {
       return null
     }
 
-    // auto: envia via worker
-    return prisma.crmDelivery.update({
-      where: { id: delivery.id },
-      data: { body: composed.text, status: "pending", error: null },
+    // auto: envia todos os balões juntos (burst) — sem 2h entre partes.
+    const { sendCrmTextBurst } = require("./mcpScheduledSend")
+    const parts =
+      Array.isArray(composed.balloons) && composed.balloons.length
+        ? composed.balloons
+        : splitBalloons(composed.text)
+    const burst = await sendCrmTextBurst(deps, {
+      userId: conversation.userId,
+      conversationId: conversation.id,
+      parts: parts.length ? parts : [composed.text],
+      source: "sdr",
     })
+    await prisma.crmDelivery.update({
+      where: { id: delivery.id },
+      data: {
+        body: composed.text,
+        status: burst.ok ? "sent" : "failed",
+        sentAt: burst.ok ? new Date() : null,
+        error: burst.ok ? null : String(burst.error || "burst_failed").slice(0, 500),
+      },
+    })
+    // Já enviado — worker não deve reenviar.
+    return null
   } catch (err) {
     console.error("[ai-sdr] compose:", err?.message || err)
     await prisma.crmDelivery.update({
@@ -589,20 +607,24 @@ async function sendDraft(deps, { draftId, userId, editedText }) {
     })
   }
 
-  const { sendCrmTextMessage } = require("./mcpScheduledSend")
+  const { sendCrmTextBurst } = require("./mcpScheduledSend")
+  // Partes do mesmo rascunho saem juntas (burst): sem cooldown 2h / gap entre balões.
   const balloons = splitBalloons(text)
-  for (const balloon of balloons) {
-    const sent = await sendCrmTextMessage(deps, {
-      userId: draft.userId,
-      conversationId: draft.conversationId,
-      body: balloon,
-      source: "sdr",
-    })
-    if (!sent?.ok) {
-      const err = new Error(sent?.error || "Falha ao enviar rascunho.")
-      err.code = "SEND_FAILED"
-      throw err
-    }
+  const sent = await sendCrmTextBurst(deps, {
+    userId: draft.userId,
+    conversationId: draft.conversationId,
+    parts: balloons.length ? balloons : [text],
+    source: "sdr",
+  })
+  if (!sent?.ok) {
+    const err = new Error(
+      sent?.error ||
+        (sent?.sentParts
+          ? `Rascunho parcial: ${sent.sentParts}/${balloons.length} partes enviadas.`
+          : "Falha ao enviar rascunho."),
+    )
+    err.code = "SEND_FAILED"
+    throw err
   }
 
   await prisma.crmAiSdrDraft.update({
