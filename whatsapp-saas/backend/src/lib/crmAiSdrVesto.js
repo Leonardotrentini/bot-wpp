@@ -903,7 +903,8 @@ async function sendDraft(deps, { draftId, userId, editedText, acceptAndContinue 
     conversationId: draft.conversationId,
     parts: balloons.length ? balloons : [text],
     source: "sdr",
-    modeHint: "auto",
+    modeHint: "active",
+    draftApproval: true,
   })
   if (!sent?.ok) {
     // Atômico: se nada saiu, marca blocked e mostra motivo no card (sem parcial).

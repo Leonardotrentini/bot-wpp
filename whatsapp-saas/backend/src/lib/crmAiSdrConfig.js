@@ -28,10 +28,12 @@ const ACTIVE_LOOP_MAX = Number(process.env.AI_SDR_ACTIVE_LOOP_MAX || 8)
 const ACTIVE_LOOP_WINDOW_MS = Number(process.env.AI_SDR_ACTIVE_LOOP_WINDOW_MS || 15 * 60 * 1000)
 const ACTIVE_TYPING_MIN_MS = Number(process.env.AI_SDR_ACTIVE_TYPING_MIN_MS || 3000)
 const ACTIVE_TYPING_MAX_MS = Number(process.env.AI_SDR_ACTIVE_TYPING_MAX_MS || 10000)
+// Janelas usam fim EXCLUSIVO (hour < END).
+// "08–22" = até 22:59 → END=23. "Não madrugada" → ativo até 23:59 (END=24).
 const ACTIVE_WINDOW_START = Number(process.env.AI_SDR_ACTIVE_WINDOW_START || 8)
-const ACTIVE_WINDOW_END = Number(process.env.AI_SDR_ACTIVE_WINDOW_END || 22)
+const ACTIVE_WINDOW_END = Number(process.env.AI_SDR_ACTIVE_WINDOW_END || 24)
 const PROACTIVE_WINDOW_START = Number(process.env.AI_SDR_PROACTIVE_WINDOW_START || 8)
-const PROACTIVE_WINDOW_END = Number(process.env.AI_SDR_PROACTIVE_WINDOW_END || 21)
+const PROACTIVE_WINDOW_END = Number(process.env.AI_SDR_PROACTIVE_WINDOW_END || 22)
 
 function envFlag(name, fallback = false) {
   const raw = process.env[name]
@@ -176,6 +178,7 @@ module.exports = {
   resolveSdrMode,
   resolveEffectiveSdrMode,
   debounceMs,
+  getSaoPauloHour,
   isWithinSendWindow,
   isWithinActiveSendWindow,
   nextSendWindowAt,

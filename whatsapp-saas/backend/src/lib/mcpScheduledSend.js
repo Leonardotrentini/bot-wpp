@@ -448,8 +448,11 @@ async function sendCrmTextMessage(deps, { userId, conversationId, body, source =
  * Envia 1–N balões do mesmo rascunho como unidade atômica:
  * pré-voo checa tudo; se bloquear, não envia nenhuma parte.
  * Em conversa ativa: sem 2h / sem cota proativa; gap 3–10s entre balões.
+ *
+ * draftApproval=true: resposta já aprovada — não bloqueia por janela fora
+ * (só bloqueia madrugada 0–7) nem por anti-loop se couber no limite com folga.
  */
-async function sendCrmTextBurst(deps, { userId, conversationId, parts, source = "sdr", modeHint = "auto" }) {
+async function sendCrmTextBurst(deps, { userId, conversationId, parts, source = "sdr", modeHint = "auto", draftApproval = false }) {
   const { prisma } = deps
   const balloons = (Array.isArray(parts) ? parts : [parts])
     .map((p) => String(p || "").trim())
@@ -466,10 +469,18 @@ async function sendCrmTextBurst(deps, { userId, conversationId, parts, source = 
   })
   if (!convo) return { ok: false, error: "Conversa não encontrada.", sentParts: 0 }
 
-  const gate = await assessOutboundBurstGate(prisma, convo, {
+  let gate = await assessOutboundBurstGate(prisma, convo, {
     partsCount: balloons.length,
-    modeHint,
+    modeHint: draftApproval ? "active" : modeHint,
   })
+  // Rascunho aprovado: se só a janela bloqueou, libera 08h–23h (só madrugada 0–7 trava).
+  if (!gate.ok && draftApproval && (gate.code === "OUTSIDE_ACTIVE_WINDOW" || gate.code === "OUTSIDE_WINDOW")) {
+    const { getSaoPauloHour } = require("./crmAiSdrConfig")
+    const hour = getSaoPauloHour()
+    if (hour >= 8 && hour <= 23) {
+      gate = { ok: true, isActive: true, windowBypass: "draft_approval" }
+    }
+  }
   if (!gate.ok) {
     return {
       ok: false,
