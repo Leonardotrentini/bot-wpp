@@ -418,7 +418,9 @@ async function sendCrmTextMessage(deps, { userId, conversationId, body, source =
       message: formatMessageRow(message),
     })
 
-    if (!skipHumanHook) {
+    // SDR/auto NÃO é humano — não marcar ATENDIMENTO HUMANO nem pausar SDR.
+    const isBotSource = ["sdr", "ai_sdr", "ai", "flow"].includes(String(source || ""))
+    if (!skipHumanHook && !isBotSource) {
       onHumanOutboundMessage(deps, { conversationId: convo.id, userId }).catch((err) =>
         console.warn("[mcp-send] cancel on human send:", err?.message || err),
       )
@@ -507,7 +509,8 @@ async function sendCrmTextBurst(deps, { userId, conversationId, parts, source = 
         bypassGap: true,
         bypassHourlyLimit: isActive,
         bypassWindow: true,
-        skipHumanHook: !isLast,
+        // Nunca tratar envio SDR como humano (evita tag ATENDIMENTO HUMANO + pause 24h).
+        skipHumanHook: true,
         applyGapAfter: isLast && !isActive,
         applyActiveTypingGapAfter: isLast && isActive,
         sendMode: isActive ? "active" : "proactive",
