@@ -258,12 +258,21 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
 
   if (name === "add_tag") {
     const tag = await ensureTag(prisma, conversation.userId, String(args?.tagName || "").trim())
+    let tagCreated = true
     try {
       await prisma.crmContactTag.create({ data: { contactId: conversation.contactId, tagId: tag.id } })
     } catch (err) {
       if (err?.code !== "P2002") throw err
+      tagCreated = false
     }
-    // QUALIFICADO já dispara Meta no fluxo existente — não duplicar CAPI aqui.
+    if (tagCreated) {
+      const { fireMetaForNewContactTag } = require("./metaConversions")
+      fireMetaForNewContactTag(prisma, {
+        userId: conversation.userId,
+        contactId: conversation.contactId,
+        tagName: tag.name,
+      }).catch(() => {})
+    }
     await logContactActivity(prisma, {
       contactId: conversation.contactId,
       userId: conversation.userId,

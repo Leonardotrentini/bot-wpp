@@ -113,11 +113,19 @@ async function applyExclusiveLeadClassTags(userId, contactId, classe) {
 
 async function addTagByName(userId, contactId, name, color) {
   const tag = await ensureTag(userId, name, color)
+  const existing = await prisma.crmContactTag.findUnique({
+    where: { contactId_tagId: { contactId, tagId: tag.id } },
+  })
   await prisma.crmContactTag.upsert({
     where: { contactId_tagId: { contactId, tagId: tag.id } },
     create: { contactId, tagId: tag.id },
     update: {},
   })
+  // Só dispara Meta na 1ª aplicação (idempotente se já enviado).
+  if (!existing) {
+    const { fireMetaForNewContactTag } = require("./metaConversions")
+    fireMetaForNewContactTag(prisma, { userId, contactId, tagName: tag.name }).catch(() => {})
+  }
   return tag
 }
 
@@ -480,6 +488,12 @@ Follow-ups pausados.`
     return `${prefix}📸 Pedir @ do Instagram
 ${nome} · ${tel}
 Não encontrei perfil a partir do que o lead mandou.`
+  }
+
+  if (kind === "broadcast") {
+    return `${prefix}📢 lead mandou divulgação (possível atacadista)
+${nome} · ${tel}
+Tag LISTA/BROADCAST — não conta como resposta / sem fluxo automático.`
   }
 
   if (kind === "update") {

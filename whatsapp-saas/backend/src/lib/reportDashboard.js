@@ -166,23 +166,37 @@ async function buildReportDashboard(scopeUserIds, options = {}) {
   })
 
   const metaUserId = metaOwnerUserId || userIds[0]
-  const metaIntegration = await prisma.metaIntegration.findUnique({ where: { userId: metaUserId } }).catch(() => null)
-  const adsFields = formatAdsFields(metaIntegration)
-
-  const metaPromise =
-    metaIntegration && adsFields.adsConnected
-      ? fetchMetaAdsDashboard(prisma, metaUserId, metaIntegration, {
-          period: resolvedMetaPeriod,
-          startDate: metaStartDate,
-          endDate: metaEndDate,
-        }).catch((err) => {
+  // Lookup da integração em paralelo com CRM/leads (antes bloqueava o Promise.all).
+  const metaPromise = prisma.metaIntegration
+    .findUnique({ where: { userId: metaUserId } })
+    .catch(() => null)
+    .then(async (metaIntegration) => {
+      const adsFields = formatAdsFields(metaIntegration)
+      // Anexa campos formatados no closure via objeto retornado
+      const base = { __adsFields: adsFields, __metaIntegration: metaIntegration }
+      if (metaIntegration && adsFields.adsConnected) {
+        try {
+          const dash = await fetchMetaAdsDashboard(prisma, metaUserId, metaIntegration, {
+            period: resolvedMetaPeriod,
+            startDate: metaStartDate,
+            endDate: metaEndDate,
+          })
+          return { ...base, dash }
+        } catch (err) {
           partialErrors.push({ source: "meta", message: err?.message || "Falha ao carregar Meta Ads." })
-          return { error: "META_FETCH_FAILED", message: err?.message }
-        })
-      : Promise.resolve({
+          return { ...base, dash: { error: "META_FETCH_FAILED", message: err?.message } }
+        }
+      }
+      return {
+        ...base,
+        dash: {
           error: "NOT_CONNECTED",
-          message: metaIntegration ? "Meta Ads não configurado ou desativado." : "Integração Meta não configurada.",
-        })
+          message: metaIntegration
+            ? "Meta Ads não configurado ou desativado."
+            : "Integração Meta não configurada.",
+        },
+      }
+    })
 
   const attrPromise = buildAttributionSummary(userIds, start, end).catch((err) => {
     partialErrors.push({ source: "attribution", message: err?.message || "Falha ao carregar atribuição." })
@@ -208,7 +222,7 @@ async function buildReportDashboard(scopeUserIds, options = {}) {
     }
   })
 
-  const [groupsRaw, crmRaw, metaRaw, attributionRaw, salesByAd, leads] = await Promise.all([
+  const [groupsRaw, crmRaw, metaBundle, attributionRaw, salesByAd, leads] = await Promise.all([
     groupsPromise,
     crmPromise,
     metaPromise,
@@ -216,6 +230,13 @@ async function buildReportDashboard(scopeUserIds, options = {}) {
     salesByAdPromise,
     leadsPromise,
   ])
+
+  const adsFields = metaBundle?.__adsFields || formatAdsFields(null)
+  const metaIntegration = metaBundle?.__metaIntegration || null
+  const metaRaw = metaBundle?.dash || {
+    error: "NOT_CONNECTED",
+    message: "Integração Meta não configurada.",
+  }
 
   const attribution = {
     total: attributionRaw?.total || 0,

@@ -2,6 +2,7 @@
  * Agregações CRM para relatórios (funil, atividades, conversões, vendas).
  */
 
+const { Prisma } = require("@prisma/client")
 const { prisma } = require("./prisma")
 const { dayKeyInSp } = require("./messageMetrics")
 const { readUserFilter } = require("./orgScope")
@@ -19,30 +20,55 @@ function parsePayloadAmount(payload) {
   return Number.isFinite(amount) ? amount : null
 }
 
+/**
+ * Conta conversas cuja 1ª inbound cai no período.
+ * SQL único (antes: findMany de todas ativas + groupBy) — mesmo resultado, bem mais rápido.
+ */
 async function buildCrmConversationsStarted(userIds, start, end) {
-  const activeConvos = await prisma.crmConversation.findMany({
-    where: { ...uFilter(userIds), contact: { archived: false } },
-    select: { id: true },
-  })
-  const activeIds = activeConvos.map((c) => c.id)
-  if (!activeIds.length) return 0
+  const ids = (Array.isArray(userIds) ? userIds : [userIds]).filter(Boolean)
+  if (!ids.length) return 0
 
-  const rows = await prisma.crmMessage.groupBy({
-    by: ["conversationId"],
-    where: {
-      ...uFilter(userIds),
-      fromMe: false,
-      conversationId: { in: activeIds },
-    },
-    _min: { timestamp: true },
-  })
+  try {
+    const rows = await prisma.$queryRaw`
+      SELECT COUNT(*)::int AS c
+      FROM (
+        SELECT cv.id
+        FROM "CrmConversation" cv
+        INNER JOIN "CrmContact" c ON c.id = cv."contactId" AND c.archived = false
+        INNER JOIN "CrmMessage" m ON m."conversationId" = cv.id AND m."fromMe" = false
+        WHERE cv."userId" IN (${Prisma.join(ids)})
+        GROUP BY cv.id
+        HAVING MIN(m.timestamp) >= ${start} AND MIN(m.timestamp) <= ${end}
+      ) t
+    `
+    return Number(rows?.[0]?.c || 0)
+  } catch (err) {
+    // Fallback idêntico à lógica anterior (não muda resultado se raw falhar).
+    console.warn("[crmFunnelMetrics] conversationsStarted SQL fallback:", err?.message || err)
+    const activeConvos = await prisma.crmConversation.findMany({
+      where: { ...uFilter(userIds), contact: { archived: false } },
+      select: { id: true },
+    })
+    const activeIds = activeConvos.map((c) => c.id)
+    if (!activeIds.length) return 0
 
-  let count = 0
-  for (const row of rows) {
-    const firstAt = row._min?.timestamp
-    if (firstAt && firstAt >= start && firstAt <= end) count += 1
+    const grouped = await prisma.crmMessage.groupBy({
+      by: ["conversationId"],
+      where: {
+        ...uFilter(userIds),
+        fromMe: false,
+        conversationId: { in: activeIds },
+      },
+      _min: { timestamp: true },
+    })
+
+    let count = 0
+    for (const row of grouped) {
+      const firstAt = row._min?.timestamp
+      if (firstAt && firstAt >= start && firstAt <= end) count += 1
+    }
+    return count
   }
-  return count
 }
 
 function notArchivedContact() {

@@ -175,23 +175,73 @@ function pickCreativePayload(row) {
   return {}
 }
 
+/**
+ * Batch GET (até 50) — substitui root `?ids=` (depreciado na Graph API).
+ * Falha de um item não derruba o lote; retorno { [id]: json| {error} }.
+ */
+async function graphBatchGet(accessToken, relativeUrls) {
+  const urls = (relativeUrls || []).map((u) => String(u || "").replace(/^\//, "")).filter(Boolean)
+  const byId = {}
+  const BATCH_LIMIT = 50
+
+  for (let i = 0; i < urls.length; i += BATCH_LIMIT) {
+    const chunk = urls.slice(i, i + BATCH_LIMIT)
+    const batch = chunk.map((relative_url) => ({ method: "GET", relative_url }))
+    const body = new URLSearchParams()
+    body.set("access_token", accessToken)
+    body.set("batch", JSON.stringify(batch))
+
+    const res = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    })
+    const json = await res.json().catch(() => null)
+    if (!res.ok || !Array.isArray(json)) {
+      const msg = formatMetaError(json) || `batch HTTP ${res.status}`
+      throw new Error(msg)
+    }
+
+    for (let j = 0; j < chunk.length; j++) {
+      const relative = chunk[j]
+      const id = relative.split("?")[0]
+      const item = json[j]
+      let parsed = {}
+      try {
+        parsed = typeof item?.body === "string" ? JSON.parse(item.body) : item?.body || {}
+      } catch {
+        parsed = { error: { message: "invalid batch body" } }
+      }
+      if (!item || item.code !== 200) {
+        byId[id] = { error: parsed?.error || parsed || { message: `code ${item?.code}` } }
+      } else {
+        byId[id] = parsed
+      }
+    }
+  }
+
+  return byId
+}
+
 async function enrichTopAdsWithCreatives(token, ads) {
   if (!ads.length) return ads
 
   const ids = ads.map((a) => a.id).filter(Boolean)
   if (!ids.length) return ads
 
+  const adFields =
+    "preview_shareable_link,creative{id,thumbnail_url,image_url,object_url,link_url,effective_object_story_id,object_story_id,object_story_spec,asset_feed_spec},adcreatives.limit(1){thumbnail_url,image_url,object_url,link_url,effective_object_story_id,object_story_id,object_story_spec}"
+
   try {
-    const batch = await graphGet("", token, {
-      ids: ids.join(","),
-      fields:
-        "preview_shareable_link,creative{id,thumbnail_url,image_url,object_url,link_url,effective_object_story_id,object_story_id,object_story_spec,asset_feed_spec},adcreatives.limit(1){thumbnail_url,image_url,object_url,link_url,effective_object_story_id,object_story_id,object_story_spec}",
-    })
+    const batch = await graphBatchGet(
+      token,
+      ids.map((id) => `${id}?fields=${encodeURIComponent(adFields)}`),
+    )
 
     const creativeIds = []
     for (const ad of ads) {
       const row = batch?.[ad.id]
-      if (row?.error) continue
+      if (!row || row.error) continue
       const creative = pickCreativePayload(row)
       if (creative.id && !creative.thumbnail_url && !creative.image_url && !creative.effective_object_story_id) {
         creativeIds.push(String(creative.id))
@@ -199,13 +249,15 @@ async function enrichTopAdsWithCreatives(token, ads) {
     }
 
     let creativesById = {}
-    if (creativeIds.length) {
+    const uniqueCreativeIds = [...new Set(creativeIds)]
+    if (uniqueCreativeIds.length) {
       try {
-        creativesById = await graphGet("", token, {
-          ids: [...new Set(creativeIds)].join(","),
-          fields:
-            "thumbnail_url,image_url,object_url,link_url,effective_object_story_id,object_story_id,object_story_spec,asset_feed_spec",
-        })
+        const creativeFields =
+          "thumbnail_url,image_url,object_url,link_url,effective_object_story_id,object_story_id,object_story_spec,asset_feed_spec"
+        creativesById = await graphBatchGet(
+          token,
+          uniqueCreativeIds.map((id) => `${id}?fields=${encodeURIComponent(creativeFields)}`),
+        )
       } catch (err) {
         console.warn("[metaAds] creative id batch failed:", err.message)
       }

@@ -723,6 +723,14 @@ async function executeActions(deps, flow, conversation, options = {}) {
               type: "tag_added",
               payload: { tagId, tagName: tag?.name || null, source: "flow", flowId: flow.id || null },
             }).catch((err) => console.error("[crm-activity] flow tag_added:", err?.message || err))
+            if (tag?.name) {
+              const { fireMetaForNewContactTag } = require("./metaConversions")
+              fireMetaForNewContactTag(prisma, {
+                userId: conversation.userId,
+                contactId: conversation.contactId,
+                tagName: tag.name,
+              }).catch(() => {})
+            }
           } catch (err) {
             if (err?.code !== "P2002") throw err
           }

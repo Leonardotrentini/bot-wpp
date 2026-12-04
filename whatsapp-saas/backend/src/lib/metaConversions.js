@@ -1315,9 +1315,11 @@ async function dispatchMetaEvent(prisma, {
 
     if (isEventTimeExpired(payload?.event_time)) {
       const ageDays = Math.round((Date.now() / 1000 - Number(payload.event_time)) / 86400)
+      // Não grava MetaEventDelivery como "failed" — poluía métricas; Meta rejeitaria igual.
+      // Live (<7d) segue intacto. Log só pra ops.
       console.warn(
         JSON.stringify({
-          tag: "meta-event-expired",
+          tag: "meta-event-expired-skip",
           userId,
           contactId: contact?.id,
           eventName,
@@ -1326,25 +1328,6 @@ async function dispatchMetaEvent(prisma, {
           ageDays,
         }),
       )
-      await recordMetaEventDelivery(prisma, {
-        userId,
-        contactId: contact?.id,
-        activityId,
-        eventName,
-        eventId,
-        pixelId: integration?.pixelId || null,
-        actionSource: payload?.action_source || null,
-        eventTime: payload?.event_time ?? null,
-        value: amount,
-        hasFbc: Boolean(payload?.user_data?.fbc),
-        hasFbp: Boolean(payload?.user_data?.fbp),
-        hasAdsAttribution: contactHasAdsAttribution(contact),
-        httpOk: false,
-        eventsReceived: 0,
-        error: `expirado: event_time com ${ageDays}d (>7d)`,
-        metaMessages: { reason: "expirado", ageDays },
-        testMode: false,
-      }).catch(() => {})
       return {
         skipped: true,
         reason: "expirado",
@@ -1681,23 +1664,16 @@ async function trackContactEvent(prisma, { userId, contact }) {
     })
     if (isEventTimeExpired(payload?.event_time)) {
       const ageDays = Math.round((Date.now() / 1000 - Number(payload.event_time)) / 86400)
-      await recordMetaEventDelivery(prisma, {
-        userId: recordUserId,
-        contactId: contact?.id,
-        eventName: CONTACT_EVENT,
-        eventId,
-        pixelId: integration.pixelId,
-        actionSource: payload?.action_source || null,
-        eventTime: payload?.event_time ?? null,
-        hasFbc: Boolean(payload?.user_data?.fbc),
-        hasFbp: Boolean(payload?.user_data?.fbp),
-        hasAdsAttribution: contactHasAdsAttribution(contact),
-        httpOk: false,
-        eventsReceived: 0,
-        error: `expirado: event_time com ${ageDays}d (>7d)`,
-        metaMessages: { reason: "expirado", ageDays },
-        testMode: false,
-      }).catch(() => {})
+      console.warn(
+        JSON.stringify({
+          tag: "meta-event-expired-skip",
+          userId: recordUserId,
+          contactId: contact?.id,
+          eventName: CONTACT_EVENT,
+          eventId,
+          ageDays,
+        }),
+      )
       return { sent: false, skipped: true, reason: "expirado", eventName: CONTACT_EVENT, ageDays }
     }
     // Contact não é evento de funil contável — envia sem assert de content_category do funil
@@ -1790,6 +1766,28 @@ async function trackConversationStartedEvent(prisma, { userId, contact, eventTim
   const { integration, metaUserId, skipped, reason } = await getEnabledIntegration(prisma, userId)
   if (skipped) return { sent: false, skipped: true, reason }
 
+  const eventTimeSec = toEventTimeSec(eventTime)
+  // Fail-fast: 1ª inbound fora da janela Meta (>7d) — nem monta payload/atriuição.
+  if (eventTimeSec != null && isEventTimeExpired(eventTimeSec)) {
+    const ageDays = Math.round((Date.now() / 1000 - Number(eventTimeSec)) / 86400)
+    console.warn(
+      JSON.stringify({
+        tag: "meta-event-expired-skip",
+        userId,
+        contactId: contact?.id,
+        eventName: CONVERSATION_STARTED_EVENT,
+        ageDays,
+      }),
+    )
+    return {
+      sent: false,
+      skipped: true,
+      reason: "expirado",
+      eventName: CONVERSATION_STARTED_EVENT,
+      ageDays,
+    }
+  }
+
   const contactReady = await ensureAttributionBeforeMetaEvent(prisma, {
     userId,
     contact,
@@ -1800,8 +1798,6 @@ async function trackConversationStartedEvent(prisma, { userId, contact, eventTim
   if (contactHasLpAttribution(contactReady) && !contactReady.contactEventSentAt) {
     await trackContactEvent(prisma, { userId, contact: contactReady }).catch(() => {})
   }
-
-  const eventTimeSec = toEventTimeSec(eventTime)
 
   return dispatchIdempotentMetaEvent(prisma, {
     userId: metaUserId,
@@ -2418,6 +2414,34 @@ async function trackMetaForContactTag(prisma, { userId, contact, tagName }) {
   return null
 }
 
+/**
+ * Dispara Meta após tag criada fora do POST /crm/contacts/:id/tags (flow/AI/alerta).
+ * Idempotente (qualifiedEventSentAt) — não mexe em envios já feitos; falha não quebra a tag.
+ */
+async function fireMetaForNewContactTag(prisma, { userId, contactId, tagName }) {
+  const name = String(tagName || "").trim()
+  if (!name) return null
+  if (!isQualifiedTagName(name) && !isQuoteTagName(name) && name !== PURCHASE_TAG_NAME) {
+    return null
+  }
+  try {
+    const contact = await prisma.crmContact.findUnique({ where: { id: contactId } })
+    if (!contact) return null
+    return await trackMetaForContactTag(prisma, { userId, contact, tagName: name })
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        tag: "meta-tag-fire-failed",
+        userId,
+        contactId,
+        tagName: name,
+        error: err?.message || String(err),
+      }),
+    )
+    return { sent: false, error: err?.message || String(err) }
+  }
+}
+
 module.exports = {
   CONTACT_EVENT,
   CONVERSATION_STARTED_EVENT,
@@ -2463,6 +2487,7 @@ module.exports = {
   attachLpAttributionToUserData,
   resolveEventSourceUrl,
   trackMetaForContactTag,
+  fireMetaForNewContactTag,
   CTWA_META_EVENT_NAMES,
   resolveMetaPayloadEventName,
   useCtwaEventAliases,

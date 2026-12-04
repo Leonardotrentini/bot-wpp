@@ -82,12 +82,25 @@ async function executeTool(deps, { agent, conversation, toolName, args }) {
     if (!tagId || !tagAllowed(agent, tagId)) {
       return { ok: false, error: "Tag não permitida." }
     }
+    let tagCreated = true
     try {
       await prisma.crmContactTag.create({
         data: { contactId: conversation.contactId, tagId },
       })
     } catch (err) {
       if (err?.code !== "P2002") throw err
+      tagCreated = false
+    }
+    if (tagCreated) {
+      const tag = await prisma.crmTag.findUnique({ where: { id: tagId }, select: { name: true } })
+      if (tag?.name) {
+        const { fireMetaForNewContactTag } = require("./metaConversions")
+        fireMetaForNewContactTag(prisma, {
+          userId: conversation.userId,
+          contactId: conversation.contactId,
+          tagName: tag.name,
+        }).catch(() => {})
+      }
     }
     await logContactActivity(prisma, {
       contactId: conversation.contactId,

@@ -153,6 +153,15 @@ async function processFlowActionDelivery(deps, delivery, conversation) {
       if (!existing) {
         try {
           await prisma.crmContactTag.create({ data: { contactId: conversation.contactId, tagId } })
+          const tag = await prisma.crmTag.findUnique({ where: { id: tagId }, select: { name: true } })
+          if (tag?.name) {
+            const { fireMetaForNewContactTag } = require("./metaConversions")
+            fireMetaForNewContactTag(prisma, {
+              userId: conversation.userId,
+              contactId: conversation.contactId,
+              tagName: tag.name,
+            }).catch(() => {})
+          }
         } catch (err) {
           if (err?.code !== "P2002") throw err
         }
