@@ -35,26 +35,46 @@ function parseEvolutionJson(text) {
   }
 }
 
+const DEFAULT_WEBHOOK_EVENTS = [
+  "CONNECTION_UPDATE",
+  "QRCODE_UPDATED",
+  "GROUPS_UPSERT",
+  "GROUP_UPDATE",
+  "GROUP_PARTICIPANTS_UPDATE",
+  "MESSAGES_UPSERT",
+  "MESSAGES_SET",
+  "MESSAGES_UPDATE",
+  // LABELS_* proibidos no default: flood WA→CRM entope WebhookInbox e atrasa 1:1.
+  // Ponte de etiquetas desligada (ver whatsappLabelBridge.js). Tags/estágios ficam no CRM.
+]
+
+function stripLabelsWebhookEvents(events) {
+  const list = Array.isArray(events) ? events : []
+  // Só mantém LABELS_* se a ponte legado estiver explicitamente ligada.
+  let bridgeOn = false
+  try {
+    bridgeOn = require("./whatsappLabelBridge").labelBridgeEnabled()
+  } catch {
+    bridgeOn = false
+  }
+  if (bridgeOn) return list.filter(Boolean)
+  return list.filter((e) => !String(e || "").startsWith("LABELS_"))
+}
+
 /** Webhook na v2 é objeto `{ url, events? }`, não string. */
 function normalizeWebhook(input) {
   if (input == null || input === "") return undefined
-  if (typeof input === "object" && input.url) return input
+  if (typeof input === "object" && input.url) {
+    const events = stripLabelsWebhookEvents(
+      Array.isArray(input.events) && input.events.length ? input.events : DEFAULT_WEBHOOK_EVENTS,
+    )
+    return { ...input, url: input.url, events }
+  }
   const url = typeof input === "string" ? input.trim() : ""
   if (!/^https?:\/\//i.test(url)) return undefined
   return {
     url,
-    events: [
-      "CONNECTION_UPDATE",
-      "QRCODE_UPDATED",
-      "GROUPS_UPSERT",
-      "GROUP_UPDATE",
-      "GROUP_PARTICIPANTS_UPDATE",
-      "MESSAGES_UPSERT",
-      "MESSAGES_SET",
-      "MESSAGES_UPDATE",
-      "LABELS_EDIT",
-      "LABELS_ASSOCIATION",
-    ],
+    events: [...DEFAULT_WEBHOOK_EVENTS],
   }
 }
 
@@ -748,7 +768,11 @@ function buildEvolutionFindMessagesBody(groupJid, { page = 1, pageSize = 50, cut
   return { where, page, offset: pageSize }
 }
 
-async function fetchGroupMessages(instanceName, groupJid, { page = 1, pageSize = 50, cutoffMs, alternateJids = [] } = {}) {
+async function fetchGroupMessages(
+  instanceName,
+  groupJid,
+  { page = 1, pageSize = 50, cutoffMs, alternateJids = [], probe = false } = {},
+) {
   const targets = [groupJid, ...(alternateJids || [])]
     .map((j) => String(j || "").trim())
     .filter(Boolean)
@@ -760,6 +784,26 @@ async function fetchGroupMessages(instanceName, groupJid, { page = 1, pageSize =
       ...targets.filter((j) => !/@lid$/i.test(j)),
     ]),
   ]
+
+  // probe=true: 1–2 requests leves (só 1º JID + cutoff). Usado no sync para chats vazios.
+  if (probe) {
+    const jid = uniqueTargets[0]
+    if (!jid) return { payload: {}, records: [], source: "none" }
+    const body = buildEvolutionFindMessagesBody(jid, { page, pageSize, cutoffMs })
+    try {
+      const payload = await requestFindMessages(instanceName, body)
+      const records = filterMessagesForGroup(normalizeEvolutionMessages(payload), groupJid, uniqueTargets)
+      if (records.length) return { payload, records, source: "probe" }
+      const raw = normalizeEvolutionMessages(payload)
+      if (raw.length) {
+        const matched = filterMessagesForGroup(raw, groupJid, uniqueTargets)
+        if (matched.length) return { payload, records: matched, source: "probe" }
+      }
+      return { payload: payload || {}, records: [], source: "probe-empty" }
+    } catch {
+      return { payload: {}, records: [], source: "probe-error" }
+    }
+  }
 
   const bodies = []
   for (const jid of uniqueTargets) {
@@ -892,8 +936,12 @@ async function findChatsPaginated(instanceName, { pageSize = 500, maxTotal = 100
 }
 
 /** Histórico paginado de um chat 1:1 (mesmo findMessages usado para grupos). */
-async function fetchChatMessages(instanceName, remoteJid, { page = 1, pageSize = 50, cutoffMs, alternateJids = [] } = {}) {
-  return fetchGroupMessages(instanceName, remoteJid, { page, pageSize, cutoffMs, alternateJids })
+async function fetchChatMessages(
+  instanceName,
+  remoteJid,
+  { page = 1, pageSize = 50, cutoffMs, alternateJids = [], probe = false } = {},
+) {
+  return fetchGroupMessages(instanceName, remoteJid, { page, pageSize, cutoffMs, alternateJids, probe })
 }
 
 /** Localiza mensagem enviada pelo ID (independente do JID — mais confiável para ACK). */
@@ -1291,6 +1339,9 @@ module.exports = {
   createInstance,
   setInstanceWebhook,
   buildDefaultWebhookUrl,
+  normalizeWebhook,
+  stripLabelsWebhookEvents,
+  DEFAULT_WEBHOOK_EVENTS,
   reassertInstanceWebhook,
   connectInstance,
   getConnectionState,

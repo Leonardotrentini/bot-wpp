@@ -881,8 +881,14 @@ export function Chat() {
         if (sync.status === 'fulfilled') setSyncJob(sync.value.data.job || null)
         if (wa.status === 'fulfilled') {
           const connected = Boolean(wa.value.data?.connected)
-          // Banner só com stale=true (bug comprovado). RECOVERING não alerta.
-          const stale = Boolean(connected && wa.value.data?.stale === true)
+          const syncState = String(wa.value.data?.syncState || '').toLowerCase()
+          const stale = Boolean(
+            connected &&
+              (wa.value.data?.stale === true ||
+                wa.value.data?.syncDead === true ||
+                syncState === 'needs_qr' ||
+                syncState === 'dead'),
+          )
           setWaConnected(connected)
           setWaSyncStale(stale)
           next.waConnected = connected
@@ -2145,7 +2151,7 @@ export function Chat() {
         {waConnected && waSyncStale && (
           <div className="flex items-center gap-2 border-b border-amber-500/25 bg-amber-500/8 px-3 py-2 text-xs text-amber-100">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
-            <span className="min-w-0 flex-1">WhatsApp sem sincronizar — mensagens novas podem não aparecer.</span>
+            <span className="min-w-0 flex-1">Sync com problema — mensagens novas podem não aparecer no CRM.</span>
             <Link to="/dashboard/connect" className="shrink-0 font-medium text-accent-300 underline hover:text-accent-200">
               Ver
             </Link>

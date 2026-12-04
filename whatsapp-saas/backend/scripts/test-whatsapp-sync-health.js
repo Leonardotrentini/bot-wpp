@@ -7,14 +7,19 @@ const {
   shouldEvaluateStale,
   isHealthySync,
   isStaleSync,
+  isDeadSync,
+  isDelayedSync,
   isRecoveringSync,
   isHardZombieProof,
   appendSyncHealthPayload,
+  resolveSyncDisplayState,
   isRealtimeMessageMs,
   newestActivityMsFromRawChats,
   effectiveWebhookSilenceMs,
   isBusinessHours,
   SYNC_HEALTH,
+  SYNC_DISPLAY,
+  HEALTHY_PROOF_MS,
   WEBHOOK_SILENCE_MS,
   WEBHOOK_SILENCE_BUSINESS_MS,
   BUSINESS_HOURS_ENABLED,
@@ -26,6 +31,7 @@ const {
   MUTUAL_FREEZE_SILENCE_MS,
   MUTUAL_FREEZE_MIN_MSGS,
   ONE_SHOT_RECOVERY_REASONS,
+  HARD_ZOMBIE_PROOF_REASONS,
   hostPersistsChats,
 } = require("../src/lib/whatsappSyncHealth")
 const { extractDisconnectCode } = require("../src/lib/zombieEvents")
@@ -67,7 +73,6 @@ function testShouldEvaluate() {
     "silêncio curto não avalia",
   )
 
-  // Replay: webhook "fresco" mas msg antiga → ainda STALE
   assert.strictEqual(
     shouldEvaluateStale(
       {
@@ -126,16 +131,13 @@ function testRealtime() {
 }
 
 function testHardProof() {
-  assert.strictEqual(isHardZombieProof({ proven: true, reason: "chat_activity" }), true)
-  assert.strictEqual(isHardZombieProof({ proven: true, reason: "findMessages" }), true)
-  assert.strictEqual(isHardZombieProof({ proven: true, reason: "empty_store_zombie" }), true)
-  assert.strictEqual(isHardZombieProof({ proven: true, reason: "mutual_freeze_zombie" }), true)
-  assert.strictEqual(isHardZombieProof({ proven: true, reason: "silence_open_traffic" }), false)
-  assert.strictEqual(isHardZombieProof({ proven: true, reason: "empty_findChats_store" }), false)
+  // Só socket_probe_fail é prova dura; store/chat_activity = informativo.
+  assert.strictEqual(isHardZombieProof({ proven: true, reason: "socket_probe_fail" }), true)
+  assert.strictEqual(isHardZombieProof({ proven: true, reason: "chat_activity" }), false)
+  assert.strictEqual(isHardZombieProof({ proven: true, reason: "empty_store_zombie" }), false)
   assert.strictEqual(isHardZombieProof({ proven: false, reason: "no_gap" }), false)
-  assert.ok(ONE_SHOT_RECOVERY_REASONS.has("empty_store_zombie"))
-  assert.ok(ONE_SHOT_RECOVERY_REASONS.has("mutual_freeze_zombie"))
-  assert.ok(!ONE_SHOT_RECOVERY_REASONS.has("chat_activity"))
+  assert.ok(HARD_ZOMBIE_PROOF_REASONS.has("socket_probe_fail"))
+  assert.strictEqual(ONE_SHOT_RECOVERY_REASONS.size, 0)
 }
 
 function testNewestFromRawChats() {
@@ -155,12 +157,10 @@ function testNewestFromRawChats() {
 }
 
 function testLazyCrmSync() {
-  // Garante que o require lazy resolve syncSingleChat (bug de produção).
   const crm = require("../src/lib/crmSync")
   assert.strictEqual(typeof crm.syncSingleChat, "function")
   assert.strictEqual(typeof crm.extractIndividualChats, "function")
   assert.strictEqual(typeof crm.cancelStuckCrmSyncJobs, "function")
-  // Simula o caminho do backfill (lazy + typeof).
   const api = require("../src/lib/whatsappSyncHealth")
   assert.strictEqual(typeof api.backfillRecentCrmAfterRecovery, "function")
 }
@@ -188,54 +188,82 @@ function testHostPersistChatsDefaults() {
   assert.strictEqual(hostPersistsChats("canary"), true)
 }
 
-function testPayloadFlags() {
-  const healthy = appendSyncHealthPayload({
+function testCamada3DisplayStates() {
+  const now = Date.now()
+
+  const ok = appendSyncHealthPayload({
     connected: true,
     status: "OPEN",
     syncHealth: SYNC_HEALTH.HEALTHY,
-    lastWebhookAt: new Date(),
+    lastWebhookAt: new Date(now - 60_000),
   })
-  assert.strictEqual(healthy.syncHealthy, true)
-  assert.strictEqual(healthy.stale, false)
-  assert.strictEqual(healthy.recovering, false)
+  assert.strictEqual(ok.syncState, SYNC_DISPLAY.OK)
+  assert.strictEqual(ok.syncHealthy, true)
+  assert.strictEqual(ok.syncHealthLabel, "Conectado")
+  assert.strictEqual(ok.stale, false)
+  assert.strictEqual(ok.syncDead, false)
+
+  const delayed = appendSyncHealthPayload({
+    connected: true,
+    status: "OPEN",
+    syncHealth: SYNC_HEALTH.HEALTHY,
+    lastWebhookAt: new Date(now - HEALTHY_PROOF_MS - 60_000),
+  })
+  assert.strictEqual(delayed.syncState, SYNC_DISPLAY.DELAYED)
+  assert.strictEqual(delayed.syncHealthy, false)
+  assert.strictEqual(delayed.delayed, true)
+  assert.strictEqual(delayed.syncHealthLabel, "Sync atrasada")
 
   const recovering = appendSyncHealthPayload({
     connected: true,
     status: "OPEN",
     syncHealth: SYNC_HEALTH.RECOVERING,
-    lastWebhookAt: new Date(Date.now() - 3600e3),
+    lastWebhookAt: new Date(now - 3600e3),
   })
-  // RECOVERING: não é banner de erro; UI usa recovering=true
-  assert.strictEqual(isRecoveringSync(recovering), true)
+  assert.strictEqual(recovering.syncState, SYNC_DISPLAY.RECOVERING)
   assert.strictEqual(recovering.recovering, true)
   assert.strictEqual(recovering.stale, false)
-  assert.strictEqual(recovering.syncHealthy, true)
-  assert.strictEqual(isStaleSync({ syncHealth: "RECOVERING" }), false)
-  assert.strictEqual(isHealthySync({ connected: true, syncHealth: "RECOVERING" }), true)
+  assert.strictEqual(recovering.syncHealthy, false)
+  assert.strictEqual(isRecoveringSync(recovering), true)
 
-  assert.strictEqual(isHealthySync({ connected: true, syncHealth: "UNKNOWN" }), true)
-
+  // OPEN+STALE = sync morta (não "Conectado", não pede QR)
   if (!AUTO_RECOVER) {
-    const staleObserve = appendSyncHealthPayload({
+    const dead = appendSyncHealthPayload({
       connected: true,
       status: "OPEN",
       syncHealth: SYNC_HEALTH.STALE,
       staleRecoveryCount: 0,
-      lastWebhookAt: new Date(Date.now() - 3600e3),
+      lastWebhookAt: new Date(now - 3600e3),
     })
-    assert.strictEqual(staleObserve.syncHealthy, true)
-    assert.strictEqual(staleObserve.stale, false)
+    assert.strictEqual(dead.syncState, SYNC_DISPLAY.DEAD)
+    assert.strictEqual(dead.syncDead, true)
+    assert.strictEqual(dead.syncHealthy, false)
+    assert.strictEqual(dead.stale, false)
+    assert.strictEqual(dead.syncHealthLabel, "Sync morta")
+    assert.strictEqual(isDeadSync(dead), true)
 
-    const staleFailed = appendSyncHealthPayload({
+    const needsQr = appendSyncHealthPayload({
+      connected: false,
+      status: "CLOSE",
+      syncHealth: SYNC_HEALTH.STALE,
+      lastWebhookAt: new Date(now - 3600e3),
+    })
+    assert.strictEqual(needsQr.syncState, SYNC_DISPLAY.NEEDS_QR)
+    assert.strictEqual(needsQr.stale, true)
+    assert.strictEqual(needsQr.syncHealthLabel, "Precisa QR")
+  }
+
+  assert.strictEqual(
+    resolveSyncDisplayState({
       connected: true,
       status: "OPEN",
-      syncHealth: SYNC_HEALTH.STALE,
-      staleRecoveryCount: MAX_SOFT_RECOVERIES,
-      lastWebhookAt: new Date(Date.now() - 3600e3),
-    })
-    assert.strictEqual(staleFailed.syncHealthy, false)
-    assert.strictEqual(staleFailed.stale, true)
-  }
+      syncHealth: SYNC_HEALTH.UNKNOWN,
+      lastInboundAt: new Date(now - 30_000),
+    }),
+    SYNC_DISPLAY.OK,
+  )
+  assert.strictEqual(isDelayedSync(delayed), true)
+  assert.ok(HEALTHY_PROOF_MS <= 20 * 60_000)
 }
 
 testShouldEvaluate()
@@ -246,7 +274,7 @@ testLazyCrmSync()
 testDisconnectExtract()
 testBusinessHoursFlagDefaultOff()
 testHostPersistChatsDefaults()
-testPayloadFlags()
+testCamada3DisplayStates()
 assert.ok(WEBHOOK_SILENCE_MS >= 40 * 60 * 1000, "silêncio default deve ser >= 40min")
 assert.ok(TRAFFIC_EXPECT_MS >= 60 * 60 * 1000, "tráfego esperado default >= 1h")
 assert.ok(RECOVERY_COOLDOWN_MS >= 15 * 60 * 1000, "cooldown default >= 15min")
@@ -257,6 +285,7 @@ console.log(
     {
       ok: true,
       silenceMs: WEBHOOK_SILENCE_MS,
+      healthyProofMs: HEALTHY_PROOF_MS,
       silenceBusinessMs: WEBHOOK_SILENCE_BUSINESS_MS,
       businessHoursEnabled: BUSINESS_HOURS_ENABLED,
       trafficExpectMs: TRAFFIC_EXPECT_MS,

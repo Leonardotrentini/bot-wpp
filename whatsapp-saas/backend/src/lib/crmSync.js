@@ -15,6 +15,16 @@ const CRM_SYNC_PAGE_SIZE = Number(process.env.CRM_SYNC_PAGE_SIZE || 50)
 const CRM_SYNC_MAX_PAGES_PER_CHAT = Number(process.env.CRM_SYNC_MAX_PAGES_PER_CHAT || 20)
 const CRM_SYNC_PAGE_DELAY_MS = Number(process.env.CRM_SYNC_PAGE_DELAY_MS || 1500)
 const CRM_SYNC_CHAT_DELAY_MS = Number(process.env.CRM_SYNC_CHAT_DELAY_MS || 4000)
+/** Delay mínimo após pular chat já sincronizado (quase zero). */
+const CRM_SYNC_SKIP_DELAY_MS = Number(process.env.CRM_SYNC_SKIP_DELAY_MS || 50)
+/** Pula conversas já READY (já carregadas). false = forçar re-sync completo. */
+const CRM_SYNC_SKIP_READY = !["0", "false", "off", "no"].includes(
+  String(process.env.CRM_SYNC_SKIP_READY ?? "true").toLowerCase(),
+)
+/** Pula conversas já marcadas NO_HISTORY (store vazio / sem msgs). */
+const CRM_SYNC_SKIP_NO_HISTORY = !["0", "false", "off", "no"].includes(
+  String(process.env.CRM_SYNC_SKIP_NO_HISTORY ?? "true").toLowerCase(),
+)
 const CRM_SYNC_RATE_LIMIT_BACKOFF_MS = Number(process.env.CRM_SYNC_RATE_LIMIT_BACKOFF_MS || 10 * 60 * 1000)
 /** Batch processado por job; contas maiores usam cursorOffset (status partial). */
 const CRM_SYNC_MAX_CHATS = Number(process.env.CRM_SYNC_MAX_CHATS || 2500)
@@ -241,7 +251,81 @@ async function updateJob(deps, job, data) {
   return fresh
 }
 
-/** Importa o histórico de UM chat, paginado. Retorna { imported, rateLimited }. */
+/**
+ * Decide se o chat já está carregado e pode ser pulado (evita re-bater a Evolution).
+ * READY com msgs no período / NO_HISTORY já provado vazio.
+ */
+async function shouldSkipSyncedChat(prisma, { userId, remoteJid, alternateJids = [], cutoffMs = null }) {
+  if (!CRM_SYNC_SKIP_READY && !CRM_SYNC_SKIP_NO_HISTORY) return { skip: false }
+
+  const jids = [remoteJid, ...(alternateJids || [])]
+    .map((j) => String(j || "").trim())
+    .filter(Boolean)
+  if (!jids.length) return { skip: false }
+
+  const contactIds = await prisma.crmContact
+    .findMany({
+      where: {
+        userId,
+        OR: [{ remoteJid: { in: jids } }, { lidJid: { in: jids } }],
+      },
+      select: { id: true },
+      take: 10,
+    })
+    .then((rows) => rows.map((r) => r.id))
+    .catch(() => [])
+
+  const convos = await prisma.crmConversation
+    .findMany({
+      where: {
+        userId,
+        OR: [
+          { remoteJid: { in: jids } },
+          ...(contactIds.length ? [{ contactId: { in: contactIds } }] : []),
+        ],
+      },
+      select: {
+        id: true,
+        remoteJid: true,
+        syncStatus: true,
+        syncedCount: true,
+        lastMessageAt: true,
+        oldestSyncedAt: true,
+      },
+      take: 5,
+    })
+    .catch(() => [])
+
+  if (!convos.length) return { skip: false }
+
+  for (const c of convos) {
+    const status = String(c.syncStatus || "").toUpperCase()
+
+    if (CRM_SYNC_SKIP_NO_HISTORY && status === "NO_HISTORY") {
+      return { skip: true, reason: "no_history", conversationId: c.id }
+    }
+
+    if (CRM_SYNC_SKIP_READY && status === "READY") {
+      // Sem cutoff: já sincronizou antes → pular.
+      if (!cutoffMs) return { skip: true, reason: "ready", conversationId: c.id }
+
+      // Com cutoff: pular se já tem atividade/msg cobrindo o período pedido.
+      const lastMs = c.lastMessageAt ? new Date(c.lastMessageAt).getTime() : 0
+      if (lastMs >= cutoffMs) return { skip: true, reason: "ready_in_window", conversationId: c.id }
+
+      if (c.syncedCount > 0 && c.oldestSyncedAt && new Date(c.oldestSyncedAt).getTime() <= cutoffMs) {
+        return { skip: true, reason: "ready_covered_cutoff", conversationId: c.id }
+      }
+
+      // READY mas janela pedida é mais antiga do que o que temos → re-sync.
+      continue
+    }
+  }
+
+  return { skip: false }
+}
+
+/** Importa o histórico de UM chat, paginado. Retorna { imported, rateLimited, syncStatus, skipped? }. */
 async function syncSingleChat(deps, { userId, instanceName, remoteJid, cutoffMs, alternateJids = [] }) {
   const { fetchChatMessages, prisma } = deps
   let imported = 0
@@ -278,7 +362,37 @@ async function syncSingleChat(deps, { userId, instanceName, remoteJid, cutoffMs,
   await prisma.crmConversation.updateMany({ where: convoWhere, data: { syncStatus: "SYNCING" } }).catch(() => {})
 
   try {
+    // Fast-path: 1 request leve no JID principal. Se vazio, tenta 1 alt (@lid/phone) e para.
+    let probeRecords = []
+    {
+      const probe1 = await fetchChatMessages(instanceName, primaryJid, {
+        page: 1,
+        pageSize: CRM_SYNC_PAGE_SIZE,
+        cutoffMs,
+        alternateJids: [],
+        probe: true,
+      })
+      probeRecords = probe1.records || []
+      if (!probeRecords.length && alts.length) {
+        const probe2 = await fetchChatMessages(instanceName, alts[0], {
+          page: 1,
+          pageSize: CRM_SYNC_PAGE_SIZE,
+          cutoffMs,
+          alternateJids: [],
+          probe: true,
+        })
+        probeRecords = probe2.records || []
+      }
+      if (!probeRecords.length) {
+        await prisma.crmConversation
+          .updateMany({ where: convoWhere, data: { syncStatus: "NO_HISTORY" } })
+          .catch(() => {})
+        return { imported: 0, rateLimited: false, syncStatus: "NO_HISTORY", probedEmpty: true }
+      }
+    }
+
     for (let page = 1; page <= CRM_SYNC_MAX_PAGES_PER_CHAT; page += 1) {
+      // Página 1: fetch completo (merge telefone+LID). Demais páginas: mesmo caminho.
       const { payload, records } = await fetchChatMessages(instanceName, primaryJid, {
         page,
         pageSize: CRM_SYNC_PAGE_SIZE,
@@ -286,7 +400,9 @@ async function syncSingleChat(deps, { userId, instanceName, remoteJid, cutoffMs,
         alternateJids: alts,
       })
       const filtered = filterMessagesForGroup(normalizeEvolutionMessages(payload), primaryJid, uniqueJids)
-      const batch = records?.length ? records : filtered
+      let batch = records?.length ? records : filtered
+      // Se o full da página 1 falhar mas o probe achou algo, usa o probe.
+      if (page === 1 && !batch.length && probeRecords.length) batch = probeRecords
 
       if (!batch.length) break
 
@@ -310,6 +426,11 @@ async function syncSingleChat(deps, { userId, instanceName, remoteJid, cutoffMs,
     // Evolution sem histórico (store vazio / LID sem alt): não finja sync completo.
     const syncStatus = imported > 0 ? "READY" : "NO_HISTORY"
     await prisma.crmConversation.updateMany({ where: convoWhere, data: { syncStatus } }).catch(() => {})
+    if (imported > 0) {
+      await prisma.crmConversation
+        .updateMany({ where: convoWhere, data: { syncedCount: { increment: imported } } })
+        .catch(() => {})
+    }
     return { imported, rateLimited: false, syncStatus }
   } catch (err) {
     const rateLimited = isRateLimitError(err)
@@ -582,24 +703,10 @@ async function runSyncJob(deps, { userId, instanceName, job }) {
         discoveredTotal = 0
         wokeForEmptyStore = false
         console.warn(
-          `[crm-sync] store vazio ${instanceName} contacts=${discovery.fromContacts?.length || 0} — encerra sem wake/crawl`,
+          `[crm-sync] store vazio ${instanceName} contacts=${discovery.fromContacts?.length || 0} — encerra sem wake/crawl/unify`,
         )
-        void (async () => {
-          try {
-            const { unifyLidPhoneDuplicates, archiveMassGreetingLidGhosts } = require("./crmContactMerge")
-            const ghosts = await archiveMassGreetingLidGhosts(prisma, { userId, minCopies: 5 })
-            const out = await unifyLidPhoneDuplicates(prisma, {
-              userIds: [userId],
-              limit: 120,
-              archiveGhosts: true,
-            })
-            console.log(
-              `[crm-sync] cleanup empty_store ${instanceName}: greeting=${ghosts?.archived || 0} merged=${out?.merged || 0} archived=${out?.archived || 0}`,
-            )
-          } catch (err) {
-            console.warn(`[crm-sync] unify empty_store:`, err?.message || err)
-          }
-        })()
+        // Camada 3: empty_store é terminal claro — NÃO dispara storm de unify/merge aqui.
+        // Limpeza LID fica no backfill pós-reconnect (semáforo pesado).
         await updateJob(deps, current, {
           status: "partial",
           totalChats: 0,
@@ -665,6 +772,7 @@ async function runSyncJob(deps, { userId, instanceName, job }) {
     }
 
     let totalMessages = current.totalMessages
+    let skippedChats = 0
     for (let i = 0; i < chats.length; i += 1) {
       if (await isCancelRequested(prisma, current.id)) {
         cancelRequested.delete(current.id)
@@ -681,6 +789,26 @@ async function runSyncJob(deps, { userId, instanceName, job }) {
       }
 
       const chat = chats[i]
+      const altJids = chat.remoteJidAlt ? [chat.remoteJidAlt] : []
+
+      // Já carregado / já provado vazio → não sobrecarrega a Evolution.
+      const skip = await shouldSkipSyncedChat(prisma, {
+        userId,
+        remoteJid: chat.remoteJid,
+        alternateJids: altJids,
+        cutoffMs,
+      })
+      if (skip.skip) {
+        skippedChats += 1
+        current = await updateJob(deps, current, {
+          currentChat: `↷ ${chat.pushName || chat.remoteJid.split("@")[0]}`,
+          doneChats: i + 1,
+          totalMessages,
+        })
+        if (i < chats.length - 1) await wait(CRM_SYNC_SKIP_DELAY_MS)
+        continue
+      }
+
       current = await updateJob(deps, current, { currentChat: chat.pushName || chat.remoteJid.split("@")[0] })
 
       const { imported, rateLimited } = await syncSingleChat(deps, {
@@ -688,7 +816,7 @@ async function runSyncJob(deps, { userId, instanceName, job }) {
         instanceName,
         remoteJid: chat.remoteJid,
         cutoffMs,
-        alternateJids: chat.remoteJidAlt ? [chat.remoteJidAlt] : [],
+        alternateJids: altJids,
       })
       totalMessages += imported
 
@@ -697,7 +825,7 @@ async function runSyncJob(deps, { userId, instanceName, job }) {
         await updateJob(deps, current, {
           status: "cancelled",
           currentChat: null,
-          doneChats: i,
+          doneChats: i + 1,
           totalMessages,
           error: "Sincronização cancelada.",
           finishedAt: new Date(),
@@ -719,7 +847,14 @@ async function runSyncJob(deps, { userId, instanceName, job }) {
       }
 
       current = await updateJob(deps, current, { doneChats: i + 1, totalMessages })
-      if (i < chats.length - 1) await wait(CRM_SYNC_CHAT_DELAY_MS)
+      // Chats vazios (probe) usam delay curto; chats com fetch completo mantêm anti-ban.
+      if (i < chats.length - 1) {
+        const delay = imported > 0 ? CRM_SYNC_CHAT_DELAY_MS : Math.min(CRM_SYNC_CHAT_DELAY_MS, 800)
+        await wait(delay)
+      }
+    }
+    if (skippedChats) {
+      console.log(`[crm-sync] pulados (já sync): ${skippedChats}/${chats.length} (${instanceName})`)
     }
 
     if (await isCancelRequested(prisma, current.id)) {
@@ -816,6 +951,7 @@ module.exports = {
   getCrmSyncStatus,
   isSyncRunning,
   syncSingleChat,
+  shouldSkipSyncedChat,
   extractIndividualChats,
   mergeChatTargets,
   extractLidPhoneMap,
@@ -823,4 +959,6 @@ module.exports = {
   jobPayload,
   EMPTY_STORE_RECONNECT_MSG,
   CRM_SYNC_STUCK_JOB_MS,
+  CRM_SYNC_SKIP_READY,
+  CRM_SYNC_SKIP_NO_HISTORY,
 }

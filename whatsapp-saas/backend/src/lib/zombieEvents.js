@@ -15,6 +15,51 @@ function mapHostLabel(hostId) {
 
 const KNOWN_DISCONNECT_CODES = new Set([401, 403, 408, 411, 428, 440, 500, 503, 515])
 
+/** Storm guard: Natan-like 4.8k eventos/dia — cap por instância/hora nos tipos barulhentos. */
+const ZOMBIE_EVENT_RATE_LIMIT_PER_HOUR = Math.max(
+  5,
+  Math.min(500, Number(process.env.ZOMBIE_EVENT_RATE_LIMIT_PER_HOUR || 40)),
+)
+const RATE_LIMITED_EVENT_TYPES = new Set([
+  "disconnect",
+  "banner_qr",
+  "banner_qr_blocked",
+  "soft_restart",
+  "probe_fail",
+  "connection_close",
+])
+/** @type {Map<string, { resetAt: number, count: number }>} */
+const zombieEventRateBuckets = new Map()
+
+function allowZombieEventWrite(instanceName, eventType) {
+  if (!RATE_LIMITED_EVENT_TYPES.has(String(eventType || ""))) return true
+  const key = String(instanceName || "").slice(0, 190)
+  if (!key) return true
+  const now = Date.now()
+  let bucket = zombieEventRateBuckets.get(key)
+  if (!bucket || now >= bucket.resetAt) {
+    bucket = { resetAt: now + 60 * 60 * 1000, count: 0 }
+    zombieEventRateBuckets.set(key, bucket)
+  }
+  if (bucket.count >= ZOMBIE_EVENT_RATE_LIMIT_PER_HOUR) {
+    if (bucket.count === ZOMBIE_EVENT_RATE_LIMIT_PER_HOUR) {
+      console.warn(
+        JSON.stringify({
+          tag: "zombie-event",
+          action: "rate_limited",
+          instance: key,
+          eventType,
+          limit: ZOMBIE_EVENT_RATE_LIMIT_PER_HOUR,
+        }),
+      )
+    }
+    bucket.count += 1
+    return false
+  }
+  bucket.count += 1
+  return true
+}
+
 function extractDisconnectCode(body) {
   const payload = body?.data || body?.payload || body || {}
   const state = String(payload?.state || payload?.status || body?.state || body?.status || "")
@@ -82,6 +127,10 @@ async function recordZombieEvent(prisma, input = {}) {
       outcome = "ignored"
       proofReason = proofReason || "invalid_banner_proof"
     }
+  }
+
+  if (!allowZombieEventWrite(instanceName, eventType)) {
+    return null
   }
 
   try {
@@ -252,4 +301,6 @@ module.exports = {
   recordZombieEvent,
   queryZombieEvents,
   summarizeZombieReport,
+  allowZombieEventWrite,
+  ZOMBIE_EVENT_RATE_LIMIT_PER_HOUR,
 }

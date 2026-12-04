@@ -867,8 +867,12 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
     include: CONVERSATION_INCLUDE,
   })
 
+  // ensureContactAndConversation já unificou. Late unify só em corrida residual:
+  // ainda @lid + phone hint e a 1ª passada não mergeou — evita 2× transaction 60s no hot path.
   let lateUnify = null
-  if (updatedConversation?.contact && isLidJid(updatedConversation.remoteJid || remoteJid)) {
+  const stillLid =
+    updatedConversation?.contact && isLidJid(updatedConversation.remoteJid || remoteJid)
+  if (stillLid && hints.phone && !unification?.merged) {
     lateUnify = await unifyContactSiblings(prisma, {
       userId,
       contactId: updatedConversation.contact.id,

@@ -1,10 +1,18 @@
 /**
  * Etiquetas WhatsApp Business ↔ CRM
  *
- * - QUALIFICADO (kind=qualified): acionamento → tag CRM + LeadQualified → Meta
- * - Cada estágio do Kanban (kind=stage): etiqueta WA → move card no Kanban
+ * Política atual (ponte desligada por padrão — whatsappLabelBridge.js):
+ * - WhatsApp nativo → CRM: NÃO processa LABELS_* (não move Kanban / não qualifica via WA)
+ * - CRM → WhatsApp: NÃO espelha etiqueta no celular
+ * - Tags/estágios/Meta continuam 100% no CRM (UI, atividades, LeadQualified)
+ *
+ * Legado (WHATSAPP_LABEL_BRIDGE_ENABLED=true):
+ * - QUALIFICADO (kind=qualified): etiqueta WA → tag CRM + LeadQualified → Meta
+ * - Estágio Kanban (kind=stage): etiqueta WA → move card; CRM→WA espelha
  * - Quote / Purchase NÃO usam etiqueta (só formulário no CRM)
  */
+
+const { labelBridgeEnabled } = require("./whatsappLabelBridge")
 
 const {
   findLabels,
@@ -28,6 +36,42 @@ const { phoneDigitsFromValue } = require("./participantIdentity")
 const KIND_STAGE = "stage"
 const KIND_QUALIFIED = "qualified"
 const QUALIFIED_REF = "QUALIFIED"
+
+/** Evita eco: após espelharmos CRM→WA, ignoramos associações desse chat por alguns segundos. */
+const MIRROR_ECHO_MS = 10_000
+const recentMirrorAt = new Map()
+
+function mirrorEchoKeys(userId, conversation, chatJid) {
+  const keys = new Set()
+  const uid = String(userId || "")
+  const add = (jid) => {
+    const j = String(jid || "").trim()
+    if (j) keys.add(`${uid}:${j}`)
+  }
+  add(chatJid)
+  add(conversation?.remoteJid)
+  add(conversation?.contact?.remoteJid)
+  add(conversation?.contact?.lidJid)
+  const phone = conversation?.contact?.phone
+  if (phone) add(`${String(phone).replace(/\D/g, "")}@s.whatsapp.net`)
+  return [...keys]
+}
+
+function markMirrorEcho(userId, conversation, chatJid) {
+  const now = Date.now()
+  for (const key of mirrorEchoKeys(userId, conversation, chatJid)) {
+    recentMirrorAt.set(key, now)
+  }
+}
+
+function isMirrorEcho(userId, conversation, chatJid) {
+  const now = Date.now()
+  for (const key of mirrorEchoKeys(userId, conversation, chatJid)) {
+    const at = recentMirrorAt.get(key)
+    if (at && now - at < MIRROR_ECHO_MS) return true
+  }
+  return false
+}
 
 function normalizeLabelName(name) {
   return String(name || "")
@@ -448,6 +492,8 @@ async function applyStageFromWhatsapp(prisma, io, sendText, { userId, conversati
   const stage = await prisma.crmKanbanStage.findFirst({ where: { id: stageId, userId } })
   if (!stage) return { ok: false, reason: "stage-missing" }
 
+  const previousStageId = conversation.kanbanStageId || null
+
   const updated = await prisma.crmConversation.update({
     where: { id: conversation.id },
     data: { kanbanStageId: stageId },
@@ -464,6 +510,14 @@ async function applyStageFromWhatsapp(prisma, io, sendText, { userId, conversati
   }
 
   emitCrmEvent(io, userId, "crm:conversation", { conversation: formatConversationRow(updated) })
+
+  // Mantém só a etiqueta do estágio atual no WA (remove "Novo" ao ir p/ "Em atendimento", etc.)
+  mirrorStageChangeToWhatsapp(prisma, {
+    userId,
+    conversation: updated,
+    previousStageId,
+    nextStageId: stageId,
+  }).catch((err) => console.warn("[wa-labels] mirror after WA stage:", err?.message || err))
 
   if (io && sendText) {
     onStageChange({ prisma, io, sendText }, { conversation: updated, stageId }).catch((err) =>
@@ -490,6 +544,10 @@ function resolveLabelAssociationAction(payload) {
  * Webhook LABELS_ASSOCIATION / LABELS_EDIT
  */
 async function handleWhatsappLabelsWebhook(prisma, io, sendText, instanceName, event, body) {
+  if (!labelBridgeEnabled()) {
+    return { skipped: true, reason: "label_bridge_disabled" }
+  }
+
   const conn = await prisma.whatsAppConnection.findFirst({ where: { instanceName } })
   if (!conn) return
 
@@ -537,17 +595,22 @@ async function handleWhatsappLabelsWebhook(prisma, io, sendText, instanceName, e
     return
   }
 
+  const conversation = await findConversationByChatJid(prisma, conn.userId, chatId)
+  if (!conversation) {
+    console.warn("[wa-labels] conversa não encontrada para", chatId)
+    return
+  }
+
+  if (isMirrorEcho(conn.userId, conversation, chatId)) {
+    console.log(`[wa-labels] ignore eco pós-mirror label=${labelId} chat=${chatId}`)
+    return
+  }
+
   const link = await prisma.crmWhatsappLabelLink.findFirst({
     where: { connectionId: conn.id, waLabelId: labelId },
   })
   if (!link) {
     console.warn(`[wa-labels] etiqueta ${labelId} sem vínculo CRM (${instanceName})`)
-    return
-  }
-
-  const conversation = await findConversationByChatJid(prisma, conn.userId, chatId)
-  if (!conversation) {
-    console.warn("[wa-labels] conversa não encontrada para", chatId)
     return
   }
 
@@ -574,6 +637,7 @@ async function handleWhatsappLabelsWebhook(prisma, io, sendText, instanceName, e
  * Espelha mudança de estágio do CRM → etiqueta no WhatsApp.
  */
 async function mirrorStageChangeToWhatsapp(prisma, { userId, conversation, previousStageId, nextStageId }) {
+  if (!labelBridgeEnabled()) return { skipped: true, reason: "label_bridge_disabled" }
   if (!conversation?.remoteJid || conversation.remoteJid.endsWith("@g.us")) return
 
   const connection = await prisma.whatsAppConnection.findUnique({ where: { userId } })
@@ -605,6 +669,7 @@ async function mirrorStageChangeToWhatsapp(prisma, { userId, conversation, previ
         action: "add",
       })
     }
+    markMirrorEcho(userId, conversation, chatJid)
   } catch (err) {
     console.warn("[wa-labels] mirror stage→WA:", err?.message || err)
   }
@@ -614,6 +679,7 @@ async function mirrorStageChangeToWhatsapp(prisma, { userId, conversation, previ
  * Quando QUALIFICADO é aplicado no CRM, espelha etiqueta no WA.
  */
 async function mirrorQualifiedTagToWhatsapp(prisma, { userId, contact, action = "add" }) {
+  if (!labelBridgeEnabled()) return { skipped: true, reason: "label_bridge_disabled" }
   const connection = await prisma.whatsAppConnection.findUnique({ where: { userId } })
   if (!connection?.connected || !connection.instanceName) return
 
@@ -636,6 +702,8 @@ async function mirrorQualifiedTagToWhatsapp(prisma, { userId, contact, action = 
       chatJid,
       action: action === "remove" ? "remove" : "add",
     })
+    // Evita eco do webhook reprocessar QUALIFICADO (e tentar Meta de novo em race).
+    if (conversation) markMirrorEcho(userId, conversation, chatJid)
   } catch (err) {
     console.warn("[wa-labels] mirror QUALIFICADO→WA:", err?.message || err)
   }

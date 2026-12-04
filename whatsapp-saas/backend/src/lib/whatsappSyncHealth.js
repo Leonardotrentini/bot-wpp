@@ -201,6 +201,27 @@ const SYNC_HEALTH = {
   RECOVERING: "RECOVERING",
 }
 
+/**
+ * Estado de UI (Camada 3) — derivado, não grava no banco.
+ * ok = prova CRM recente; delayed = conectado sem prova fresca;
+ * dead = STALE open (sync morta); needs_qr = precisa escanear.
+ */
+const SYNC_DISPLAY = {
+  OK: "ok",
+  DELAYED: "delayed",
+  DEAD: "dead",
+  NEEDS_QR: "needs_qr",
+  RECOVERING: "recovering",
+  DISCONNECTED: "disconnected",
+  CONFLICT: "conflict",
+}
+
+/** HEALTHY na UI só com lastWebhookAt/lastInboundAt dentro desta janela. */
+const HEALTHY_PROOF_MS = Math.max(
+  5 * 60 * 1000,
+  Math.min(60 * 60 * 1000, Number(process.env.WHATSAPP_HEALTHY_PROOF_MS || 20 * 60 * 1000)),
+)
+
 const NUMBER_CONFLICT_STATUS = "NUMBER_CONFLICT"
 
 const activeBackfills = new Set()
@@ -211,9 +232,10 @@ function wait(ms) {
 }
 
 function needsManualReconnect(conn) {
+  if (conn?.needsReconnectQr === true) return true
   const health = String(conn?.syncHealth || "").toUpperCase()
   if (health !== SYNC_HEALTH.STALE) return false
-  // Banner QR só quando a sessão realmente caiu (401/close). OPEN+STALE = falso positivo antigo.
+  // Banner QR só quando a sessão realmente caiu (401/close). OPEN+STALE = sync morta (não QR).
   const status = String(conn?.status || "").toUpperCase()
   if (conn?.connected === false) return true
   if (["CLOSE", "CLOSED", "DISCONNECTED", "LOGOUT", "REFUSED"].includes(status)) return true
@@ -221,71 +243,128 @@ function needsManualReconnect(conn) {
 }
 
 function isRecoveringSync(conn) {
-  return String(conn?.syncHealth || "").toUpperCase() === SYNC_HEALTH.RECOVERING
+  return displayStateOf(conn) === SYNC_DISPLAY.RECOVERING
 }
 
 function isHardZombieProof(proof) {
   return Boolean(proof?.proven && HARD_ZOMBIE_PROOF_REASONS.has(String(proof.reason || "")))
 }
 
+/** Timestamp mais recente que prova vida CRM/webhook (não CONNECTION_UPDATE). */
+function proofOfLifeMs(conn) {
+  const times = [conn?.lastWebhookAt, conn?.lastInboundAt]
+    .map((t) => {
+      if (!t) return 0
+      const ms = t instanceof Date ? t.getTime() : new Date(t).getTime()
+      return Number.isFinite(ms) ? ms : 0
+    })
+    .filter((n) => n > 0)
+  return times.length ? Math.max(...times) : null
+}
+
 /**
- * Alerta amarelo na UI (= bug real). RECOVERING e STALE(observe) NÃO alertam.
- * Modo agressivo: qualquer STALE ainda alerta.
+ * Camada 3: estado honesto pra UI.
+ * HEALTHY no banco sem prova recente → delayed (não “Conectado”).
+ * OPEN+STALE → dead (não “Conectado”).
  */
-function isStaleSync(conn) {
-  const health = String(conn?.syncHealth || "").toUpperCase()
-  if (health === SYNC_HEALTH.STALE) {
-    if (AUTO_RECOVER) return true
-    return needsManualReconnect(conn)
+function resolveSyncDisplayState(conn, now = Date.now()) {
+  if (!conn) return SYNC_DISPLAY.DISCONNECTED
+  if (conn.status === NUMBER_CONFLICT_STATUS) return SYNC_DISPLAY.CONFLICT
+  if (needsManualReconnect(conn)) return SYNC_DISPLAY.NEEDS_QR
+  if (!conn.connected) return SYNC_DISPLAY.DISCONNECTED
+
+  const health = String(conn.syncHealth || SYNC_HEALTH.UNKNOWN).toUpperCase()
+  if (health === SYNC_HEALTH.RECOVERING) return SYNC_DISPLAY.RECOVERING
+  if (health === SYNC_HEALTH.STALE) return SYNC_DISPLAY.DEAD
+
+  const proof = proofOfLifeMs(conn)
+  const silence = proof == null ? Number.POSITIVE_INFINITY : Math.max(0, now - proof)
+
+  if (health === SYNC_HEALTH.HEALTHY || health === SYNC_HEALTH.UNKNOWN) {
+    if (silence <= HEALTHY_PROOF_MS) return SYNC_DISPLAY.OK
+    return SYNC_DISPLAY.DELAYED
   }
-  return false
+  return SYNC_DISPLAY.DELAYED
+}
+
+/**
+ * Alerta amarelo “precisa QR”. Sync morta (OPEN+STALE) usa syncDead — não pede QR à toa.
+ * Modo agressivo: qualquer STALE ainda alerta como stale.
+ */
+function displayStateOf(conn) {
+  if (conn?.syncState != null && String(conn.syncState).trim() !== "") {
+    return String(conn.syncState)
+  }
+  return resolveSyncDisplayState(conn)
+}
+
+function isStaleSync(conn) {
+  if (AUTO_RECOVER) {
+    const health = String(conn?.syncHealth || "").toUpperCase()
+    if (health === SYNC_HEALTH.STALE) return true
+  }
+  return displayStateOf(conn) === SYNC_DISPLAY.NEEDS_QR
+}
+
+function isDeadSync(conn) {
+  return displayStateOf(conn) === SYNC_DISPLAY.DEAD
+}
+
+function isDelayedSync(conn) {
+  const state = displayStateOf(conn)
+  return state === SYNC_DISPLAY.DELAYED || state === SYNC_DISPLAY.RECOVERING
 }
 
 function isHealthySync(conn) {
-  if (!conn?.connected) return false
-  if (conn.status === NUMBER_CONFLICT_STATUS) return false
-  // RECOVERING continua “saudável” na UI (chip discreto, sem banner de erro).
-  return !isStaleSync(conn)
+  return displayStateOf(conn) === SYNC_DISPLAY.OK
 }
 
 function syncHealthLabel(conn) {
-  if (!conn?.connected) return "Desconectado"
-  if (conn.status === NUMBER_CONFLICT_STATUS) return "Conflito de número"
-  const health = String(conn.syncHealth || SYNC_HEALTH.UNKNOWN).toUpperCase()
-  if (health === SYNC_HEALTH.RECOVERING) return "CRM atrasado — recuperando"
-  if (health === SYNC_HEALTH.STALE) {
-    if (AUTO_RECOVER || needsManualReconnect(conn)) return "Sem sincronizar"
-    return "Conectado"
-  }
+  const state = resolveSyncDisplayState(conn)
+  if (state === SYNC_DISPLAY.CONFLICT) return "Conflito de número"
+  if (state === SYNC_DISPLAY.DISCONNECTED) return "Desconectado"
+  if (state === SYNC_DISPLAY.NEEDS_QR) return "Precisa QR"
+  if (state === SYNC_DISPLAY.DEAD) return "Sync morta"
+  if (state === SYNC_DISPLAY.RECOVERING) return "CRM atrasado — recuperando"
+  if (state === SYNC_DISPLAY.DELAYED) return "Sync atrasada"
   return "Conectado"
 }
 
 function syncHealthDescription(conn) {
-  if (!conn?.connected) return null
-  const health = String(conn.syncHealth || SYNC_HEALTH.UNKNOWN).toUpperCase()
-  if (health === SYNC_HEALTH.RECOVERING) {
+  const state = resolveSyncDisplayState(conn)
+  if (state === SYNC_DISPLAY.RECOVERING) {
     return "CRM atrasado — recuperando sessão em segundo plano (sem pedir QR)."
   }
-  if (health === SYNC_HEALTH.STALE) {
-    if (AUTO_RECOVER || needsManualReconnect(conn)) {
-      return "Confirmamos atraso entre WhatsApp e CRM. Use Reconectar e escaneie o QR."
-    }
-    return null
+  if (state === SYNC_DISPLAY.DELAYED) {
+    return "WhatsApp conectado, mas o CRM não recebeu mensagem recente. Acompanhe; se persistir, a sync pode estar parada."
+  }
+  if (state === SYNC_DISPLAY.DEAD) {
+    return "WhatsApp parece conectado, mas a sincronização com o CRM parou. Evite QR às cegas — aguarde recuperação ou fale com o suporte se não voltar."
+  }
+  if (state === SYNC_DISPLAY.NEEDS_QR) {
+    return "A sessão caiu de verdade. Use Reconectar e escaneie o QR."
   }
   return null
 }
 
 function appendSyncHealthPayload(conn, payload = {}) {
   const health = String(conn?.syncHealth || SYNC_HEALTH.UNKNOWN).toUpperCase()
-  const recovering = isRecoveringSync(conn)
+  const syncState = resolveSyncDisplayState(conn)
+  const recovering = syncState === SYNC_DISPLAY.RECOVERING
   const stale = isStaleSync(conn)
+  const syncDead = syncState === SYNC_DISPLAY.DEAD
+  const delayed = syncState === SYNC_DISPLAY.DELAYED || recovering
   return {
     ...payload,
     syncHealth: health,
+    syncState,
     syncHealthy: isHealthySync(conn),
     recovering,
+    delayed,
+    syncDead,
     stale,
     lastWebhookAt: conn?.lastWebhookAt?.toISOString?.() || conn?.lastWebhookAt || null,
+    lastInboundAt: conn?.lastInboundAt?.toISOString?.() || conn?.lastInboundAt || null,
     staleDetectedAt: conn?.staleDetectedAt?.toISOString?.() || conn?.staleDetectedAt || null,
     syncHealthLabel: syncHealthLabel(conn),
     syncHealthMessage: syncHealthDescription(conn),
@@ -1859,6 +1938,8 @@ async function getWebhookSilenceAlerts(prisma, { limit = 25, now = Date.now() } 
 
 module.exports = {
   SYNC_HEALTH,
+  SYNC_DISPLAY,
+  HEALTHY_PROOF_MS,
   WEBHOOK_SILENCE_MS,
   WEBHOOK_SILENCE_BUSINESS_MS,
   BUSINESS_HOURS_ENABLED,
@@ -1875,6 +1956,7 @@ module.exports = {
   MUTUAL_FREEZE_MIN_MSGS,
   MUTUAL_FREEZE_ALIGN_MS,
   ONE_SHOT_RECOVERY_REASONS,
+  HARD_ZOMBIE_PROOF_REASONS,
   AUTO_RECOVER,
   KEEP_ALIVE_ENABLED,
   BOOT_GRACE_MS,
@@ -1887,10 +1969,14 @@ module.exports = {
   appendSyncHealthPayload,
   isHealthySync,
   isStaleSync,
+  isDeadSync,
+  isDelayedSync,
   isRecoveringSync,
   isHardZombieProof,
   needsManualReconnect,
   syncHealthLabel,
+  resolveSyncDisplayState,
+  proofOfLifeMs,
   runWhatsappSyncHealthWatchdog,
   backfillRecentCrmAfterRecovery,
   tryKeepAliveAfterClose,

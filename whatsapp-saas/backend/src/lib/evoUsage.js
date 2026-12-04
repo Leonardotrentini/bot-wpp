@@ -12,7 +12,12 @@ const {
   refreshDynamicHostsFromDb,
   updatePreferredHostFromUsage,
 } = require("./evolutionHosts")
-const { needsManualReconnect, SYNC_HEALTH } = require("./whatsappSyncHealth")
+const {
+  needsManualReconnect,
+  resolveSyncDisplayState,
+  SYNC_HEALTH,
+  SYNC_DISPLAY,
+} = require("./whatsappSyncHealth")
 
 const NUMBER_CONFLICT_STATUS = "NUMBER_CONFLICT"
 const CACHE_TTL_MS = Math.max(5_000, Number(process.env.EVO_USAGE_CACHE_MS || 45_000))
@@ -47,11 +52,12 @@ function classifyWeight(contacts, msgs24h, thresholds) {
 }
 
 function connectionSignal(conn) {
-  const health = String(conn.syncHealth || SYNC_HEALTH.UNKNOWN).toUpperCase()
-  if (needsManualReconnect(conn) || health === SYNC_HEALTH.STALE) return "reconnect"
-  if (health === SYNC_HEALTH.RECOVERING) return "recovering"
-  if (conn.connected && health === SYNC_HEALTH.HEALTHY) return "ok"
-  if (!conn.connected) return "offline"
+  const state = resolveSyncDisplayState(conn)
+  if (state === SYNC_DISPLAY.NEEDS_QR) return "reconnect"
+  if (state === SYNC_DISPLAY.RECOVERING) return "recovering"
+  if (state === SYNC_DISPLAY.DEAD || state === SYNC_DISPLAY.DELAYED) return "watch"
+  if (state === SYNC_DISPLAY.OK) return "ok"
+  if (state === SYNC_DISPLAY.DISCONNECTED || state === SYNC_DISPLAY.CONFLICT) return "offline"
   return "watch"
 }
 
@@ -355,6 +361,7 @@ async function getEvoUsageReport(prisma, filters = {}) {
       connected: Boolean(raw.connected),
       status: raw.status,
       syncHealth: health,
+      syncState: resolveSyncDisplayState(connLike),
       needsManualReconnect: needsManualReconnect(connLike),
       lastWebhookAt: raw.lastWebhookAt,
       phone: raw.phone || null,

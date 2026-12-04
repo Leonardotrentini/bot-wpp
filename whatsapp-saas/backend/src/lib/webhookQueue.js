@@ -7,6 +7,7 @@
  */
 
 const inbox = require("./webhookInbox")
+const { createSemaphore } = require("./semaphore")
 
 const USE_MEMORY =
   String(process.env.WEBHOOK_QUEUE_MEMORY || "false").toLowerCase() === "true"
@@ -14,6 +15,12 @@ const USE_MEMORY =
 const WEBHOOK_CONCURRENCY = inbox.WEBHOOK_CONCURRENCY
 const WEBHOOK_QUEUE_MAX = Math.max(50, Math.min(2000, Number(process.env.WEBHOOK_QUEUE_MAX || 400)))
 const WEBHOOK_HIGH_RESERVED = inbox.WEBHOOK_HIGH_RESERVED
+/** Side-effects (Meta/fluxos/lead-alert): semáforo — modo persistente não pode ser unbounded. */
+const SIDE_EFFECT_CONCURRENCY = Math.max(
+  1,
+  Math.min(8, Number(process.env.WEBHOOK_SIDE_EFFECT_CONCURRENCY || 2)),
+)
+const sideEffectSemaphore = createSemaphore(SIDE_EFFECT_CONCURRENCY)
 
 const highQueue = []
 const normalQueue = []
@@ -110,14 +117,21 @@ async function pump() {
 function enqueueWebhookJob(label, fn, opts = {}) {
   // Modo persistente: a fila HTTP vai para WebhookInbox, mas side-effects internos
   // (crm-side: Meta/fluxos) ainda usam este helper — NUNCA descartar.
+  // Semáforo evita tempestade de Prisma/Meta competindo com UPSERT crm.
   if (!USE_MEMORY) {
     const priority = normalizePriority(opts.priority)
-    Promise.resolve()
-      .then(() => (typeof fn === "function" ? fn() : null))
+    void sideEffectSemaphore
+      .run(() => (typeof fn === "function" ? fn() : null))
       .catch((err) => {
         console.error(`[webhook-queue] inline job failed (${label}):`, err?.message || err)
       })
-    return { ...inbox.webhookInboxStats(), mode: "persistent+inline", lastLabel: String(label || ""), priority }
+    return {
+      ...inbox.webhookInboxStats(),
+      mode: "persistent+inline",
+      lastLabel: String(label || ""),
+      priority,
+      sideEffect: sideEffectSemaphore.stats(),
+    }
   }
   const priority = normalizePriority(opts.priority)
   while (totalQueued() >= WEBHOOK_QUEUE_MAX) {
@@ -146,5 +160,6 @@ module.exports = {
   WEBHOOK_CONCURRENCY,
   WEBHOOK_QUEUE_MAX,
   WEBHOOK_HIGH_RESERVED,
+  SIDE_EFFECT_CONCURRENCY,
   USE_MEMORY_WEBHOOK_QUEUE: USE_MEMORY,
 }

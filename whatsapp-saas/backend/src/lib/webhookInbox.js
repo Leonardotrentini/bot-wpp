@@ -6,15 +6,43 @@
  * - Limpeza: done/failed há >7d
  */
 
-const WEBHOOK_CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.WEBHOOK_CONCURRENCY || 3)))
+const WEBHOOK_CONCURRENCY = Math.max(1, Math.min(12, Number(process.env.WEBHOOK_CONCURRENCY || 6)))
 const WEBHOOK_HIGH_RESERVED = Math.max(
   1,
-  Math.min(WEBHOOK_CONCURRENCY, Number(process.env.WEBHOOK_HIGH_RESERVED || 2)),
+  Math.min(WEBHOOK_CONCURRENCY, Number(process.env.WEBHOOK_HIGH_RESERVED || 3)),
 )
 const MAX_ATTEMPTS = Math.max(1, Math.min(10, Number(process.env.WEBHOOK_INBOX_MAX_ATTEMPTS || 5)))
 const POLL_MS = Math.max(200, Math.min(5000, Number(process.env.WEBHOOK_INBOX_POLL_MS || 400)))
 const CLEANUP_DAYS = Math.max(1, Number(process.env.WEBHOOK_INBOX_RETENTION_DAYS || 7))
+// Alinha ao PROCESS_TIMEOUT (120s): órfãos de deploy/crash liberam em ~2 min, não 5+.
+const STALE_PROCESSING_MS = Math.max(
+  60_000,
+  Math.min(30 * 60_000, Number(process.env.WEBHOOK_STALE_PROCESSING_MS || 2 * 60_000)),
+)
 const BACKOFF_MS = [0, 5_000, 30_000, 120_000, 600_000]
+
+function eventClaimRankSql() {
+  // UPSERT 1:1 primeiro; UPDATE/ACK depois; SET/histórico e labels por último.
+  return `
+    CASE
+      WHEN event = 'MESSAGES_UPSERT' THEN 0
+      WHEN event = 'MESSAGES_UPDATE' THEN 1
+      WHEN event = 'MESSAGES_SET' THEN 2
+      WHEN event LIKE 'LABELS_%' THEN 4
+      ELSE 3
+    END`
+}
+
+function jobKindClaimRankSql() {
+  // CRM realtime antes de sync-health/full — evita starvation do path 1:1.
+  return `
+    CASE
+      WHEN "jobKind" = 'crm' THEN 0
+      WHEN "jobKind" = 'sync-health' THEN 1
+      WHEN "jobKind" = 'groups' THEN 2
+      ELSE 3
+    END`
+}
 
 let prismaRef = null
 /** @type {null | ((row: any) => Promise<void>)} */
@@ -25,6 +53,12 @@ let activeHigh = 0
 let timer = null
 let cleanupTimer = null
 let wakeScheduled = false
+let pumping = false
+const LIVE_WINDOW_SQL = `interval '20 minutes'`
+const PROCESS_TIMEOUT_MS = Math.max(
+  30_000,
+  Math.min(10 * 60_000, Number(process.env.WEBHOOK_PROCESS_TIMEOUT_MS || 120_000)),
+)
 
 const counters = {
   enqueued: 0,
@@ -99,6 +133,33 @@ async function refreshQueueDepth() {
 /**
  * @param {{ prisma: any, processRow: (row: any) => Promise<void> }} opts
  */
+async function reclaimStaleProcessing() {
+  if (!prismaRef?.webhookInbox) return { reclaimed: 0 }
+  const cutoff = new Date(Date.now() - STALE_PROCESSING_MS)
+  try {
+    const result = await prismaRef.webhookInbox.updateMany({
+      where: {
+        status: "processing",
+        updatedAt: { lt: cutoff },
+      },
+      data: {
+        status: "pending",
+        nextAttemptAt: new Date(),
+        lastError: "reclaimed_stale_processing",
+      },
+    })
+    if (result.count > 0) {
+      console.warn(
+        `[webhook-inbox] reclaim stale processing=${result.count} olderThanMs=${STALE_PROCESSING_MS}`,
+      )
+    }
+    return { reclaimed: result.count }
+  } catch (err) {
+    console.warn("[webhook-inbox] reclaim failed:", err?.message || err)
+    return { reclaimed: 0 }
+  }
+}
+
 function initWebhookInbox(opts = {}) {
   prismaRef = opts.prisma || null
   processHandler = typeof opts.processRow === "function" ? opts.processRow : null
@@ -110,13 +171,19 @@ function initWebhookInbox(opts = {}) {
   if (cleanupTimer) clearInterval(cleanupTimer)
   cleanupTimer = setInterval(() => {
     void cleanupProcessed().catch((err) => console.warn("[webhook-inbox] cleanup:", err?.message || err))
+    void reclaimStaleProcessing().catch(() => {})
   }, 60 * 60 * 1000)
+  // Reclaim de zumbis com mais frequência que o cleanup de done.
+  setInterval(() => {
+    void reclaimStaleProcessing().catch(() => {})
+  }, Math.min(60_000, STALE_PROCESSING_MS))
   setTimeout(() => {
+    void reclaimStaleProcessing().catch(() => {})
     void cleanupProcessed().catch(() => {})
     void pump().catch(() => {})
   }, 2500)
   console.log(
-    `[webhook-inbox] persistente ativo concurrency=${WEBHOOK_CONCURRENCY} highReserved=${WEBHOOK_HIGH_RESERVED} maxAttempts=${MAX_ATTEMPTS}`,
+    `[webhook-inbox] persistente ativo concurrency=${WEBHOOK_CONCURRENCY} highReserved=${WEBHOOK_HIGH_RESERVED} maxAttempts=${MAX_ATTEMPTS} staleProcessingMs=${STALE_PROCESSING_MS}`,
   )
 }
 
@@ -199,6 +266,7 @@ async function claimNext(preferHigh) {
          )
        )`
 
+  // Ao vivo (últimos 20 min) antes do backlog antigo; dentro da janela, mais recente primeiro.
   const sql = `
     UPDATE "WebhookInbox" AS w
     SET
@@ -212,7 +280,17 @@ async function claimNext(preferHigh) {
         ${prioClause}
       ORDER BY
         CASE WHEN priority = 'high' THEN 0 ELSE 1 END,
-        "receivedAt" ASC
+        ${eventClaimRankSql()},
+        ${jobKindClaimRankSql()},
+        CASE
+          WHEN coalesce("receivedAt", "createdAt") > NOW() - ${LIVE_WINDOW_SQL} THEN 0
+          ELSE 1
+        END,
+        CASE
+          WHEN coalesce("receivedAt", "createdAt") > NOW() - ${LIVE_WINDOW_SQL}
+          THEN coalesce("receivedAt", "createdAt")
+        END DESC NULLS LAST,
+        coalesce("receivedAt", "createdAt") ASC
       FOR UPDATE SKIP LOCKED
       LIMIT 1
     )
@@ -239,35 +317,81 @@ function canClaimNormal() {
   return normalActive < normalSlots || activeHigh >= WEBHOOK_HIGH_RESERVED
 }
 
-async function pump() {
-  if (draining || !processHandler || !prismaRef) return
-  while (!draining) {
-    let row = null
-    if (canClaimHigh()) {
-      row = await claimNext(true)
+async function healActiveCounter() {
+  if (!prismaRef?.webhookInbox) return
+  try {
+    const n = await prismaRef.webhookInbox.count({ where: { status: "processing" } })
+    // Processing no DB >> slots locais = órfãos de crash/timeout; reclaim imediato.
+    if (n > WEBHOOK_CONCURRENCY) {
+      await reclaimStaleProcessing()
     }
-    if (!row && canClaimNormal()) {
-      row = await claimNext(false)
+    if (active <= 0) return
+    if (n === 0 && active > 0) {
+      console.warn(`[webhook-inbox] heal active ${active}->0 (db processing=0)`)
+      active = 0
+      activeHigh = 0
+    } else if (active > WEBHOOK_CONCURRENCY * 2) {
+      // Contador vazou por pump reentrante; alinha ao DB.
+      console.warn(`[webhook-inbox] heal active clamp ${active}->${n}`)
+      active = Math.min(n, WEBHOOK_CONCURRENCY)
+      activeHigh = Math.min(activeHigh, active)
     }
-    if (!row) break
-
-    const isHigh = String(row.priority || "") === "high"
-    active += 1
-    if (isHigh) activeHigh += 1
-    counters.claimed += 1
-    const receivedAt = row.receivedAt ? new Date(row.receivedAt).getTime() : Date.now()
-    const waitMs = Math.max(0, Date.now() - receivedAt)
-    counters.queueWaitMsSum += waitMs
-    counters.queueWaitN += 1
-
-    void runOne(row, isHigh)
+  } catch {
+    /* ignore */
   }
+}
+
+async function pump() {
+  if (pumping || draining || !processHandler || !prismaRef) return
+  pumping = true
+  try {
+    await healActiveCounter()
+    while (!draining) {
+      let row = null
+      if (canClaimHigh()) {
+        row = await claimNext(true)
+      }
+      if (!row && canClaimNormal()) {
+        row = await claimNext(false)
+      }
+      if (!row) break
+
+      const isHigh = String(row.priority || "") === "high"
+      active += 1
+      if (isHigh) activeHigh += 1
+      counters.claimed += 1
+      const receivedAt = row.receivedAt ? new Date(row.receivedAt).getTime() : Date.now()
+      const waitMs = Math.max(0, Date.now() - receivedAt)
+      counters.queueWaitMsSum += waitMs
+      counters.queueWaitN += 1
+
+      void runOne(row, isHigh)
+    }
+  } finally {
+    pumping = false
+  }
+}
+
+function withTimeout(promise, ms, label) {
+  let timer = null
+  return Promise.race([
+    promise.finally(() => {
+      if (timer) clearTimeout(timer)
+    }),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`webhook_process_timeout_${ms}ms:${label}`)), ms)
+    }),
+  ])
 }
 
 async function runOne(row, isHigh) {
   const inst = String(row.instanceName || "?")
   try {
-    await processHandler(row)
+    await withTimeout(
+      processHandler(row),
+      PROCESS_TIMEOUT_MS,
+      `${row.event}:${inst}:${row.jobKind || "full"}`,
+    )
     await prismaRef.webhookInbox
       .update({
         where: { id: row.id },
@@ -351,9 +475,14 @@ module.exports = {
   waitForWebhookInboxIdle,
   webhookInboxStats: stats,
   cleanupProcessed,
+  reclaimStaleProcessing,
   inboxDepthByStatus,
   refreshQueueDepth,
+  eventClaimRankSql,
+  jobKindClaimRankSql,
   WEBHOOK_CONCURRENCY,
   WEBHOOK_HIGH_RESERVED,
   MAX_ATTEMPTS,
+  STALE_PROCESSING_MS,
+  PROCESS_TIMEOUT_MS,
 }

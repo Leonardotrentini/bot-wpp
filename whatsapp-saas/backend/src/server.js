@@ -274,6 +274,8 @@ const {
 } = require("./lib/webhookInbox")
 const { createSemaphore } = require("./lib/semaphore")
 const mediaDownloadSemaphore = createSemaphore(Number(process.env.MEDIA_DOWNLOAD_CONCURRENCY || 2))
+/** Backfill/unify/LID pós-reconnect: max 1 — não compete 1:1 com UPSERT crm. */
+const heavyCrmJobSemaphore = createSemaphore(Number(process.env.CRM_HEAVY_JOB_CONCURRENCY || 1))
 
 /** JSON pequeno por padrão (webhook/API). Rotas de upload de mídia usam limite maior. */
 const JSON_LIMIT_DEFAULT = process.env.JSON_BODY_LIMIT || "5mb"
@@ -4074,7 +4076,7 @@ function scheduleCrmBackfillAfterRecovery(userId, instanceName, reason = "recove
       syncSingleChat,
       extractIndividualChats,
     }
-    void (async () => {
+    void heavyCrmJobSemaphore.run(async () => {
       const { resolveLidPhonesFromChats, reidentifyContactsFromMessages } = require("./lib/crmProfile")
       const { unifyLidPhoneDuplicates, archiveMassGreetingLidGhosts } = require("./lib/crmContactMerge")
       // 1) Limpeza local primeiro (barata, sem Evolution) — some "Buscando número" rápido.
@@ -4175,7 +4177,7 @@ function scheduleCrmBackfillAfterRecovery(userId, instanceName, reason = "recove
       } catch (err) {
         console.warn("[meta-replay] after backfill:", err?.message || err)
       }
-    })().catch((err) => console.error("[sync-health] backfill:", err?.message || err))
+    }).catch((err) => console.error("[sync-health] backfill:", err?.message || err))
   }, 2500)
 }
 
@@ -5020,9 +5022,40 @@ function classifyMessageWebhookRecords(body) {
 }
 
 function webhookJobPriority(event) {
-  if (event === "MESSAGES_UPDATE") return "high"
-  if (event === "MESSAGES_UPSERT" || event === "MESSAGES_SET") return "high"
+  // UPSERT/ACK ao vivo = high. SET (histórico) e labels = normal/baixo — não competem com 1:1.
+  if (event === "MESSAGES_UPSERT" || event === "MESSAGES_UPDATE") return "high"
   return "normal"
+}
+
+/** Cache curto: instância tem algum vínculo etiqueta WA→CRM? */
+const labelLinkPresenceCache = new Map() // instanceName -> { has: boolean, at: number }
+const LABEL_LINK_CACHE_MS = 60_000
+
+async function instanceHasCrmLabelLinks(instanceName) {
+  const key = String(instanceName || "")
+  if (!key) return false
+  const hit = labelLinkPresenceCache.get(key)
+  if (hit && Date.now() - hit.at < LABEL_LINK_CACHE_MS) return hit.has
+  try {
+    const conn = await prisma.whatsAppConnection.findFirst({
+      where: { instanceName: key },
+      select: { id: true },
+    })
+    if (!conn) {
+      labelLinkPresenceCache.set(key, { has: false, at: Date.now() })
+      return false
+    }
+    const link = await prisma.crmWhatsappLabelLink.findFirst({
+      where: { connectionId: conn.id },
+      select: { id: true },
+    })
+    const has = Boolean(link)
+    labelLinkPresenceCache.set(key, { has, at: Date.now() })
+    return has
+  } catch (err) {
+    console.warn("[wa-labels] link presence check:", err?.message || err)
+    return true // fail-open: enfileira se não conseguir checar
+  }
 }
 
 app.post("/api/evolution/webhook", async (req, res) => {
@@ -5052,26 +5085,49 @@ app.post("/api/evolution/webhook", async (req, res) => {
     const messageKey = extractMessageKey(instanceName, body)
     const jobs = []
 
+    // Ponte de etiquetas desligada: NUNCA enfileira LABELS_* (WA nativo → CRM).
+    // Ver src/lib/whatsappLabelBridge.js — tags/estágios ficam só no CRM.
+    {
+      const { labelBridgeEnabled, isLabelsWebhookEvent } = require("./lib/whatsappLabelBridge")
+      if (isLabelsWebhookEvent(event) && !labelBridgeEnabled()) {
+        return res.json({ ok: true, queued: false, skipped: "label_bridge_disabled" })
+      }
+    }
+    // Legado (bridge on): LABELS_EDIT fora; ASSOCIATION só com vínculo CRM.
+    if (event === "LABELS_EDIT") {
+      return res.json({ ok: true, queued: false, skipped: "labels_edit" })
+    }
+    if (event === "LABELS_ASSOCIATION") {
+      const hasLinks = await instanceHasCrmLabelLinks(instanceName)
+      if (!hasLinks) {
+        return res.json({ ok: true, queued: false, skipped: "labels_no_crm_link" })
+      }
+    }
+
     if (event === "MESSAGES_UPSERT" || event === "MESSAGES_SET") {
       const { hasCrm, hasGroup } = classifyMessageWebhookRecords(body)
-      jobs.push(
-        enqueueWebhookInbox({
-          instanceName,
-          event,
-          payload: body,
-          priority: "high",
-          jobKind: "sync-health",
-          messageKey,
-        }),
-      )
+      const msgPriority = event === "MESSAGES_UPSERT" ? "high" : "normal"
+      // Com CRM: NÃO enfileira sync-health separado (embutido no job crm) —
+      // antes 2 jobs high competiam e o CRM esperava ~1h na fila.
       if (hasCrm) {
         jobs.push(
           enqueueWebhookInbox({
             instanceName,
             event,
             payload: body,
-            priority: "high",
+            priority: msgPriority,
             jobKind: "crm",
+            messageKey,
+          }),
+        )
+      } else {
+        jobs.push(
+          enqueueWebhookInbox({
+            instanceName,
+            event,
+            payload: body,
+            priority: msgPriority,
+            jobKind: "sync-health",
             messageKey,
           }),
         )
@@ -5160,6 +5216,16 @@ async function processWebhookInboxRow(row) {
     return
   }
   if (kind === "crm") {
+    // sync-health embutido: prova de vida + backfill sem segundo job high na fila.
+    try {
+      const touch = await touchLastWebhookAt(prisma, instanceName, { body })
+      if (touch?.recoveredFromStale) {
+        emitWhatsAppToUser(touch.conn.userId, "whatsapp:status", formatConnectionPayload(touch.conn))
+        scheduleCrmBackfillAfterRecovery(touch.conn.userId, instanceName, "webhook-resume")
+      }
+    } catch (err) {
+      console.warn("[webhook-inbox] crm touchLastWebhookAt:", err?.message || err)
+    }
     await processEvolutionWebhookEvent(event, instanceName, body, { onlyCrm: true })
     return
   }

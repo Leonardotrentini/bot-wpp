@@ -2140,8 +2140,15 @@ export function Crm() {
     }
     if (wa.status === 'fulfilled') {
       const connected = Boolean(wa.value.data?.connected)
-      // Banner só com stale=true (bug comprovado). RECOVERING não alerta.
-      const stale = Boolean(connected && wa.value.data?.stale === true)
+      const syncState = String(wa.value.data?.syncState || '').toLowerCase()
+      // Precisa QR ou sync morta — banners. delayed/recovering = chip na Connect, sem alerta vermelho aqui.
+      const stale = Boolean(
+        connected &&
+          (wa.value.data?.stale === true ||
+            wa.value.data?.syncDead === true ||
+            syncState === 'needs_qr' ||
+            syncState === 'dead'),
+      )
       setWaConnected(connected)
       setWaSyncStale(stale)
       nextBoot.waConnected = connected
@@ -2630,7 +2637,7 @@ export function Crm() {
             <div className="flex flex-col gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-100 sm:flex-row sm:items-center">
               <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
               <span className="min-w-0 flex-1">
-                WhatsApp sem sincronizar — o CRM pode estar atrasado. Estamos tentando recuperar; se persistir, reconecte.
+                Sync com problema — mensagens novas podem não aparecer no CRM. Veja o status em Conectar (atrasada / morta / precisa QR).
               </span>
               <Link to="/dashboard/connect" className="w-full font-medium text-accent-300 underline hover:text-accent-200 sm:w-auto sm:shrink-0">
                 Ver conexão

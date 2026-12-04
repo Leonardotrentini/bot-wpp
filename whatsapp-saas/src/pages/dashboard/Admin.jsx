@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Eye, LogIn, LogOut, Pencil, Shield, Trash2, UserPlus, Building2, Settings2 } from 'lucide-react'
+import { Eye, LogIn, LogOut, Pencil, Shield, Trash2, UserPlus, Building2, Settings2, Activity } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Card } from '../../components/common/Card.jsx'
 import { Button } from '../../components/common/Button.jsx'
@@ -7,6 +7,7 @@ import { Spinner } from '../../components/common/Spinner.jsx'
 import { Input } from '../../components/common/Input.jsx'
 import { Modal, ConfirmModal } from '../../components/common/Modal.jsx'
 import { UserAvatar } from '../../components/common/UserAvatar.jsx'
+import { AdminEvoUsageTab } from '../../components/admin/AdminEvoUsageTab.jsx'
 import {
   createAdminUser,
   createAdminOrgMember,
@@ -525,7 +526,19 @@ export function Admin() {
         >
           Usuários
         </button>
+        <button
+          type="button"
+          onClick={() => setTab('uso')}
+          className={`rounded-t-lg px-4 py-2 text-sm font-medium transition flex items-center gap-1.5 ${
+            tab === 'uso' ? 'bg-brand-900 text-accent-400 border border-brand-800 border-b-brand-900' : 'text-stone-500 hover:text-stone-200'
+          }`}
+        >
+          <Activity className="h-4 w-4" />
+          Uso / Performance
+        </button>
       </div>
+
+      {tab === 'uso' && <AdminEvoUsageTab />}
 
       {tab === 'users' && (
       <>
