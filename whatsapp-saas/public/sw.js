@@ -1,11 +1,24 @@
-/* Vesto PWA — Web Push + open chat on click (v3 · SDR actions) */
+/* Vesto PWA — Web Push + open chat on click (v4 · SDR UI refresh) */
+const SW_VERSION = 'v4-sdr-ui'
 self.addEventListener('install', (event) => {
   self.skipWaiting()
   event.waitUntil(Promise.resolve())
 })
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim())
+  event.waitUntil(
+    (async () => {
+      await self.clients.claim()
+      const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      for (const client of all) {
+        try {
+          client.postMessage({ type: 'VESTO_SW_UPDATED', version: SW_VERSION })
+        } catch {
+          /* ignore */
+        }
+      }
+    })(),
+  )
 })
 
 self.addEventListener('push', (event) => {

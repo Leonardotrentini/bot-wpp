@@ -38,7 +38,17 @@ export function setPushEnabledPreference(enabled) {
 export async function registerServiceWorker() {
   if (!pushSupported()) return null
   try {
-    return await navigator.serviceWorker.register('/sw.js', { scope: '/' })
+    const reg = await navigator.serviceWorker.register('/sw.js', {
+      scope: '/',
+      updateViaCache: 'none',
+    })
+    // Força checagem de SW novo após deploy (UI/badge SDR).
+    try {
+      void reg.update()
+    } catch {
+      /* ignore */
+    }
+    return reg
   } catch (err) {
     console.warn('[push] SW register failed:', err?.message || err)
     return null

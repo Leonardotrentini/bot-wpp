@@ -1302,6 +1302,20 @@ export function Chat() {
       toastRef.current.info('Uma conversa foi transferida da IA para atendimento humano.', 'Transferência')
       loadConversationsRef.current()
     })
+    const offSdrDraft = onSocketEvent('crm:sdr_draft', (payload) => {
+      if (payload?.conversationId !== activeIdRef.current) return
+      // Rascunho enviado → força refresh da thread (não depender só de crm:message).
+      if (payload?.draft?.status === 'sent') {
+        scrollToEndRef.current = true
+        fetchMessagesPage(payload.conversationId, { limit: 50 })
+          .then((result) => {
+            if (result?.messages && activeIdRef.current === payload.conversationId) {
+              setMessages(result.messages)
+            }
+          })
+          .catch(() => {})
+      }
+    })
     const offTagMeta = onSocketEvent('crm:tag_meta', ({ contactId, metaTracking }) => {
       // Mesmo payload que a resposta HTTP do add-tag — dedupe evita toast duplo.
       showTagMetaToast(metaTracking, contactId)
@@ -1346,6 +1360,7 @@ export function Chat() {
       offConvo()
       offSync()
       offHandoff()
+      offSdrDraft()
       offTagMeta()
       offRemoved()
       offReconnect()
@@ -2551,7 +2566,9 @@ export function Chat() {
                           )}
                           <div className="mt-1 flex items-center justify-end gap-1">
                             {item.msg.edited ? <span className="text-[10px] text-stone-500">editada</span> : null}
-                            {item.msg.source === 'ai' && <Bot className="h-3 w-3 text-sky-400" />}
+                            {(item.msg.source === 'ai' || item.msg.source === 'sdr' || item.msg.source === 'ai_sdr') && (
+                              <Bot className="h-3 w-3 text-sky-400" />
+                            )}
                             {item.msg.source === 'flow' && <Zap className="h-3 w-3 text-amber-400" />}
                             <span className="text-[10px] text-stone-500">{formatMsgTime(item.msg.timestamp)}</span>
                             {user?.showReadReceipts !== false && item.msg.fromMe && (
@@ -2568,7 +2585,22 @@ export function Chat() {
             </div>
 
             {!activeIsGroup && active?.id ? <SdrAutoContinueBanner conversationId={active.id} /> : null}
-            {!activeIsGroup && active?.id ? <SdrDraftPanel conversationId={active.id} /> : null}
+            {!activeIsGroup && active?.id ? (
+              <SdrDraftPanel
+                conversationId={active.id}
+                onSent={async () => {
+                  scrollToEndRef.current = true
+                  try {
+                    const result = await fetchMessagesPage(active.id, { limit: 50 })
+                    if (activeIdRef.current === active.id && result?.messages) {
+                      setMessages(result.messages)
+                    }
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+              />
+            ) : null}
 
             {/* Composer */}
             <div

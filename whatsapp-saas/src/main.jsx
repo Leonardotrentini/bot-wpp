@@ -25,6 +25,19 @@ window.addEventListener('vite:preloadError', (event) => {
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (event) => {
     const data = event?.data
+    if (data?.type === 'VESTO_SW_UPDATED') {
+      // SW novo após deploy: 1 reload para pegar assets frescos.
+      try {
+        const key = 'vesto:sw-reload'
+        if (!sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, '1')
+          window.location.reload()
+        }
+      } catch {
+        window.location.reload()
+      }
+      return
+    }
     if (data?.type === 'VESTO_PUSH_NAV' && typeof data.url === 'string') {
       try {
         const path = data.url.startsWith('http') ? new URL(data.url).pathname + new URL(data.url).search : data.url

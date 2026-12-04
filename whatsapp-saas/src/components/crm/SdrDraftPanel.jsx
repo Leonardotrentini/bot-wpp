@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Bot, Check, Pencil, Play, Trash2, X } from 'lucide-react'
 import { discardSdrDraft, getSdrDrafts, sendSdrDraft } from '../../services/api'
-import { onSocketEvent } from '../../services/socket'
+import { onSocketEvent, onSocketReconnect } from '../../services/socket'
+import { useSdrDraftAlerts } from '../../contexts/SdrDraftAlertsContext.jsx'
 
 /**
  * Painel de rascunho do SDR Vesto: Aceitar / Aceitar e continuar / Editar / Descartar.
- * Partes do mesmo rascunho saem juntas; se bloquear, mostra o motivo (sem envio parcial).
+ * Poll + socket para não ficar “congelado” se o realtime falhar.
  */
-export default function SdrDraftPanel({ conversationId }) {
+export default function SdrDraftPanel({ conversationId, onSent }) {
   const [drafts, setDrafts] = useState([])
   const [editingId, setEditingId] = useState(null)
   const [editText, setEditText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const { refresh: refreshBadge } = useSdrDraftAlerts()
 
   const load = useCallback(async () => {
     if (!conversationId) return
@@ -28,14 +30,23 @@ export default function SdrDraftPanel({ conversationId }) {
     load()
   }, [load])
 
+  // Poll curto: garante card aparecer/sumir mesmo sem socket.
+  useEffect(() => {
+    if (!conversationId) return undefined
+    const t = setInterval(load, 4_000)
+    return () => clearInterval(t)
+  }, [conversationId, load])
+
   useEffect(() => {
     if (!conversationId) return undefined
     const off = onSocketEvent('crm:sdr_draft', (payload) => {
       if (payload?.conversationId !== conversationId) return
       load()
     })
+    const offReconnect = onSocketReconnect(() => load())
     return () => {
       if (typeof off === 'function') off()
+      if (typeof offReconnect === 'function') offReconnect()
     }
   }, [conversationId, load])
 
@@ -52,6 +63,10 @@ export default function SdrDraftPanel({ conversationId }) {
       await sendSdrDraft(draft.id, text, { acceptAndContinue })
       setEditingId(null)
       await load()
+      refreshBadge()
+      if (typeof onSent === 'function') {
+        await onSent({ acceptAndContinue })
+      }
     } catch (err) {
       const msg =
         err?.response?.data?.blockReason ||
@@ -72,6 +87,7 @@ export default function SdrDraftPanel({ conversationId }) {
       await discardSdrDraft(draft.id)
       setEditingId(null)
       await load()
+      refreshBadge()
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || 'Falha ao descartar')
     } finally {

@@ -37,7 +37,7 @@ export default function SdrAutoContinueBanner({ conversationId }) {
       if (raw && new Date(raw).getTime() > Date.now()) setUntil(raw)
       else setUntil(null)
     })
-    const t = setInterval(load, 60_000)
+    const t = setInterval(load, 15_000)
     return () => {
       if (typeof off === 'function') off()
       clearInterval(t)

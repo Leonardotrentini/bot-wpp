@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from './AuthContext.jsx'
 import { getSdrDrafts, sendSdrDraft } from '../services/api'
-import { onSocketEvent } from '../services/socket'
+import { onSocketEvent, onSocketReconnect } from '../services/socket'
 import { resolveUseRealApi } from '../lib/runtimeEnv.js'
 import { ensureNotificationPermission, showBrowserReminderNotification } from '../lib/browserNotifications.js'
 
@@ -30,7 +30,8 @@ function playSdrChime() {
 }
 
 export function SdrDraftAlertsProvider({ children }) {
-  const { user, isImpersonating } = useAuth()
+  // Impersonação troca o JWT para o user alvo — badge/alertas DEVEM funcionar.
+  const { user } = useAuth()
   const navigate = useNavigate()
   const demoMode = !resolveUseRealApi()
   const [pendingCount, setPendingCount] = useState(0)
@@ -38,8 +39,9 @@ export function SdrDraftAlertsProvider({ children }) {
   const seenRef = useRef(new Set())
 
   const refresh = useCallback(async () => {
-    if (!user?.id || demoMode || isImpersonating) {
+    if (!user?.id || demoMode) {
       setPendingCount(0)
+      setLatest(null)
       return
     }
     try {
@@ -51,16 +53,17 @@ export function SdrDraftAlertsProvider({ children }) {
     } catch {
       /* ignore */
     }
-  }, [user?.id, demoMode, isImpersonating])
+  }, [user?.id, demoMode])
 
   useEffect(() => {
     refresh()
-    const t = setInterval(refresh, 60_000)
+    // Poll mais frequente quando há pendentes (UI “travada” sem socket).
+    const t = setInterval(refresh, pendingCount > 0 ? 8_000 : 30_000)
     return () => clearInterval(t)
-  }, [refresh])
+  }, [refresh, pendingCount])
 
   useEffect(() => {
-    if (!user?.id || demoMode || isImpersonating) return undefined
+    if (!user?.id || demoMode) return undefined
 
     const offDraft = onSocketEvent('crm:sdr_draft', (payload) => {
       const draft = payload?.draft
@@ -77,7 +80,10 @@ export function SdrDraftAlertsProvider({ children }) {
             if (perm !== 'granted') return
             showBrowserReminderNotification({
               title: `Rascunho SDR · ${draft.leadName || 'Lead'}`,
-              body: [draft.leadPreview, draft.text].filter(Boolean).map((s) => String(s).slice(0, 80)).join(' · '),
+              body: [draft.leadPreview, draft.text]
+                .filter(Boolean)
+                .map((s) => String(s).slice(0, 80))
+                .join(' · '),
               tag: `sdr-draft-${id}`,
               onClick: () => {
                 navigate(
@@ -88,13 +94,14 @@ export function SdrDraftAlertsProvider({ children }) {
           })
         }
         setLatest({ ...draft, conversationId: payload.conversationId })
-        setPendingCount((n) => Math.max(n, 1) + (seenRef.current.has(`count-${id}`) ? 0 : 0))
-        refresh()
-      } else if (['sent', 'discarded', 'superseded'].includes(draft.status)) {
         refresh()
       } else {
         refresh()
       }
+    })
+
+    const offReconnect = onSocketReconnect(() => {
+      refresh()
     })
 
     const onSwMessage = (event) => {
@@ -132,9 +139,10 @@ export function SdrDraftAlertsProvider({ children }) {
 
     return () => {
       if (typeof offDraft === 'function') offDraft()
+      if (typeof offReconnect === 'function') offReconnect()
       navigator.serviceWorker?.removeEventListener?.('message', onSwMessage)
     }
-  }, [user?.id, demoMode, isImpersonating, navigate, refresh])
+  }, [user?.id, demoMode, navigate, refresh])
 
   useEffect(() => {
     const onNav = (event) => {

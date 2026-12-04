@@ -227,14 +227,12 @@ async function pauseSdrForManualReply(deps, conversationId, userId) {
     type: "paused_manual",
     payload: { until: until.toISOString(), autoContinueCleared: true },
   })
-  if (io) {
-    io.to(`user:${userId}`).emit("crm:sdr_state", {
-      conversationId,
-      autoContinueUntil: null,
-      mode: "draft",
-      reason: "human_outbound",
-    })
-  }
+  emitSdrStateSocket(io, userId, {
+    conversationId,
+    autoContinueUntil: null,
+    mode: "draft",
+    reason: "human_outbound",
+  })
 }
 
 async function onSdrTagAdded(deps, { conversationId, userId, tagName }) {
@@ -244,24 +242,28 @@ async function onSdrTagAdded(deps, { conversationId, userId, tagName }) {
   if (/atendimento\s*humano|desqualificado/i.test(String(tagName || ""))) {
     await upsertSdrState(prisma, conversationId, userId, { enabled: false })
   }
-  if (io) {
-    io.to(`user:${userId}`).emit("crm:sdr_state", {
-      conversationId,
-      autoContinueUntil: null,
-      mode: "draft",
-      reason: `tag:${tagName}`,
-    })
-  }
+  emitSdrStateSocket(io, userId, {
+    conversationId,
+    autoContinueUntil: null,
+    mode: "draft",
+    reason: `tag:${tagName}`,
+  })
   return updated
 }
 
 function emitDraftSocket(io, userId, conversationId, draft) {
   if (!io || !userId) return
-  io.to(`user:${userId}`).emit("crm:sdr_draft", {
+  // Usa emitCrmEvent (user: + org: quando seller) — evita UI “morta” para dono/equipe.
+  emitCrmEvent(io, userId, "crm:sdr_draft", {
     conversationId,
     draft,
     pendingCountHint: true,
   })
+}
+
+function emitSdrStateSocket(io, userId, payload) {
+  if (!io || !userId) return
+  emitCrmEvent(io, userId, "crm:sdr_state", payload)
 }
 
 async function notifyDraftCreated(deps, { draft, conversation, leadPreview }) {
@@ -363,12 +365,10 @@ async function maybeReplyWithSdr(deps, { conversation, message }) {
         type: "draft_superseded",
         payload: { reason: "new_inbound", count: superseded.count },
       })
-      if (io) {
-        io.to(`user:${conversation.userId}`).emit("crm:sdr_draft", {
-          conversationId: conversation.id,
-          draft: { status: "superseded", reason: "new_inbound" },
-        })
-      }
+      emitDraftSocket(io, conversation.userId, conversation.id, {
+        status: "superseded",
+        reason: "new_inbound",
+      })
     }
   }
 
@@ -682,14 +682,12 @@ async function materializeSdrDelivery(deps, delivery) {
   let stMode = await getSdrState(prisma, conversation.id)
   if (stMode?.autoContinueUntil && new Date(stMode.autoContinueUntil).getTime() <= Date.now()) {
     stMode = await clearAutoContinue(prisma, conversation.id, conversation.userId, "idle_30m")
-    if (io) {
-      io.to(`user:${conversation.userId}`).emit("crm:sdr_state", {
-        conversationId: conversation.id,
-        autoContinueUntil: null,
-        mode: "draft",
-        reason: "idle_30m",
-      })
-    }
+    emitSdrStateSocket(io, conversation.userId, {
+      conversationId: conversation.id,
+      autoContinueUntil: null,
+      mode: "draft",
+      reason: "idle_30m",
+    })
   }
 
   await prisma.crmDelivery.update({ where: { id: delivery.id }, data: { status: "sending", error: null } })
@@ -973,14 +971,12 @@ async function sendDraft(deps, { draftId, userId, editedText, acceptAndContinue 
   if (acceptAndContinue) {
     const st = await enableAutoContinue(prisma, draft.conversationId, userId)
     autoContinueUntil = st?.autoContinueUntil || null
-    if (io) {
-      io.to(`user:${userId}`).emit("crm:sdr_state", {
-        conversationId: draft.conversationId,
-        autoContinueUntil,
-        mode: "auto",
-        reason: "accept_and_continue",
-      })
-    }
+    emitSdrStateSocket(io, userId, {
+      conversationId: draft.conversationId,
+      autoContinueUntil,
+      mode: "auto",
+      reason: "accept_and_continue",
+    })
   }
 
   if (draft.contactId) {
@@ -1062,7 +1058,7 @@ async function setConversationSdrEnabled(deps, { conversationId, userId, enabled
   })
   if (io && updated) {
     emitCrmEvent(io, userId, "crm:conversation", { conversation: formatConversationRow(updated) })
-    io.to(`user:${userId}`).emit("crm:sdr_state", {
+    emitSdrStateSocket(io, userId, {
       conversationId,
       autoContinueUntil: null,
       enabled: Boolean(enabled),
@@ -1077,14 +1073,12 @@ async function setConversationSdrMode(deps, { conversationId, userId, mode }) {
   const normalized = String(mode || "").trim().toLowerCase()
   if (normalized === "off_auto" || normalized === "stop_auto") {
     await clearAutoContinue(prisma, conversationId, userId, "manual_stop")
-    if (io) {
-      io.to(`user:${userId}`).emit("crm:sdr_state", {
-        conversationId,
-        autoContinueUntil: null,
-        mode: "draft",
-        reason: "manual_stop",
-      })
-    }
+    emitSdrStateSocket(io, userId, {
+      conversationId,
+      autoContinueUntil: null,
+      mode: "draft",
+      reason: "manual_stop",
+    })
     return { ok: true, modeOverride: "draft", autoContinueUntil: null, effective: "draft" }
   }
   const value = normalized === "auto" || normalized === "draft" ? normalized : null
@@ -1097,13 +1091,11 @@ async function setConversationSdrMode(deps, { conversationId, userId, mode }) {
     data.autoContinueUntil = null
   }
   const st = await upsertSdrState(prisma, conversationId, userId, data)
-  if (io) {
-    io.to(`user:${userId}`).emit("crm:sdr_state", {
-      conversationId,
-      autoContinueUntil: st?.autoContinueUntil || null,
-      mode: resolveEffectiveSdrMode(st),
-    })
-  }
+  emitSdrStateSocket(io, userId, {
+    conversationId,
+    autoContinueUntil: st?.autoContinueUntil || null,
+    mode: resolveEffectiveSdrMode(st),
+  })
   return {
     ok: true,
     modeOverride: value,
