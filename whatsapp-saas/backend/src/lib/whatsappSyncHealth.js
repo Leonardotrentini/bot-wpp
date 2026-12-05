@@ -231,14 +231,24 @@ function wait(ms) {
   return new Promise((r) => setTimeout(r, ms))
 }
 
+/** Sessão Evolution realmente caída (não confundir com zumbi OPEN sem UPSERT). */
+function sessionReallyDown(conn) {
+  if (!conn) return true
+  if (conn.connected === false) return true
+  const status = String(conn.status || "").toUpperCase()
+  return ["CLOSE", "CLOSED", "DISCONNECTED", "LOGOUT", "REFUSED"].includes(status)
+}
+
+/**
+ * Banner QR só com sessão caída de verdade.
+ * OPEN + needsReconnectQr / OPEN+STALE = sync morta / bridge — não pede QR à toa.
+ */
 function needsManualReconnect(conn) {
+  if (!sessionReallyDown(conn)) return false
   if (conn?.needsReconnectQr === true) return true
   const health = String(conn?.syncHealth || "").toUpperCase()
-  if (health !== SYNC_HEALTH.STALE) return false
-  // Banner QR só quando a sessão realmente caiu (401/close). OPEN+STALE = sync morta (não QR).
-  const status = String(conn?.status || "").toUpperCase()
-  if (conn?.connected === false) return true
-  if (["CLOSE", "CLOSED", "DISCONNECTED", "LOGOUT", "REFUSED"].includes(status)) return true
+  // Sessão down + STALE → precisa parear de novo
+  if (health === SYNC_HEALTH.STALE) return true
   return false
 }
 
@@ -339,7 +349,7 @@ function syncHealthDescription(conn) {
     return "WhatsApp conectado, mas o CRM não recebeu mensagem recente. Acompanhe; se persistir, a sync pode estar parada."
   }
   if (state === SYNC_DISPLAY.DEAD) {
-    return "WhatsApp parece conectado, mas a sincronização com o CRM parou. Evite QR às cegas — aguarde recuperação ou fale com o suporte se não voltar."
+    return "WhatsApp parece conectado, mas o CRM parou de receber mensagens novas. Não escaneie QR às cegas — recuperação em segundo plano (ponte/backfill)."
   }
   if (state === SYNC_DISPLAY.NEEDS_QR) {
     return "A sessão caiu de verdade. Use Reconectar e escaneie o QR."
@@ -1974,6 +1984,7 @@ module.exports = {
   isRecoveringSync,
   isHardZombieProof,
   needsManualReconnect,
+  sessionReallyDown,
   syncHealthLabel,
   resolveSyncDisplayState,
   proofOfLifeMs,

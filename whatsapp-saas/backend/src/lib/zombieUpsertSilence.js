@@ -463,14 +463,21 @@ async function verifyCure(deps, userId, instanceName, label, hostLabel) {
     return { cured: true }
   }
 
+  // Sessão ainda OPEN/connected: ponte + sync morta — NÃO pedir QR (falso positivo do Leonardo).
+  const status = String(conn.status || "").toUpperCase()
+  const sessionDown =
+    conn.connected === false ||
+    ["CLOSE", "CLOSED", "DISCONNECTED", "LOGOUT", "REFUSED"].includes(status)
+  const askQr = sessionDown
+
   await prisma.whatsAppConnection
     .update({
       where: { userId },
       data: {
         bridgeMode: true,
         bridgeModeAt: conn.bridgeModeAt || new Date(),
-        needsReconnectQr: true,
-        needsReconnectQrAt: new Date(),
+        needsReconnectQr: askQr,
+        needsReconnectQrAt: askQr ? new Date() : null,
         cureVerifyDueAt: null,
         syncHealth: "STALE",
       },
@@ -481,17 +488,19 @@ async function verifyCure(deps, userId, instanceName, label, hostLabel) {
     userId,
     instanceName,
     host: conn.evolutionHost,
-    text: `⚠️ conta ${label} (${hostLabel}) precisa de QR`,
+    text: askQr
+      ? `⚠️ conta ${label} (${hostLabel}) precisa de QR`
+      : `⚠️ conta ${label} (${hostLabel}) — CRM silencioso (sessão ainda aberta; ponte/backfill, sem QR)`,
   })
   await recordZombieEvent(prisma, {
     instanceName,
     userId,
     host: conn.evolutionHost || "primary",
     eventType: "upsert_silence",
-    proofReason: "needs_qr",
+    proofReason: askQr ? "needs_qr" : "bridge_open_session",
     outcome: "bridge_mode",
   }).catch(() => {})
-  return { cured: false, bridge: true }
+  return { cured: false, bridge: true, askQr }
 }
 
 async function runPendingCureVerifies(deps) {
@@ -635,9 +644,14 @@ function listZombieStatuses(prisma) {
     })
     .then((rows) =>
       rows.map((r) => {
+        const st = String(r.status || "").toUpperCase()
+        const sessionDown =
+          r.connected === false ||
+          ["CLOSE", "CLOSED", "DISCONNECTED", "LOGOUT", "REFUSED"].includes(st)
         let state = "OK"
-        if (r.needsReconnectQr) state = "PRECISA_QR"
-        else if (r.bridgeMode) state = "MODO_PONTE"
+        // OPEN + needsReconnectQr legado = ponte/sync morta, não QR
+        if (r.needsReconnectQr && sessionDown) state = "PRECISA_QR"
+        else if (r.bridgeMode || (r.needsReconnectQr && !sessionDown)) state = "MODO_PONTE"
         else if (String(r.syncHealth).toUpperCase() === "RECOVERING") state = "ZOMBIE_RECOVERING"
         else if (String(r.syncHealth).toUpperCase() === "STALE") state = "ZOMBIE"
         return {

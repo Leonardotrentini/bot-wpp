@@ -135,7 +135,16 @@ export function Connect() {
       const { data } = await connectWhatsApp()
       setStatus(data)
       setMode('qr')
-      toast.success('QR gerado. Escaneie no seu WhatsApp.')
+      // Não mentir: sessão ainda OPEN/connected muitas vezes não devolve QR.
+      if (data?.qr) {
+        toast.success('QR gerado. Escaneie no seu WhatsApp.')
+      } else if (data?.connected) {
+        toast.success('Sessão ainda ativa — QR não necessário. Se o CRM estiver atrasado, aguarde a recuperação.')
+      } else if (data?.pairingCode) {
+        toast.success('Código gerado. Digite no WhatsApp do celular.')
+      } else {
+        toast.success('Pedido enviado. Aguarde o QR ou o status atualizar.')
+      }
     } catch (e) {
       const msg =
         e?.response?.data?.message ||
@@ -505,7 +514,8 @@ export function Connect() {
             <div className="mt-6 flex flex-wrap gap-3">
               {connected ? (
                 <>
-                  {syncStale ? (
+                  {/* QR só quando a API realmente pediu needs_qr (sessão caída). Sync morta ≠ QR. */}
+                  {syncStale && !syncDead ? (
                     <Button onClick={onReconnect} disabled={actionLoading} className="gap-2">
                       <RefreshCw className={`h-4 w-4 ${actionLoading ? 'animate-spin' : ''}`} />
                       {actionLoading ? 'Gerando QR...' : 'Reconectar agora'}
