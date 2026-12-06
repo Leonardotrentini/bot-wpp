@@ -225,16 +225,17 @@ function decideAction(conversation, tags, lastMsg, ctx) {
   }
 
   const revenueOk = ctx.revenue != null && ctx.revenue >= DISQUALIFY_REVENUE
-  const readyForCall = revenueOk && (ctx.plan.presented || ctx.plan.accepted || tagSet.has("qualificado"))
+  const planOk = Boolean(ctx.plan.presented || ctx.plan.accepted)
+  const readyForCall = revenueOk && planOk
 
   if (tagSet.has("passado pro raul") || stage === "agendando") {
     if (readyForCall || tagSet.has("passado pro raul")) {
       return { action: "pedir_ligacao_ou_aguardar_raul", reason: "ja_no_raul_ou_agendando" }
     }
-    return { action: "retomar_qualificacao", reason: "agendando_sem_plano_15k" }
+    return { action: "retomar_qualificacao", reason: "agendando_sem_15k_e_plano" }
   }
 
-  if (readyForCall || ((tagSet.has("qualificado") || stage === "qualificado") && revenueOk && ctx.plan.presented)) {
+  if (readyForCall) {
     return { action: "pedir_ligacao", reason: "15k_e_plano" }
   }
 
