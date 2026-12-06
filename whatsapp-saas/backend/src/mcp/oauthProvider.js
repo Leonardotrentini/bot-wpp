@@ -1,6 +1,10 @@
 const crypto = require("crypto")
 const { prisma } = require("../lib/prisma")
-const { InvalidRequestError, InvalidGrantError } = require("@modelcontextprotocol/sdk/server/auth/errors.js")
+const {
+  InvalidRequestError,
+  InvalidGrantError,
+  InvalidTokenError,
+} = require("@modelcontextprotocol/sdk/server/auth/errors.js")
 
 const ACCESS_TTL_SEC = Math.max(300, Number(process.env.MCP_OAUTH_ACCESS_TTL_SEC || 3600))
 const REFRESH_TTL_SEC = Math.max(3600, Number(process.env.MCP_OAUTH_REFRESH_TTL_SEC || 60 * 60 * 24 * 30))
@@ -235,7 +239,7 @@ async function verifyAccessToken(token) {
     where: { accessTokenHash: sha256(token) },
   })
   if (!row || row.revokedAt || row.accessExpiresAt < new Date()) {
-    throw new Error("Invalid or expired token")
+    throw new InvalidTokenError("Invalid or expired token")
   }
 
   return {
