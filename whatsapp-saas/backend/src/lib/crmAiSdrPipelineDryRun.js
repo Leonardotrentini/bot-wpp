@@ -64,7 +64,10 @@ function extractRevenueHint(notes, tags, msgsText) {
     // faixas que NÓS perguntamos (não resposta do lead)
     .replace(/[^\n]*at[eé]\s*5\s*mil[^\n]*5[^\n]*20[^\n]*20\s*mil[^\n]*/gi, " ")
     .replace(/[^\n]*at[eé]\s*10\s*mil[^\n]*10[^\n]*20[^\n]*acima[^\n]*/gi, " ")
-    .replace(/[^\n]*quanto\s+(a\s+)?(use\s+)?\w*\s*fatura[^\n]*/gi, " ")
+    // pergunta nossa sem resposta numérica na mesma linha
+    .replace(/[^\n]*quanto[^\n]{0,40}fatura[^\n]{0,40}\?[^\n]*$/gim, (line) =>
+      /\d+\s*mil|\d{2,3}[.,]\d{3}/i.test(line) ? line : " ",
+    )
     .replace(/[^\n]*falta:\s*faturamento[^\n]*/gi, " ")
 
   const m =
@@ -218,7 +221,11 @@ const QUESTION_BANK = [
   {
     id: "ig",
     q: "me manda o @ do Instagram da marca?",
-    answered: (b, cf) => Boolean(cf?.instagram || cf?.ig) || /@[a-z0-9._]{2,}/i.test(b),
+    answered: (b, cf) =>
+      Boolean(cf?.instagram || cf?.ig) ||
+      /@[a-z0-9._]{2,}/i.test(b) ||
+      /instagram salvo:\s*@/i.test(b) ||
+      /lead\s*@[a-z0-9._]{2,}/i.test(b),
   },
   {
     id: "fat",
@@ -315,7 +322,12 @@ function buildUniqueMessage(row, ctx, usedTexts) {
 
   const waitingOnUs = ctx.lastFromMe && !ctx.leadRepliedAfterOurs
   const fact = specificLeadFact(ctx, row)
-  const q = pickQuestion(seed, usedTexts.questions || new Set(), ctx.blob, ctx.cf)
+  const q = pickQuestion(
+    seed,
+    usedTexts.questions || new Set(),
+    `${ctx.blob || ""}\n${ctx.notes || ""}`,
+    ctx.cf,
+  )
 
   let msg
   if (waitingOnUs) {
