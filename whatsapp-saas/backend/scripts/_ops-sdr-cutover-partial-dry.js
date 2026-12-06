@@ -33,7 +33,8 @@ const RAUL_TEST = "554599061907"
 
 async function main() {
   const prisma = new PrismaClient()
-  const dry = !/^(0|false|apply)$/i.test(String(process.env.APPLY_CUTOVER || "0"))
+  // Só aplica se APPLY_CUTOVER=apply (default = dry-run)
+  const dry = !/^(apply|1|true|yes)$/i.test(String(process.env.APPLY_CUTOVER || ""))
   const nowIso = new Date().toISOString()
 
   const flows = await listCutoverFlowStatus(prisma)

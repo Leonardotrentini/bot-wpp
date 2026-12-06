@@ -53,39 +53,65 @@ function extractRevenueHint(notes, tags, msgsText) {
   const raw = `${notes || ""}\n${(tags || []).join(" ")}\n${msgsText || ""}`
   const blob = raw.toLowerCase()
 
-  // Remover trechos de tráfego/ads para não pegar "2 mil em anúncio" como fat.
+  // Remover trechos que NÃO são faturamento (tráfego, seguidores, preço de plano/peça, perguntas nossas)
   const cleaned = blob
     .replace(/[^\n]*(tr[aá]fego|an[uú]ncio|meta\s*ads|facebook\s*ads|investi|invisti|gastei)[^\n]*/gi, " ")
+    .replace(/[^\n]*([\d.,]+)\s*mil\s*seg(uidor)?[^\n]*/gi, " ")
+    .replace(/[^\n]*seguidores?[^\n]*/gi, " ")
+    .replace(/[^\n]*(r\$\s*)?997[^\n]*/gi, " ")
+    .replace(/[^\n]*(r\$\s*)?1[.,]?500[^\n]*m[eê]s[^\n]*/gi, " ")
     .replace(/r\$\s*\d+[\d.,]*\s*(a\s*pe[cç]a|\/\s*pe[cç]a)[^\n]*/gi, " ")
+    // faixas que NÓS perguntamos (não resposta do lead)
+    .replace(/[^\n]*at[eé]\s*5\s*mil[^\n]*5[^\n]*20[^\n]*20\s*mil[^\n]*/gi, " ")
+    .replace(/[^\n]*at[eé]\s*10\s*mil[^\n]*10[^\n]*20[^\n]*acima[^\n]*/gi, " ")
+    .replace(/[^\n]*quanto\s+(a\s+)?(use\s+)?\w*\s*fatura[^\n]*/gi, " ")
+    .replace(/[^\n]*falta:\s*faturamento[^\n]*/gi, " ")
 
   const m =
     cleaned.match(/estimado\s*r\$?\s*([\d.,]+)\s*mil/i) ||
-    cleaned.match(/faturamento[:\s]*r\$?\s*([\d.,]+)\s*mil/i) ||
-    cleaned.match(/faturamento[:\s]*r\$?\s*([\d.,]+)/i) ||
+    cleaned.match(/faturamento[:\s]*(?:uns\s*|de\s*)?r\$?\s*([\d.,]+)\s*mil/i) ||
+    cleaned.match(/fatur(?:a|amento)?[^\n]{0,50}?([\d.,]+)\s*mil/i) ||
     cleaned.match(/r\$\s*([\d.,]+)\s*mil\s*\/?\s*m[eê]s/i) ||
     cleaned.match(/([\d.,]+)\s*mil\s*(por\s*m[eê]s|\/m[eê]s|mensal)/i) ||
-    cleaned.match(/(?:fatur|giro|vendas?)[^\n]{0,40}?([\d.,]+)\s*mil/i)
+    cleaned.match(/(?:giro|vendas?\s+de)[^\n]{0,40}?([\d.,]+)\s*mil/i) ||
+    // "Fatura hj em média 40.000 mes" / "média de faturamento entre 20 e 40 mil"
+    cleaned.match(/fatur[^\n]{0,40}?([\d]{2,3})[.,](\d{3})\s*(?:mes|m[eê]s)?/i) ||
+    cleaned.match(/entre\s*([\d.,]+)\s*e\s*([\d.,]+)\s*mil/i) ||
+    cleaned.match(/([\d.,]+)\s*[–\-]\s*([\d.,]+)\s*mil/i) ||
+    cleaned.match(/([\d.,]+)\s*,\s*([\d.,]+)\s*mil/i)
   if (m) {
-    const n = Number(String(m[1]).replace(/\./g, "").replace(",", "."))
-    if (Number.isFinite(n)) return n < 500 ? n * 1000 : n
+    // ranges → pega o maior
+    const a = Number(String(m[1]).replace(/\./g, "").replace(",", "."))
+    const b = m[2] != null ? Number(String(m[2]).replace(/\./g, "").replace(",", ".")) : null
+    if (m[0] && /fatur[^\n]{0,40}?[\d]{2,3}[.,]\d{3}/i.test(m[0]) && b != null && b < 1000) {
+      // 40.000 → 40000
+      const n = a * 1000 + b
+      if (n >= 1000) return n
+    }
+    let n = b != null && Number.isFinite(b) ? Math.max(a, b) : a
+    if (Number.isFinite(n) && n > 0 && n !== 997) {
+      // "20 e 40 mil" → max 40 → *1000
+      if (n < 500) n *= 1000
+      return n
+    }
   }
 
-  // Estimativa peças × preço (ex.: 800 peças × 40)
-  const pcs = cleaned.match(/(\d[\d.]{0,6})\s*pe[cç]as?[^\n]{0,40}?(?:r\$\s*)?(\d[\d.,]{0,6})/i)
+  // Estimativa peças × preço (ex.: 800 peças × 40) — preço típico de peça < R$500
+  const pcs = cleaned.match(/(\d[\d.]{0,6})\s*pe[cç]as?[^\n]{0,40}?(?:r\$\s*|a\s*|x\s*|×\s*)(\d{1,3}(?:[.,]\d{1,2})?)/i)
   if (pcs) {
     const q = Number(String(pcs[1]).replace(/\D/g, ""))
-    const price = Number(String(pcs[2]).replace(/\./g, "").replace(",", "."))
-    if (q > 0 && price > 0 && price < 5000) {
+    const price = Number(String(pcs[2]).replace(",", "."))
+    if (q >= 10 && price >= 5 && price <= 500) {
       const est = q * price
       if (est >= 1000) return est
     }
   }
 
-  // "R$ 25000" / "R$25.000" só se perto de faturamento
+  // "R$ 25000" só colado a faturamento
   const m2 = cleaned.match(/fatur[^\n]{0,30}r\$\s*([\d.]+)/i)
   if (m2) {
     const n = Number(String(m2[1]).replace(/\./g, ""))
-    if (n >= 1000) return n
+    if (n >= 1000 && n !== 997 && n !== 1500) return n
   }
   if ((tags || []).some((t) => /faturamento informado/i.test(t))) {
     if (/acima de 20|mais de 20|20 mil|\b15 mil|\b30 mil|\b40 mil|\b50 mil|\b100 mil/i.test(cleaned)) return 20000
@@ -149,11 +175,19 @@ function igSnippet(cf, notes) {
   const ig = cf?.instagram || cf?.ig
   const handle = ig ? `@${String(ig).replace(/^@/, "")}` : null
   const fromNotes = String(notes || "")
-  const seg = fromNotes.match(/([\d.,]+)\s*k?\s*seguidor/i) || fromNotes.match(/([\d.,]+)\s*seguidores/i)
+  const seg =
+    fromNotes.match(/([\d.,]+)\s*k\s*seguidor/i) ||
+    fromNotes.match(/([\d.,]+)\s*seguidores/i) ||
+    fromNotes.match(/seguidores[:\s]+([\d.,]+\s*k?)/i)
   const bio = fromNotes.match(/bio[:\s]+([^\n.]{10,80})/i)
   const parts = []
   if (handle) parts.push(handle)
-  if (seg) parts.push(`${seg[1]} seguidores`)
+  if (seg) {
+    let followers = String(seg[1]).trim()
+    if (/^\d+,\d$/.test(followers)) followers = `${followers}k` // "7,3" → "7,3k"
+    if (!/seguidor/i.test(followers)) followers = `${followers} seguidores`
+    parts.push(followers)
+  }
   if (bio) parts.push(`bio: ${bio[1].trim()}`)
   if (!parts.length && handle) return `vi o ${handle}`
   if (!parts.length) return null
@@ -206,22 +240,28 @@ function personFirstName(raw) {
   if (/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s.❤️✨🍀💖🧿]+$/u.test(full)) return null
   const first = full.split(/\s+/)[0].replace(/[^\p{L}'-]/gu, "")
   if (!first || first.length < 2 || first.length > 18) return null
-  // loja / marca
+  // loja / marca / gerúndio de marca
   if (
-    /^(use|loja|store|mod[ao]|atacado|jeans|fitnes|fitness|collection|oficial|the|a|o|studio|brecho|brech[oó])$/i.test(
+    /^(use|loja|store|mod[ao]|atacado|jeans|fitnes|fitness|collection|oficial|the|a|o|studio|brecho|brech[oó]|costurando|blindada|atrevida|dalizz|taxima)$/i.test(
       first,
     )
   ) {
     return null
   }
-  if (/jeans|store|moda|atacado|oficial|shop|wear|fitness/i.test(full) && full.split(/\s+/).length <= 3) {
-    // "Lana Jeans" → pode ser marca; se 2ª palavra é tipo de negócio, não usar
+  if (/jeans|store|moda|atacado|oficial|shop|wear|fitness|sonhos|stylist/i.test(full)) {
     const rest = full.split(/\s+/).slice(1).join(" ")
-    if (/jeans|store|moda|atacado|oficial|shop|wear|fitness|collection/i.test(rest)) return null
+    if (rest && /jeans|store|moda|atacado|oficial|shop|wear|fitness|sonhos|stylist|hair/i.test(rest)) return null
+    // "Lana Jeans", "USE LEKA", "Taxima Store"
+    if (full.split(/\s+/).length >= 2 && /jeans|store|leka|moda|atacado/i.test(full)) return null
   }
-  // precisa ter letra "humana" (não só maiúsculas de marca curta tipo "BK")
-  if (first.length <= 2 && first === first.toUpperCase()) return null
+  if (first === first.toUpperCase() && first.length <= 4) return null // BK, USE
+  if (first === first.toLowerCase() && first.length <= 8 && !/^(ana|lia|lua|eva|nia|bia|leo)$/i.test(first)) {
+    // "atrevida", "levy" curto minúsculo: levy ok; marcas minúsculas longas → skip se tem emoji no full
+    if (/\p{Extended_Pictographic}/u.test(full)) return null
+  }
   if (!/^[\p{L}][\p{L}'-]*$/u.test(first)) return null
+  // Nome próprio costuma ter maiúscula inicial em pushName; se tudo minúsculo e 1 palavra, só aceitar se comum
+  if (full === first.toLowerCase() && first.length > 6) return null
   return first
 }
 

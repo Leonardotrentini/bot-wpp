@@ -61,7 +61,6 @@ async function injectInbound(prisma, { userId, conversationId, remoteJid, body }
       source: "whatsapp",
       status: "received",
       timestamp: new Date(),
-      remoteJid,
     },
   })
   await prisma.crmConversation.update({
@@ -102,27 +101,51 @@ async function freshConversation(prisma) {
     })
   }
 
-  // Arquiva conversas antigas do mesmo jid e cria FRESCA
-  await prisma.crmConversation.updateMany({
-    where: { userId: VESTO, remoteJid },
-    data: { status: "closed" },
-  })
-  const convo = await prisma.crmConversation.create({
-    data: {
-      userId: VESTO,
-      contactId: contact.id,
-      remoteJid,
-      status: "open",
-      aiEnabled: true,
-      createdAt: new Date(),
+  // 1 contato = 1 conversa: reutiliza e limpa histórico recente (simula lead novo)
+  let convo = await prisma.crmConversation.findFirst({ where: { contactId: contact.id } })
+  if (!convo) {
+    convo = await prisma.crmConversation.create({
+      data: {
+        userId: VESTO,
+        contactId: contact.id,
+        remoteJid,
+        status: "open",
+        aiEnabled: true,
+      },
+    })
+  }
+  // Apaga deliveries/FU + msgs recentes de teste para zerar streak/anti-loop
+  if (prisma.crmDelivery) {
+    await prisma.crmDelivery.deleteMany({ where: { conversationId: convo.id } }).catch(() => {})
+  }
+  await prisma.crmMessage.deleteMany({
+    where: {
+      conversationId: convo.id,
+      OR: [
+        { messageId: { startsWith: "e2e-" } },
+        { messageId: { startsWith: "live-fix-" } },
+        { source: { in: ["sdr", "ai_sdr"] } },
+      ],
     },
-  })
+  }).catch(() => {})
+  // Se ainda houver muitas outbound, limpa as últimas 80 (só neste contato de teste)
+  await prisma.crmMessage.deleteMany({ where: { conversationId: convo.id } }).catch(() => {})
+
   const q = await prisma.crmKanbanStage.findFirst({
     where: { userId: VESTO, name: { equals: "Qualificando", mode: "insensitive" } },
   })
-  if (q) {
-    await prisma.crmConversation.update({ where: { id: convo.id }, data: { kanbanStageId: q.id } })
-  }
+  await prisma.crmConversation.update({
+    where: { id: convo.id },
+    data: {
+      status: "open",
+      aiEnabled: true,
+      lastMessageAt: new Date(),
+      lastMessageFromMe: false,
+      lastMessagePreview: "e2e reset",
+      assignedTo: "ai",
+      ...(q ? { kanbanStage: { connect: { id: q.id } } } : {}),
+    },
+  })
   if (prisma.crmAiSdrState) {
     await prisma.crmAiSdrState.upsert({
       where: { conversationId: convo.id },
@@ -141,10 +164,14 @@ async function freshConversation(prisma) {
       },
     })
   }
-  return { contact, convo: await prisma.crmConversation.findUnique({
-    where: { id: convo.id },
-    include: { contact: { include: { tags: { include: { tag: true } } } }, kanbanStage: true },
-  }), remoteJid }
+  return {
+    contact,
+    convo: await prisma.crmConversation.findUnique({
+      where: { id: convo.id },
+      include: { contact: { include: { tags: { include: { tag: true } } } }, kanbanStage: true },
+    }),
+    remoteJid,
+  }
 }
 
 async function loadConvo(prisma, id) {
@@ -391,8 +418,8 @@ async function main() {
     evidence.leoAlerts.push({ type: "CONSULTORIA", detail: down })
     stamp(
       "E2E8_consultoria_humano",
-      b8.ok && down?.ok && (hasHuman || down?.handoff) && skipAfter?.skip,
-      { hasHuman, skip: skipAfter, err: b8.error, text: downMsg },
+      b8.ok && down?.ok && hasHuman && (down?.handoff || skipAfter?.skip),
+      { hasHuman, skip: skipAfter, handoff: down?.handoff, err: b8.error, text: downMsg },
     )
 
     // Remove humano só neste contato de teste para E2E 9/10

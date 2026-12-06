@@ -653,6 +653,13 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null } = {}
   if (!history.filter((m) => m.role === "user").length && !followUpTouch) {
     return { empty: true, reason: "sem_texto" }
   }
+  // Modelos sem prefill: a conversa precisa terminar em user (FU/proativo após nosso último balão)
+  if (followUpTouch && history.length && history[history.length - 1]?.role === "assistant") {
+    history.push({
+      role: "user",
+      content: `[Sistema: lead ainda não respondeu. Escreva o follow-up toque ${followUpTouch}: contexto + dado específico + 1 pergunta fácil. Proibido genérico.]`,
+    })
+  }
 
   const state = await getSdrState(prisma, conversation.id)
   const tags = await prisma.crmContactTag.findMany({
@@ -694,13 +701,14 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
     { type: "text", text: knowledge, cache_control: { type: "ephemeral" } },
   ]
 
-  const tools = buildSdrTools()
+  // FU: sem tools (evita thinking-block bind no loop) — só texto
+  const tools = followUpTouch ? [] : buildSdrTools()
   let result = await callSdrModel({
     systemBlocks,
     messages: history,
     tools,
-    maxTokens: 900,
-    effort: "medium",
+    maxTokens: followUpTouch ? 500 : 900,
+    effort: followUpTouch ? "low" : "medium",
   })
 
   // Executa tool calls em loop curto
@@ -710,7 +718,11 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
   const toolResults = []
   while (result.toolCalls?.length && guard < 4) {
     guard += 1
-    const assistantContent = result.rawContent || []
+    // Strip thinking blocks — binding quebra no 2º turno
+    const assistantContent = (Array.isArray(result.rawContent) ? result.rawContent : [])
+      .filter((b) => b && b.type !== "thinking")
+      .map((b) => (b.type === "thinking" ? null : b))
+      .filter(Boolean)
     const toolResultMessages = []
     for (const call of result.toolCalls) {
       let args = {}
@@ -740,7 +752,7 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
     if (handoff) break
     const nextMessages = [
       ...history,
-      { role: "assistant", content: assistantContent },
+      { role: "assistant", content: assistantContent.length ? assistantContent : result.text || "…" },
       { role: "user", content: toolResultMessages },
     ]
     result = await callSdrModel({

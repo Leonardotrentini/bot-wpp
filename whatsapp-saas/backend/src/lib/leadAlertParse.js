@@ -273,7 +273,14 @@ function parseAnswerFields(texts) {
     ) {
       return null
     }
-    if (/r\$\s*\d+\s*(a\s*pe[cç]a|\/\s*pe[cç]a|a\s*unidade)/.test(n)) return null
+    if (
+      /r\$\s*\d+[\d.,]*\s*(a\s*pe[cç]a|\/\s*pe[cç]a|a\s*unidade)/.test(n) ||
+      /pe[cç]a\s+(sai|fica|custa|por)\s*a?\s*r\$/.test(n) ||
+      /a\s+partir\s+de\s+r\$\s*\d+/.test(n) ||
+      /plano|997|mensalidade|trimestral/.test(n)
+    ) {
+      return null
+    }
     const m = n.match(/(\d[\d.\s]{0,14})\s*(mil|k|reais|r\$)?/)
     if (!m) return null
     let num = Number(String(m[1]).replace(/[^\d]/g, ""))

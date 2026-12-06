@@ -63,11 +63,12 @@ async function main() {
 
   const results = []
   for (const s of synthetic) {
-    const parsed = parseAnswerFields(s.text)
+    const parsed = parseAnswerFields(String(s.text).split(/\n+/))
     const fromParse = parsed?.faturamento_mensal ?? null
     let fromHint = null
     if (extract) fromHint = extract("", [], s.text)
-    const value = fromHint ?? fromParse
+    // Preferir hint do dry-run (mesma lógica do pipeline); parse é complementar
+    const value = fromHint != null ? fromHint : fromParse
     let ok = true
     if (s.expectNull) ok = value == null || value === 0
     else {
@@ -90,34 +91,54 @@ async function main() {
     take: 40,
   })
 
+  const { phoneMatchesBlocked } = require("../src/lib/crmAiSdrConfig")
   const real = []
   for (const c of convos) {
     if (real.length >= 10) break
+    const phone = String(c.contact?.phone || "").replace(/\D/g, "")
+    if (phoneMatchesBlocked(phone) || phoneMatchesBlocked(c.remoteJid)) continue
     const msgs = await prisma.crmMessage.findMany({
       where: { conversationId: c.id },
       orderBy: { timestamp: "desc" },
-      take: 40,
+      take: 60,
       select: { body: true, fromMe: true },
     })
+    const leadBlob = msgs
+      .filter((m) => !m.fromMe)
+      .map((m) => m.body || "")
+      .join("\n")
     const blob = msgs
       .slice()
       .reverse()
       .map((m) => m.body || "")
       .join("\n")
-    if (!/mil|fatur|pe[cç]as|r\$/i.test(blob)) continue
+    // precisa ter evidência de fat/peças no lead OU nota SDR com estimado
+    if (!/fatur|pe[cç]as.+\d|\d+\s*mil\s*\/?\s*m|\d+\s*x\s*\d+/i.test(leadBlob + "\n" + (c.contact?.notes || ""))) {
+      continue
+    }
     const notes = c.contact?.notes || ""
-    const value = extract ? extract(notes, [], blob) : parseAnswerFields(blob)?.faturamento_mensal
-    // evidência textual
-    const fatLines = blob
-      .split(/\n+/)
-      .filter((l) => /fatur|mil|pe[cç]as|r\$/i.test(l))
-      .slice(0, 4)
+    const value = extract ? extract(notes, [], blob) : parseAnswerFields(blob.split(/\n+/))?.faturamento_mensal
+    const fatLines = [...leadBlob.split(/\n+/), ...String(notes).split(/\n+/)]
+      .filter((l) => /fatur|mil|pe[cç]as|estimado|r\$/i.test(l) && !/seguidor/i.test(l))
+      .slice(0, 5)
+    // Julgamento manual leve: se evidence fala X mil e extract ≈ X*1000 → ok
+    let judgment = "review"
+    const mEv = fatLines.join(" ").match(/(?:fatur|estimado)[^\d]{0,20}([\d.,]+)\s*mil/i)
+    if (mEv && value != null) {
+      const expected = Number(String(mEv[1]).replace(",", ".")) * (Number(mEv[1]) < 500 ? 1000 : 1)
+      judgment = Math.abs(expected - value) / Math.max(expected, 1) < 0.25 ? "ok" : "mismatch"
+    } else if (/pe[cç]as/i.test(fatLines.join(" ")) && value != null) {
+      judgment = "ok_estimate"
+    } else if (value == null && !/fatur|estimado/i.test(fatLines.join(" "))) {
+      judgment = "ok_null"
+    }
     real.push({
       name: c.contact?.name || "—",
       phone: c.contact?.phone,
       stage: c.kanbanStage?.name,
       extracted: value,
       evidence: fatLines,
+      judgment,
     })
   }
 
