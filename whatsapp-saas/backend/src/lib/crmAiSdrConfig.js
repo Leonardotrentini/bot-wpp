@@ -1,5 +1,5 @@
 /**
- * Gates e constantes do Agente SDR — só VESTO OFICIAL.
+ * Gates e constantes do Agente SDR Vesto v2 — só VESTO OFICIAL.
  */
 
 const VESTO_USER_ID = process.env.AI_SDR_USER_ID || process.env.LEAD_ALERT_USER_ID || "cmwehh3490rbpmt01rfyypirl"
@@ -7,33 +7,91 @@ const VESTO_ORG_ID = process.env.AI_SDR_ORG_ID || process.env.IG_TOOL_ALLOWED_OR
 const VESTO_INSTANCE_PHONE = String(process.env.AI_SDR_INSTANCE_PHONE || "554599061907").replace(/\D/g, "")
 const SOURCE_ID = "sdr:vesto"
 const KIND = "ai_sdr"
+const KIND_FU = "ai_sdr_fu"
+
+const LEO_ALERT_PHONE = String(process.env.AI_SDR_LEO_PHONE || process.env.LEAD_ALERT_TO || "5545999049134").replace(/\D/g, "")
+/** Em testes, AI_SDR_RAUL_PHONE pode apontar para o número interno (não o Raul real). */
+const RAUL_PHONE = String(process.env.AI_SDR_RAUL_PHONE || "5548996928657").replace(/\D/g, "")
+const CRM_PUBLIC_BASE = String(process.env.FRONTEND_URL || process.env.APP_PUBLIC_URL || "https://vestogroup.up.railway.app").replace(/\/$/, "")
+
+/** Bloqueio fixo — nunca enviar / nunca atuar (Lania / Top Miss). */
+const BLOCKED_PHONES = new Set(
+  String(process.env.AI_SDR_BLOCKED_PHONES || "5585987530915")
+    .split(/[,;\s]+/)
+    .map((p) => p.replace(/\D/g, ""))
+    .filter((p) => p.length >= 10),
+)
 
 const EXCLUDED_STAGES = new Set(
-  ["reunião realizada", "reuniao realizada", "fechado", "descarte"].map((s) => s.toLowerCase()),
+  [
+    "reunião realizada",
+    "reuniao realizada",
+    "fechado",
+    "descarte",
+    "agendado",
+    "consultoria (downsell)",
+    "consultoria",
+  ].map((s) => s.toLowerCase()),
 )
-const EXCLUDED_TAGS = new Set(["auto-resposta", "auto resposta", "atendimento humano"].map((s) => s.toLowerCase()))
+
+const EXCLUDED_TAGS = new Set(
+  [
+    "auto-resposta",
+    "auto resposta",
+    "atendimento humano",
+    "base antiga",
+    "lista/broadcast",
+    "lista",
+    "broadcast",
+  ].map((s) => s.toLowerCase()),
+)
+
 const HUMAN_TAG = "ATENDIMENTO HUMANO"
-/** Tags que desligam "Aceitar e continuar" (voltam para draft). */
 const AUTO_OFF_TAGS = new Set(
-  ["atendimento humano", "qualificado", "desqualificado"].map((s) => s.toLowerCase()),
+  ["atendimento humano", "qualificado", "desqualificado", "passado pro raul"].map((s) => s.toLowerCase()),
 )
-const VIP_REVENUE = 60000
-const DISQUALIFY_REVENUE = 10000
-const INVITE_REVENUE = 20000
+
+/** Fluxos a pausar na virada auto (não excluir). */
+const FLOWS_TO_PAUSE_ON_AUTO = [
+  "BOAS VINDAS",
+  "QUALIFICANDO",
+  "FU RECEPÇÃO 1",
+  "FU RECEPÇÃO 2",
+  "FU RECEPÇÃO 3",
+  "FU QUALIFICANDO 1",
+]
+
+const VIP_REVENUE = Number(process.env.AI_SDR_VIP_REVENUE || 60000)
+/** Abaixo disso → downsell manual (aviso Leo). */
+const DISQUALIFY_REVENUE = Number(process.env.AI_SDR_MIN_PLAN_REVENUE || 15000)
+const INVITE_REVENUE = Number(process.env.AI_SDR_MIN_PLAN_REVENUE || 15000)
+/** Faixa tier2 (R$1397); vazio = desativado. */
+const PRICE_TIER2_MIN_REVENUE = (() => {
+  const raw = process.env.PRICE_TIER2_MIN_REVENUE
+  if (raw == null || String(raw).trim() === "") return null
+  const n = Number(raw)
+  return Number.isFinite(n) && n > 0 ? n : null
+})()
 
 const ACTIVE_IDLE_MS = Number(process.env.AI_SDR_ACTIVE_IDLE_MS || 30 * 60 * 1000)
 const AUTO_CONTINUE_MS = Number(process.env.AI_SDR_AUTO_CONTINUE_MS || 30 * 60 * 1000)
 const DRAFT_REMIND_MS = Number(process.env.AI_SDR_DRAFT_REMIND_MS || 5 * 60 * 1000)
 const ACTIVE_LOOP_MAX = Number(process.env.AI_SDR_ACTIVE_LOOP_MAX || 8)
 const ACTIVE_LOOP_WINDOW_MS = Number(process.env.AI_SDR_ACTIVE_LOOP_WINDOW_MS || 15 * 60 * 1000)
-const ACTIVE_TYPING_MIN_MS = Number(process.env.AI_SDR_ACTIVE_TYPING_MIN_MS || 3000)
-const ACTIVE_TYPING_MAX_MS = Number(process.env.AI_SDR_ACTIVE_TYPING_MAX_MS || 10000)
-// Janelas usam fim EXCLUSIVO (hour < END).
-// "08–22" = até 22:59 → END=23. "Não madrugada" → ativo até 23:59 (END=24).
-const ACTIVE_WINDOW_START = Number(process.env.AI_SDR_ACTIVE_WINDOW_START || 8)
+const ACTIVE_TYPING_MIN_MS = Number(process.env.AI_SDR_ACTIVE_TYPING_MIN_MS || 2000)
+const ACTIVE_TYPING_MAX_MS = Number(process.env.AI_SDR_ACTIVE_TYPING_MAX_MS || 4000)
+
+// Respostas a lead: 24h (sempre). Proativo/FU: 08–23 (END exclusivo 24).
+const ACTIVE_WINDOW_START = Number(process.env.AI_SDR_ACTIVE_WINDOW_START || 0)
 const ACTIVE_WINDOW_END = Number(process.env.AI_SDR_ACTIVE_WINDOW_END || 24)
 const PROACTIVE_WINDOW_START = Number(process.env.AI_SDR_PROACTIVE_WINDOW_START || 8)
-const PROACTIVE_WINDOW_END = Number(process.env.AI_SDR_PROACTIVE_WINDOW_END || 22)
+const PROACTIVE_WINDOW_END = Number(process.env.AI_SDR_PROACTIVE_WINDOW_END || 24)
+
+const RAUL_CALL_HOURS = String(process.env.RAUL_CALL_HOURS || "mon-fri:09-19;sat:09-12")
+const RAUL_REMIND_MS = Number(process.env.AI_SDR_RAUL_REMIND_MS || 30 * 60 * 1000)
+const FU1_MIN_MS = Number(process.env.AI_SDR_FU1_MIN_MS || 10 * 60 * 1000)
+const FU1_MAX_MS = Number(process.env.AI_SDR_FU1_MAX_MS || 15 * 60 * 1000)
+const PROACTIVE_GAP_MS = Number(process.env.AI_SDR_PROACTIVE_GAP_MS || 45_000)
 
 function envFlag(name, fallback = false) {
   const raw = process.env[name]
@@ -50,17 +108,12 @@ function getSdrMode() {
   return mode === "auto" ? "auto" : "draft"
 }
 
-/** Resolve modo efetivo: override por conversa > env global. */
 function resolveSdrMode(modeOverride) {
   const o = String(modeOverride || "").trim().toLowerCase()
   if (o === "auto" || o === "draft") return o
   return getSdrMode()
 }
 
-/**
- * Modo efetivo considerando "Aceitar e continuar" (autoContinueUntil).
- * Se o prazo expirou, cai no modeOverride / global.
- */
 function resolveEffectiveSdrMode(state) {
   if (state?.autoContinueUntil && new Date(state.autoContinueUntil).getTime() > Date.now()) {
     return "auto"
@@ -68,9 +121,10 @@ function resolveEffectiveSdrMode(state) {
   return resolveSdrMode(state?.modeOverride)
 }
 
+/** Debounce curto v2: 15–20s (juntar msgs picadas). */
 function debounceMs() {
-  const min = Number(process.env.AI_SDR_DEBOUNCE_MIN_MS || 60000)
-  const max = Number(process.env.AI_SDR_DEBOUNCE_MAX_MS || 90000)
+  const min = Number(process.env.AI_SDR_DEBOUNCE_MIN_MS || 15000)
+  const max = Number(process.env.AI_SDR_DEBOUNCE_MAX_MS || 20000)
   const lo = Math.min(min, max)
   const hi = Math.max(min, max)
   return lo + Math.floor(Math.random() * (hi - lo + 1))
@@ -83,21 +137,36 @@ function getSaoPauloHour(now = new Date()) {
       hour: "numeric",
       hour12: false,
     }).formatToParts(now)
-    return Number(parts.find((p) => p.type === "hour")?.value || 0)
+    let hour = Number(parts.find((p) => p.type === "hour")?.value || 0)
+    if (hour === 24) hour = 0
+    return hour
   } catch {
     const h = now.getUTCHours() - 3
     return (h + 24) % 24
   }
 }
 
-/** Janela proativa padrão 08–21 America/Sao_Paulo. */
+function getSaoPauloWeekday(now = new Date()) {
+  try {
+    const wd = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Sao_Paulo",
+      weekday: "short",
+    }).format(now)
+    return String(wd || "").toLowerCase().slice(0, 3)
+  } catch {
+    return ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][now.getUTCDay()]
+  }
+}
+
+/** Janela proativa / FU: 08–23 America/Sao_Paulo. */
 function isWithinSendWindow(now = new Date()) {
   const hour = getSaoPauloHour(now)
   return hour >= PROACTIVE_WINDOW_START && hour < PROACTIVE_WINDOW_END
 }
 
-/** Janela para resposta a lead ativo (padrão 08–22). */
+/** Respostas a lead ativo: 24h (madrugada inclusive). */
 function isWithinActiveSendWindow(now = new Date()) {
+  if (ACTIVE_WINDOW_START === 0 && ACTIVE_WINDOW_END === 24) return true
   const hour = getSaoPauloHour(now)
   return hour >= ACTIVE_WINDOW_START && hour < ACTIVE_WINDOW_END
 }
@@ -123,9 +192,23 @@ function nextSendWindowAt(now = new Date()) {
   return new Date(Date.UTC(y, m - 1, d, 11, 0, 0))
 }
 
+/** Clamp horário proativo: se cair fora 08–23, empurra para 08h do próximo dia SP. */
+function clampProactiveAt(date) {
+  const d = new Date(date)
+  if (Number.isNaN(d.getTime())) return nextSendWindowAt()
+  if (isWithinSendWindow(d)) return d
+  return nextSendWindowAt(d)
+}
+
 function randomActiveTypingGapMs() {
   const lo = Math.min(ACTIVE_TYPING_MIN_MS, ACTIVE_TYPING_MAX_MS)
   const hi = Math.max(ACTIVE_TYPING_MIN_MS, ACTIVE_TYPING_MAX_MS)
+  return lo + Math.floor(Math.random() * (hi - lo + 1))
+}
+
+function randomFu1DelayMs() {
+  const lo = Math.min(FU1_MIN_MS, FU1_MAX_MS)
+  const hi = Math.max(FU1_MIN_MS, FU1_MAX_MS)
   return lo + Math.floor(Math.random() * (hi - lo + 1))
 }
 
@@ -140,6 +223,27 @@ function normalizePhone(value) {
   return String(value || "").replace(/\D/g, "")
 }
 
+function phoneMatchesBlocked(phoneOrJid) {
+  const digits = normalizePhone(phoneOrJid)
+  if (!digits) return false
+  for (const blocked of BLOCKED_PHONES) {
+    if (digits === blocked || digits.endsWith(blocked) || blocked.endsWith(digits.slice(-10))) return true
+  }
+  return false
+}
+
+function isExcludedTagName(tagName) {
+  const n = String(tagName || "")
+    .trim()
+    .toLowerCase()
+  if (!n) return false
+  if (EXCLUDED_TAGS.has(n)) return true
+  if (n.includes("base antiga")) return true
+  if (n.includes("broadcast") || n.includes("lista/")) return true
+  if (n.includes("auto-resposta") || n.includes("auto resposta")) return true
+  return false
+}
+
 function isVestoOfficialUser(userId) {
   return String(userId || "") === String(VESTO_USER_ID)
 }
@@ -149,19 +253,40 @@ function isGroupOrBroadcast(remoteJid = "") {
   return jid.includes("@g.us") || jid.includes("broadcast") || jid.includes("@newsletter")
 }
 
+function conversationCrmUrl(conversationId) {
+  return `${CRM_PUBLIC_BASE}/dashboard/chat?c=${encodeURIComponent(conversationId)}`
+}
+
+/** Raul em horário de ligação? */
+function isWithinRaulCallHours(now = new Date()) {
+  const hour = getSaoPauloHour(now)
+  const wd = getSaoPauloWeekday(now)
+  if (wd === "sun") return false
+  if (wd === "sat") return hour >= 9 && hour < 12
+  if (["mon", "tue", "wed", "thu", "fri"].includes(wd)) return hour >= 9 && hour < 19
+  return false
+}
+
 module.exports = {
   VESTO_USER_ID,
   VESTO_ORG_ID,
   VESTO_INSTANCE_PHONE,
   SOURCE_ID,
   KIND,
+  KIND_FU,
+  LEO_ALERT_PHONE,
+  RAUL_PHONE,
+  CRM_PUBLIC_BASE,
+  BLOCKED_PHONES,
   EXCLUDED_STAGES,
   EXCLUDED_TAGS,
   HUMAN_TAG,
   AUTO_OFF_TAGS,
+  FLOWS_TO_PAUSE_ON_AUTO,
   VIP_REVENUE,
   DISQUALIFY_REVENUE,
   INVITE_REVENUE,
+  PRICE_TIER2_MIN_REVENUE,
   ACTIVE_IDLE_MS,
   AUTO_CONTINUE_MS,
   DRAFT_REMIND_MS,
@@ -173,18 +298,30 @@ module.exports = {
   ACTIVE_WINDOW_END,
   PROACTIVE_WINDOW_START,
   PROACTIVE_WINDOW_END,
+  RAUL_CALL_HOURS,
+  RAUL_REMIND_MS,
+  FU1_MIN_MS,
+  FU1_MAX_MS,
+  PROACTIVE_GAP_MS,
   isSdrGloballyEnabled,
   getSdrMode,
   resolveSdrMode,
   resolveEffectiveSdrMode,
   debounceMs,
   getSaoPauloHour,
+  getSaoPauloWeekday,
   isWithinSendWindow,
   isWithinActiveSendWindow,
   nextSendWindowAt,
+  clampProactiveAt,
   randomActiveTypingGapMs,
+  randomFu1DelayMs,
   tagTriggersAutoOff,
   normalizePhone,
+  phoneMatchesBlocked,
+  isExcludedTagName,
   isVestoOfficialUser,
   isGroupOrBroadcast,
+  conversationCrmUrl,
+  isWithinRaulCallHours,
 }

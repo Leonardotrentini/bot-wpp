@@ -243,7 +243,12 @@ async function processOneDelivery(deps, delivery, options = {}) {
   }
 
   // Ações atrasadas não-send: não precisam de WhatsApp conectado.
-  if (delivery.kind === "flow_action" || delivery.actionType) {
+  // SDR (ai_sdr / ai_sdr_fu) nunca entra aqui — mesmo se actionType estiver setado.
+  if (
+    delivery.kind !== "ai_sdr" &&
+    delivery.kind !== "ai_sdr_fu" &&
+    (delivery.kind === "flow_action" || delivery.actionType)
+  ) {
     const quietHours = delivery.sourceId ? await resolveFlowQuietHours(prisma, { ...delivery, kind: "flow" }) : null
     if (isWithinQuietHours(quietHours)) {
       const nextAt = bumpScheduledAtPastQuietHours(quietHours, new Date())
@@ -273,7 +278,7 @@ async function processOneDelivery(deps, delivery, options = {}) {
     delivery = ready
   }
 
-  if (delivery.kind === "ai_sdr") {
+  if (delivery.kind === "ai_sdr" || delivery.kind === "ai_sdr_fu") {
     const { materializeSdrDelivery } = require("./crmAiSdrVesto")
     const ready = await materializeSdrDelivery(deps, delivery)
     if (!ready) return

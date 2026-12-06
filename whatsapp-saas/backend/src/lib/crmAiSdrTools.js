@@ -10,8 +10,16 @@ const {
   bindHoldToConversation,
   calendarConfigured,
 } = require("./crmAiGoogleCalendar")
-const { HUMAN_TAG, VIP_REVENUE } = require("./crmAiSdrConfig")
+const {
+  HUMAN_TAG,
+  VIP_REVENUE,
+  DISQUALIFY_REVENUE,
+  conversationCrmUrl,
+  isWithinRaulCallHours,
+} = require("./crmAiSdrConfig")
 const { trackEvent } = require("./crmAiSdrLearning")
+const { appendSdrNote } = require("./crmAiSdrNotes")
+const { formatRaulPackage, sendRaulPackage } = require("./crmAiSdrRaul")
 
 const TOOL_DEFS = {
   ver_conversa: {
@@ -150,6 +158,59 @@ const TOOL_DEFS = {
           vip: { type: "boolean" },
         },
         required: ["reason"],
+      },
+    },
+  },
+  enviar_pacote_raul: {
+    type: "function",
+    function: {
+      name: "enviar_pacote_raul",
+      description:
+        "Envia pacote URGÊNCIA MÁXIMA ao Raul quando o lead confirmou a ligação. Tag PASSADO PRO RAUL + etapa Agendando.",
+      parameters: {
+        type: "object",
+        properties: {
+          scriptText: { type: "string" },
+          revenueLine: { type: "string" },
+          operationSummary: { type: "string" },
+          trafficLine: { type: "string" },
+          teamLine: { type: "string" },
+          quotePain: { type: "string" },
+          quotePrice: { type: "string" },
+          igSummary: { type: "string" },
+          company: { type: "string" },
+        },
+        required: ["scriptText", "revenueLine"],
+      },
+    },
+  },
+  avisar_leo: {
+    type: "function",
+    function: {
+      name: "avisar_leo",
+      description: "Aviso curto ao Leo no WhatsApp (downsell, REVISAR, erro, horário fora da agenda).",
+      parameters: {
+        type: "object",
+        properties: {
+          text: { type: "string" },
+          reason: { type: "string" },
+        },
+        required: ["text"],
+      },
+    },
+  },
+  interesse_consultoria: {
+    type: "function",
+    function: {
+      name: "interesse_consultoria",
+      description:
+        "Downsell manual: avisa Leo, tag ATENDIMENTO HUMANO, etapa Consultoria (downsell), para o SDR. Mensagem ao lead: 'Perfeito, vou te passar todos os detalhes pessoalmente…'",
+      parameters: {
+        type: "object",
+        properties: {
+          summary: { type: "string" },
+        },
+        required: ["summary"],
       },
     },
   },
@@ -352,19 +413,16 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
   if (name === "anotar_contato") {
     const note = String(args?.note || "").trim()
     if (!note) return { ok: false, error: "Nota vazia" }
-    const prev = contact?.notes || ""
-    const next = prev ? `${prev}\n[SDR] ${note}` : `[SDR] ${note}`
-    await prisma.crmContact.update({
-      where: { id: conversation.contactId },
-      data: { notes: next.slice(0, 8000) },
-    })
-    await logContactActivity(prisma, {
-      contactId: conversation.contactId,
-      userId: conversation.userId,
-      type: "notes_updated",
-      payload: { source: "sdr", note: note.slice(0, 500) },
-    })
-    return { ok: true }
+    const saved = await appendSdrNote(prisma, { contactId: conversation.contactId, note })
+    if (!saved.skipped) {
+      await logContactActivity(prisma, {
+        contactId: conversation.contactId,
+        userId: conversation.userId,
+        type: "notes_updated",
+        payload: { source: "sdr", note: note.slice(0, 500) },
+      })
+    }
+    return { ok: true, skipped: Boolean(saved.skipped) }
   }
 
   if (name === "horarios_livres") {
@@ -476,6 +534,15 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
       where: { id: conversation.id },
       data: { aiEnabled: false, assignedTo: "human", status: "pending" },
     })
+    try {
+      const { sendAlertToLeo } = require("./leadAlert")
+      await sendAlertToLeo(deps, {
+        userId: conversation.userId,
+        text: `⚠️ SDR escalou: ${contact?.name || "Lead"}\n${reason}\n${conversationCrmUrl(conversation.id)}`,
+      })
+    } catch (err) {
+      console.warn("[ai-sdr] alert escalate:", err?.message || err)
+    }
     if (io) {
       io.to(`user:${conversation.userId}`).emit("crm:sdr_escalate", {
         conversationId: conversation.id,
@@ -495,6 +562,127 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
       payload: { reason, vip },
     })
     return { ok: true, handoff: true, vip, reason }
+  }
+
+  if (name === "enviar_pacote_raul") {
+    let freeSlots = []
+    try {
+      const slots = await offerFreeSlots(prisma, { count: 2 })
+      freeSlots = (slots?.slots || slots?.offers || []).map((s) => s.label || s.startAt || String(s)).slice(0, 2)
+    } catch {
+      freeSlots = []
+    }
+    const cf = (() => {
+      try {
+        return typeof contact?.customFields === "string"
+          ? JSON.parse(contact.customFields || "{}")
+          : contact?.customFields || {}
+      } catch {
+        return {}
+      }
+    })()
+    const packageText = formatRaulPackage({
+      leadName: contact?.name || "Lead",
+      company: args?.company || "",
+      phone: contact?.phone || conversation.remoteJid,
+      instagram: cf.instagram || null,
+      conversationId: conversation.id,
+      operationLines: String(args?.operationSummary || "")
+        .split(/[;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      revenueLine: args?.revenueLine,
+      trafficLine: args?.trafficLine,
+      teamLine: args?.teamLine,
+      igLines: String(args?.igSummary || "")
+        .split(/[;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      quotePain: args?.quotePain,
+      quotePrice: args?.quotePrice,
+      freeSlots,
+      scriptText: args?.scriptText,
+      urgenciaAmanha: !isWithinRaulCallHours(),
+    })
+    const sent = await sendRaulPackage(deps, { conversation, packageText })
+    const stage = await ensureStage(prisma, conversation.userId, "Agendando")
+    await prisma.crmConversation.update({
+      where: { id: conversation.id },
+      data: { kanbanStageId: stage.id },
+    })
+    return { ok: Boolean(sent?.ok), ...sent, withinRaulHours: isWithinRaulCallHours() }
+  }
+
+  if (name === "avisar_leo") {
+    const text = String(args?.text || "").trim()
+    if (!text) return { ok: false, error: "texto vazio" }
+    try {
+      const { sendAlertToLeo } = require("./leadAlert")
+      const out = await sendAlertToLeo(deps, {
+        userId: conversation.userId,
+        text: `${text}\n${conversationCrmUrl(conversation.id)}`,
+      })
+      await appendSdrNote(prisma, {
+        contactId: conversation.contactId,
+        note: `Aviso Leo: ${String(args?.reason || text).slice(0, 200)}`,
+      })
+      return { ok: Boolean(out?.ok), ...out }
+    } catch (err) {
+      return { ok: false, error: err?.message || "falha aviso" }
+    }
+  }
+
+  if (name === "interesse_consultoria") {
+    const summary = String(args?.summary || "").slice(0, 800)
+    const stage = await ensureStage(prisma, conversation.userId, "Consultoria (downsell)")
+    await prisma.crmConversation.update({
+      where: { id: conversation.id },
+      data: { kanbanStageId: stage.id, aiEnabled: false, assignedTo: "human" },
+    })
+    const tag = await ensureTag(prisma, conversation.userId, HUMAN_TAG)
+    try {
+      await prisma.crmContactTag.create({ data: { contactId: conversation.contactId, tagId: tag.id } })
+    } catch (err) {
+      if (err?.code !== "P2002") throw err
+    }
+    if (prisma.crmAiSdrState) {
+      await prisma.crmAiSdrState.upsert({
+        where: { conversationId: conversation.id },
+        create: {
+          conversationId: conversation.id,
+          userId: conversation.userId,
+          enabled: false,
+          lastEscalateReason: "interesse_consultoria",
+        },
+        update: { enabled: false, lastEscalateReason: "interesse_consultoria" },
+      })
+    }
+    try {
+      const { sendAlertToLeo } = require("./leadAlert")
+      await sendAlertToLeo(deps, {
+        userId: conversation.userId,
+        text: `💼 Interesse consultoria (downsell)\n${contact?.name || "Lead"} — fat. < R$${DISQUALIFY_REVENUE}\n${summary}\n${conversationCrmUrl(conversation.id)}`,
+      })
+    } catch (err) {
+      console.warn("[ai-sdr] downsell alert:", err?.message || err)
+    }
+    await appendSdrNote(prisma, {
+      contactId: conversation.contactId,
+      note: `Interesse consultoria — SDR parado. ${summary}`,
+    })
+    await trackEvent(prisma, {
+      conversationId: conversation.id,
+      contactId: conversation.contactId,
+      userId: conversation.userId,
+      type: "downsell_interest",
+      payload: { summary },
+    })
+    return {
+      ok: true,
+      handoff: true,
+      leadMessage:
+        "Perfeito, vou te passar todos os detalhes pessoalmente, já te chamo 🙂",
+    }
   }
 
   return { ok: false, error: `Tool desconhecida: ${name}` }

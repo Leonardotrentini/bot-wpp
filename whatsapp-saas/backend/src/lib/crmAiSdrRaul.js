@@ -1,0 +1,339 @@
+/**
+ * Pacote + parser de respostas do Raul (SDR v2).
+ */
+
+const {
+  RAUL_PHONE,
+  LEO_ALERT_PHONE,
+  VESTO_USER_ID,
+  conversationCrmUrl,
+  isWithinRaulCallHours,
+  normalizePhone,
+} = require("./crmAiSdrConfig")
+const { appendSdrNote } = require("./crmAiSdrNotes")
+const { trackEvent } = require("./crmAiSdrLearning")
+
+function formatRaulPackage({
+  leadName,
+  company,
+  phone,
+  instagram,
+  conversationId,
+  operationLines = [],
+  revenueLine,
+  trafficLine,
+  teamLine,
+  igLines = [],
+  quotePain,
+  quotePrice,
+  freeSlots = [],
+  scriptText,
+  urgenciaAmanha = false,
+}) {
+  const wa = phone ? `wa.me/${normalizePhone(phone)}` : "—"
+  const ig = instagram ? `instagram.com/${String(instagram).replace(/^@/, "")}` : "—"
+  const crm = conversationId ? conversationCrmUrl(conversationId) : "—"
+  const header = urgenciaAmanha
+    ? "🚨 *LIGAR AMANHÃ CEDO — lead confirmou a ligação*"
+    : "🚨 *URGÊNCIA MÁXIMA — lead confirmou que quer a ligação AGORA*"
+
+  const slots =
+    freeSlots.length > 0
+      ? freeSlots.map((s) => `• ${s}`).join("\n")
+      : "• (consultar agenda do Leo)"
+
+  return `${header}
+
+👤 *${leadName || "Lead"}*${company ? `, da ${company}` : ""}
+📱 ${wa}
+📸 ${ig}
+🗂️ CRM: ${crm}
+
+📊 *Operação*
+${operationLines.map((l) => `• ${l}`).join("\n") || "• —"}
+• 💰 *Faturamento: ${revenueLine || "—"}*
+• Tráfego: ${trafficLine || "—"}
+• Equipe: ${teamLine || "—"}
+
+📸 *Instagram*
+${igLines.map((l) => `• ${l}`).join("\n") || "• —"}
+
+💬 *Nas palavras do lead*
+"${String(quotePain || "—").slice(0, 280)}"
+
+💵 *Reação ao preço:* "${String(quotePrice || "—").slice(0, 180)}"
+
+🎯 *Objetivo:* agendar a call de diagnóstico com o Leo
+
+🗓️ *Horários livres do Leo pra oferecer:*
+${slots}
+
+📞 *SCRIPT*
+${String(scriptText || "—").slice(0, 2500)}
+
+✅ *Depois de ligar, responde aqui:*
+*AGENDADO* + dia/hora · *RETORNAR* + quando · *NÃO ATENDEU* · *PERDIDO* + motivo`
+}
+
+/**
+ * Envia pacote ao Raul pela instância Vesto (ou número de teste via AI_SDR_RAUL_PHONE).
+ */
+async function sendRaulPackage(deps, { conversation, packageText, tagPassado = true }) {
+  const { prisma, sendText } = deps
+  const { ensureWhatsAppConnected } = require("./whatsappConnection")
+  const { ensureTag } = require("./crmAiSdrTools")
+
+  const conn = await ensureWhatsAppConnected(prisma, conversation.userId)
+  if (!conn) return { ok: false, error: "WhatsApp não conectado" }
+  if (typeof sendText !== "function") return { ok: false, error: "sendText indisponível" }
+
+  const to = `${RAUL_PHONE}@s.whatsapp.net`
+  await sendText(conn.instanceName, to, packageText)
+
+  if (tagPassado && conversation.contactId) {
+    const tag = await ensureTag(prisma, conversation.userId, "PASSADO PRO RAUL")
+    try {
+      await prisma.crmContactTag.create({
+        data: { contactId: conversation.contactId, tagId: tag.id },
+      })
+    } catch (err) {
+      if (err?.code !== "P2002") throw err
+    }
+    await appendSdrNote(prisma, {
+      contactId: conversation.contactId,
+      note: `Pacote enviado ao Raul (${RAUL_PHONE}) — urgência máxima`,
+    })
+  }
+
+  await trackEvent(prisma, {
+    conversationId: conversation.id,
+    contactId: conversation.contactId,
+    userId: conversation.userId,
+    type: "raul_package_sent",
+    payload: { to: RAUL_PHONE, withinHours: isWithinRaulCallHours() },
+  })
+
+  return { ok: true, to: RAUL_PHONE }
+}
+
+/**
+ * Parser de resposta do Raul (texto livre).
+ * @returns {{ action: string, when?: string, leadHint?: string, reason?: string }|null}
+ */
+function parseRaulReply(text) {
+  const raw = String(text || "").trim()
+  if (!raw) return null
+  const upper = raw.toUpperCase()
+
+  const leadHintMatch = raw.match(
+    /\b(AGENDADO|RETORNAR|NÃO ATENDEU|NAO ATENDEU|PERDIDO)\s+([A-Za-zÀ-ÿ][\wÀ-ÿ. ]{1,40}?)(?:\s|$)/i,
+  )
+  const leadHint = leadHintMatch ? String(leadHintMatch[2] || "").trim() : null
+
+  if (/^AGENDADO\b/i.test(raw) || /\bAGENDADO\b/i.test(upper)) {
+    const when = raw.replace(/^.*AGENDADO\s*/i, "").replace(leadHint || "", "").trim()
+    return { action: "AGENDADO", when: when || null, leadHint }
+  }
+  if (/^RETORNAR\b/i.test(raw) || upper.startsWith("RETORNAR")) {
+    const when = raw.replace(/^.*RETORNAR\s*/i, "").replace(leadHint || "", "").trim()
+    return { action: "RETORNAR", when: when || null, leadHint }
+  }
+  if (/N[ÃA]O\s*ATENDEU/i.test(raw)) {
+    return { action: "NAO_ATENDEU", leadHint }
+  }
+  if (/^PERDIDO\b/i.test(raw) || upper.startsWith("PERDIDO")) {
+    const reason = raw.replace(/^.*PERDIDO\s*/i, "").trim()
+    return { action: "PERDIDO", reason: reason || null, leadHint }
+  }
+  return null
+}
+
+function isRaulInbound(message, conversation) {
+  if (message?.fromMe) return false
+  const phone = normalizePhone(conversation?.contact?.phone || conversation?.remoteJid || "")
+  return phone && (phone === RAUL_PHONE || phone.endsWith(RAUL_PHONE.slice(-10)))
+}
+
+async function resolveLeadFromRaul(prisma, parsed) {
+  let leadConvo = null
+  if (parsed.leadHint) {
+    leadConvo = await prisma.crmConversation.findFirst({
+      where: {
+        userId: VESTO_USER_ID,
+        contact: { name: { contains: parsed.leadHint, mode: "insensitive" } },
+      },
+      include: { contact: true, kanbanStage: true },
+      orderBy: { lastMessageAt: "desc" },
+    })
+  }
+  if (!leadConvo) {
+    const tag = await prisma.crmTag.findFirst({
+      where: { userId: VESTO_USER_ID, name: { equals: "PASSADO PRO RAUL", mode: "insensitive" } },
+    })
+    if (tag) {
+      const links = await prisma.crmContactTag.findMany({
+        where: { tagId: tag.id },
+        orderBy: { createdAt: "desc" },
+        take: 8,
+      })
+      if (links.length > 1 && !parsed.leadHint) {
+        return { ambiguous: true, count: links.length }
+      }
+      if (links[0]?.contactId) {
+        leadConvo = await prisma.crmConversation.findFirst({
+          where: { contactId: links[0].contactId, userId: VESTO_USER_ID },
+          include: { contact: true },
+          orderBy: { lastMessageAt: "desc" },
+        })
+      }
+    }
+  }
+  return { leadConvo }
+}
+
+/**
+ * Processa inbound do Raul e atualiza CRM do lead em aberto.
+ */
+async function handleRaulInbound(deps, { conversation, message }) {
+  if (!isRaulInbound(message, conversation)) return { handled: false }
+  if (String(conversation.userId) !== String(VESTO_USER_ID)) return { handled: false }
+
+  const parsed = parseRaulReply(message.body)
+  if (!parsed) return { handled: false, reason: "unparsed" }
+
+  const { prisma, sendText } = deps
+  const resolved = await resolveLeadFromRaul(prisma, parsed)
+  if (resolved.ambiguous) {
+    if (typeof sendText === "function") {
+      try {
+        const { ensureWhatsAppConnected } = require("./whatsappConnection")
+        const conn = await ensureWhatsAppConnected(prisma, VESTO_USER_ID)
+        if (conn) {
+          await sendText(
+            conn.instanceName,
+            conversation.remoteJid,
+            "Qual lead? Responde ex.: AGENDADO Patrícia terça 10h30",
+          )
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    return { handled: true, needsClarify: true, parsed }
+  }
+
+  const leadConvo = resolved.leadConvo
+  if (!leadConvo) {
+    return { handled: true, needsClarify: true, parsed }
+  }
+
+  const { ensureTag, ensureStage, resolveStageBetween } = require("./crmAiSdrTools")
+
+  if (parsed.action === "AGENDADO") {
+    const stage = await resolveStageBetween(prisma, VESTO_USER_ID)
+    await prisma.crmConversation.update({
+      where: { id: leadConvo.id },
+      data: { kanbanStageId: stage.id },
+    })
+    await appendSdrNote(prisma, {
+      contactId: leadConvo.contactId,
+      note: `Raul AGENDADO${parsed.when ? ` — ${parsed.when}` : ""}`,
+    })
+    // Confirmação ao lead (se sendText disponível)
+    if (typeof sendText === "function" && leadConvo.remoteJid) {
+      try {
+        const { ensureWhatsAppConnected } = require("./whatsappConnection")
+        const conn = await ensureWhatsAppConnected(prisma, VESTO_USER_ID)
+        if (conn) {
+          await sendText(
+            conn.instanceName,
+            leadConvo.remoteJid,
+            parsed.when
+              ? `Perfeito! Ficou agendado pra ${parsed.when}. Te mando o link do Meet assim que estiver pronto 🙂`
+              : `Perfeito! Ficou agendado. Te mando o link do Meet assim que estiver pronto 🙂`,
+          )
+        }
+      } catch (err) {
+        console.warn("[ai-sdr] raul agendado notify lead:", err?.message || err)
+      }
+    }
+  } else if (parsed.action === "RETORNAR") {
+    await appendSdrNote(prisma, {
+      contactId: leadConvo.contactId,
+      note: `Raul RETORNAR${parsed.when ? ` — ${parsed.when}` : ""}`,
+    })
+  } else if (parsed.action === "NAO_ATENDEU") {
+    await appendSdrNote(prisma, {
+      contactId: leadConvo.contactId,
+      note: "Raul: NÃO ATENDEU — SDR pede horário ao lead",
+    })
+    if (typeof sendText === "function" && leadConvo.remoteJid) {
+      try {
+        const { ensureWhatsAppConnected } = require("./whatsappConnection")
+        const { offerFreeSlots } = require("./crmAiGoogleCalendar")
+        const conn = await ensureWhatsAppConnected(prisma, VESTO_USER_ID)
+        let slotText = "me fala o melhor horário?"
+        try {
+          const slots = await offerFreeSlots(prisma, { count: 2 })
+          const labels = (slots?.slots || slots?.offers || [])
+            .map((s) => s.label || s.startAt)
+            .filter(Boolean)
+            .slice(0, 2)
+          if (labels.length) slotText = `consegue ${labels[0]} ou ${labels[1]}?`
+        } catch {
+          /* ignore */
+        }
+        if (conn) {
+          await sendText(
+            conn.instanceName,
+            leadConvo.remoteJid,
+            `Tentamos te ligar agora e não te alcançamos 🙂 Qual o melhor horário pra gente conectar — ${slotText}`,
+          )
+        }
+      } catch (err) {
+        console.warn("[ai-sdr] raul nao atendeu:", err?.message || err)
+      }
+    }
+  } else if (parsed.action === "PERDIDO") {
+    const stageName = /preço|preco|momento|agência|agencia|pesquis/i.test(parsed.reason || "")
+      ? "Não agora"
+      : "DESCARTE"
+    const stage = await ensureStage(prisma, VESTO_USER_ID, stageName)
+    await prisma.crmConversation.update({
+      where: { id: leadConvo.id },
+      data: { kanbanStageId: stage.id },
+    })
+    if (parsed.reason) {
+      const tag = await ensureTag(prisma, VESTO_USER_ID, `MOTIVO: ${String(parsed.reason).slice(0, 40).toUpperCase()}`)
+      try {
+        await prisma.crmContactTag.create({ data: { contactId: leadConvo.contactId, tagId: tag.id } })
+      } catch (err) {
+        if (err?.code !== "P2002") throw err
+      }
+    }
+    await appendSdrNote(prisma, {
+      contactId: leadConvo.contactId,
+      note: `Raul PERDIDO${parsed.reason ? ` — ${parsed.reason}` : ""}`,
+    })
+  }
+
+  await trackEvent(prisma, {
+    conversationId: leadConvo.id,
+    contactId: leadConvo.contactId,
+    userId: VESTO_USER_ID,
+    type: "raul_reply",
+    payload: parsed,
+  })
+
+  return { handled: true, parsed, leadConversationId: leadConvo.id, crm: conversationCrmUrl(leadConvo.id) }
+}
+
+module.exports = {
+  formatRaulPackage,
+  sendRaulPackage,
+  parseRaulReply,
+  isRaulInbound,
+  handleRaulInbound,
+  RAUL_PHONE,
+  LEO_ALERT_PHONE,
+}

@@ -3472,6 +3472,45 @@ function createCrmRouter({ io }) {
     return res.json({ content: sdr.loadKnowledgeText() })
   })
 
+  /** Virada SDR auto + pausa dos 6 fluxos (só owner). */
+  router.post("/sdr/cutover", async (req, res) => {
+    if (!req.dataScope.isOwner) {
+      return res.status(403).json({ error: "FORBIDDEN" })
+    }
+    const flows = require("../lib/crmAiSdrFlows")
+    const out = await flows.cutoverToSdrAuto(prisma, { userId: req.user.sub })
+    return res.json(out)
+  })
+
+  /** Rollback: reativa os 6 fluxos (SDR deve voltar a draft no Railway). */
+  router.post("/sdr/rollback", async (req, res) => {
+    if (!req.dataScope.isOwner) {
+      return res.status(403).json({ error: "FORBIDDEN" })
+    }
+    const flows = require("../lib/crmAiSdrFlows")
+    const out = await flows.rollbackSdrCutover(prisma, { userId: req.user.sub })
+    return res.json(out)
+  })
+
+  router.get("/sdr/cutover/status", async (req, res) => {
+    if (!req.dataScope.isOwner) {
+      return res.status(403).json({ error: "FORBIDDEN" })
+    }
+    const flows = require("../lib/crmAiSdrFlows")
+    const status = await flows.listCutoverFlowStatus(prisma)
+    return res.json({ flows: status })
+  })
+
+  /** Dry-run pipeline SDR (seção 11) — não envia nada. */
+  router.get("/sdr/pipeline-dry-run", async (req, res) => {
+    if (!req.dataScope.isOwner) {
+      return res.status(403).json({ error: "FORBIDDEN" })
+    }
+    const { runPipelineDryRun } = require("../lib/crmAiSdrPipelineDryRun")
+    const out = await runPipelineDryRun(prisma)
+    return res.json(out)
+  })
+
   router.put("/sdr/knowledge", async (req, res) => {
     if (!req.dataScope.isOwner) {
       return res.status(403).json({ error: "FORBIDDEN", message: "Apenas o dono pode editar a base SDR." })

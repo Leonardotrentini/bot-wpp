@@ -11,6 +11,7 @@ const {
   VESTO_INSTANCE_PHONE,
   SOURCE_ID,
   KIND,
+  KIND_FU,
   EXCLUDED_STAGES,
   EXCLUDED_TAGS,
   HUMAN_TAG,
@@ -26,15 +27,21 @@ const {
   isWithinActiveSendWindow,
   nextSendWindowAt,
   normalizePhone,
+  phoneMatchesBlocked,
+  isExcludedTagName,
   isVestoOfficialUser,
   isGroupOrBroadcast,
   tagTriggersAutoOff,
 } = require("./crmAiSdrConfig")
-const { buildSdrTools, executeSdrTool, resolveStageBetween } = require("./crmAiSdrTools")
+const { buildSdrTools, executeSdrTool, resolveStageBetween, ensureTag } = require("./crmAiSdrTools")
 const { trackEvent, saveEditDiff, pickVariant, bumpAbShown } = require("./crmAiSdrLearning")
 const { textForAgentMessage } = require("./crmAiAudio")
 const { emitCrmEvent, formatConversationRow, CONVERSATION_INCLUDE } = require("./crmCore")
 const { logContactActivity } = require("./crmContactActivity")
+const { buildOpeningReply } = require("./crmAiSdrOpening")
+const { cancelPendingFollowUps, scheduleFollowUpCadence } = require("./crmAiSdrFollowUp")
+const { isRaulInbound, handleRaulInbound } = require("./crmAiSdrRaul")
+const { appendSdrNote } = require("./crmAiSdrNotes")
 
 const burstTimers = new Map()
 const MAX_OUTBOUND_WITHOUT_REPLY = 3
@@ -105,11 +112,16 @@ async function shouldSkipSdr(deps, conversation) {
   if (!full) return { skip: true, reason: "no_conversation" }
   if (isGroupOrBroadcast(full.remoteJid)) return { skip: true, reason: "group" }
 
+  // Bloqueio fixo (Lania / lista AI_SDR_BLOCKED_PHONES)
+  if (phoneMatchesBlocked(full.remoteJid) || phoneMatchesBlocked(full.contact?.phone)) {
+    return { skip: true, reason: "blocked_phone" }
+  }
+
   const stageName = String(full.kanbanStage?.name || "").toLowerCase()
   if (EXCLUDED_STAGES.has(stageName)) return { skip: true, reason: "excluded_stage" }
 
   const tags = (full.contact?.tags || []).map((t) => String(t.tag?.name || "").toLowerCase())
-  if (tags.some((t) => EXCLUDED_TAGS.has(t) || t === HUMAN_TAG.toLowerCase())) {
+  if (tags.some((t) => isExcludedTagName(t) || EXCLUDED_TAGS.has(t) || t === HUMAN_TAG.toLowerCase())) {
     return { skip: true, reason: "excluded_tag" }
   }
 
@@ -338,18 +350,43 @@ function armBurst(deps, conversationId, waitMs) {
 }
 
 async function maybeReplyWithSdr(deps, { conversation, message }) {
-  if (message?.fromMe || ["flow", "ai", "import", "sdr"].includes(message?.source)) {
+  if (message?.fromMe || ["flow", "ai", "import", "sdr", "ai_sdr"].includes(message?.source)) {
     return { skipped: true, reason: "not_contact_message" }
   }
   if (!(await isSdrCandidate(deps, conversation))) {
     return { skipped: true, reason: "not_sdr_target" }
   }
 
+  const { prisma, io } = deps
+
+  // Parser de respostas do Raul (não gera rascunho SDR na conversa do Raul)
+  if (isRaulInbound(message, conversation)) {
+    const raulOut = await handleRaulInbound(deps, { conversation, message })
+    return { skipped: true, reason: "raul_inbound", raul: raulOut }
+  }
+
+  // Lead respondeu → cancela follow-ups pendentes na hora
+  await cancelPendingFollowUps(prisma, conversation.id).catch(() => {})
+
   const gate = await shouldSkipSdr(deps, conversation)
   if (gate.skip) return { skipped: true, reason: gate.reason }
 
-  const { prisma, io } = deps
   conversation = gate.conversation
+
+  // Tag RESPONDEU na 1ª resposta do lead (nunca remove)
+  try {
+    const priorInbound = await prisma.crmMessage.count({
+      where: { conversationId: conversation.id, fromMe: false },
+    })
+    if (priorInbound <= 1 && conversation.contactId) {
+      const tag = await ensureTag(prisma, conversation.userId, "RESPONDEU", "#22c55e")
+      await prisma.crmContactTag.create({
+        data: { contactId: conversation.contactId, tagId: tag.id },
+      }).catch(() => {})
+    }
+  } catch {
+    /* ignore */
+  }
 
   // Lead novo inbound com rascunho pendente → descarta o antigo (nunca enviar desatualizado).
   if (prisma.crmAiSdrDraft) {
@@ -505,11 +542,69 @@ function splitBalloons(text) {
   return parts.slice(0, 3)
 }
 
-async function composeSdrReply(deps, conversation) {
+async function saveInstagramOnContact(prisma, contactId, username) {
+  if (!contactId || !username) return
+  const handle = String(username).replace(/^@/, "").trim().toLowerCase()
+  if (!handle) return
+  const contact = await prisma.crmContact.findUnique({
+    where: { id: contactId },
+    select: { customFields: true },
+  })
+  let cf = {}
+  try {
+    cf = typeof contact?.customFields === "string" ? JSON.parse(contact.customFields || "{}") : { ...(contact?.customFields || {}) }
+  } catch {
+    cf = {}
+  }
+  if (String(cf.instagram || "").toLowerCase() === handle) return
+  cf.instagram = handle
+  await prisma.crmContact.update({
+    where: { id: contactId },
+    data: { customFields: cf },
+  })
+  await appendSdrNote(prisma, { contactId, note: `Instagram salvo: @${handle}` })
+}
+
+async function composeSdrReply(deps, conversation, { followUpTouch = null } = {}) {
   const { prisma } = deps
+
+  // Roteiro fixo 01/02/03 (sem LLM) — só em respostas reativas, não em FU
+  if (!followUpTouch) {
+    const latestInbound = await prisma.crmMessage.findFirst({
+      where: { conversationId: conversation.id, fromMe: false },
+      orderBy: { timestamp: "desc" },
+      select: { body: true },
+    })
+    const opening = await buildOpeningReply(prisma, conversation, {
+      latestInboundText: latestInbound?.body || "",
+    })
+    if (opening) {
+      if (opening.saveInstagram) {
+        await saveInstagramOnContact(prisma, conversation.contactId, opening.saveInstagram)
+        try {
+          const { avaliarInstagram } = require("./mcpInstagramEval")
+          await avaliarInstagram(conversation.userId, {
+            usernames: [opening.saveInstagram],
+            salvar_no_contato: { contactId: conversation.contactId, username: opening.saveInstagram },
+          })
+        } catch (err) {
+          console.warn("[ai-sdr] ig on opening:", err?.message || err)
+        }
+      }
+      await trackEvent(prisma, {
+        conversationId: conversation.id,
+        contactId: conversation.contactId,
+        userId: conversation.userId,
+        type: "opening_fixed",
+        payload: { phase: opening.openingPhase },
+      })
+      return opening
+    }
+  }
+
   const knowledge = loadKnowledgeText()
   const history = await buildSdrMessages(prisma, conversation)
-  if (!history.filter((m) => m.role === "user").length) {
+  if (!history.filter((m) => m.role === "user").length && !followUpTouch) {
     return { empty: true, reason: "sem_texto" }
   }
 
@@ -525,17 +620,24 @@ async function composeSdrReply(deps, conversation) {
   const variant = await pickVariant(prisma, "abertura")
   await bumpAbShown(prisma, variant.key, variant.variant)
 
-  const fixedInstructions = `Você é o Leo (SDR da Vesto) no WhatsApp da VESTO OFICIAL.
-Modo: rascunho/auto interno — responda como Leo.
-Regras inegociáveis da base de conhecimento.
-Ferramentas: use quando precisar (horários, tags, etapas, escalar, IG, áudio).
+  const fuHint = followUpTouch
+    ? `\nMODO FOLLOW-UP toque ${followUpTouch}: 1 linha de contexto + algo NOVO + pergunta fácil (A/B ou sim/não). Proibido genérico. Toque 7 = encerramento educado.`
+    : ""
+
+  const fixedInstructions = `Você é o Leonardo (SDR da Vesto) no WhatsApp da VESTO OFICIAL.
+Modo: rascunho/auto interno — responda como Leonardo (1ª pessoa).
+Regras inegociáveis da base de conhecimento (v2).
+Ferramentas: use quando precisar (horários, tags, etapas, escalar, IG, pacote Raul, aviso Leo).
 Nunca invente horário — chame horarios_livres.
-Máximo 1–3 balões curtos. Separe balões com linha em branco.
+Máximo 1–3 balões curtos. Separe balões com linha em branco. Máx. 1 emoji por bloco.
+Nunca use {nome} literal. Provas só: +150 marcas / desde 2021.
+Faturamento ≥ R$15 mil → plano R$997/mês trimestral + anúncio a partir de R$35/dia. Aceitou → pedir ligação (sem citar Raul) → se confirmou, enviar_pacote_raul.
+Faturamento < R$15 mil ou achou caro → downsell consultoria SEM preço/link; se interessar → avisar_leo + ATENDIMENTO HUMANO.
 Se áudio não transcreveu ou pediu Leo / desconto / contrato / reclamação → escalar_humano.
 Tag QUALIFICADO já dispara Meta — não invente evento CAPI.
 Estado: etapa=${stage?.name || "?"} tags=${tags.map((t) => t.tag.name).join(", ") || "—"}
 eventId=${state?.calendarEventId || "nenhum"} meet=${state?.meetLink || "—"}
-Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.`
+Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint}`
 
   const systemBlocks = [
     { type: "text", text: fixedInstructions, cache_control: { type: "ephemeral" } },
@@ -554,6 +656,7 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.`
   // Executa tool calls em loop curto
   let guard = 0
   let handoff = false
+  let handoffLeadMessage = null
   const toolResults = []
   while (result.toolCalls?.length && guard < 4) {
     guard += 1
@@ -572,7 +675,10 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.`
         args,
       })
       toolResults.push({ name: call.function.name, out })
-      if (out?.handoff) handoff = true
+      if (out?.handoff) {
+        handoff = true
+        if (out.leadMessage) handoffLeadMessage = out.leadMessage
+      }
       toolResultMessages.push({
         type: "tool_result",
         tool_use_id: call.id,
@@ -594,7 +700,20 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.`
     })
   }
 
-  if (handoff) return { handoff: true, reason: "tool_escalate", costUsd: result.costUsd, model: result.model }
+  if (handoff) {
+    if (handoffLeadMessage) {
+      return {
+        text: handoffLeadMessage,
+        balloons: [handoffLeadMessage],
+        handoff: true,
+        reason: "tool_escalate_with_msg",
+        costUsd: result.costUsd,
+        model: result.model,
+        toolResults,
+      }
+    }
+    return { handoff: true, reason: "tool_escalate", costUsd: result.costUsd, model: result.model, toolResults }
+  }
 
   const balloons = splitBalloons(result.content)
   if (!balloons.length) return { empty: true, reason: "sem_resposta", costUsd: result.costUsd, model: result.model }
@@ -624,26 +743,30 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.`
  * em auto devolve delivery com body para o worker enviar.
  */
 async function materializeSdrDelivery(deps, delivery) {
-  if (delivery?.kind !== KIND) return delivery
+  const isFu = delivery?.kind === KIND_FU
+  if (delivery?.kind !== KIND && !isFu) return delivery
   const { prisma, io } = deps
 
-  const latestInbound = await prisma.crmMessage.findFirst({
-    where: { conversationId: delivery.conversationId, fromMe: false },
-    orderBy: { timestamp: "desc" },
-    select: { timestamp: true, createdAt: true },
-  })
-  const lastAt = latestInbound?.timestamp || latestInbound?.createdAt
-  if (lastAt) {
-    const elapsed = Date.now() - new Date(lastAt).getTime()
-    const need = Number(process.env.AI_SDR_DEBOUNCE_MIN_MS || 60000)
-    if (elapsed < need - 400) {
-      const waitMs = need - elapsed
-      await prisma.crmDelivery.update({
-        where: { id: delivery.id },
-        data: { status: "pending", body: null, scheduledAt: new Date(Date.now() + waitMs) },
-      })
-      armBurst(deps, delivery.conversationId, waitMs)
-      return null
+  // Debounce só para resposta reativa (não FU)
+  if (!isFu) {
+    const latestInbound = await prisma.crmMessage.findFirst({
+      where: { conversationId: delivery.conversationId, fromMe: false },
+      orderBy: { timestamp: "desc" },
+      select: { timestamp: true, createdAt: true },
+    })
+    const lastAt = latestInbound?.timestamp || latestInbound?.createdAt
+    if (lastAt) {
+      const elapsed = Date.now() - new Date(lastAt).getTime()
+      const need = Number(process.env.AI_SDR_DEBOUNCE_MIN_MS || 15000)
+      if (elapsed < need - 400) {
+        const waitMs = need - elapsed
+        await prisma.crmDelivery.update({
+          where: { id: delivery.id },
+          data: { status: "pending", body: null, scheduledAt: new Date(Date.now() + waitMs) },
+        })
+        armBurst(deps, delivery.conversationId, waitMs)
+        return null
+      }
     }
   }
 
@@ -660,8 +783,17 @@ async function materializeSdrDelivery(deps, delivery) {
   }
 
   const { isActiveConversation } = require("./mcpScheduledSend")
-  const active = await isActiveConversation(prisma, conversation)
-  if (active ? !isWithinActiveSendWindow() : !isWithinSendWindow()) {
+  const active = isFu ? false : await isActiveConversation(prisma, conversation)
+  // FU / proativo: 08–23. Resposta ativa: 24h.
+  if (isFu || !active) {
+    if (!isWithinSendWindow()) {
+      await prisma.crmDelivery.update({
+        where: { id: delivery.id },
+        data: { status: "pending", scheduledAt: nextSendWindowAt(), error: "outside_window" },
+      })
+      return null
+    }
+  } else if (!isWithinActiveSendWindow()) {
     await prisma.crmDelivery.update({
       where: { id: delivery.id },
       data: { status: "pending", scheduledAt: nextSendWindowAt(), error: "outside_window" },
@@ -693,8 +825,11 @@ async function materializeSdrDelivery(deps, delivery) {
   await prisma.crmDelivery.update({ where: { id: delivery.id }, data: { status: "sending", error: null } })
 
   try {
-    const composed = await composeSdrReply(deps, conversation)
-    if (composed.handoff) {
+    const fuTouch = isFu
+      ? Number(delivery.actionPayload?.touch || String(delivery.sourceId || "").match(/fu(\d+)/i)?.[1] || 1)
+      : null
+    const composed = await composeSdrReply(deps, conversation, { followUpTouch: fuTouch })
+    if (composed.handoff && !composed.text) {
       await prisma.crmDelivery.update({
         where: { id: delivery.id },
         data: { status: "cancelled", error: "escalated" },
@@ -810,10 +945,39 @@ async function materializeSdrDelivery(deps, delivery) {
         contactId: conversation.contactId,
         userId: conversation.userId,
         type: "auto_sent",
-        payload: { parts: burst.sentParts, isActive: burst.isActive },
+        payload: { parts: burst.sentParts, isActive: burst.isActive, fuTouch },
         costUsd: composed.costUsd,
         model: composed.model,
       })
+      // Após envio reativo (não FU), agenda cadência 7 toques; após FU7 marca SEM RESPOSTA
+      if (!isFu) {
+        await scheduleFollowUpCadence(prisma, {
+          conversationId: conversation.id,
+          userId: conversation.userId,
+          remoteJid: conversation.remoteJid,
+          fromTouch: 1,
+        }).catch((e) => console.warn("[ai-sdr] fu schedule:", e?.message || e))
+      } else if (fuTouch >= 7 && conversation.contactId) {
+        const tag = await ensureTag(prisma, conversation.userId, "SEM RESPOSTA SDR", "#64748b")
+        await prisma.crmContactTag.create({
+          data: { contactId: conversation.contactId, tagId: tag.id },
+        }).catch(() => {})
+        const motivo = await ensureTag(prisma, conversation.userId, "MOTIVO: SUMIU", "#64748b")
+        await prisma.crmContactTag.create({
+          data: { contactId: conversation.contactId, tagId: motivo.id },
+        }).catch(() => {})
+        const stage = await resolveStageBetween(prisma, conversation.userId).catch(() => null)
+        const recuperar = await prisma.crmKanbanStage.findFirst({
+          where: { userId: conversation.userId, name: { equals: "Recuperar", mode: "insensitive" } },
+        })
+        if (recuperar) {
+          await prisma.crmConversation.update({
+            where: { id: conversation.id },
+            data: { kanbanStageId: recuperar.id },
+          }).catch(() => {})
+        }
+        void stage
+      }
     }
     await prisma.crmDelivery.update({
       where: { id: delivery.id },
@@ -1219,9 +1383,11 @@ async function getSdrMetrics(prisma, { userId, days = 7 } = {}) {
 
 module.exports = {
   KIND,
+  KIND_FU,
   SOURCE_ID,
   VESTO_USER_ID,
   isSdrCandidate,
+  shouldSkipSdr,
   maybeReplyWithSdr,
   materializeSdrDelivery,
   pauseSdrForManualReply,
@@ -1245,4 +1411,6 @@ module.exports = {
   isSdrGloballyEnabled,
   splitBalloons,
   ACTIVE_IDLE_MS,
+  scheduleFollowUpCadence,
+  cancelPendingFollowUps,
 }
