@@ -95,11 +95,17 @@ function paraphraseLead(text, notes) {
   const raw = String(text || "").trim().replace(/\s+/g, " ")
   if (!raw || isThin(raw)) {
     const fromNotes = String(notes || "").match(/\[SDR\]\s*([^\n]{20,120})/i)
-    if (fromNotes) return fromNotes[1].replace(/^IG[@:\s]*/i, "").slice(0, 100)
+    if (fromNotes) {
+      const n = fromNotes[1].replace(/^IG[@:\s]*/i, "").slice(0, 100)
+      // notes também não entram literais — só se parecer resumo útil
+      if (n && !isThin(n) && !/já avisei|equipe|algu[eé]m vai te/i.test(n)) {
+        return "a gente já tinha avançado um pouco na conversa"
+      }
+    }
     return null
   }
-  // parafraseia: tira aspas literais curtas
-  let p = raw
+  // parafraseia SEM citar literal (proibido aspas de msgs curtas/sem conteúdo)
+  const p = raw
   if (/atacado/i.test(p) && /varejo/i.test(p)) return "você comentou que trabalha com atacado e varejo"
   if (/atacado/i.test(p)) return "você me falou que o foco é atacado"
   if (/varejo/i.test(p)) return "você me falou que vende mais no varejo"
@@ -107,8 +113,16 @@ function paraphraseLead(text, notes) {
   if (/tr[aá]fego|an[uú]ncio|meta|facebook/i.test(p)) return "você falou sobre tráfego/anúncio"
   if (/fatur|mil|pe[cç]as|pre[cç]o/i.test(p)) return "a gente já tocou no volume/faturamento"
   if (/instagram|@|ig\b/i.test(p)) return "você mandou o Instagram pra eu olhar"
-  if (p.length > 90) p = `${p.slice(0, 87)}…`
-  return `a gente tinha falado sobre “${p}”`.replace(/[“”]/g, '"')
+  if (/loja|box|polo|online/i.test(p)) return "a gente falou de loja/online"
+  if (/whats|atende|equipe|time/i.test(p)) return "a gente falou de quem atende o WhatsApp"
+  if (/liga[cç][aã]o|call|agend/i.test(p)) return "a gente tinha falado de ligar/agendar"
+  if (/consulta|interesse|quero|bora/i.test(p)) return "você mostrou interesse em seguir"
+  // bot/handoff boilerplate ou texto curto sem gancho → sem citação
+  if (/j[aá] avisei|algu[eé]m vai te|equipe|amigo|fica n[aã]o|entendo que voc[eê]/i.test(p)) {
+    return "a gente tinha parado no meio da conversa"
+  }
+  if (p.length < 40) return "a gente tinha parado no meio da conversa"
+  return "a gente já tinha avançado um pouco na conversa"
 }
 
 function igSnippet(cf, notes) {
