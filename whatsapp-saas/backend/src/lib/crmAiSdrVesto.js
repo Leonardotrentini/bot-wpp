@@ -47,7 +47,12 @@ const { appendSdrNote } = require("./crmAiSdrNotes")
 const burstTimers = new Map()
 const MAX_OUTBOUND_WITHOUT_REPLY = 3
 const CONTEXT_LIMIT = 40
-const SCHEDULING_TOOLS = new Set(["horarios_livres", "criar_evento_call", "remarcar_evento_call"])
+const SCHEDULING_TOOLS = new Set([
+  "horarios_livres",
+  "criar_evento_call",
+  "remarcar_evento_call",
+  "pedir_agendamento_manual",
+])
 
 function loadKnowledgeText() {
   const candidates = [
@@ -634,12 +639,12 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null } = {}
   const fixedInstructions = `Você é o Leonardo (SDR da Vesto) no WhatsApp da VESTO OFICIAL.
 Modo: rascunho/auto interno — responda como Leonardo (1ª pessoa).
 Regras inegociáveis da base de conhecimento (v2).
-Ferramentas: use quando precisar (horários, tags, etapas, escalar, IG, pacote Raul, aviso Leo).
-Nunca invente horário — chame horarios_livres.
+Ferramentas: horários, tags, etapas, escalar, IG, pacote Raul, aviso Leo, pedir_agendamento_manual.
+Nunca invente horário/disponibilidade. Chame horarios_livres; se voltar manualMode, pergunte dia + manhã/tarde (seg–sex 08–20, sáb 08–12, preferência 10–16) e depois pedir_agendamento_manual. Mensagem ao lead: "Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂".
 Máximo 1–3 balões curtos. Separe balões com linha em branco. Máx. 1 emoji por bloco.
 Nunca use {nome} literal. Provas só: +150 marcas / desde 2021.
 Faturamento ≥ R$15 mil → plano R$997/mês trimestral + anúncio a partir de R$35/dia. Aceitou → pedir ligação (sem citar Raul) → se confirmou, enviar_pacote_raul.
-Faturamento < R$15 mil ou achou caro → downsell consultoria SEM preço/link; se interessar → avisar_leo + ATENDIMENTO HUMANO.
+Faturamento < R$15 mil ou achou caro → downsell consultoria SEM preço/link; se interessar → interesse_consultoria.
 Se áudio não transcreveu ou pediu Leo / desconto / contrato / reclamação → escalar_humano.
 Tag QUALIFICADO já dispara Meta — não invente evento CAPI.
 Estado: etapa=${stage?.name || "?"} tags=${tags.map((t) => t.tag.name).join(", ") || "—"}
@@ -682,9 +687,11 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
         args,
       })
       toolResults.push({ name: call.function.name, out })
+      if (out?.leadMessage && !handoffLeadMessage) {
+        handoffLeadMessage = out.leadMessage
+      }
       if (out?.handoff) {
         handoff = true
-        if (out.leadMessage) handoffLeadMessage = out.leadMessage
       }
       toolResultMessages.push({
         type: "tool_result",
@@ -707,18 +714,18 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
     })
   }
 
-  if (handoff) {
-    if (handoffLeadMessage) {
-      return {
-        text: handoffLeadMessage,
-        balloons: [handoffLeadMessage],
-        handoff: true,
-        reason: "tool_escalate_with_msg",
-        costUsd: result.costUsd,
-        model: result.model,
-        toolResults,
-      }
+  if (handoffLeadMessage && (handoff || toolResults.some((t) => t.out?.leadMessage))) {
+    return {
+      text: handoffLeadMessage,
+      balloons: [handoffLeadMessage],
+      handoff: Boolean(handoff),
+      reason: handoff ? "tool_escalate_with_msg" : "tool_lead_message",
+      costUsd: result.costUsd,
+      model: result.model,
+      toolResults,
     }
+  }
+  if (handoff) {
     return { handoff: true, reason: "tool_escalate", costUsd: result.costUsd, model: result.model, toolResults }
   }
 

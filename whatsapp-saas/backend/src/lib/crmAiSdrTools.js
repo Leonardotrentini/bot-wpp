@@ -214,6 +214,24 @@ const TOOL_DEFS = {
       },
     },
   },
+  pedir_agendamento_manual: {
+    type: "function",
+    function: {
+      name: "pedir_agendamento_manual",
+      description:
+        "Modo agenda manual (sem Google): depois que o lead disse dia + manhã/tarde. Avisa Leo 'AGENDAR CALL', etapa Agendando. Lead recebe confirmação de que você vai mandar o link.",
+      parameters: {
+        type: "object",
+        properties: {
+          dia: { type: "string" },
+          periodo: { type: "string", description: "manhã ou tarde" },
+          resumo: { type: "string" },
+          empresa: { type: "string" },
+        },
+        required: ["dia", "periodo"],
+      },
+    },
+  },
 }
 
 function buildSdrTools() {
@@ -431,23 +449,62 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
       allowOutsideWindow: Boolean(args?.allowOutsideWindow),
     })
     if (result?.escalateLeo || result?.calendarConfigured === false) {
-      try {
-        const { sendAlertToLeo } = require("./leadAlert")
-        await sendAlertToLeo(deps, {
-          userId: conversation.userId,
-          text: `⚠️ Agenda Google não conectada — SDR não sugeriu horário pra ${contact?.name || "lead"}.\n${conversationCrmUrl(conversation.id)}`,
-        })
-      } catch (err) {
-        console.warn("[ai-sdr] calendar missing alert:", err?.message || err)
-      }
       return {
         ok: false,
         calendarConfigured: false,
-        error: "Agenda não conectada. Não invente horário — diga que vai confirmar e aguarde.",
+        manualMode: true,
+        error:
+          "MODO AGENDA MANUAL: NÃO sugira horário específico. Pergunte dia + manhã/tarde (seg–sex 08–20, sáb 08–12, preferência 10–16). Depois chame pedir_agendamento_manual.",
         escalate: false,
       }
     }
     return result
+  }
+
+  if (name === "pedir_agendamento_manual") {
+    const dayPref = String(args?.dia || args?.day || "").trim()
+    const period = String(args?.periodo || args?.period || "").trim().toLowerCase()
+    if (!dayPref) {
+      return {
+        ok: false,
+        error: "Pergunte ao lead o dia e se prefere manhã ou tarde antes de chamar esta tool.",
+      }
+    }
+    const stage = await ensureStage(prisma, conversation.userId, "Agendando")
+    await prisma.crmConversation.update({
+      where: { id: conversation.id },
+      data: { kanbanStageId: stage.id },
+    })
+    const summary = String(args?.resumo || args?.summary || contact?.notes || "")
+      .replace(/\s+/g, " ")
+      .slice(0, 220)
+    const periodLabel = /manh/i.test(period) ? "manhã" : /tard/i.test(period) ? "tarde" : period || "a combinar"
+    try {
+      const { sendAlertToLeo } = require("./leadAlert")
+      await sendAlertToLeo(deps, {
+        userId: conversation.userId,
+        text: `🗓️ AGENDAR CALL — ${contact?.name || "Lead"}${args?.empresa ? ` / ${args.empresa}` : ""} · prefere ${dayPref} (${periodLabel}) · ${summary || "sem resumo"} · ${conversationCrmUrl(conversation.id)}`,
+      })
+    } catch (err) {
+      console.warn("[ai-sdr] agendar call alert:", err?.message || err)
+    }
+    await appendSdrNote(prisma, {
+      contactId: conversation.contactId,
+      note: `Agenda manual: lead prefere ${dayPref} ${periodLabel} — Leo avisado`,
+    })
+    await trackEvent(prisma, {
+      conversationId: conversation.id,
+      contactId: conversation.contactId,
+      userId: conversation.userId,
+      type: "manual_schedule_request",
+      payload: { dayPref, period: periodLabel },
+    })
+    return {
+      ok: true,
+      manualMode: true,
+      leadMessage: "Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂",
+      handoff: false,
+    }
   }
 
   if (name === "criar_evento_call") {

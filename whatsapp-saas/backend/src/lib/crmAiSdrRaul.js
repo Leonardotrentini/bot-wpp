@@ -286,12 +286,13 @@ async function handleRaulInbound(deps, { conversation, message }) {
             update: { calendarEventId: eventId, meetLink },
           })
         }
-      } else if (when && !(await calendarConfigured())) {
+      } else if (!(await calendarConfigured())) {
+        // Modo agenda manual: Leo cria o Meet
         try {
           const { sendAlertToLeo } = require("./leadAlert")
           await sendAlertToLeo(deps, {
             userId: VESTO_USER_ID,
-            text: `⚠️ Raul agendou ${leadConvo.contact?.name || "lead"} (${parsed.when}) mas Google Calendar não está conectado. Cria o Meet manual.\n${conversationCrmUrl(leadConvo.id)}`,
+            text: `🗓️ CRIAR EVENTO — ${leadConvo.contact?.name || "Lead"} · ${parsed.when || "horário a confirmar"} · ${conversationCrmUrl(leadConvo.id)}`,
           })
         } catch {
           /* ignore */
@@ -310,11 +311,16 @@ async function handleRaulInbound(deps, { conversation, message }) {
         const { ensureWhatsAppConnected } = require("./whatsappConnection")
         const conn = await ensureWhatsAppConnected(prisma, VESTO_USER_ID)
         if (conn) {
-          const msg = meetLink
-            ? `Perfeito! Ficou agendado${parsed.when ? ` pra ${parsed.when}` : ""}. Link do Meet: ${meetLink}`
-            : parsed.when
-              ? `Perfeito! Ficou agendado pra ${parsed.when}. Te mando o link do Meet assim que estiver pronto 🙂`
-              : `Perfeito! Ficou agendado. Te mando o link do Meet assim que estiver pronto 🙂`
+          let msg
+          if (meetLink) {
+            msg = `Fechado${parsed.when ? `, ${parsed.when}` : ""}! Link do Meet: ${meetLink}`
+          } else if (parsed.when) {
+            // extrai dia/hora aproximados do texto do Raul
+            const whenClean = String(parsed.when).replace(/^Lead\s+\S+\s+/i, "").trim()
+            msg = `Fechado, ${whenClean}! Já te mando o link 🙂`
+          } else {
+            msg = `Fechado! Já te mando o link 🙂`
+          }
           await sendText(conn.instanceName, leadConvo.remoteJid, msg)
         }
       } catch (err) {

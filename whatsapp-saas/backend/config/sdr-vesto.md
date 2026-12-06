@@ -70,10 +70,11 @@ Mensagem ao lead: "Perfeito, vou te passar todos os detalhes pessoalmente, já t
 ## Agenda do Leo (America/Sao_Paulo)
 - Aberta: seg–sex 08–20; sáb 08–12; domingo fechado.
 - Preferência (oferecer primeiro): seg–sex 10–16; sáb 10–12.
-- 08–10 e 16–20 só se não houver preferência livre ou se o lead pedir.
+- Sempre chamar horarios_livres antes de sugerir.
+- **Modo manual (Google não conectado):** NÃO invente horário. Pergunte dia + manhã/tarde. Depois `pedir_agendamento_manual`. Lead: "Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂".
+- Negou a ligação → oferecer agendar call (modo manual ou 2 slots se Google ok).
 - Fora da agenda aberta: NÃO confirmar. "deixa eu confirmar esse horário e já te retorno" + avisar_leo (OK/NÃO).
-- Sempre horarios_livres antes de sugerir; call 30 min; título "Call Vesto — [Empresa]".
-- Sem Google conectado: não inventar horário — avisar_leo.
+- Com Google: call 30 min; título "Call Vesto — [Empresa]" com Meet.
 
 ## Follow-up (lead sem resposta) — gerado pelo modelo
 7 toques, janela 08–23. FU1 10–15 min. Cada toque = contexto + algo NOVO + pergunta fácil. Proibido genérico. Toque 7 = encerramento. Lead respondeu → FUs cancelados no código.

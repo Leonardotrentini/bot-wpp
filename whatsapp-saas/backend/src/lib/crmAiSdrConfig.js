@@ -14,9 +14,11 @@ const LEO_ALERT_PHONE = String(process.env.AI_SDR_LEO_PHONE || process.env.LEAD_
 const RAUL_PHONE = String(process.env.AI_SDR_RAUL_PHONE || "5548996928657").replace(/\D/g, "")
 const CRM_PUBLIC_BASE = String(process.env.FRONTEND_URL || process.env.APP_PUBLIC_URL || "https://vestogroup.up.railway.app").replace(/\/$/, "")
 
-/** Bloqueio fixo — nunca enviar / nunca atuar (Lania / Top Miss). */
+/** Bloqueio fixo — Lania + números internos (nunca pipeline / nunca atuar). */
+const DEFAULT_BLOCKED =
+  "5585987530915,5545999061907,554599061907,5545999049134"
 const BLOCKED_PHONES = new Set(
-  String(process.env.AI_SDR_BLOCKED_PHONES || "5585987530915")
+  String(process.env.AI_SDR_BLOCKED_PHONES || DEFAULT_BLOCKED)
     .split(/[,;\s]+/)
     .map((p) => p.replace(/\D/g, ""))
     .filter((p) => p.length >= 10),
