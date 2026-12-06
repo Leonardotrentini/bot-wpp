@@ -41,6 +41,7 @@ const { logContactActivity } = require("./crmContactActivity")
 const { buildOpeningReply } = require("./crmAiSdrOpening")
 const { cancelPendingFollowUps, scheduleFollowUpCadence } = require("./crmAiSdrFollowUp")
 const { isRaulInbound, handleRaulInbound } = require("./crmAiSdrRaul")
+const { isLeoInbound, handleLeoInbound } = require("./crmAiSdrLeo")
 const { appendSdrNote } = require("./crmAiSdrNotes")
 
 const burstTimers = new Map()
@@ -363,6 +364,12 @@ async function maybeReplyWithSdr(deps, { conversation, message }) {
   if (isRaulInbound(message, conversation)) {
     const raulOut = await handleRaulInbound(deps, { conversation, message })
     return { skipped: true, reason: "raul_inbound", raul: raulOut }
+  }
+
+  // Parser OK/NÃO do Leo (horário fora da agenda)
+  if (isLeoInbound(message, conversation)) {
+    const leoOut = await handleLeoInbound(deps, { conversation, message })
+    if (leoOut?.handled) return { skipped: true, reason: "leo_inbound", leo: leoOut }
   }
 
   // Lead respondeu → cancela follow-ups pendentes na hora

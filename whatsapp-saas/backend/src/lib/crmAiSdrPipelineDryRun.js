@@ -1,5 +1,5 @@
 /**
- * Dry-run do pipeline atual (seção 11) — não envia nada.
+ * Dry-run do pipeline atual — leads com histórico NUNCA recebem abertura 01/02/03.
  */
 
 const {
@@ -8,8 +8,11 @@ const {
   normalizePhone,
   HUMAN_TAG,
   EXCLUDED_STAGES,
+  PIPELINE_MAX_PER_DAY,
+  PIPELINE_WINDOW_START,
+  PIPELINE_WINDOW_END,
+  PIPELINE_GAP_MS,
 } = require("./crmAiSdrConfig")
-/* opening helpers unused in fast dry-run path */
 
 const AUTO_EXCLUDE_STAGES = new Set(
   [
@@ -23,12 +26,57 @@ const AUTO_EXCLUDE_STAGES = new Set(
   ].map((s) => s.toLowerCase()),
 )
 
-function stageLooksNew(conversation) {
-  const s = String(conversation.kanbanStage?.name || "").toLowerCase()
-  return s === "novo" || s === "qualificando"
+const BOT_SOURCES = new Set(["sdr", "ai_sdr", "ai", "flow"])
+
+function priorityScore(row) {
+  let s = 0
+  const stage = String(row.stage || "").toLowerCase()
+  if (stage === "qualificado" || row.action === "pedir_ligacao") s += 1000
+  if (stage === "agendando" || row.action === "pedir_ligacao_ou_aguardar_raul") s += 900
+  if (row.lastMessageFrom === "lead") s += 500
+  if (row.hasRespondedTag) s += 200
+  if (row.lastMessageAt) s += Math.min(100, Date.now() - new Date(row.lastMessageAt).getTime() < 0 ? 0 : 100)
+  // mais recente = maior
+  if (row.lastMessageAt) s += new Date(row.lastMessageAt).getTime() / 1e12
+  return s
 }
 
-function decideAction(conversation, tags, lastMsg, opening) {
+function buildRetakeMessage(lastLeadText, lastOursText, stage, action) {
+  const leadBit = String(lastLeadText || "").trim().replace(/\s+/g, " ").slice(0, 140)
+  const oursBit = String(lastOursText || "").trim().replace(/\s+/g, " ").slice(0, 100)
+
+  if (action === "pedir_ligacao" || action === "pedir_ligacao_ou_aguardar_raul") {
+    return `Pelo que você me contou, faz muito sentido a gente conversar 🙌
+
+Podemos fazer uma ligação rápida de 5 minutos, só pra alinhar alguns pontos?`
+  }
+
+  if (action === "reabordagem") {
+    return `Oii! Vi que a gente não chegou a avançar aqui 🙂
+
+Me fala teu nome e o @ da empresa que eu já te explico como a Vesto trabalha com marcas de moda?`
+  }
+
+  if (action === "follow_up" || action === "retomar_qualificacao") {
+    if (leadBit) {
+      return `Oii! Voltando no que você falou (“${leadBit}${leadBit.length >= 140 ? "…" : ""}”) — onde a gente parou: ainda falta eu te entender melhor pra ver se faz sentido.
+
+Me confirma: vocês vendem mais no atacado ou no varejo?`
+    }
+    if (oursBit) {
+      return `Oii! Fiquei no aguardo da tua resposta sobre isso 🙂
+
+${oursBit.length > 40 ? "Ainda faz sentido a gente continuar?" : "Me conta: atacado ou varejo?"}`
+    }
+    return `Oii! Retomando nossa conversa 🙂
+
+Me fala teu nome e o @ da empresa pra eu olhar o perfil e seguir do ponto certo?`
+  }
+
+  return `Oii! Retomando por aqui 🙂 Me fala teu nome e o @ da empresa?`
+}
+
+function decideAction(conversation, tags, lastMsg, ctx) {
   const stage = String(conversation.kanbanStage?.name || "").toLowerCase()
   const tagSet = new Set(tags.map((t) => t.toLowerCase()))
 
@@ -42,13 +90,11 @@ function decideAction(conversation, tags, lastMsg, opening) {
     return { action: "nada", reason: "excluded_tag" }
   }
 
-  // Leo respondeu nas últimas 24h
-  if (lastMsg?.fromMe && lastMsg.source && !["sdr", "ai_sdr", "ai", "flow"].includes(lastMsg.source)) {
+  if (lastMsg?.fromMe && lastMsg.source && !BOT_SOURCES.has(String(lastMsg.source))) {
     const age = Date.now() - new Date(lastMsg.timestamp || lastMsg.createdAt).getTime()
     if (age < 24 * 3600_000) return { action: "nada", reason: "leo_replied_24h" }
   }
 
-  // Lead mandou há <1h sem resposta nossa
   if (lastMsg && !lastMsg.fromMe) {
     const age = Date.now() - new Date(lastMsg.timestamp || lastMsg.createdAt).getTime()
     if (age < 3600_000) return { action: "nada", reason: "lead_waiting_under_1h" }
@@ -60,19 +106,19 @@ function decideAction(conversation, tags, lastMsg, opening) {
   if (tagSet.has("qualificado") || stage === "qualificado") {
     return { action: "pedir_ligacao", reason: "qualificado" }
   }
-  if (opening?.phase === "need_01_02") {
-    return { action: "abertura_01_02", reason: "novo" }
+
+  // Histórico: nunca abertura 01/02/03
+  if (ctx.hasLeadReply) {
+    return { action: "retomar_qualificacao", reason: "ja_conversou" }
   }
-  if (opening?.phase === "need_at_reinforce") {
-    return { action: "reforcar_@", reason: "nome_sem_ig" }
-  }
-  if (opening?.phase === "need_03") {
-    return { action: "msg_03_qualificar", reason: "tem_ig" }
+  if (ctx.hasOurOutbound && !ctx.hasLeadReply) {
+    return { action: "reabordagem", reason: "sem_resposta_boas_vindas" }
   }
   if (lastMsg?.fromMe) {
     return { action: "follow_up", reason: "sumiu_apos_resposta" }
   }
-  return { action: "retomar_qualificacao", reason: "pipeline" }
+  // Sem histórico real de conversa (quase impossível no pipeline) — ainda assim NÃO usa abertura fixa
+  return { action: "reabordagem", reason: "pipeline_sem_abertura" }
 }
 
 async function runPipelineDryRun(prisma, { userId = VESTO_USER_ID, limit = 300 } = {}) {
@@ -83,14 +129,7 @@ async function runPipelineDryRun(prisma, { userId = VESTO_USER_ID, limit = 300 }
       contact: { archived: false, isLid: false },
       kanbanStage: {
         name: {
-          in: [
-            "Novo",
-            "Qualificando",
-            "Qualificado",
-            "Agendando",
-            "Não agora",
-            "Recuperar",
-          ],
+          in: ["Novo", "Qualificando", "Qualificado", "Agendando", "Não agora", "Recuperar"],
         },
       },
     },
@@ -111,22 +150,64 @@ async function runPipelineDryRun(prisma, { userId = VESTO_USER_ID, limit = 300 }
          ORDER BY "conversationId", timestamp DESC`,
         ids,
       ).catch(async () => {
-        // fallback sem raw
         const map = new Map()
-        for (const id of ids.slice(0, 80)) {
+        for (const id of ids.slice(0, 100)) {
           const m = await prisma.crmMessage.findFirst({
             where: { conversationId: id },
             orderBy: { timestamp: "desc" },
-            select: { conversationId: true, fromMe: true, body: true, source: true, timestamp: true, createdAt: true },
+            select: {
+              conversationId: true,
+              fromMe: true,
+              body: true,
+              source: true,
+              timestamp: true,
+              createdAt: true,
+            },
           })
           if (m) map.set(id, m)
         }
         return [...map.values()]
       })
     : []
-  const lastByConvo = new Map(
-    (lastMsgs || []).map((m) => [m.conversationId, m]),
-  )
+  const lastByConvo = new Map((lastMsgs || []).map((m) => [m.conversationId, m]))
+
+  // Contagens inbound/outbound por conversa (amostra)
+  const stats = ids.length
+    ? await prisma.$queryRawUnsafe(
+        `SELECT "conversationId",
+            SUM(CASE WHEN "fromMe" = false THEN 1 ELSE 0 END)::int AS lead_n,
+            SUM(CASE WHEN "fromMe" = true THEN 1 ELSE 0 END)::int AS our_n
+         FROM "CrmMessage"
+         WHERE "conversationId" = ANY($1::text[])
+         GROUP BY "conversationId"`,
+        ids,
+      ).catch(() => [])
+    : []
+  const statsBy = new Map((stats || []).map((s) => [s.conversationId, s]))
+
+  // Última msg do lead e última nossa (batch raw — evita N+1)
+  const lastLeadBy = new Map()
+  const lastOursBy = new Map()
+  if (ids.length) {
+    try {
+      const leadRows = await prisma.$queryRawUnsafe(
+        `SELECT DISTINCT ON ("conversationId") "conversationId", body, timestamp
+         FROM "CrmMessage" WHERE "conversationId" = ANY($1::text[]) AND "fromMe" = false
+         ORDER BY "conversationId", timestamp DESC`,
+        ids,
+      )
+      for (const r of leadRows || []) lastLeadBy.set(r.conversationId, r)
+      const oursRows = await prisma.$queryRawUnsafe(
+        `SELECT DISTINCT ON ("conversationId") "conversationId", body, timestamp, source
+         FROM "CrmMessage" WHERE "conversationId" = ANY($1::text[]) AND "fromMe" = true
+         ORDER BY "conversationId", timestamp DESC`,
+        ids,
+      )
+      for (const r of oursRows || []) lastOursBy.set(r.conversationId, r)
+    } catch {
+      /* stats + lastMsg bastam como fallback */
+    }
+  }
 
   const rows = []
   const candidates = []
@@ -134,48 +215,46 @@ async function runPipelineDryRun(prisma, { userId = VESTO_USER_ID, limit = 300 }
 
   for (const c of conversations) {
     const phone = normalizePhone(c.contact?.phone || c.remoteJid)
-    // Descarta LID / IDs sem telefone BR útil
-    if (!phone || phone.length < 12 || phone.length > 13) {
-      continue
-    }
+    if (!phone || phone.length < 12 || phone.length > 13) continue
+
     const tags = (c.contact?.tags || []).map((t) => t.tag?.name || "").filter(Boolean)
     const lastMsg = lastByConvo.get(c.id) || null
-    // Heurística leve de abertura (sem varrer 40 msgs)
-    const opening = {
-      phase: tags.some((t) => /qualificado|passado pro raul/i.test(t))
-        ? "done"
-        : stageLooksNew(c) && !(c.lastMessagePreview || "").includes("fundador da VESTO")
-          ? "need_01_02"
-          : "done",
-    }
-    const decision = decideAction(c, tags, lastMsg, opening)
-    let firstMessage = null
-    if (!["nada"].includes(decision.action)) {
-      if (decision.action === "abertura_01_02") {
-        firstMessage = "Prazer, aqui é o Leonardo, fundador da VESTO 🤝…"
-      } else if (decision.action === "pedir_ligacao" || decision.action === "pedir_ligacao_ou_aguardar_raul") {
-        firstMessage =
-          "Pelo que você me contou, faz muito sentido a gente conversar 🙌\n\nPodemos fazer uma ligação rápida de 5 minutos, só pra alinhar alguns pontos?"
-      } else if (decision.action === "follow_up") {
-        firstMessage = "(FU gerado pelo modelo com contexto do lead)"
-      } else if (decision.action === "retomar_qualificacao" || decision.action === "msg_03_qualificar" || decision.action === "reforcar_@") {
-        firstMessage = "(retomar do ponto — gerado pelo modelo / roteiro)"
-      }
-    }
+    const st = statsBy.get(c.id) || {}
+    const hasLeadReply = Number(st.lead_n || 0) > 0 || Boolean(lastLeadBy.get(c.id))
+    const hasOurOutbound = Number(st.our_n || 0) > 0 || Boolean(lastOursBy.get(c.id))
+
+    const decision = decideAction(c, tags, lastMsg, { hasLeadReply, hasOurOutbound })
+    const firstMessage =
+      decision.action === "nada"
+        ? null
+        : buildRetakeMessage(
+            lastLeadBy.get(c.id)?.body,
+            lastOursBy.get(c.id)?.body,
+            c.kanbanStage?.name,
+            decision.action,
+          )
 
     const row = {
       conversationId: c.id,
-      name: c.contact?.name || "—",
-      phone: normalizePhone(c.contact?.phone || c.remoteJid),
+      name: c.contact?.name || c.contact?.pushName || "—",
+      phone,
       stage: c.kanbanStage?.name || "—",
       tags,
       hasHumanTag: tags.some((t) => t.toLowerCase() === HUMAN_TAG.toLowerCase()),
+      hasRespondedTag: tags.some((t) => t.toLowerCase() === "respondeu"),
       lastMessageFrom: lastMsg ? (lastMsg.fromMe ? "nos" : "lead") : null,
-      lastMessageAt: lastMsg?.timestamp || lastMsg?.createdAt || null,
-      lastMessagePreview: String(lastMsg?.body || "").slice(0, 120),
+      lastMessageAt: lastMsg?.timestamp || lastMsg?.createdAt || c.lastMessageAt || null,
+      lastMessagePreview: String(lastMsg?.body || c.lastMessagePreview || "").slice(0, 160),
+      lastContactLabel: (() => {
+        const at = lastMsg?.timestamp || lastMsg?.createdAt || c.lastMessageAt
+        if (!at) return "—"
+        const who = lastMsg ? (lastMsg.fromMe ? "nós" : "lead") : "?"
+        const when = new Date(at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })
+        return `${who} · ${when}`
+      })(),
       action: decision.action,
       reason: decision.reason,
-      firstMessage: firstMessage ? String(firstMessage).slice(0, 400) : null,
+      firstMessage,
     }
 
     rows.push(row)
@@ -183,17 +262,49 @@ async function runPipelineDryRun(prisma, { userId = VESTO_USER_ID, limit = 300 }
     else candidates.push(row)
   }
 
+  candidates.sort((a, b) => priorityScore(b) - priorityScore(a))
+
   return {
     generatedAt: new Date().toISOString(),
     userId,
     total: rows.length,
     candidates: candidates.length,
     excluded: excluded.length,
+    pipelineRules: {
+      maxPerDay: PIPELINE_MAX_PER_DAY,
+      window: `${PIPELINE_WINDOW_START}h–${PIPELINE_WINDOW_END}h SP`,
+      gapMs: PIPELINE_GAP_MS,
+      noOpeningOnHistory: true,
+    },
     note:
-      "Dry-run. Remover ATENDIMENTO HUMANO só após OK do Leo nos candidates. 1º contato proativo 08–23 + gap 45s.",
+      "Dry-run. Sem abertura 01/02/03 em leads com histórico. Não remover ATENDIMENTO HUMANO sem OK do Leo. Lotes: máx 20/dia, 45s+, 09–20.",
     candidatesList: candidates,
-    excludedList: excluded.slice(0, 100),
+    excludedList: excluded.slice(0, 80),
   }
 }
 
-module.exports = { runPipelineDryRun, decideAction, AUTO_EXCLUDE_STAGES, EXCLUDED_STAGES }
+function toMarkdownTable(candidates, { limit = 80 } = {}) {
+  const lines = [
+    "| # | Nome | Telefone | Etapa | Último contato | Ação | Primeira mensagem |",
+    "|---|------|----------|-------|----------------|------|-------------------|",
+  ]
+  candidates.slice(0, limit).forEach((r, i) => {
+    const msg = String(r.firstMessage || "")
+      .replace(/\|/g, "\\|")
+      .replace(/\n/g, "<br>")
+    const name = String(r.name || "—").replace(/\|/g, "\\|")
+    lines.push(
+      `| ${i + 1} | ${name}${r.hasHumanTag ? " 👤" : ""} | ${r.phone} | ${r.stage} | ${r.lastContactLabel} | ${r.action} | ${msg} |`,
+    )
+  })
+  return lines.join("\n")
+}
+
+module.exports = {
+  runPipelineDryRun,
+  decideAction,
+  buildRetakeMessage,
+  toMarkdownTable,
+  AUTO_EXCLUDE_STAGES,
+  EXCLUDED_STAGES,
+}

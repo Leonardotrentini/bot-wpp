@@ -125,24 +125,35 @@ function parseRaulReply(text) {
   if (!raw) return null
   const upper = raw.toUpperCase()
 
+  const weekdays = /^(seg|ter|qua|qui|sex|s[aá]b|dom|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|hoje|amanh[aã])/i
   const leadHintMatch = raw.match(
-    /\b(AGENDADO|RETORNAR|NÃO ATENDEU|NAO ATENDEU|PERDIDO)\s+([A-Za-zÀ-ÿ][\wÀ-ÿ. ]{1,40}?)(?:\s|$)/i,
+    /\b(AGENDADO|RETORNAR|NÃO ATENDEU|NAO ATENDEU|PERDIDO)\s+([A-Za-zÀ-ÿ][\wÀ-ÿ.]{1,30})(?:\s|$)/i,
   )
-  const leadHint = leadHintMatch ? String(leadHintMatch[2] || "").trim() : null
+  let leadHint = leadHintMatch ? String(leadHintMatch[2] || "").trim() : null
+  if (leadHint && (weekdays.test(leadHint) || /^\d/.test(leadHint))) leadHint = null
 
   if (/^AGENDADO\b/i.test(raw) || /\bAGENDADO\b/i.test(upper)) {
-    const when = raw.replace(/^.*AGENDADO\s*/i, "").replace(leadHint || "", "").trim()
+    let when = raw.replace(/^.*?\bAGENDADO\b\s*/i, "").trim()
+    if (leadHint && when.toLowerCase().startsWith(leadHint.toLowerCase())) {
+      when = when.slice(leadHint.length).trim()
+    }
     return { action: "AGENDADO", when: when || null, leadHint }
   }
   if (/^RETORNAR\b/i.test(raw) || upper.startsWith("RETORNAR")) {
-    const when = raw.replace(/^.*RETORNAR\s*/i, "").replace(leadHint || "", "").trim()
+    let when = raw.replace(/^.*?\bRETORNAR\b\s*/i, "").trim()
+    if (leadHint && when.toLowerCase().startsWith(leadHint.toLowerCase())) {
+      when = when.slice(leadHint.length).trim()
+    }
     return { action: "RETORNAR", when: when || null, leadHint }
   }
   if (/N[ÃA]O\s*ATENDEU/i.test(raw)) {
     return { action: "NAO_ATENDEU", leadHint }
   }
   if (/^PERDIDO\b/i.test(raw) || upper.startsWith("PERDIDO")) {
-    const reason = raw.replace(/^.*PERDIDO\s*/i, "").trim()
+    let reason = raw.replace(/^.*?\bPERDIDO\b\s*/i, "").trim()
+    if (leadHint && reason.toLowerCase().startsWith(leadHint.toLowerCase())) {
+      reason = reason.slice(leadHint.length).trim()
+    }
     return { action: "PERDIDO", reason: reason || null, leadHint }
   }
   return null
@@ -150,8 +161,18 @@ function parseRaulReply(text) {
 
 function isRaulInbound(message, conversation) {
   if (message?.fromMe) return false
-  const phone = normalizePhone(conversation?.contact?.phone || conversation?.remoteJid || "")
-  return phone && (phone === RAUL_PHONE || phone.endsWith(RAUL_PHONE.slice(-10)))
+  const candidates = [
+    conversation?.remoteJid,
+    conversation?.contact?.remoteJid,
+    conversation?.contact?.phone,
+  ]
+  for (const raw of candidates) {
+    const phone = normalizePhone(raw)
+    if (phone && (phone === RAUL_PHONE || phone.endsWith(RAUL_PHONE.slice(-10)) || RAUL_PHONE.endsWith(phone.slice(-10)))) {
+      return true
+    }
+  }
+  return false
 }
 
 async function resolveLeadFromRaul(prisma, parsed) {
@@ -235,23 +256,66 @@ async function handleRaulInbound(deps, { conversation, message }) {
       where: { id: leadConvo.id },
       data: { kanbanStageId: stage.id },
     })
+
+    let meetLink = null
+    let eventId = null
+    try {
+      const { parseSpRelativeWhen } = require("./crmAiSdrWhen")
+      const { createCallEvent, calendarConfigured } = require("./crmAiGoogleCalendar")
+      const when = parseSpRelativeWhen(parsed.when || "")
+      if (when && (await calendarConfigured())) {
+        const company = leadConvo.contact?.name || "Lead"
+        const created = await createCallEvent({
+          title: `Call Vesto — ${company}`,
+          startAt: when.startAt,
+          endAt: when.endAt,
+          description: `Agendado via Raul. CRM ${conversationCrmUrl(leadConvo.id)}\nQuando: ${parsed.when || ""}`,
+          prisma,
+        })
+        meetLink = created.meetLink
+        eventId = created.eventId
+        if (prisma.crmAiSdrState) {
+          await prisma.crmAiSdrState.upsert({
+            where: { conversationId: leadConvo.id },
+            create: {
+              conversationId: leadConvo.id,
+              userId: VESTO_USER_ID,
+              calendarEventId: eventId,
+              meetLink,
+            },
+            update: { calendarEventId: eventId, meetLink },
+          })
+        }
+      } else if (when && !(await calendarConfigured())) {
+        try {
+          const { sendAlertToLeo } = require("./leadAlert")
+          await sendAlertToLeo(deps, {
+            userId: VESTO_USER_ID,
+            text: `⚠️ Raul agendou ${leadConvo.contact?.name || "lead"} (${parsed.when}) mas Google Calendar não está conectado. Cria o Meet manual.\n${conversationCrmUrl(leadConvo.id)}`,
+          })
+        } catch {
+          /* ignore */
+        }
+      }
+    } catch (err) {
+      console.warn("[ai-sdr] raul AGENDADO meet:", err?.message || err)
+    }
+
     await appendSdrNote(prisma, {
       contactId: leadConvo.contactId,
-      note: `Raul AGENDADO${parsed.when ? ` — ${parsed.when}` : ""}`,
+      note: `Raul AGENDADO${parsed.when ? ` — ${parsed.when}` : ""}${meetLink ? ` — ${meetLink}` : ""}`,
     })
-    // Confirmação ao lead (se sendText disponível)
     if (typeof sendText === "function" && leadConvo.remoteJid) {
       try {
         const { ensureWhatsAppConnected } = require("./whatsappConnection")
         const conn = await ensureWhatsAppConnected(prisma, VESTO_USER_ID)
         if (conn) {
-          await sendText(
-            conn.instanceName,
-            leadConvo.remoteJid,
-            parsed.when
+          const msg = meetLink
+            ? `Perfeito! Ficou agendado${parsed.when ? ` pra ${parsed.when}` : ""}. Link do Meet: ${meetLink}`
+            : parsed.when
               ? `Perfeito! Ficou agendado pra ${parsed.when}. Te mando o link do Meet assim que estiver pronto 🙂`
-              : `Perfeito! Ficou agendado. Te mando o link do Meet assim que estiver pronto 🙂`,
-          )
+              : `Perfeito! Ficou agendado. Te mando o link do Meet assim que estiver pronto 🙂`
+          await sendText(conn.instanceName, leadConvo.remoteJid, msg)
         }
       } catch (err) {
         console.warn("[ai-sdr] raul agendado notify lead:", err?.message || err)

@@ -203,15 +203,24 @@ async function offerFreeSlots(prisma, { count = 2, allowOutsideWindow = false } 
     }
   }
 
-  if (!candidates.length) return { ok: false, error: "Sem horários na janela.", slots: [] }
+  if (!candidates.length) return { ok: false, error: "Sem horários na janela.", slots: [], calendarConfigured: false }
+
+  const calOk = await calendarConfigured()
+  // Sem Google conectado: NÃO inventar horário.
+  if (!calOk) {
+    return {
+      ok: false,
+      error: "Google Calendar não conectado — avise o Leo, não sugira horário.",
+      calendarConfigured: false,
+      slots: [],
+      escalateLeo: true,
+    }
+  }
 
   const rangeMin = candidates[0].start
   const rangeMax = candidates[candidates.length - 1].end
   let busy = []
-  const calOk = await calendarConfigured()
-  if (calOk) {
-    busy = await listBusy(rangeMin, rangeMax)
-  }
+  busy = await listBusy(rangeMin, rangeMax)
   const holds = await loadDbHolds(prisma, rangeMin, rangeMax)
   const blocked = [...busy, ...holds]
 

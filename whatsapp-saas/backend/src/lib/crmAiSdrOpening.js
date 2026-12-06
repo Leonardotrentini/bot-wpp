@@ -64,12 +64,14 @@ function firstMessageHasQuestion(text) {
  * @returns {'need_01_02'|'need_at_reinforce'|'need_03'|'done'|null}
  */
 async function detectOpeningPhase(prisma, conversation) {
-  const msgs = await prisma.crmMessage.findMany({
+  // Usa as 40 mais recentes (conversas longas: asc take 40 pegava só o começo antigo)
+  const recent = await prisma.crmMessage.findMany({
     where: { conversationId: conversation.id },
-    orderBy: { timestamp: "asc" },
+    orderBy: { timestamp: "desc" },
     take: 40,
     select: { fromMe: true, body: true, source: true, timestamp: true },
   })
+  const msgs = recent.slice().reverse()
   const ours = msgs.filter((m) => m.fromMe && ["sdr", "ai_sdr", "ai", "flow"].includes(m.source))
   const theirs = msgs.filter((m) => !m.fromMe)
   const ourText = ours.map((m) => String(m.body || "")).join("\n")
@@ -123,6 +125,15 @@ async function detectOpeningPhase(prisma, conversation) {
 async function buildOpeningReply(prisma, conversation, { latestInboundText } = {}) {
   const detected = await detectOpeningPhase(prisma, conversation)
   if (!detected || detected.phase === "done") return null
+
+  // Lead com histórico (já houve outbound nosso) NUNCA recebe abertura 01/02 nova.
+  // Só continua reforço/@ e msg 03 se o roteiro fixo v2 já tiver começado.
+  if (detected.phase === "need_01_02") {
+    const priorOurs = await prisma.crmMessage.count({
+      where: { conversationId: conversation.id, fromMe: true },
+    })
+    if (priorOurs > 0) return null
+  }
 
   if (detected.phase === "need_01_02") {
     const balloons = [MSG_01, MSG_02]

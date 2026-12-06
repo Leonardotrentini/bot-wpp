@@ -81,17 +81,23 @@ const ACTIVE_LOOP_WINDOW_MS = Number(process.env.AI_SDR_ACTIVE_LOOP_WINDOW_MS ||
 const ACTIVE_TYPING_MIN_MS = Number(process.env.AI_SDR_ACTIVE_TYPING_MIN_MS || 2000)
 const ACTIVE_TYPING_MAX_MS = Number(process.env.AI_SDR_ACTIVE_TYPING_MAX_MS || 4000)
 
-// Respostas a lead: 24h (sempre). Proativo/FU: 08–23 (END exclusivo 24).
+// Respostas a lead: 24h (sempre). Proativo/FU: 08–23 (END exclusivo → até 22:59).
 const ACTIVE_WINDOW_START = Number(process.env.AI_SDR_ACTIVE_WINDOW_START || 0)
 const ACTIVE_WINDOW_END = Number(process.env.AI_SDR_ACTIVE_WINDOW_END || 24)
 const PROACTIVE_WINDOW_START = Number(process.env.AI_SDR_PROACTIVE_WINDOW_START || 8)
-const PROACTIVE_WINDOW_END = Number(process.env.AI_SDR_PROACTIVE_WINDOW_END || 24)
+const PROACTIVE_WINDOW_END = Number(process.env.AI_SDR_PROACTIVE_WINDOW_END || 23)
 
 const RAUL_CALL_HOURS = String(process.env.RAUL_CALL_HOURS || "mon-fri:09-19;sat:09-12")
 const RAUL_REMIND_MS = Number(process.env.AI_SDR_RAUL_REMIND_MS || 30 * 60 * 1000)
 const FU1_MIN_MS = Number(process.env.AI_SDR_FU1_MIN_MS || 10 * 60 * 1000)
 const FU1_MAX_MS = Number(process.env.AI_SDR_FU1_MAX_MS || 15 * 60 * 1000)
 const PROACTIVE_GAP_MS = Number(process.env.AI_SDR_PROACTIVE_GAP_MS || 45_000)
+
+/** 1º contato proativo no pipeline: 09–20 SP, máx. 20/dia, gap 45s. */
+const PIPELINE_WINDOW_START = Number(process.env.AI_SDR_PIPELINE_WINDOW_START || 9)
+const PIPELINE_WINDOW_END = Number(process.env.AI_SDR_PIPELINE_WINDOW_END || 20)
+const PIPELINE_MAX_PER_DAY = Number(process.env.AI_SDR_PIPELINE_MAX_PER_DAY || 20)
+const PIPELINE_GAP_MS = Number(process.env.AI_SDR_PIPELINE_GAP_MS || PROACTIVE_GAP_MS)
 
 function envFlag(name, fallback = false) {
   const raw = process.env[name]
@@ -171,6 +177,7 @@ function isWithinActiveSendWindow(now = new Date()) {
   return hour >= ACTIVE_WINDOW_START && hour < ACTIVE_WINDOW_END
 }
 
+/** Próximo 08:00 America/Sao_Paulo (BRT -03). */
 function nextSendWindowAt(now = new Date()) {
   const fmt = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",
@@ -182,22 +189,49 @@ function nextSendWindowAt(now = new Date()) {
     hour12: false,
   })
   const parts = Object.fromEntries(fmt.formatToParts(now).map((p) => [p.type, p.value]))
-  const hour = Number(parts.hour)
   let y = Number(parts.year)
   let m = Number(parts.month)
   let d = Number(parts.day)
-  if (hour >= PROACTIVE_WINDOW_END) {
-    return new Date(Date.UTC(y, m - 1, d + 1, 11, 0, 0))
+  const hour = Number(parts.hour)
+  // Se ainda não abriu hoje (< 08h), hoje 08:00; senão (≥23h ou fora) → amanhã 08:00
+  if (hour >= PROACTIVE_WINDOW_END || hour >= 23) {
+    const next = new Date(Date.UTC(y, m - 1, d + 1))
+    y = next.getUTCFullYear()
+    m = next.getUTCMonth() + 1
+    d = next.getUTCDate()
+  } else if (hour >= PROACTIVE_WINDOW_START) {
+    // dentro da janela — não deveria chamar; se chamar, mantém "agora+1min" via clamp
+    return new Date(now.getTime() + 60_000)
   }
-  return new Date(Date.UTC(y, m - 1, d, 11, 0, 0))
+  // 08:00 SP = 11:00 UTC (BRT)
+  return new Date(Date.UTC(y, m - 1, d, PROACTIVE_WINDOW_START + 3, 0, 0))
 }
 
-/** Clamp horário proativo: se cair fora 08–23, empurra para 08h do próximo dia SP. */
+/** Clamp horário proativo: se cair fora 08–23, empurra para 08h do próximo dia útil SP. */
 function clampProactiveAt(date) {
   const d = new Date(date)
   if (Number.isNaN(d.getTime())) return nextSendWindowAt()
   if (isWithinSendWindow(d)) return d
+  const hour = getSaoPauloHour(d)
+  if (hour < PROACTIVE_WINDOW_START) {
+    // mesmo dia às 08h
+    const fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Sao_Paulo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    })
+    const parts = Object.fromEntries(fmt.formatToParts(d).map((p) => [p.type, p.value]))
+    return new Date(
+      Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), PROACTIVE_WINDOW_START + 3, 0, 0),
+    )
+  }
   return nextSendWindowAt(d)
+}
+
+function isWithinPipelineSendWindow(now = new Date()) {
+  const hour = getSaoPauloHour(now)
+  return hour >= PIPELINE_WINDOW_START && hour < PIPELINE_WINDOW_END
 }
 
 function randomActiveTypingGapMs() {
@@ -298,6 +332,10 @@ module.exports = {
   ACTIVE_WINDOW_END,
   PROACTIVE_WINDOW_START,
   PROACTIVE_WINDOW_END,
+  PIPELINE_WINDOW_START,
+  PIPELINE_WINDOW_END,
+  PIPELINE_MAX_PER_DAY,
+  PIPELINE_GAP_MS,
   RAUL_CALL_HOURS,
   RAUL_REMIND_MS,
   FU1_MIN_MS,
@@ -312,6 +350,7 @@ module.exports = {
   getSaoPauloWeekday,
   isWithinSendWindow,
   isWithinActiveSendWindow,
+  isWithinPipelineSendWindow,
   nextSendWindowAt,
   clampProactiveAt,
   randomActiveTypingGapMs,

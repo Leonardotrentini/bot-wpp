@@ -430,19 +430,49 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
       count: 2,
       allowOutsideWindow: Boolean(args?.allowOutsideWindow),
     })
+    if (result?.escalateLeo || result?.calendarConfigured === false) {
+      try {
+        const { sendAlertToLeo } = require("./leadAlert")
+        await sendAlertToLeo(deps, {
+          userId: conversation.userId,
+          text: `⚠️ Agenda Google não conectada — SDR não sugeriu horário pra ${contact?.name || "lead"}.\n${conversationCrmUrl(conversation.id)}`,
+        })
+      } catch (err) {
+        console.warn("[ai-sdr] calendar missing alert:", err?.message || err)
+      }
+      return {
+        ok: false,
+        calendarConfigured: false,
+        error: "Agenda não conectada. Não invente horário — diga que vai confirmar e aguarde.",
+        escalate: false,
+      }
+    }
     return result
   }
 
   if (name === "criar_evento_call") {
     if (!(await calendarConfigured())) {
-      return { ok: false, error: "Google Calendar não configurado", escalate: false }
+      try {
+        const { sendAlertToLeo } = require("./leadAlert")
+        await sendAlertToLeo(deps, {
+          userId: conversation.userId,
+          text: `⚠️ Tentativa de criar call sem Google Calendar conectado (${contact?.name || "lead"}).\n${conversationCrmUrl(conversation.id)}`,
+        })
+      } catch {
+        /* ignore */
+      }
+      return {
+        ok: false,
+        error: "Google Calendar não configurado — não invente horário; avise que vai confirmar.",
+        escalate: false,
+      }
     }
     const leadName = String(args?.leadName || contact?.name || "Lead").trim()
     const created = await createCallEvent({
-      title: `Call ${leadName} (Vesto)`,
+      title: `Call Vesto — ${leadName}`,
       startAt: args.startAt,
       endAt: args.endAt,
-      description: `Agendado pelo SDR Vesto. Conversa ${conversation.id}`,
+      description: `Agendado pelo SDR Vesto. Conversa ${conversation.id}\n${conversationCrmUrl(conversation.id)}`,
       prisma,
     })
     if (args.holdId) await bindHoldToConversation(prisma, args.holdId, conversation.id)
@@ -616,6 +646,22 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
   if (name === "avisar_leo") {
     const text = String(args?.text || "").trim()
     if (!text) return { ok: false, error: "texto vazio" }
+    const reason = String(args?.reason || text)
+    // Horário fora da agenda → fluxo OK/NÃO
+    if (/fora da agenda|fora da janela|confirmar (esse )?hor[aá]rio/i.test(text + reason)) {
+      try {
+        const { requestOutOfHoursConfirm } = require("./crmAiSdrLeo")
+        const out = await requestOutOfHoursConfirm(deps, {
+          conversation,
+          requestedWhen: text.slice(0, 120),
+          startAt: args?.startAt || null,
+          endAt: args?.endAt || null,
+        })
+        return { ok: true, pendingOkNao: true, ...out }
+      } catch (err) {
+        return { ok: false, error: err?.message || "falha pending" }
+      }
+    }
     try {
       const { sendAlertToLeo } = require("./leadAlert")
       const out = await sendAlertToLeo(deps, {
