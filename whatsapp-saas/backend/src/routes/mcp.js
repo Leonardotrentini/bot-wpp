@@ -6,6 +6,8 @@ const {
   getOAuthProtectedResourceMetadataUrl,
 } = require("@modelcontextprotocol/sdk/server/auth/router.js")
 const { createCrmMcpServer } = require("../mcp/createServer")
+const { createSdrMcpServer } = require("../mcp/createSdrServer")
+const { resolveMusePrincipal, museRateLimited } = require("../mcp/agentAuth")
 const {
   mcpOAuthProvider,
   publicBackendUrl,
@@ -49,11 +51,12 @@ function jsonRpcError(res, status, message) {
 
 async function handleMcpPost(req, res) {
   const userId = req.mcpUserId
-  if (!userId) {
+  const agent = req.mcpAgent
+  if (!userId && !agent) {
     return jsonRpcError(res, 401, "Unauthorized")
   }
 
-  const server = createCrmMcpServer(userId)
+  const server = agent ? createSdrMcpServer(agent) : createCrmMcpServer(userId)
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -96,6 +99,21 @@ async function handleMcpStatelessGetDelete(_req, res) {
 }
 
 function mcpUserResolver(req, res, next) {
+  const musePrincipal = resolveMusePrincipal(readBearerToken(req))
+  if (musePrincipal) {
+    if (museRateLimited(musePrincipal.tokenFingerprint)) {
+      res.setHeader("Retry-After", "60")
+      return res.status(429).json({
+        jsonrpc: "2.0",
+        error: { code: -32000, message: "Rate limit excedido. Tente novamente em 60s." },
+        id: null,
+      })
+    }
+    req.mcpAgent = musePrincipal
+    req.mcpAuthMode = "muse"
+    return next()
+  }
+
   const staticUserId = tryStaticToken(req)
   if (staticUserId) {
     req.mcpUserId = staticUserId

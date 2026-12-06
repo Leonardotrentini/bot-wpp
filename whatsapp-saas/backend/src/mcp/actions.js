@@ -365,15 +365,18 @@ async function removerTag(userId, args = {}) {
   }
 }
 
-async function moverEtapa(userId, args = {}) {
+async function moverEtapa(userId, args = {}, opts = {}) {
   const etapaName = String(args.etapa || "").trim()
-  if (!etapaName) return { erro: "Informe a etapa." }
+  const etapaId = String(args.etapa_id || "").trim()
+  if (!etapaName && !etapaId) return { erro: "Informe a etapa." }
   const resolved = await resolveTarget(userId, args)
   if (resolved.erro) return resolved
   const { convo } = resolved
 
-  const stage = await resolveStageId(userId, etapaName)
-  if (!stage) return { erro: `Etapa não encontrada: ${etapaName}` }
+  const stage = etapaId
+    ? await prisma.crmKanbanStage.findFirst({ where: { id: etapaId, userId }, select: { id: true, name: true } })
+    : await resolveStageId(userId, etapaName)
+  if (!stage) return { erro: `Etapa não encontrada: ${etapaId || etapaName}` }
 
   const previousStageId = convo.kanbanStageId || null
   if (previousStageId === stage.id) {
@@ -391,7 +394,7 @@ async function moverEtapa(userId, args = {}) {
     userId,
     contactId: convo.contactId,
     type: "stage_changed",
-    payload: { stageId: stage.id, stageName: stage.name, previousStageId, source: "mcp" },
+    payload: { stageId: stage.id, stageName: stage.name, previousStageId, source: opts.source || "mcp" },
   }).catch(() => {})
 
   onStageChange(deps, {

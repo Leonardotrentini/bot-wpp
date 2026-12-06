@@ -1016,4 +1016,7 @@ module.exports = {
   findConversationByIdOrPhone,
   resolveTagId,
   resolveStageId,
+  contactOrigemMeta,
+  conversationInclude,
+  messageTextForMcp,
 }
