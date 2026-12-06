@@ -50,25 +50,45 @@ function parseCustomFields(cf) {
 }
 
 function extractRevenueHint(notes, tags, msgsText) {
-  const blob = `${notes || ""}\n${(tags || []).join(" ")}\n${msgsText || ""}`.toLowerCase()
+  const raw = `${notes || ""}\n${(tags || []).join(" ")}\n${msgsText || ""}`
+  const blob = raw.toLowerCase()
+
+  // Remover trechos de tráfego/ads para não pegar "2 mil em anúncio" como fat.
+  const cleaned = blob
+    .replace(/[^\n]*(tr[aá]fego|an[uú]ncio|meta\s*ads|facebook\s*ads|investi|invisti|gastei)[^\n]*/gi, " ")
+    .replace(/r\$\s*\d+[\d.,]*\s*(a\s*pe[cç]a|\/\s*pe[cç]a)[^\n]*/gi, " ")
+
   const m =
-    blob.match(/estimado\s*r\$?\s*([\d.,]+)\s*mil/i) ||
-    blob.match(/faturamento[:\s]*r\$?\s*([\d.,]+)\s*mil/i) ||
-    blob.match(/r\$\s*([\d.,]+)\s*mil\s*\/?\s*m[eê]s/i) ||
-    blob.match(/([\d.,]+)\s*mil\s*(por\s*m[eê]s|\/m[eê]s|mensal)/i)
+    cleaned.match(/estimado\s*r\$?\s*([\d.,]+)\s*mil/i) ||
+    cleaned.match(/faturamento[:\s]*r\$?\s*([\d.,]+)\s*mil/i) ||
+    cleaned.match(/faturamento[:\s]*r\$?\s*([\d.,]+)/i) ||
+    cleaned.match(/r\$\s*([\d.,]+)\s*mil\s*\/?\s*m[eê]s/i) ||
+    cleaned.match(/([\d.,]+)\s*mil\s*(por\s*m[eê]s|\/m[eê]s|mensal)/i) ||
+    cleaned.match(/(?:fatur|giro|vendas?)[^\n]{0,40}?([\d.,]+)\s*mil/i)
   if (m) {
     const n = Number(String(m[1]).replace(/\./g, "").replace(",", "."))
-    if (Number.isFinite(n)) return n * (n < 500 ? 1000 : 1) // "25 mil" → 25000 se n=25
+    if (Number.isFinite(n)) return n < 500 ? n * 1000 : n
   }
-  // "25 mil" already handled; also "15000"
-  const m2 = blob.match(/r\$\s*([\d.]+)\b/)
+
+  // Estimativa peças × preço (ex.: 800 peças × 40)
+  const pcs = cleaned.match(/(\d[\d.]{0,6})\s*pe[cç]as?[^\n]{0,40}?(?:r\$\s*)?(\d[\d.,]{0,6})/i)
+  if (pcs) {
+    const q = Number(String(pcs[1]).replace(/\D/g, ""))
+    const price = Number(String(pcs[2]).replace(/\./g, "").replace(",", "."))
+    if (q > 0 && price > 0 && price < 5000) {
+      const est = q * price
+      if (est >= 1000) return est
+    }
+  }
+
+  // "R$ 25000" / "R$25.000" só se perto de faturamento
+  const m2 = cleaned.match(/fatur[^\n]{0,30}r\$\s*([\d.]+)/i)
   if (m2) {
     const n = Number(String(m2[1]).replace(/\./g, ""))
     if (n >= 1000) return n
   }
   if ((tags || []).some((t) => /faturamento informado/i.test(t))) {
-    // tag sem valor — assume acima do corte só se nota/msgs sugerem
-    if (/acima de 20|mais de 20|20 mil|\b15 mil|\b30 mil|\b40 mil|\b50 mil|\b100 mil/i.test(blob)) return 20000
+    if (/acima de 20|mais de 20|20 mil|\b15 mil|\b30 mil|\b40 mil|\b50 mil|\b100 mil/i.test(cleaned)) return 20000
   }
   return null
 }
@@ -140,27 +160,99 @@ function igSnippet(cf, notes) {
   return `olhei o ${parts.join(" · ")}`
 }
 
-const QUESTIONS = [
-  "vocês vendem mais no atacado ou no varejo?",
-  "quantas peças saem por mês, mais ou menos?",
-  "já rodaram anúncio alguma vez?",
-  "quem atende o WhatsApp hoje — você ou tem time?",
-  "me manda o @ do Instagram da marca?",
-  "o faturamento mensal fica mais pra até 10 mil, 10–20 ou acima de 20?",
-  "tem loja/box em polo ou é mais online?",
+const QUESTION_BANK = [
+  {
+    id: "av",
+    q: "vocês vendem mais no atacado ou no varejo?",
+    answered: (b) => /atacado|varejo|os dois|ambos/.test(b),
+  },
+  {
+    id: "pcs",
+    q: "quantas peças saem por mês, mais ou menos?",
+    answered: (b) => /pe[cç]as|volume|unidades/.test(b) && /\d/.test(b),
+  },
+  {
+    id: "ads",
+    q: "já rodaram anúncio alguma vez?",
+    answered: (b) => /an[uú]ncio|tr[aá]fego|meta\s*ads|facebook\s*ads|nunca\s+anunc|n[aã]o\s+rod/.test(b),
+  },
+  {
+    id: "team",
+    q: "quem atende o WhatsApp hoje — você ou tem time?",
+    answered: (b) => /vendedora|equipe|time|eu\s+atendo|dona\s+atende|s[oó]\s+eu/.test(b),
+  },
+  {
+    id: "ig",
+    q: "me manda o @ do Instagram da marca?",
+    answered: (b, cf) => Boolean(cf?.instagram || cf?.ig) || /@[a-z0-9._]{2,}/i.test(b),
+  },
+  {
+    id: "fat",
+    q: "o faturamento mensal fica mais pra até 10 mil, 10–20 ou acima de 20?",
+    answered: (b) => /fatur|mil\s*\/?\s*m[eê]s|acima\s+de\s+20|10\s*a\s*20|at[eé]\s*10/.test(b) || /\d+\s*mil/.test(b),
+  },
+  {
+    id: "loja",
+    q: "tem loja/box em polo ou é mais online?",
+    answered: (b) => /loja|box|polo|shopping|s[oó]\s+online|e-?commerce/.test(b),
+  },
 ]
 
-function pickQuestion(seed, used) {
-  for (let i = 0; i < QUESTIONS.length; i++) {
-    const q = QUESTIONS[(seed + i) % QUESTIONS.length]
-    if (!used.has(q)) return q
+/** Só usa 1º nome se parecer nome de pessoa (não loja/emoji/apelido). */
+function personFirstName(raw) {
+  const full = String(raw || "").trim()
+  if (!full || full === "—" || full === "-") return null
+  // emoji / só símbolos
+  if (/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s.❤️✨🍀💖🧿]+$/u.test(full)) return null
+  const first = full.split(/\s+/)[0].replace(/[^\p{L}'-]/gu, "")
+  if (!first || first.length < 2 || first.length > 18) return null
+  // loja / marca
+  if (
+    /^(use|loja|store|mod[ao]|atacado|jeans|fitnes|fitness|collection|oficial|the|a|o|studio|brecho|brech[oó])$/i.test(
+      first,
+    )
+  ) {
+    return null
   }
-  return QUESTIONS[seed % QUESTIONS.length]
+  if (/jeans|store|moda|atacado|oficial|shop|wear|fitness/i.test(full) && full.split(/\s+/).length <= 3) {
+    // "Lana Jeans" → pode ser marca; se 2ª palavra é tipo de negócio, não usar
+    const rest = full.split(/\s+/).slice(1).join(" ")
+    if (/jeans|store|moda|atacado|oficial|shop|wear|fitness|collection/i.test(rest)) return null
+  }
+  // precisa ter letra "humana" (não só maiúsculas de marca curta tipo "BK")
+  if (first.length <= 2 && first === first.toUpperCase()) return null
+  if (!/^[\p{L}][\p{L}'-]*$/u.test(first)) return null
+  return first
+}
+
+function pickQuestion(seed, used, blob, cf) {
+  const b = String(blob || "").toLowerCase()
+  const unanswered = QUESTION_BANK.filter((item) => !item.answered(b, cf))
+  const pool = unanswered.length ? unanswered : QUESTION_BANK
+  for (let i = 0; i < pool.length; i++) {
+    const item = pool[(seed + i) % pool.length]
+    if (!used.has(item.q)) return item.q
+  }
+  return pool[seed % pool.length].q
+}
+
+function specificLeadFact(ctx, row) {
+  const ig = igSnippet(ctx.cf, ctx.notes)
+  if (ig) return ig
+  if (row.revenue != null) {
+    const k = Math.round(row.revenue / 1000)
+    return `pelo volume que você citou (~R$${k}k/mês)`
+  }
+  if (/atacado/i.test(ctx.blob || "")) return "vi que o foco de vocês é atacado"
+  if (/varejo/i.test(ctx.blob || "")) return "vi que vocês trabalham mais no varejo"
+  if (/an[uú]ncio|tr[aá]fego/i.test(ctx.blob || "")) return "lembrei que vocês já tocaram em anúncio"
+  const para = paraphraseLead(ctx.lastLeadText, ctx.notes)
+  return para || null
 }
 
 function buildUniqueMessage(row, ctx, usedTexts) {
   const seed = [...String(row.conversationId || row.phone)].reduce((a, c) => a + c.charCodeAt(0), 0)
-  const name = row.name && row.name !== "—" ? row.name.split(/\s+/)[0] : null
+  const name = personFirstName(row.name)
   const hi = name ? `Oii, ${name}!` : "Oii!"
 
   if (row.action === "pedir_ligacao" || row.action === "pedir_ligacao_ou_aguardar_raul") {
@@ -175,39 +267,36 @@ function buildUniqueMessage(row, ctx, usedTexts) {
   if (row.action === "reabordagem") {
     const variants = [
       `${hi} Vi que a gente não chegou a avançar por aqui 🙂\n\nMe fala teu nome e o @ da empresa que eu te explico como a Vesto trabalha com moda?`,
-      `${hi} Passando de novo com outro ângulo: a gente ajuda marca de moda a transformar Instagram em venda de verdade.\n\nMe manda teu nome + @ que eu já olho o perfil?`,
       `${hi} Queria te mostrar um caminho diferente do “só tráfego”.\n\nComo te chamo e qual o @ da marca?`,
+      `${hi} Ainda faz sentido pra marca de vocês?\n\nMe manda teu nome + @ que eu já olho o perfil.`,
     ]
     return variants[seed % variants.length]
   }
 
-  // retomar / follow-up sem resposta
   const waitingOnUs = ctx.lastFromMe && !ctx.leadRepliedAfterOurs
-  const contextLine = paraphraseLead(ctx.lastLeadText, ctx.notes)
-  const ig = igSnippet(ctx.cf, ctx.notes)
-  const q = pickQuestion(seed, usedTexts.questions || new Set())
+  const fact = specificLeadFact(ctx, row)
+  const q = pickQuestion(seed, usedTexts.questions || new Set(), ctx.blob, ctx.cf)
 
   let msg
   if (waitingOnUs) {
     const soft = [
-      `${hi} Sem cobrança — só retomando com calma 🙂\n\n${ig ? `${ig}. ` : ""}${q}`,
-      `${hi} Dei um tempo e voltei por aqui.\n\n${ig ? `Aliás, ${ig}. ` : ""}${q}`,
-      `${hi} Passando de leve. Quando puder me responde uma coisa simples:\n\n${q}`,
+      `${hi} Sem cobrança — só retomando com calma 🙂\n\n${fact ? `${fact}. ` : ""}${q}`,
+      `${hi} Voltei no seu contato com calma.\n\n${fact ? `${fact}. ` : ""}${q}`,
+      `${hi} Quando puder, me responde só isso:\n\n${fact ? `(${fact}) ` : ""}${q}`,
     ]
     msg = soft[seed % soft.length]
   } else {
-    const mid = [contextLine, ig].filter(Boolean).join(". ")
+    const mid = fact || "a gente tinha parado no meio da conversa"
     const openings = [
-      `${hi} Retomando: ${mid || "a gente tinha parado no meio da conversa"}.\n\n${q}`,
-      `${hi} Voltando no fio — ${mid || "quero te entender melhor pra ver se faz sentido"}.\n\n${q}`,
-      `${hi} Só pra não perder o ponto: ${mid || "ainda falta um detalhe da operação"}.\n\n${q}`,
+      `${hi} Retomando: ${mid}.\n\n${q}`,
+      `${hi} Voltando no fio — ${mid}.\n\n${q}`,
+      `${hi} Só pra não perder o ponto: ${mid}.\n\n${q}`,
     ]
     msg = openings[seed % openings.length]
   }
 
-  // garante unicidade
   if (usedTexts.bodies.has(msg)) {
-    msg = `${msg}\n\n(pode responder bem rapidinho)`
+    msg = `${msg}\n\n(responde no seu tempo)`
   }
   usedTexts.bodies.add(msg)
   if (!usedTexts.questions) usedTexts.questions = new Set()
@@ -413,6 +502,7 @@ async function runPipelineDryRun(prisma, { userId = VESTO_USER_ID, limit = 300 }
       leadRepliedAfterOurs,
       notes,
       cf,
+      blob,
     }, usedTexts)
 
     const row = { ...rowBase, firstMessage }
@@ -466,6 +556,8 @@ module.exports = {
   runPipelineDryRun,
   decideAction,
   buildUniqueMessage,
+  extractRevenueHint,
+  personFirstName,
   toMarkdownTable,
   AUTO_EXCLUDE_STAGES,
   EXCLUDED_STAGES,

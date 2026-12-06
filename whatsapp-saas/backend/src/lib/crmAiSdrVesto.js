@@ -45,7 +45,8 @@ const { isLeoInbound, handleLeoInbound } = require("./crmAiSdrLeo")
 const { appendSdrNote } = require("./crmAiSdrNotes")
 
 const burstTimers = new Map()
-const MAX_OUTBOUND_WITHOUT_REPLY = 3
+/** Máx. nossas seguidas sem lead (abertura 01+02=2; reforço/msg03 em turnos separados). */
+const MAX_OUTBOUND_WITHOUT_REPLY = 5
 const CONTEXT_LIMIT = 40
 const SCHEDULING_TOOLS = new Set([
   "horarios_livres",
@@ -117,6 +118,16 @@ async function shouldSkipSdr(deps, conversation) {
 
   if (!full) return { skip: true, reason: "no_conversation" }
   if (isGroupOrBroadcast(full.remoteJid)) return { skip: true, reason: "group" }
+
+  // Cutover parcial: SDR auto só para conversas criadas após AI_SDR_CUTOVER_AFTER
+  try {
+    const { getSdrCutoverAfter, conversationIsPostCutover, getSdrMode } = require("./crmAiSdrConfig")
+    if (getSdrCutoverAfter() && getSdrMode() === "auto" && !conversationIsPostCutover(full)) {
+      return { skip: true, reason: "pre_cutover_conversation" }
+    }
+  } catch {
+    /* ok */
+  }
 
   // Bloqueio fixo (Lania / lista AI_SDR_BLOCKED_PHONES)
   if (phoneMatchesBlocked(full.remoteJid) || phoneMatchesBlocked(full.contact?.phone)) {
@@ -591,16 +602,39 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null } = {}
       latestInboundText: latestInbound?.body || "",
     })
     if (opening) {
-      if (opening.saveInstagram) {
-        await saveInstagramOnContact(prisma, conversation.contactId, opening.saveInstagram)
-        try {
-          const { avaliarInstagram } = require("./mcpInstagramEval")
-          await avaliarInstagram(conversation.userId, {
-            usernames: [opening.saveInstagram],
-            salvar_no_contato: { contactId: conversation.contactId, username: opening.saveInstagram },
-          })
-        } catch (err) {
-          console.warn("[ai-sdr] ig on opening:", err?.message || err)
+      if (opening.saveInstagram || opening.needsIgEval) {
+        const handle = opening.saveInstagram || opening.ig
+        if (handle) {
+          await saveInstagramOnContact(prisma, conversation.contactId, handle)
+          try {
+            const { avaliarInstagram } = require("./mcpInstagramEval")
+            const igResult = await avaliarInstagram(conversation.userId, {
+              usernames: [handle],
+              salvar_no_contato: {
+                contactId: conversation.contactId,
+                conversation_id: conversation.id,
+                username: handle,
+              },
+            })
+            // Msg 03: citar algo real do perfil
+            if (opening.openingPhase === "03" && igResult && !igResult.erro) {
+              const { buildMsg03, MSG_03_Q1 } = require("./crmAiSdrOpening")
+              const perfil = Array.isArray(igResult.perfis) ? igResult.perfis[0] : igResult.perfil || igResult
+              const igHint = {
+                handle,
+                followers: perfil?.seguidores ?? perfil?.followers ?? perfil?.followers_count,
+                bio: perfil?.bio || perfil?.biography || null,
+                lastPost: perfil?.ultimo_post || perfil?.last_post || perfil?.caption || null,
+              }
+              const msg03 = buildMsg03(igHint)
+              opening.balloons = [msg03, MSG_03_Q1]
+              opening.text = `${msg03}\n\n${MSG_03_Q1}`
+              opening.igHint = igHint
+              opening.toolResults = [...(opening.toolResults || []), { name: "avaliar_instagram", out: igResult }]
+            }
+          } catch (err) {
+            console.warn("[ai-sdr] ig on opening:", err?.message || err)
+          }
         }
       }
       await trackEvent(prisma, {
@@ -608,7 +642,7 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null } = {}
         contactId: conversation.contactId,
         userId: conversation.userId,
         type: "opening_fixed",
-        payload: { phase: opening.openingPhase },
+        payload: { phase: opening.openingPhase, ig: opening.ig || null },
       })
       return opening
     }
@@ -643,7 +677,11 @@ Ferramentas: horários, tags, etapas, escalar, IG, pacote Raul, aviso Leo, pedir
 Nunca invente horário/disponibilidade. Chame horarios_livres; se voltar manualMode, pergunte dia + manhã/tarde (seg–sex 08–20, sáb 08–12, preferência 10–16) e depois pedir_agendamento_manual. Mensagem ao lead: "Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂".
 Máximo 1–3 balões curtos. Separe balões com linha em branco. Máx. 1 emoji por bloco.
 Nunca use {nome} literal. Provas só: +150 marcas / desde 2021.
-Faturamento ≥ R$15 mil → plano R$997/mês trimestral + anúncio a partir de R$35/dia. Aceitou → pedir ligação (sem citar Raul) → se confirmou, enviar_pacote_raul.
+NOME: só use 1º nome se for nome de pessoa. Nunca chame o lead pelo nome da loja, apelido ou emoji do WhatsApp. Sem nome próprio → não use nome.
+Leia TODA a conversa + notas + customFields antes de escrever. Nunca pergunte o que já foi respondido. Nunca cite literalmente msgs curtas (Sim/Ok) — parafraseie.
+Proibido genérico: "Dei um tempo e voltei por aqui", "Passando de leve", "e aí, viu?". Toda mensagem proativa = contexto + dado específico deste lead + 1 pergunta fácil.
+Fora do nicho moda → etapa DESCARTE + MOTIVO: FORA DO PERFIL, sem pitch.
+Faturamento: NÃO confunda investimento em tráfego com faturamento. Estime peças × preço quando fizer sentido. ≥ R$15 mil → plano R$997/mês trimestral + anúncio a partir de R$35/dia. Aceitou → pedir ligação (sem citar Raul) → se confirmou, enviar_pacote_raul.
 Faturamento < R$15 mil ou achou caro → downsell consultoria SEM preço/link; se interessar → interesse_consultoria.
 Se áudio não transcreveu ou pediu Leo / desconto / contrato / reclamação → escalar_humano.
 Tag QUALIFICADO já dispara Meta — não invente evento CAPI.

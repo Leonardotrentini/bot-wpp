@@ -8,7 +8,7 @@ E atuamos nesse mercado desde 2021...`
 
 const MSG_02 = `Mas agora me fala seu nome e me envia o @ da sua empresa que em seguida vou te explicar mais sobre nosso trabalho!`
 
-const MSG_03 = `A Vesto é diferente de qualquer agência convencional que você já viu 🔥
+const MSG_03_BASE = `A Vesto é diferente de qualquer agência convencional que você já viu 🔥
 
 A gente não te entrega só mensagens ou seguidores. Nosso ecossistema vai muito além do tráfego e gera VENDAS REAIS, transformando investimento em lucro de verdade 💰
 
@@ -16,7 +16,37 @@ Tudo isso com uma metodologia validada e aplicada em dezenas de empresas de moda
 
 Mas pra te apresentar a solução certa, preciso entender se de fato faz sentido pra você 👇`
 
+/** @deprecated use MSG_03_BASE / buildMsg03 */
+const MSG_03 = MSG_03_BASE
+
 const MSG_03_Q1 = `Me conta: vocês vendem mais no atacado ou no varejo?`
+
+/**
+ * Monta msg 03 citando algo real do perfil IG quando houver.
+ * @param {{ handle?: string, followers?: string|number, bio?: string, lastPost?: string }|null} ig
+ */
+function buildMsg03(ig = null) {
+  const bits = []
+  const handle = ig?.handle ? String(ig.handle).replace(/^@/, "") : null
+  if (handle) bits.push(`@${handle}`)
+  if (ig?.followers != null && String(ig.followers).trim()) {
+    bits.push(`${ig.followers} seguidores`)
+  }
+  if (ig?.bio) {
+    const bio = String(ig.bio).replace(/\s+/g, " ").trim().slice(0, 90)
+    if (bio) bits.push(`bio: ${bio}`)
+  }
+  if (ig?.lastPost) {
+    const lp = String(ig.lastPost).replace(/\s+/g, " ").trim().slice(0, 70)
+    if (lp) bits.push(`último post: ${lp}`)
+  }
+  if (!bits.length) return MSG_03_BASE
+  const tip =
+    bits.length === 1
+      ? `Olhei o ${bits[0]} 🙂`
+      : `Olhei o ${bits[0]}${bits[1] ? ` (${bits.slice(1).join(" · ")})` : ""} 🙂`
+  return `${tip}\n\n${MSG_03_BASE}`
+}
 
 const REINFORCE_AT = (name) => {
   const n = String(name || "").trim()
@@ -166,15 +196,18 @@ async function buildOpeningReply(prisma, conversation, { latestInboundText } = {
   }
 
   if (detected.phase === "need_03") {
+    // igHint pode ser preenchido depois (composeSdrReply) com dados reais do perfil
+    const msg03 = buildMsg03(detected.igHint || (detected.ig ? { handle: detected.ig } : null))
     return {
-      balloons: [MSG_03, MSG_03_Q1],
-      text: `${MSG_03}\n\n${MSG_03_Q1}`,
+      balloons: [msg03, MSG_03_Q1],
+      text: `${msg03}\n\n${MSG_03_Q1}`,
       openingPhase: "03",
       ig: detected.ig || null,
       model: "fixed-opening",
       costUsd: 0,
       toolResults: [],
       saveInstagram: detected.ig || null,
+      needsIgEval: Boolean(detected.ig),
     }
   }
 
@@ -185,8 +218,10 @@ module.exports = {
   MSG_01,
   MSG_02,
   MSG_03,
+  MSG_03_BASE,
   MSG_03_Q1,
   REINFORCE_AT,
+  buildMsg03,
   extractInstagramHandle,
   looksLikeNameOnly,
   firstMessageHasQuestion,

@@ -1016,6 +1016,17 @@ async function testFlowOnConversation(deps, { flow, conversationId, userId }) {
 
 async function runFlow(deps, flow, conversation, reason) {
   const { prisma } = deps
+  // Cutover parcial: BOAS VINDAS / QUALIFICANDO não disparam em conversas novas
+  try {
+    const { shouldSuppressFlowForCutover } = require("./crmAiSdrConfig")
+    if (shouldSuppressFlowForCutover(flow?.name, conversation)) {
+      await recordSkippedFlowRun(prisma, flow, conversation, reason, "sdr_cutover_suppress")
+      warnSkippedFlow(flow, conversation, reason, "sdr_cutover_suppress")
+      return false
+    }
+  } catch {
+    /* ok */
+  }
   const blockReason = await getFlowBlockReason(prisma, flow, conversation)
   if (blockReason) {
     await recordSkippedFlowRun(prisma, flow, conversation, reason, blockReason)

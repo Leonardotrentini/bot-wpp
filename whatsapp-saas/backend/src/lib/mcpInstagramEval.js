@@ -550,9 +550,14 @@ async function saveInstagramOnContact(userId, salvarNoContato, username) {
   if (!salvarNoContato || typeof salvarNoContato !== "object") return null
   const telefone = salvarNoContato.telefone || salvarNoContato.phone || null
   const conversationId = salvarNoContato.conversation_id || salvarNoContato.conversationId || null
-  if (!telefone && !conversationId) return { ok: false, erro: "Informe telefone ou conversation_id" }
+  const directContactId = salvarNoContato.contactId || salvarNoContato.contact_id || null
+  if (!telefone && !conversationId && !directContactId) {
+    return { ok: false, erro: "Informe telefone, conversation_id ou contactId" }
+  }
 
-  const contactId = await resolveContactForSave(userId, { conversationId, telefone })
+  const contactId =
+    (directContactId && String(directContactId)) ||
+    (await resolveContactForSave(userId, { conversationId, telefone }))
   if (!contactId) return { ok: false, erro: "Contato não encontrado" }
 
   const contact = await prisma.crmContact.findFirst({

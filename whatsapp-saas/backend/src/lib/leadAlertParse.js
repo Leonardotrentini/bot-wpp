@@ -75,6 +75,82 @@ const COMPRADOR_RE =
 
 const ASK_PRICE_RE = /\?|quanto\s+(custa|fica|é|sai)|pre[cç]o|valor(es)?|como\s+funciona/i
 
+/**
+ * Divulgação de lista/broadcast (catálogo, coleção, "lojista", link de loja).
+ * Exige padrões de marketing — tamanho sozinho NÃO basta (respostas longas numeradas às 4Q passam).
+ */
+const BROADCAST_KEYWORD_RE =
+  /\b(lojista|cat[aá]logo|cole[cç][aã]o|fa[cç]a\s+seu\s+pedido|acesse\s+nosso\s+site|garanta\s+(j[aá]|o\s+seu)|lan[cç]amento|pe[cç]as\s+limitadas|contagem\s+regressiva|atacado\s+e\s+varejo\s+no\s+mesmo)\b/i
+
+const BROADCAST_LINK_RE =
+  /https?:\/\/[^\s]*(closetty|catalogo|cat[aá]logo|loja|shopify|lojaintegrada|nuvemshop|woocommerce|lnk\.bio)[^\s]*/i
+
+/** Fragmento PostgreSQL ~* — excluir broadcast das métricas de resposta. */
+const BROADCAST_SQL_RE =
+  "(lojista|cat[aá]logo|cole[cç][aã]o|fa[cç]a\\s+seu\\s+pedido|acesse\\s+nosso\\s+site|garanta\\s+(j[aá]|o\\s+seu)|lan[cç]amento|pe[cç]as\\s+limitadas|contagem\\s+regressiva|closetty|catalogo)"
+
+function countEmojis(text) {
+  const m = String(text || "").match(/\p{Extended_Pictographic}/gu)
+  return m ? m.length : 0
+}
+
+function countBoldMarkers(text) {
+  const m = String(text || "").match(/\*[^*\n]{2,80}\*/g)
+  return m ? m.length : 0
+}
+
+/**
+ * true se parece divulgação de lista/broadcast (não resposta a nós).
+ * Lucivania (bloco numerado 1–4) NÃO casa: tem perguntas respondidas e poucos sinais de loja.
+ */
+function isBroadcastListMessage(text) {
+  const raw = String(text || "").trim()
+  if (!raw) return false
+  // Resposta numerada às 4 perguntas → nunca broadcast
+  if (numberedLooksLikeQualAnswers(raw)) return false
+
+  const len = raw.length
+  const keywords = BROADCAST_KEYWORD_RE.test(raw)
+  const link = BROADCAST_LINK_RE.test(raw)
+  const emojis = countEmojis(raw)
+  const bolds = countBoldMarkers(raw)
+  const hasDirectedQuestion =
+    /\?\s*$/m.test(raw) &&
+    /(voc[eê]s?|seu|sua|me\s+(fala|diz|explica)|como\s+funciona\s+(o\s+)?(seu|de\s+voc))/i.test(raw)
+
+  if (hasDirectedQuestion && !keywords && !link) return false
+
+  let score = 0
+  if (len >= 300) score += 2
+  else if (len >= 180) score += 1
+  if (keywords) score += 2
+  if (link) score += 2
+  if (emojis >= 4) score += 1
+  if (bolds >= 2) score += 1
+  if (/🚨|🛍️|🤩|⏰|🔥/.test(raw)) score += 1
+
+  // Precisa de sinal de divulgação (keyword ou link) — tamanho/emoji sozinhos não bastam
+  if (!keywords && !link) return false
+  return score >= 4
+}
+
+function numberedLooksLikeQualAnswers(text) {
+  const lines = String(text || "").split(/\n+/)
+  let hits = 0
+  for (const line of lines) {
+    const m = line.match(/^\s*([1-4])\s*[-).:]?\s*(.+)$/)
+    if (!m) continue
+    const body = m[2] || ""
+    if (
+      /atacado|varejo|f[ií]sica|online|mil|fatur|tr[aá]fego|invest|n[aã]o|sim/i.test(body) ||
+      body.trim().length >= 3
+    ) {
+      hits += 1
+    }
+  }
+  return hits >= 3
+}
+
 function isFourQuestionsMessage(body) {
   const t = String(body || "")
   let hits = 0
@@ -170,6 +246,10 @@ function parseAnswerFields(texts) {
     if (/atacado/.test(n) && !/varejo/.test(n)) return "atacado"
     if (/varejo/.test(n) && !/atacado/.test(n)) return "varejo"
     if (/atacado/.test(n) && /varejo/.test(n)) return "ambos"
+    // Freestyle: tipo de negócio fora do binário atacado/varejo (ex.: aluguel de roupa)
+    if (/aluguel|brech[oó]|confec[cç]|atelier|ateli[eê]|trabalho\s+com|revend/.test(n)) {
+      return "outro"
+    }
     return null
   }
   const pickFo = (s) => {
@@ -183,7 +263,17 @@ function parseAnswerFields(texts) {
   }
   const pickFat = (s) => {
     const n = normalizeText(s)
-    if (/pe[cç]as/.test(n)) return { value: null, ambiguo: true, label: "ambíguo (peças)" }
+    if (/pe[cç]as/.test(n) && !/fatur|mensal|\/\s*m[eê]s|por\s*m[eê]s/.test(n)) {
+      return { value: null, ambiguo: true, label: "ambíguo (peças)" }
+    }
+    // Não confundir investimento em tráfego / preço de peça com faturamento
+    if (
+      /tr[aá]fego|an[uú]ncio|meta\s*ads|facebook\s*ads|investi|invisti|gastei|or[cç]amento\s+de\s+ads/.test(n) &&
+      !/fatur|faturamento|vendas?\s+de|giro|mensal/.test(n)
+    ) {
+      return null
+    }
+    if (/r\$\s*\d+\s*(a\s*pe[cç]a|\/\s*pe[cç]a|a\s*unidade)/.test(n)) return null
     const m = n.match(/(\d[\d.\s]{0,14})\s*(mil|k|reais|r\$)?/)
     if (!m) return null
     let num = Number(String(m[1]).replace(/[^\d]/g, ""))
@@ -245,13 +335,23 @@ function parseAnswerFields(texts) {
     }
   }
   if (!result.faturamento && !result.faturamento_ambiguo) {
-    for (const line of blob) {
+    // Preferir linhas que falam de faturamento/mensal; só depois varrer o resto
+    const fatFirst = blob.filter((line) =>
+      /fatur|mensal|por\s*m[eê]s|\/\s*m[eê]s|giro|vendas?\s+de|acima\s+de\s+\d|at[eé]\s+\d+\s*mil/.test(
+        normalizeText(line),
+      ),
+    )
+    const ordered = [...fatFirst, ...blob.filter((l) => !fatFirst.includes(l))]
+    for (const line of ordered) {
       const f = pickFat(line)
-      if (f) {
+      if (f && f.value != null) {
         result.faturamento_mensal = f.value
         result.faturamento_ambiguo = f.ambiguo
         result.faturamento = f.label
         break
+      }
+      if (f?.ambiguo && !result.faturamento_ambiguo) {
+        result.faturamento_ambiguo = true
       }
     }
   }
@@ -284,7 +384,55 @@ function parseAnswerFields(texts) {
     ].filter(Boolean).length
   }
 
+  // Freestyle: ≥3 respostas textuais distintas às perguntas (mesmo fora do padrão).
+  const freestyle = countFreestyleQualAnswers(blob)
+  result.freestyleAnswerCount = freestyle
+  if (freestyle > result.answeredCount) result.answeredCount = freestyle
+
   return result
+}
+
+/** Linhas que parecem resposta (não pergunta, não eco de anúncio, não saudação). */
+function isAnswerLikeLine(line) {
+  const t = String(line || "").trim()
+  if (t.length < 3 || t.length > 280) return false
+  if (AD_ECHO_RE.test(t)) return false
+  if (isBroadcastListMessage(t)) return false
+  if (/^(oi|ol[aá]|bom\s+dia|boa\s+tarde|boa\s+noite|ok|certo|pode|sim|n[aã]o|obrigad)/i.test(t) && t.length < 18) {
+    return false
+  }
+  // Pergunta do lead para nós → não conta como resposta às 4Q
+  if (/\?\s*$/.test(t) && /(voc[eê]|atende|tem\s+um\s+plano|como\s+funciona)/i.test(t)) return false
+  if (ASK_PRICE_RE.test(t) && /\?/.test(t)) return false
+  return true
+}
+
+/**
+ * Conta respostas textuais soltas (≥3 linhas/segmentos = completo para FU QUAL).
+ * Ex.: "trabalho com aluguel" + "loja física" + "já investi".
+ */
+function countFreestyleQualAnswers(texts) {
+  const lines = []
+  for (const t of texts || []) {
+    for (const part of String(t || "").split(/\n+/)) {
+      const s = part.trim()
+      if (!s) continue
+      // "1. texto" → usa o texto
+      const m = s.match(/^\s*[1-4]\s*[-).:]?\s*(.+)$/)
+      lines.push(m ? m[1].trim() : s)
+    }
+  }
+  const seen = new Set()
+  let count = 0
+  for (const line of lines) {
+    if (!isAnswerLikeLine(line)) continue
+    const key = normalizeText(line).slice(0, 80)
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    count += 1
+    if (count >= 4) break
+  }
+  return count
 }
 
 function isAdEcho(text, previousBodies = []) {
@@ -348,6 +496,8 @@ module.exports = {
   slugFromStoreName,
   extractInstagramCandidates,
   parseAnswerFields,
+  countFreestyleQualAnswers,
+  isBroadcastListMessage,
   isAdEcho,
   isAutoReplyMessage,
   isAutomatedBusinessMessage,
@@ -359,4 +509,7 @@ module.exports = {
   AUTO_REPLY_RE,
   AUTO_REPLY_SQL_RE,
   AUTO_REPLY_WINDOW_MS,
+  BROADCAST_KEYWORD_RE,
+  BROADCAST_LINK_RE,
+  BROADCAST_SQL_RE,
 }

@@ -32,27 +32,53 @@ async function ensureSdrV2Tags(prisma, userId = VESTO_USER_ID) {
   return created
 }
 
-/** Virada: AI_SDR_MODE=auto + pausa dos 6 fluxos. */
-async function cutoverToSdrAuto(prisma, { userId = VESTO_USER_ID } = {}) {
+/**
+ * Virada parcial (preferida): NÃO pausa fluxos globalmente.
+ * Retorna os envs a setar no Railway. Pipeline antigo segue; conversas novas
+ * usam SDR auto e BOAS VINDAS/QUALIFICANDO são suprimidos via AI_SDR_CUTOVER_AFTER.
+ *
+ * partial=false → comportamento antigo (pausa os 6 fluxos).
+ */
+async function cutoverToSdrAuto(prisma, { userId = VESTO_USER_ID, partial = true, pauseFlows = false } = {}) {
   const tags = await ensureSdrV2Tags(prisma, userId)
-  const matched = await findVestoFlowsToToggle(prisma)
+  const cutoverAfter = new Date().toISOString()
   const paused = []
-  for (const f of matched) {
-    if (f.enabled) {
-      await prisma.crmFlow.update({ where: { id: f.id }, data: { enabled: false } })
-      paused.push({ id: f.id, name: f.name })
+
+  if (!partial || pauseFlows) {
+    const matched = await findVestoFlowsToToggle(prisma)
+    for (const f of matched) {
+      if (f.enabled) {
+        await prisma.crmFlow.update({ where: { id: f.id }, data: { enabled: false } })
+        paused.push({ id: f.id, name: f.name })
+      }
     }
   }
+
   await trackEvent(prisma, {
     conversationId: "system",
     userId,
     type: "sdr_cutover_auto",
-    payload: { paused },
+    payload: { paused, partial, cutoverAfter },
   }).catch(() => {})
-  return { ok: true, paused, tagsEnsured: tags, modeHint: "set AI_SDR_MODE=auto in Railway" }
+
+  return {
+    ok: true,
+    partial: Boolean(partial),
+    paused,
+    tagsEnsured: tags,
+    cutoverAfter,
+    railwaySet: {
+      AI_SDR_MODE: "auto",
+      AI_SDR_CUTOVER_AFTER: cutoverAfter,
+      AI_SDR_RAUL_PHONE: "5548996928657",
+    },
+    modeHint: partial
+      ? "Partial cutover: set AI_SDR_MODE=auto + AI_SDR_CUTOVER_AFTER + AI_SDR_RAUL_PHONE=5548996928657. Old pipeline keeps flows."
+      : "set AI_SDR_MODE=auto in Railway (flows paused)",
+  }
 }
 
-/** Rollback: reativa os 6 fluxos (SDR deve voltar a draft no Railway). */
+/** Rollback: reativa fluxos pausados + limpa cutover parcial (envs no Railway). */
 async function rollbackSdrCutover(prisma, { userId = VESTO_USER_ID } = {}) {
   const matched = await findVestoFlowsToToggle(prisma)
   const enabled = []
@@ -68,7 +94,17 @@ async function rollbackSdrCutover(prisma, { userId = VESTO_USER_ID } = {}) {
     type: "sdr_rollback_flows",
     payload: { enabled },
   }).catch(() => {})
-  return { ok: true, enabled, modeHint: "set AI_SDR_MODE=draft in Railway" }
+  return {
+    ok: true,
+    enabled,
+    railwaySet: {
+      AI_SDR_MODE: "draft",
+      AI_SDR_CUTOVER_AFTER: "",
+      AI_SDR_RAUL_PHONE: "554599061907",
+    },
+    modeHint:
+      "Rollback: AI_SDR_MODE=draft + unset AI_SDR_CUTOVER_AFTER (+ RAUL de teste se quiser). Fluxos reativados se estavam pausados.",
+  }
 }
 
 async function listCutoverFlowStatus(prisma) {

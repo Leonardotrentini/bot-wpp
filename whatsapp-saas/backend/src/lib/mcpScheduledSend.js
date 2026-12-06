@@ -157,7 +157,52 @@ async function countConversationOutboundSince(prisma, conversationId, sinceMs) {
       conversationId,
       fromMe: true,
       timestamp: { gte: since },
+      // Sistema/eco não contam no anti-loop de conversa ativa
+      NOT: { source: { in: ["system", "echo", "status"] } },
     },
+  })
+}
+
+/**
+ * Quantas mensagens nossas seguidas desde a última do lead.
+ * Loop real = SDR falando sozinho; turnos legítimos (01+02, multi-balão) ok se o lead acabou de falar.
+ */
+async function countOutboundStreakSinceLead(prisma, conversationId) {
+  const recent = await prisma.crmMessage.findMany({
+    where: { conversationId },
+    orderBy: { timestamp: "desc" },
+    take: 40,
+    select: { fromMe: true, source: true, body: true },
+  })
+  let streak = 0
+  for (const m of recent) {
+    if (!m.fromMe) break
+    const src = String(m.source || "")
+    if (["system", "echo", "status"].includes(src)) continue
+    streak += 1
+  }
+  return streak
+}
+
+/** Detecta eco óbvio: texto idêntico ao último inbound do lead. */
+async function wouldEchoLastInbound(prisma, conversationId, parts) {
+  const lastIn = await prisma.crmMessage.findFirst({
+    where: { conversationId, fromMe: false },
+    orderBy: { timestamp: "desc" },
+    select: { body: true },
+  })
+  if (!lastIn?.body) return false
+  const inbound = String(lastIn.body || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+  if (!inbound || inbound.length < 8) return false
+  return (parts || []).some((p) => {
+    const t = String(p || "")
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+    return t && t === inbound
   })
 }
 
@@ -209,18 +254,34 @@ async function assessOutboundBurstGate(prisma, conversation, { partsCount = 1, m
         isActive: true,
       }
     }
-    const recent = await countConversationOutboundSince(prisma, conversation.id, ACTIVE_LOOP_WINDOW_MS)
     const need = Math.max(1, Number(partsCount) || 1)
-    if (recent + need > ACTIVE_LOOP_MAX) {
+    // Anti-loop de conversa ativa: streak sem resposta do lead (não o total em 15 min).
+    // Permite 01+02 e multi-balão legítimo; bloqueia SDR falando sozinho / eco.
+    const streak = await countOutboundStreakSinceLead(prisma, conversation.id)
+    // Folga generosa: até 6 nossas seguidas (ex.: abertura 2 + reforço 1 + msg03 2 + 1).
+    const ACTIVE_STREAK_MAX = Number(process.env.AI_SDR_ACTIVE_STREAK_MAX || 6)
+    if (streak + need > ACTIVE_STREAK_MAX) {
       return {
         ok: false,
-        error: `Limite anti-loop: no máximo ${ACTIVE_LOOP_MAX} mensagens nossas / 15 min nesta conversa (já saíram ${recent}).`,
+        error: `Limite anti-loop: ${streak} mensagens nossas seguidas sem resposta do lead (máx ${ACTIVE_STREAK_MAX}).`,
+        code: "ACTIVE_LOOP_LIMIT",
+        isActive: true,
+        recentOutbound: streak,
+      }
+    }
+    // Safety net absoluto (spam extremo) — bem acima de um funil normal
+    const hardCap = Math.max(ACTIVE_LOOP_MAX * 3, 24)
+    const recent = await countConversationOutboundSince(prisma, conversation.id, ACTIVE_LOOP_WINDOW_MS)
+    if (recent + need > hardCap) {
+      return {
+        ok: false,
+        error: `Limite anti-spam: ${recent} envios / 15 min (cap ${hardCap}).`,
         code: "ACTIVE_LOOP_LIMIT",
         isActive: true,
         recentOutbound: recent,
       }
     }
-    return { ok: true, isActive: true, recentOutbound: recent }
+    return { ok: true, isActive: true, recentOutbound: recent, streak }
   }
 
   // Proativo: janela 08–21, cooldown 2h, cota 30/h, gap 20–90s
@@ -481,6 +542,18 @@ async function sendCrmTextBurst(deps, { userId, conversationId, parts, source = 
       gate = { ok: true, isActive: true, windowBypass: "draft_approval" }
     }
   }
+  // Eco: nunca reenviar o mesmo texto que o lead acabou de mandar
+  if (gate.ok && (await wouldEchoLastInbound(prisma, convo.id, balloons))) {
+    return {
+      ok: false,
+      error: "Anti-loop: texto idêntico ao último inbound do lead (eco).",
+      code: "ECHO_BLOCK",
+      sentParts: 0,
+      partial: false,
+      isActive: Boolean(gate.isActive),
+      blocked: true,
+    }
+  }
   if (!gate.ok) {
     return {
       ok: false,
@@ -671,6 +744,8 @@ module.exports = {
   recentOutboundCooldown,
   isActiveConversation,
   assessOutboundBurstGate,
+  countOutboundStreakSinceLead,
+  wouldEchoLastInbound,
   MAX_SENDS_PER_HOUR,
   COOLDOWN_MS,
   ACTIVE_LOOP_MAX,

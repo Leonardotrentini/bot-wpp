@@ -116,6 +116,39 @@ function getSdrMode() {
   return mode === "auto" ? "auto" : "draft"
 }
 
+/**
+ * Cutover parcial: ISO date. SDR auto só em conversas criadas DEPOIS deste instante.
+ * BOAS VINDAS / QUALIFICANDO também não disparam nessas conversas novas.
+ * Vazio = desligado (comportamento atual).
+ */
+function getSdrCutoverAfter() {
+  const raw = String(process.env.AI_SDR_CUTOVER_AFTER || "").trim()
+  if (!raw) return null
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return null
+  return d
+}
+
+/** true = conversa elegível ao SDR pós-cutover (ou cutover desligado). */
+function conversationIsPostCutover(conversation) {
+  const after = getSdrCutoverAfter()
+  if (!after) return true
+  const created = conversation?.createdAt ? new Date(conversation.createdAt) : null
+  if (!created || Number.isNaN(created.getTime())) return false
+  return created.getTime() >= after.getTime()
+}
+
+/** Fluxos de recepção a silenciar em conversas pós-cutover. */
+const CUTOVER_SUPPRESS_FLOWS = ["BOAS VINDAS", "QUALIFICANDO"]
+
+function shouldSuppressFlowForCutover(flowName, conversation) {
+  const after = getSdrCutoverAfter()
+  if (!after) return false
+  if (!conversationIsPostCutover(conversation)) return false
+  const n = String(flowName || "").toLowerCase()
+  return CUTOVER_SUPPRESS_FLOWS.some((t) => n.includes(t.toLowerCase()) || n.startsWith(t.toLowerCase().slice(0, 12)))
+}
+
 function resolveSdrMode(modeOverride) {
   const o = String(modeOverride || "").trim().toLowerCase()
   if (o === "auto" || o === "draft") return o
@@ -345,6 +378,10 @@ module.exports = {
   PROACTIVE_GAP_MS,
   isSdrGloballyEnabled,
   getSdrMode,
+  getSdrCutoverAfter,
+  conversationIsPostCutover,
+  shouldSuppressFlowForCutover,
+  CUTOVER_SUPPRESS_FLOWS,
   resolveSdrMode,
   resolveEffectiveSdrMode,
   debounceMs,
