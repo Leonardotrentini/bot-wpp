@@ -35,6 +35,28 @@ function parseEvolutionJson(text) {
   }
 }
 
+/** Converte mensagem de erro da Evolution (string, objeto ou lista de objetos) em texto legível. */
+function evolutionErrorText(value) {
+  if (value == null || value === "") return ""
+  if (typeof value === "string") return value
+  const items = Array.isArray(value) ? value : [value]
+  return items
+    .map((item) => {
+      if (item == null) return ""
+      if (typeof item !== "object") return String(item)
+      const who = String(item.number || item.jid || "").trim()
+      if (item.exists === false) return `${who || "contato"} não existe no WhatsApp`
+      if (typeof item.message === "string" && item.message) return item.message
+      try {
+        return JSON.stringify(item)
+      } catch {
+        return "erro desconhecido"
+      }
+    })
+    .filter(Boolean)
+    .join("; ")
+}
+
 const DEFAULT_WEBHOOK_EVENTS = [
   "CONNECTION_UPDATE",
   "QRCODE_UPDATED",
@@ -105,9 +127,9 @@ async function requestEvolution(
     const data = parseEvolutionJson(text)
     if (!res.ok) {
       const msg =
-        data?.message ||
-        (Array.isArray(data?.response?.message) ? data.response.message.join("; ") : data?.response?.message) ||
-        data?.error ||
+        evolutionErrorText(data?.message) ||
+        evolutionErrorText(data?.response?.message) ||
+        evolutionErrorText(data?.error) ||
         `Evolution HTTP ${res.status}`
       const err = new Error(msg)
       err.code = "EVOLUTION_HTTP_ERROR"
