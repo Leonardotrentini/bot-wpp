@@ -7,8 +7,6 @@
 const TIME_ZONE = "America/Sao_Paulo"
 const SLOT_MINUTES = 30
 const HOLD_MS = 2 * 60 * 60 * 1000
-const WORK_START = 9
-const WORK_END = 19
 
 const { getStoredRefreshToken, clientId, VESTO_ORG_ID } = require("./crmAiGoogleOAuth")
 
@@ -167,43 +165,149 @@ async function listBusy(timeMin, timeMax) {
   return busy.map((b) => ({ start: new Date(b.start), end: new Date(b.end) }))
 }
 
-async function loadDbHolds(prisma, timeMin, timeMax) {
+async function loadDbHolds(prisma, timeMin, timeMax, { excludeConversationId = null } = {}) {
   if (!prisma?.crmAiSdrSlotHold) return []
   const rows = await prisma.crmAiSdrSlotHold.findMany({
     where: {
       expiresAt: { gt: new Date() },
       startAt: { lt: timeMax },
       endAt: { gt: timeMin },
+      ...(excludeConversationId
+        ? { NOT: { conversationId: excludeConversationId, status: "provisional" } }
+        : {}),
     },
   })
   return rows.map((r) => ({ start: r.startAt, end: r.endAt, holdId: r.id, conversationId: r.conversationId }))
 }
 
 /**
- * Oferece até 2 horários livres (hoje/amanhã, seg–sex 09–19, 30 min).
+ * Agenda do Leo (America/Sao_Paulo): seg–sex 08–20, sáb 08–12, domingo fechado.
+ * Preferência: seg–sex 10–16, sáb 10–12. Slots de 30 min.
  */
-async function offerFreeSlots(prisma, { count = 2, allowOutsideWindow = false } = {}) {
-  if (prisma) setCalendarPrisma(prisma)
-  const now = new Date()
+function dayWindow(weekday, allowOutsideWindow) {
+  if (allowOutsideWindow) return { open: 8, close: 20, prefOpen: 10, prefClose: 16 }
+  if (weekday === "Sun") return null
+  if (weekday === "Sat") return { open: 8, close: 12, prefOpen: 10, prefClose: 12 }
+  return { open: 8, close: 20, prefOpen: 10, prefClose: 16 }
+}
+
+/** Candidatos (a partir de agora + buffer) nos próximos N dias úteis (ou corridos se allowOutsideWindow). */
+function buildCandidates({ businessDays = 3, allowOutsideWindow = false, bufferMinutes = 60, now = new Date() } = {}) {
   const parts = spParts(now)
+  const minStart = new Date(now.getTime() + bufferMinutes * 60 * 1000)
   const candidates = []
-  for (let dayOffset = 0; dayOffset < 5 && candidates.length < count * 4; dayOffset += 1) {
+  let counted = 0
+  for (let dayOffset = 0; dayOffset < 14 && counted < businessDays; dayOffset += 1) {
     const day = addDaysSp(parts.year, parts.month, parts.day, dayOffset)
     const probe = spLocalToDate(day.year, day.month, day.day, 12, 0)
-    if (!isWeekdaySp(probe) && !allowOutsideWindow) continue
-    for (let hour = WORK_START; hour < WORK_END; hour += 1) {
-      for (const minute of [0, 30]) {
-        if (hour === WORK_END - 0 && minute > 0) continue
-        if (hour * 60 + minute + SLOT_MINUTES > WORK_END * 60) continue
-        const start = spLocalToDate(day.year, day.month, day.day, hour, minute)
-        const end = new Date(start.getTime() + SLOT_MINUTES * 60 * 1000)
-        if (start <= now) continue
-        candidates.push({ start, end })
-      }
+    const weekday = spParts(probe).weekday
+    const win = dayWindow(weekday, allowOutsideWindow)
+    if (!win) continue
+    const isBusiness = !["Sat", "Sun"].includes(weekday)
+    let added = 0
+    for (let mins = win.open * 60; mins + SLOT_MINUTES <= win.close * 60; mins += SLOT_MINUTES) {
+      const start = spLocalToDate(day.year, day.month, day.day, Math.floor(mins / 60), mins % 60)
+      if (start < minStart) continue
+      const end = new Date(start.getTime() + SLOT_MINUTES * 60 * 1000)
+      const preferred = mins >= win.prefOpen * 60 && mins + SLOT_MINUTES <= win.prefClose * 60
+      candidates.push({ start, end, preferred, dayKey: `${day.year}-${day.month}-${day.day}` })
+      added += 1
     }
+    if (isBusiness && added > 0) counted += 1
   }
+  return candidates
+}
 
-  if (!candidates.length) return { ok: false, error: "Sem horários na janela.", slots: [], calendarConfigured: false }
+async function freeCandidates(prisma, opts) {
+  const candidates = buildCandidates(opts)
+  if (!candidates.length) return { candidates: [], free: [] }
+  const rangeMin = candidates[0].start
+  const rangeMax = candidates[candidates.length - 1].end
+  const busy = await listBusy(rangeMin, rangeMax)
+  const holds = await loadDbHolds(prisma, rangeMin, rangeMax, { excludeConversationId: opts?.conversationId || null })
+  const blocked = [...busy, ...holds]
+  const free = candidates.filter((c) => !blocked.some((b) => overlaps(c.start, c.end, b.start, b.end)))
+  return { candidates, free, busy }
+}
+
+/** Holds provisórios ainda válidos desta conversa (ofertas ativas). */
+async function activeOffersForConversation(prisma, conversationId) {
+  if (!conversationId || !prisma?.crmAiSdrSlotHold) return []
+  const rows = await prisma.crmAiSdrSlotHold.findMany({
+    where: {
+      conversationId,
+      status: "provisional",
+      expiresAt: { gt: new Date() },
+      startAt: { gt: new Date(Date.now() + 15 * 60 * 1000) },
+    },
+    orderBy: { startAt: "asc" },
+  })
+  return rows.map((r) =>
+    slotOut({ start: r.startAt, end: r.endAt, holdId: r.id, preferred: true }),
+  )
+}
+
+async function releaseConversationHolds(prisma, conversationId, { exceptHoldId = null } = {}) {
+  if (!conversationId || !prisma?.crmAiSdrSlotHold) return
+  await prisma.crmAiSdrSlotHold.updateMany({
+    where: {
+      conversationId,
+      status: "provisional",
+      ...(exceptHoldId ? { id: { not: exceptHoldId } } : {}),
+    },
+    data: { status: "released", expiresAt: new Date() },
+  })
+}
+
+/** Escolhe `count` slots: preferidos primeiro, em dias diferentes quando possível. */
+function pickSlots(free, count) {
+  const pool = free.filter((c) => c.preferred)
+  const rest = free.filter((c) => !c.preferred)
+  const picked = []
+  for (const c of pool) {
+    if (picked.length >= count) break
+    if (!picked.some((p) => p.dayKey === c.dayKey)) picked.push(c)
+  }
+  for (const c of [...pool, ...rest]) {
+    if (picked.length >= count) break
+    if (picked.includes(c)) continue
+    if (picked.some((p) => Math.abs(p.start - c.start) < 2 * 60 * 60 * 1000)) continue
+    picked.push(c)
+  }
+  return picked.sort((a, b) => a.start - b.start)
+}
+
+function slotOut(s) {
+  const labelSp = formatSlotLabel(s.start)
+  return {
+    startAt: s.start.toISOString(),
+    endAt: s.end.toISOString(),
+    holdId: s.holdId || null,
+    labelSp,
+    label: labelSp,
+    preferred: Boolean(s.preferred),
+  }
+}
+
+/** Lista todos os horários livres dos próximos N dias úteis (sem criar hold). */
+async function listFreeSlots(prisma, { businessDays = 3, allowOutsideWindow = false } = {}) {
+  if (prisma) setCalendarPrisma(prisma)
+  if (!(await calendarConfigured())) return { ok: false, calendarConfigured: false, slots: [] }
+  const { free } = await freeCandidates(prisma, { businessDays, allowOutsideWindow })
+  return { ok: true, calendarConfigured: true, slots: free.map(slotOut) }
+}
+
+/**
+ * Oferece até `count` horários livres reais (preferência 10–16) com reserva provisória de 2h.
+ */
+async function offerFreeSlots(
+  prisma,
+  { count = 2, allowOutsideWindow = false, businessDays = 3, conversationId = null, forceNew = false } = {},
+) {
+  if (prisma) setCalendarPrisma(prisma)
+  if (!buildCandidates({ businessDays, allowOutsideWindow }).length) {
+    return { ok: false, error: "Sem horários na janela.", slots: [], calendarConfigured: false }
+  }
 
   const calOk = await calendarConfigured()
   // Sem Google conectado: NÃO inventar horário.
@@ -217,40 +321,40 @@ async function offerFreeSlots(prisma, { count = 2, allowOutsideWindow = false } 
     }
   }
 
-  const rangeMin = candidates[0].start
-  const rangeMax = candidates[candidates.length - 1].end
-  let busy = []
-  busy = await listBusy(rangeMin, rangeMax)
-  const holds = await loadDbHolds(prisma, rangeMin, rangeMax)
-  const blocked = [...busy, ...holds]
+  // Já ofereci horários a esta conversa e continuam livres? Devolve os MESMOS (idempotente).
+  if (conversationId && !forceNew) {
+    const existing = await activeOffersForConversation(prisma, conversationId)
+    if (existing.length >= count) {
+      const { busy } = await freeCandidates(prisma, { businessDays, allowOutsideWindow, conversationId })
+      const stillFree = existing.filter(
+        (s) => !busy.some((b) => overlaps(new Date(s.startAt), new Date(s.endAt), b.start, b.end)),
+      )
+      if (stillFree.length >= count) return { ok: true, calendarConfigured: calOk, reused: true, slots: stillFree.slice(0, count) }
+    }
+    await releaseConversationHolds(prisma, conversationId)
+  }
 
-  const free = candidates.filter((c) => !blocked.some((b) => overlaps(c.start, c.end, b.start, b.end)))
-  const picked = free.slice(0, count)
+  const { free } = await freeCandidates(prisma, { businessDays, allowOutsideWindow, conversationId })
+  const picked = pickSlots(free, count)
 
-  const holdsCreated = []
   for (const slot of picked) {
     if (!prisma?.crmAiSdrSlotHold) continue
     const hold = await prisma.crmAiSdrSlotHold.create({
       data: {
+        conversationId: conversationId || null,
         startAt: slot.start,
         endAt: slot.end,
         expiresAt: new Date(Date.now() + HOLD_MS),
         status: "provisional",
       },
     })
-    holdsCreated.push(hold)
     slot.holdId = hold.id
   }
 
   return {
     ok: true,
     calendarConfigured: calOk,
-    slots: picked.map((s) => ({
-      startAt: s.start.toISOString(),
-      endAt: s.end.toISOString(),
-      holdId: s.holdId || null,
-      labelSp: formatSlotLabel(s.start),
-    })),
+    slots: picked.map(slotOut),
   }
 }
 
@@ -376,6 +480,9 @@ module.exports = {
   calendarConfigured,
   calendarConfiguredSync,
   offerFreeSlots,
+  listFreeSlots,
+  activeOffersForConversation,
+  releaseConversationHolds,
   createCallEvent,
   moveCallEvent,
   deleteCallEvent,

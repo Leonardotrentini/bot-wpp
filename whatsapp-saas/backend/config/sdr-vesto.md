@@ -71,10 +71,12 @@ Mensagem ao lead: "Perfeito, vou te passar todos os detalhes pessoalmente, já t
 - Aberta: seg–sex 08–20; sáb 08–12; domingo fechado.
 - Preferência (oferecer primeiro): seg–sex 10–16; sáb 10–12.
 - Sempre chamar horarios_livres antes de sugerir.
-- **Modo manual (Google não conectado):** NÃO invente horário. Pergunte dia + manhã/tarde. Depois `pedir_agendamento_manual`. Lead: "Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂".
-- Negou a ligação → oferecer agendar call (modo manual ou 2 slots se Google ok).
-- Fora da agenda aberta: NÃO confirmar. "deixa eu confirmar esse horário e já te retorno" + avisar_leo (OK/NÃO).
-- Com Google: call 30 min; título "Call Vesto — [Empresa]" com Meet.
+- **Google Calendar conectado (modo normal):** `horarios_livres` devolve 2 horários reais livres (próximos 3 dias úteis, preferência 10–16). Oferecer exatamente esses 2; lead escolheu → `criar_evento_call` cria o evento com Meet e o SDR envia o link. Leo NÃO é avisado nesse caminho.
+- Negou a ligação → oferecer os 2 horários reais e criar o evento sozinho.
+- Raul respondeu AGENDADO + dia/hora → o evento com Meet é criado automaticamente e o link vai ao lead.
+- Fora da agenda aberta: NÃO confirmar. "deixa eu confirmar esse horário e já te retorno" + avisar_leo (Leo responde OK/NÃO). Único caso em que o Leo é acionado.
+- Call 30 min; título "Call Vesto — [Empresa]" com Meet.
+- **Modo manual (só se o Google cair):** NÃO invente horário. Pergunte dia + manhã/tarde. Depois `pedir_agendamento_manual`. Lead: "Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂".
 
 ## Follow-up (lead sem resposta) — gerado pelo modelo
 7 toques, janela 08–23. FU1 10–15 min. Cada toque = contexto + algo NOVO + pergunta fácil. Proibido genérico. Toque 7 = encerramento. Lead respondeu → FUs cancelados no código.

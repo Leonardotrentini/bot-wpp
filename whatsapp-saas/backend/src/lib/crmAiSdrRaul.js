@@ -286,8 +286,8 @@ async function handleRaulInbound(deps, { conversation, message }) {
             update: { calendarEventId: eventId, meetLink },
           })
         }
-      } else if (!(await calendarConfigured())) {
-        // Modo agenda manual: Leo cria o Meet
+      } else {
+        // Sem Google conectado, ou horário do Raul não interpretável: Leo cria o Meet
         try {
           const { sendAlertToLeo } = require("./leadAlert")
           await sendAlertToLeo(deps, {
@@ -344,7 +344,7 @@ async function handleRaulInbound(deps, { conversation, message }) {
         const conn = await ensureWhatsAppConnected(prisma, VESTO_USER_ID)
         let slotText = "me fala o melhor horário?"
         try {
-          const slots = await offerFreeSlots(prisma, { count: 2 })
+          const slots = await offerFreeSlots(prisma, { count: 2, conversationId: leadConvo.id })
           const labels = (slots?.slots || slots?.offers || [])
             .map((s) => s.label || s.startAt)
             .filter(Boolean)

@@ -224,7 +224,7 @@ async function handleLeoInbound(deps, { conversation, message }) {
   const calOk = await calendarConfigured()
   if (calOk) {
     try {
-      const slots = await offerFreeSlots(prisma, { count: 2 })
+      const slots = await offerFreeSlots(prisma, { count: 2, conversationId: leadConvo.id })
       labels = (slots?.slots || []).map((s) => s.labelSp || s.startAt).filter(Boolean)
     } catch {
       labels = []

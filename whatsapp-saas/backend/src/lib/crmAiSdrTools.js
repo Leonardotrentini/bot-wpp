@@ -8,6 +8,7 @@ const {
   createCallEvent,
   moveCallEvent,
   bindHoldToConversation,
+  releaseConversationHolds,
   calendarConfigured,
 } = require("./crmAiGoogleCalendar")
 const {
@@ -106,7 +107,8 @@ const TOOL_DEFS = {
     type: "function",
     function: {
       name: "horarios_livres",
-      description: "Lista 2 horários livres (seg–sex 09–19, 30min) com reserva provisória 2h.",
+      description:
+        "Lista 2 horários REAIS livres do Google Calendar (seg–sex 08–20, sáb 08–12; preferência 10–16; 30min) com reserva provisória 2h. Ofereça exatamente esses 2 (labelSp) e, quando o lead escolher, chame criar_evento_call com startAt/endAt/holdId.",
       parameters: {
         type: "object",
         properties: { allowOutsideWindow: { type: "boolean" } },
@@ -117,7 +119,8 @@ const TOOL_DEFS = {
     type: "function",
     function: {
       name: "criar_evento_call",
-      description: "Cria evento Call [Nome] (Vesto) com Meet. Use após confirmação do lead.",
+      description:
+        "Cria o evento 'Call Vesto — [Nome]' com Google Meet no calendário. Use assim que o lead escolher um dos horários de horarios_livres; depois envie o link do Meet (campo meetLink) ao lead.",
       parameters: {
         type: "object",
         properties: {
@@ -446,6 +449,7 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
   if (name === "horarios_livres") {
     const result = await offerFreeSlots(prisma, {
       count: 2,
+      conversationId: conversation.id,
       allowOutsideWindow: Boolean(args?.allowOutsideWindow),
     })
     if (result?.escalateLeo || result?.calendarConfigured === false) {
@@ -524,6 +528,30 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
         escalate: false,
       }
     }
+    // Idempotência: mesmo horário já agendado para esta conversa → devolve o evento existente.
+    try {
+      const sameStart = new Date(args.startAt)
+      const bound = prisma.crmAiSdrSlotHold
+        ? await prisma.crmAiSdrSlotHold.findFirst({
+            where: { conversationId: conversation.id, status: "bound", startAt: sameStart },
+          })
+        : null
+      const freshState = bound && prisma.crmAiSdrState
+        ? await prisma.crmAiSdrState.findUnique({ where: { conversationId: conversation.id } })
+        : null
+      if (bound && freshState?.calendarEventId && freshState?.meetLink) {
+        return {
+          ok: true,
+          reused: true,
+          eventId: freshState.calendarEventId,
+          meetLink: freshState.meetLink,
+          startAt: bound.startAt.toISOString(),
+          endAt: bound.endAt.toISOString(),
+        }
+      }
+    } catch {
+      /* segue e cria */
+    }
     const leadName = String(args?.leadName || contact?.name || "Lead").trim()
     const created = await createCallEvent({
       title: `Call Vesto — ${leadName}`,
@@ -533,6 +561,7 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
       prisma,
     })
     if (args.holdId) await bindHoldToConversation(prisma, args.holdId, conversation.id)
+    await releaseConversationHolds(prisma, conversation.id, { exceptHoldId: args.holdId || null })
     await prisma.crmContact.update({
       where: { id: conversation.contactId },
       data: {

@@ -160,6 +160,8 @@ async function freshConversation(prisma) {
         enabled: true,
         modeOverride: "auto",
         pausedUntil: null,
+        calendarEventId: null,
+        meetLink: null,
         autoContinueUntil: new Date(Date.now() + 60 * 60 * 1000),
       },
     })
@@ -511,7 +513,11 @@ async function main() {
   }
 }
 
-main().catch((e) => {
-  console.error(e)
-  process.exit(1)
-})
+module.exports = { stamp, checklist, injectInbound, freshConversation, loadConvo, burst, sleep, VESTO, LEAD, RAUL }
+
+if (require.main === module) {
+  main().catch((e) => {
+    console.error(e)
+    process.exit(1)
+  })
+}

@@ -673,6 +673,20 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null } = {}
   const variant = await pickVariant(prisma, "abertura")
   await bumpAbShown(prisma, variant.key, variant.variant)
 
+  // Horários já oferecidos a este lead (holds ativos) — o modelo usa startAt/endAt/holdId para criar o evento.
+  let offersBlock = ""
+  try {
+    const { activeOffersForConversation } = require("./crmAiGoogleCalendar")
+    const offers = await activeOffersForConversation(prisma, conversation.id)
+    if (offers.length) {
+      offersBlock = `HORÁRIOS JÁ OFERECIDOS A ESTE LEAD (reservados): ${offers
+        .map((o) => `"${o.labelSp}" → startAt=${o.startAt} endAt=${o.endAt} holdId=${o.holdId}`)
+        .join(" | ")}. Se o lead escolheu um deles, chame criar_evento_call direto com esses valores (NÃO chame horarios_livres de novo).`
+    }
+  } catch {
+    offersBlock = ""
+  }
+
   const fuHint = followUpTouch
     ? `\nMODO FOLLOW-UP toque ${followUpTouch}: 1 linha de contexto + algo NOVO + pergunta fácil (A/B ou sim/não). Proibido genérico. Toque 7 = encerramento educado.`
     : ""
@@ -680,8 +694,10 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null } = {}
   const fixedInstructions = `Você é o Leonardo (SDR da Vesto) no WhatsApp da VESTO OFICIAL.
 Modo: rascunho/auto interno — responda como Leonardo (1ª pessoa).
 Regras inegociáveis da base de conhecimento (v2).
-Ferramentas: horários, tags, etapas, escalar, IG, pacote Raul, aviso Leo, pedir_agendamento_manual.
-Nunca invente horário/disponibilidade. Chame horarios_livres; se voltar manualMode, pergunte dia + manhã/tarde (seg–sex 08–20, sáb 08–12, preferência 10–16) e depois pedir_agendamento_manual. Mensagem ao lead: "Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂".
+Ferramentas: horários, tags, etapas, escalar, IG, pacote Raul, aviso Leo, criar_evento_call (Meet automático).
+AGENDA REAL (Google Calendar conectado): nunca invente horário. Se o lead negou a ligação ou quer agendar, chame horarios_livres e ofereça EXATAMENTE os 2 horários retornados (labelSp), ex.: "Consegue segunda às 10h ou terça às 10h?". Quando escolher, chame criar_evento_call (startAt/endAt/holdId do slot) e envie SOMENTE o meetLink retornado por essa chamada — nunca invente nem reutilize link antigo; se já existe eventId e o lead quer outro horário, use remarcar_evento_call. Não avise o Leo nesse caminho.
+Se o lead pedir horário fora da agenda (seg–sex 08–20, sáb 08–12, dom fechado): NÃO confirme; diga "deixa eu confirmar esse horário e já te retorno" e use avisar_leo (fluxo OK/NÃO do Leo).
+Só se horarios_livres voltar manualMode (Google fora do ar): pergunte dia + manhã/tarde e use pedir_agendamento_manual ("Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂").
 Máximo 1–3 balões curtos. Separe balões com linha em branco. Máx. 1 emoji por bloco.
 Nunca use {nome} literal. Provas só: +150 marcas / desde 2021.
 NOME: só use 1º nome se for nome de pessoa. Nunca chame o lead pelo nome da loja, apelido ou emoji do WhatsApp. Sem nome próprio → não use nome.
@@ -694,6 +710,7 @@ Se áudio não transcreveu ou pediu Leo / desconto / contrato / reclamação →
 Tag QUALIFICADO já dispara Meta — não invente evento CAPI.
 Estado: etapa=${stage?.name || "?"} tags=${tags.map((t) => t.tag.name).join(", ") || "—"}
 eventId=${state?.calendarEventId || "nenhum"} meet=${state?.meetLink || "—"}
+${offersBlock}
 Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint}`
 
   const systemBlocks = [
@@ -707,9 +724,20 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
     systemBlocks,
     messages: history,
     tools,
-    maxTokens: followUpTouch ? 500 : 900,
+    maxTokens: followUpTouch ? 500 : 1500,
     effort: followUpTouch ? "low" : "medium",
   })
+  // Resposta vazia (ex.: estourou max_tokens só com raciocínio) → 1 retry com esforço baixo.
+  if (!result.content && !result.toolCalls?.length) {
+    console.warn("[ai-sdr] resposta vazia (stop=%s) — retry effort low", result.stopReason)
+    result = await callSdrModel({
+      systemBlocks,
+      messages: history,
+      tools,
+      maxTokens: followUpTouch ? 700 : 2000,
+      effort: "low",
+    })
+  }
 
   // Executa tool calls em loop curto
   let guard = 0
@@ -759,7 +787,7 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
       systemBlocks,
       messages: nextMessages,
       tools,
-      maxTokens: 700,
+      maxTokens: 1200,
       effort: "low",
     })
   }
@@ -779,8 +807,45 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
     return { handoff: true, reason: "tool_escalate", costUsd: result.costUsd, model: result.model, toolResults }
   }
 
-  const balloons = splitBalloons(result.content)
-  if (!balloons.length) return { empty: true, reason: "sem_resposta", costUsd: result.costUsd, model: result.model }
+  let balloons = splitBalloons(result.content)
+
+  // Link do Meet é determinístico: usa SEMPRE o retornado pela tool (o modelo pode errar/copiar link antigo).
+  const schedOut = [...toolResults]
+    .reverse()
+    .find((t) => ["criar_evento_call", "remarcar_evento_call"].includes(t.name) && t.out?.ok && t.out?.meetLink)?.out
+  const realMeet = schedOut?.meetLink || null
+
+  if (!balloons.length && schedOut) {
+    // Evento já foi criado mas o modelo não escreveu a confirmação: texto fixo (nunca deixar o lead sem link).
+    const when = schedOut.startAt
+      ? new Intl.DateTimeFormat("pt-BR", {
+          timeZone: "America/Sao_Paulo",
+          weekday: "long",
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+        }).format(new Date(schedOut.startAt))
+      : ""
+    balloons = [`Fechado! Call agendada${when ? ` pra ${when}` : ""} 🙂`]
+  }
+  if (!balloons.length) {
+    const offered = [...toolResults].reverse().find((t) => t.name === "horarios_livres" && t.out?.ok)?.out?.slots || []
+    if (offered.length >= 2) {
+      balloons = [`Consegue ${offered[0].labelSp} ou ${offered[1].labelSp}?`]
+    }
+  }
+  if (!balloons.length) {
+    return { empty: true, reason: "sem_resposta", costUsd: result.costUsd, model: result.model, toolResults }
+  }
+  if (realMeet) {
+    const urlRe = /https?:\/\/meet\.google\.com\/[a-z0-9-]+/gi
+    if (balloons.some((b) => urlRe.test(b))) {
+      balloons = balloons.map((b) => b.replace(/https?:\/\/meet\.google\.com\/[a-z0-9-]+/gi, realMeet))
+    } else {
+      balloons = [...balloons, `Link da call: ${realMeet}`]
+    }
+  }
 
   await trackEvent(prisma, {
     conversationId: conversation.id,
