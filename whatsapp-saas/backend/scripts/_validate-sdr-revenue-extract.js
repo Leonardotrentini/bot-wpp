@@ -84,11 +84,10 @@ async function main() {
     where: {
       userId: VESTO,
       contact: { archived: false },
-      kanbanStage: { name: { in: ["Qualificando", "Qualificado", "Agendando"] } },
     },
     include: { contact: true, kanbanStage: true },
     orderBy: { lastMessageAt: "desc" },
-    take: 40,
+    take: 600,
   })
 
   const { phoneMatchesBlocked } = require("../src/lib/crmAiSdrConfig")

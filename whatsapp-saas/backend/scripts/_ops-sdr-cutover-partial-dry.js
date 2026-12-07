@@ -104,6 +104,20 @@ async function main() {
       "Cutover parcial NÃO pausa fluxos globalmente: pipeline antigo continua. Só conversas novas ficam sem BOAS VINDAS/QUALIFICANDO e com SDR auto.",
   }
 
+  // Simulação do ROLLBACK (só em memória, nada é gravado)
+  process.env.AI_SDR_MODE = "draft"
+  process.env.AI_SDR_CUTOVER_AFTER = ""
+  process.env.AI_SDR_RAUL_PHONE = RAUL_TEST
+  report.rollbackSimulation = {
+    modeAfter: getSdrMode(),
+    cutoverAfterParsed: getAfter()?.toISOString() || null,
+    suppressBoasVindasOnNew: suppress("BOAS VINDAS", fakeNew),
+    suppressQualificandoOnNew: suppress("QUALIFICANDO", fakeNew),
+    suppressBoasVindasOnOld: sampleOld ? suppress("BOAS VINDAS", sampleOld) : null,
+    flowsThatRollbackWouldReEnable: flows.filter((f) => !f.enabled).map((f) => f.name),
+    allFlowsEnabledNow: flows.every((f) => f.enabled),
+  }
+
   // Restaura env do processo
   if (prev.AI_SDR_MODE == null) delete process.env.AI_SDR_MODE
   else process.env.AI_SDR_MODE = prev.AI_SDR_MODE

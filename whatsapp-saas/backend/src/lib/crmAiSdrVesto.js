@@ -588,7 +588,50 @@ async function saveInstagramOnContact(prisma, contactId, username) {
   await appendSdrNote(prisma, { contactId, note: `Instagram salvo: @${handle}` })
 }
 
-async function composeSdrReply(deps, conversation, { followUpTouch = null } = {}) {
+/** Registra (log + nota [SDR] + evento) toda vez que o texto fixo de reserva substitui uma resposta vazia do modelo. */
+async function logFallbackText(prisma, conversation, { kind, balloons, emptyDiag = [], toolResults = [], finalResult = null }) {
+  if (finalResult) {
+    const blocks = Array.isArray(finalResult.rawContent) ? finalResult.rawContent.map((b) => b?.type).join("+") : null
+    emptyDiag = [
+      ...emptyDiag,
+      {
+        stage: "final",
+        stop: finalResult.stopReason || null,
+        outTokens: finalResult.usage?.output_tokens ?? null,
+        blocks: `${blocks} content=${JSON.stringify(String(finalResult.content || "").slice(0, 80))} toolCalls=${finalResult.toolCalls?.length || 0}`,
+      },
+    ]
+  }
+  const diag = emptyDiag.map((d) => `${d.stage}:stop=${d.stop},out=${d.outTokens},blocks=${d.blocks || "-"}`).join(" | ")
+  const hhmm = new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })
+  console.warn(`[ai-sdr] FALLBACK texto fixo (${kind}) conv=${conversation.id} tools=${toolResults.map((t) => t.name).join(">")} diag=${diag || "n/d"}`)
+  try {
+    await appendSdrNote(prisma, {
+      contactId: conversation.contactId,
+      note: `Texto fixo de reserva usado às ${hhmm} (${kind}) — resposta vazia do modelo`,
+    })
+  } catch (err) {
+    console.warn("[ai-sdr] fallback note:", err?.message || err)
+  }
+  try {
+    await trackEvent(prisma, {
+      conversationId: conversation.id,
+      contactId: conversation.contactId,
+      userId: conversation.userId,
+      type: "sdr_fallback_text",
+      payload: { kind, text: String((balloons || []).join(" ")).slice(0, 300), diag: emptyDiag, tools: toolResults.map((t) => t.name) },
+    })
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * @param {object} opts
+ * @param {number|null} opts.followUpTouch — toque de FU (sem tools).
+ * @param {boolean} opts.dryRun — só gera o texto: sem tools, sem eventos/contadores/notas (usado no dry-run do pipeline).
+ */
+async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRun = false } = {}) {
   const { prisma } = deps
 
   // Roteiro fixo 01/02/03 (sem LLM) — só em respostas reativas, não em FU
@@ -659,6 +702,12 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null } = {}
       role: "user",
       content: `[Sistema: lead ainda não respondeu. Escreva o follow-up toque ${followUpTouch}: contexto + dado específico + 1 pergunta fácil. Proibido genérico.]`,
     })
+  } else if (dryRun && history.length && history[history.length - 1]?.role === "user") {
+    // Dry-run de retomada: a última fala foi do lead e a conversa esfriou.
+    history[history.length - 1] = {
+      role: "user",
+      content: `${history[history.length - 1].content}\n\n[Sistema: a conversa parou aí há dias. Escreva a mensagem de RETOMADA como Leonardo: 1 linha de contexto específico DESTE lead (algo que ele disse, IG, produto, volume) + 1 pergunta fácil que ele AINDA NÃO respondeu. Proibido frase genérica ("voltei com calma", "sem cobrança", "quando puder"). Não repita pergunta já respondida.]`,
+    }
   }
 
   const state = await getSdrState(prisma, conversation.id)
@@ -671,7 +720,44 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null } = {}
     : null
 
   const variant = await pickVariant(prisma, "abertura")
-  await bumpAbShown(prisma, variant.key, variant.variant)
+  if (!dryRun) await bumpAbShown(prisma, variant.key, variant.variant)
+
+  // Ficha do lead (notas [SDR], campos salvos, nome do WhatsApp) — o modelo não pode perguntar o que já está aqui.
+  let leadSheet = ""
+  try {
+    const contactRow =
+      conversation.contact && "notes" in conversation.contact
+        ? conversation.contact
+        : await prisma.crmContact.findUnique({ where: { id: conversation.contactId } })
+    let cf = {}
+    try {
+      cf = typeof contactRow?.customFields === "string" ? JSON.parse(contactRow.customFields || "{}") : { ...(contactRow?.customFields || {}) }
+    } catch {
+      cf = {}
+    }
+    const cfLine = Object.entries(cf)
+      .filter(([, v]) => v != null && String(v).trim() && typeof v !== "object")
+      .map(([k, v]) => `${k}=${String(v).slice(0, 80)}`)
+      .join("; ")
+    const notesTail = String(contactRow?.notes || "").replace(/\s+/g, " ").trim().slice(-900)
+    leadSheet = `FICHA DO LEAD — nome no WhatsApp: "${String(contactRow?.name || contactRow?.pushName || "").slice(0, 60)}" (pode ser loja/apelido/emoji: só use como nome se for nome de PESSOA) | campos: ${cfLine || "—"} | notas: ${notesTail || "—"}\nO que está na ficha/conversa/tags (faturamento, atacado/varejo, @, equipe, anúncio) JÁ FOI respondido: nunca pergunte de novo.`
+  } catch {
+    leadSheet = ""
+  }
+
+  // Faturamento: extraído pelo modelo SÓ das falas do lead (valor exato citado) — nunca estimado.
+  let revenueLine = ""
+  try {
+    const { syncRevenueFromLead } = require("./crmAiSdrRevenue")
+    const rev = await syncRevenueFromLead(prisma, conversation, { dryRun })
+    if (rev?.valor_mensal) {
+      revenueLine = `FATURAMENTO INFORMADO PELO LEAD: R$ ${Number(rev.valor_mensal).toLocaleString("pt-BR")}/mês${rev.faixa ? ` (faixa dita: "${rev.faixa}"; decida pelo menor valor)` : ""} — trecho: "${rev.fonte_texto}". Use este valor para decidir (≥ R$15 mil plano; < R$15 mil downsell). Não pergunte faturamento de novo.`
+    } else {
+      revenueLine = `FATURAMENTO: o lead AINDA NÃO disse um número. Não estime (nada de peças × preço, tráfego ou seguidores). Se precisar decidir plano/downsell, pergunte pelas faixas: "até 10 mil, 10 a 30 mil, 30 a 100 mil ou mais de 100 mil por mês?".`
+    }
+  } catch (err) {
+    console.warn("[ai-sdr] revenue line:", err?.message || err)
+  }
 
   // Horários já oferecidos a este lead (holds ativos) — o modelo usa startAt/endAt/holdId para criar o evento.
   let offersBlock = ""
@@ -704,12 +790,14 @@ NOME: só use 1º nome se for nome de pessoa. Nunca chame o lead pelo nome da lo
 Leia TODA a conversa + notas + customFields antes de escrever. Nunca pergunte o que já foi respondido. Nunca cite literalmente msgs curtas (Sim/Ok) — parafraseie.
 Proibido genérico: "Dei um tempo e voltei por aqui", "Passando de leve", "e aí, viu?". Toda mensagem proativa = contexto + dado específico deste lead + 1 pergunta fácil.
 Fora do nicho moda → etapa DESCARTE + MOTIVO: FORA DO PERFIL, sem pitch.
-Faturamento: NÃO confunda investimento em tráfego com faturamento. Estime peças × preço quando fizer sentido. ≥ R$15 mil → plano R$997/mês trimestral + anúncio a partir de R$35/dia. Aceitou → pedir ligação (sem citar Raul) → se confirmou, enviar_pacote_raul.
+Faturamento: NÃO confunda investimento em tráfego com faturamento e NÃO estime (use só o valor da linha FATURAMENTO abaixo). ≥ R$15 mil → plano R$997/mês trimestral + anúncio a partir de R$35/dia. Aceitou → pedir ligação (sem citar Raul) → se confirmou, enviar_pacote_raul.
 Faturamento < R$15 mil ou achou caro → downsell consultoria SEM preço/link; se interessar → interesse_consultoria.
 Se áudio não transcreveu ou pediu Leo / desconto / contrato / reclamação → escalar_humano.
 Tag QUALIFICADO já dispara Meta — não invente evento CAPI.
 Estado: etapa=${stage?.name || "?"} tags=${tags.map((t) => t.tag.name).join(", ") || "—"}
 eventId=${state?.calendarEventId || "nenhum"} meet=${state?.meetLink || "—"}
+${leadSheet}
+${revenueLine}
 ${offersBlock}
 Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint}`
 
@@ -719,7 +807,7 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
   ]
 
   // FU: sem tools (evita thinking-block bind no loop) — só texto
-  const tools = followUpTouch ? [] : buildSdrTools()
+  const tools = followUpTouch || dryRun ? [] : buildSdrTools()
   let result = await callSdrModel({
     systemBlocks,
     messages: history,
@@ -728,7 +816,15 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
     effort: followUpTouch ? "low" : "medium",
   })
   // Resposta vazia (ex.: estourou max_tokens só com raciocínio) → 1 retry com esforço baixo.
+  const emptyDiag = []
+  const diagOf = (stage, r) => ({
+    stage,
+    stop: r?.stopReason || null,
+    outTokens: r?.usage?.output_tokens ?? null,
+    blocks: Array.isArray(r?.rawContent) ? r.rawContent.map((b) => b?.type).join("+") : null,
+  })
   if (!result.content && !result.toolCalls?.length) {
+    emptyDiag.push(diagOf("first", result))
     console.warn("[ai-sdr] resposta vazia (stop=%s) — retry effort low", result.stopReason)
     result = await callSdrModel({
       systemBlocks,
@@ -737,6 +833,7 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
       maxTokens: followUpTouch ? 700 : 2000,
       effort: "low",
     })
+    if (!result.content && !result.toolCalls?.length) emptyDiag.push(diagOf("first_retry", result))
   }
 
   // Executa tool calls em loop curto
@@ -744,7 +841,9 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
   let handoff = false
   let handoffLeadMessage = null
   const toolResults = []
-  while (result.toolCalls?.length && guard < 4) {
+  const MAX_TOOL_ROUNDS = 5
+  const loopMessages = [...history]
+  while (result.toolCalls?.length && guard < MAX_TOOL_ROUNDS) {
     guard += 1
     // Strip thinking blocks — binding quebra no 2º turno
     const assistantContent = (Array.isArray(result.rawContent) ? result.rawContent : [])
@@ -778,18 +877,40 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
       })
     }
     if (handoff) break
-    const nextMessages = [
-      ...history,
-      { role: "assistant", content: assistantContent.length ? assistantContent : result.text || "…" },
-      { role: "user", content: toolResultMessages },
-    ]
+    // Texto de empurrão junto dos tool_results: o modelo às vezes "pensa" e encerra o turno sem escrever a resposta.
+    const NUDGE = {
+      type: "text",
+      text: "[Sistema: as ferramentas acima JÁ foram executadas — não repita as mesmas chamadas. Escreva AGORA a mensagem final ao lead (1–3 balões curtos). Só chame outra ferramenta se faltar algo essencial.]",
+    }
+    const NUDGE_STRICT = {
+      type: "text",
+      text: "[Sistema: responda SOMENTE com o texto da mensagem ao lead, agora. Sem ferramentas, sem explicações.]",
+    }
+    // Histórico ACUMULADO entre rodadas (antes cada rodada perdia as tools anteriores e o modelo as repetia).
+    const assistantMsg = { role: "assistant", content: assistantContent.length ? assistantContent : result.text || "…" }
+    loopMessages.push(assistantMsg, { role: "user", content: [...toolResultMessages, NUDGE] })
     result = await callSdrModel({
       systemBlocks,
-      messages: nextMessages,
+      messages: loopMessages,
       tools,
       maxTokens: 1200,
       effort: "low",
+      // Última rodada permitida: obriga resposta em texto (sem novas tools), evitando loop de tools sem texto final.
+      ...(guard >= MAX_TOOL_ROUNDS - 1 ? { toolChoice: { type: "none" } } : {}),
     })
+    // Resposta vazia depois das tools: até 2 retries sem tools, pedindo só o texto.
+    for (let retry = 1; retry <= 2 && !result.content && !result.toolCalls?.length; retry++) {
+      emptyDiag.push(diagOf(`after_tool_${guard}`, result))
+      console.warn("[ai-sdr] resposta vazia após tools (stop=%s) — retry %d só-texto", result.stopReason, retry)
+      result = await callSdrModel({
+        systemBlocks,
+        messages: [...loopMessages.slice(0, -1), { role: "user", content: [...toolResultMessages, NUDGE_STRICT] }],
+        tools,
+        toolChoice: { type: "none" },
+        maxTokens: 1500,
+        effort: retry === 1 ? "low" : "medium",
+      })
+    }
   }
 
   if (handoffLeadMessage && (handoff || toolResults.some((t) => t.out?.leadMessage))) {
@@ -828,11 +949,13 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
         }).format(new Date(schedOut.startAt))
       : ""
     balloons = [`Fechado! Call agendada${when ? ` pra ${when}` : ""} 🙂`]
+    await logFallbackText(prisma, conversation, { kind: "confirmacao_evento", balloons, emptyDiag, toolResults, finalResult: result })
   }
   if (!balloons.length) {
     const offered = [...toolResults].reverse().find((t) => t.name === "horarios_livres" && t.out?.ok)?.out?.slots || []
     if (offered.length >= 2) {
       balloons = [`Consegue ${offered[0].labelSp} ou ${offered[1].labelSp}?`]
+      await logFallbackText(prisma, conversation, { kind: "oferta_horarios", balloons, emptyDiag, toolResults, finalResult: result })
     }
   }
   if (!balloons.length) {
@@ -840,14 +963,14 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
   }
   if (realMeet) {
     const urlRe = /https?:\/\/meet\.google\.com\/[a-z0-9-]+/gi
-    if (balloons.some((b) => urlRe.test(b))) {
+    if (balloons.some((b) => b.search(urlRe) >= 0)) {
       balloons = balloons.map((b) => b.replace(/https?:\/\/meet\.google\.com\/[a-z0-9-]+/gi, realMeet))
     } else {
       balloons = [...balloons, `Link da call: ${realMeet}`]
     }
   }
 
-  await trackEvent(prisma, {
+  if (!dryRun) await trackEvent(prisma, {
     conversationId: conversation.id,
     contactId: conversation.contactId,
     userId: conversation.userId,

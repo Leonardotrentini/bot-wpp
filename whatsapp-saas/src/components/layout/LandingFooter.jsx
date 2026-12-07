@@ -25,8 +25,8 @@ export function LandingFooter() {
           <div>
             <p className="text-sm font-semibold text-stone-100 mb-3 font-heading">Legal</p>
             <ul className="space-y-2 text-sm text-stone-400">
-              <li><span className="cursor-default">Termos de uso</span></li>
-              <li><span className="cursor-default">Privacidade</span></li>
+              <li><Link to="/termos" className="hover:text-accent-400 transition">Termos de uso</Link></li>
+              <li><Link to="/privacidade" className="hover:text-accent-400 transition">Privacidade</Link></li>
               <li><span className="cursor-default">LGPD</span></li>
             </ul>
           </div>

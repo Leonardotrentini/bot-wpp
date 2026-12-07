@@ -199,7 +199,22 @@ async function burst(deps, conversationId, parts, label) {
 
 async function main() {
   const prisma = new PrismaClient()
-  const deps = { prisma, sendText: evolution.sendText, io: null }
+  const sentToLead = []
+  const leoAlertsSeen = []
+  const deps = {
+    prisma,
+    io: null,
+    sendText: async (inst, jid, text, ...rest) => {
+      sentToLead.push({ jid, text: String(text || "") })
+      return evolution.sendText(inst, jid, text, ...rest)
+    },
+  }
+  const leadAlertMod = require("../src/lib/leadAlert")
+  const origSendAlert = leadAlertMod.sendAlertToLeo
+  leadAlertMod.sendAlertToLeo = async (d, payload) => {
+    leoAlertsSeen.push(String(payload?.text || "").slice(0, 120))
+    return origSendAlert(d, payload)
+  }
   const evidence = { leoAlerts: [], raulPackage: null, notes: [] }
 
   try {
@@ -338,6 +353,7 @@ async function main() {
       include: { contact: true },
     })
     let raulHandled = { handled: false }
+    leoAlertsSeen.length = 0
     if (raulConvo) {
       raulHandled = await handleRaulInbound(deps, {
         conversation: raulConvo,
@@ -351,36 +367,22 @@ async function main() {
       raulHandled?.handled && /agendado/.test(stageName),
       { stage: afterStage?.kanbanStage?.name, handled: raulHandled },
     )
-    const confLead = "Fechado, terça às 10h! Já te mando o link 🙂"
-    const b6 = await burst(deps, convo.id, [confLead], "e2e6_confirm_lead")
-    const alertCriar = await sendAlertToLeo(deps, {
-      userId: VESTO,
-      text: `🗓️ CRIAR EVENTO — Leonardo · terça 10h · https://vestogroup.up.railway.app/dashboard/chat?c=${convo.id}`,
-    })
-    evidence.leoAlerts.push({ type: "CRIAR_EVENTO", ok: alertCriar?.ok, text: "🗓️ CRIAR EVENTO — Leonardo · terça 10h" })
-    stamp("E2E6b_criar_evento_leo", b6.ok && alertCriar?.ok, { lead: confLead, leo: alertCriar })
+    // Agenda real: Raul AGENDADO → evento + Meet criados sozinhos e enviados ao lead; Leo NÃO é avisado.
+    const stateAfter6 = await prisma.crmAiSdrState.findUnique({ where: { conversationId: convo.id } })
+    const meetToLead = sentToLead.find((m) => /99049134/.test(m.jid) && /meet\.google\.com/.test(m.text))
+    stamp(
+      "E2E6b_meet_auto_sem_alerta_leo",
+      !!stateAfter6?.calendarEventId && !!meetToLead && leoAlertsSeen.length === 0,
+      { meetNoEstado: stateAfter6?.meetLink, textoEnviadoAoLead: meetToLead?.text, alertasLeo: leoAlertsSeen.length },
+    )
+    if (stateAfter6?.calendarEventId) {
+      await require("../src/lib/crmAiGoogleCalendar").deleteCallEvent(stateAfter6.calendarEventId).catch(() => {})
+      await prisma.crmAiSdrState.update({ where: { conversationId: convo.id }, data: { calendarEventId: null, meetLink: null } })
+    }
     await sleep(3000)
 
-    // ——— E2E 7: nega ligação → AGENDAR CALL ———
-    const manual = await executeSdrTool(deps, {
-      conversation: await loadConvo(prisma, convo.id),
-      toolName: "pedir_agendamento_manual",
-      args: {
-        dia: "quinta",
-        periodo: "manhã",
-        resumo: "E2E: negou ligação, pediu call quinta manhã. Fat. ~32k atacado.",
-        empresa: "Use Leka e2e",
-      },
-    })
-    const leadMsg = manual?.leadMessage || "Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂"
-    const b7 = await burst(deps, convo.id, [leadMsg], "e2e7_agendar")
-    evidence.leoAlerts.push({ type: "AGENDAR_CALL", detail: manual })
-    stamp("E2E7_agendar_call", b7.ok && manual?.ok && /confirmar o horário/i.test(leadMsg), {
-      err: b7.error,
-      tool: manual,
-      text: leadMsg,
-    })
-    await sleep(3000)
+    // ——— E2E 7 (nega ligação → 2 horários reais → evento com Meet): roda no FINAL (script _e2e-sdr-v2-agenda),
+    // pois reinicia a conversa de teste. Ver bloco "E2E7 (agenda real)" após o E2E 10.
 
     // ——— E2E 8: consultoria <15k ———
     // limpa PASSADO PRO RAUL / humano antes
@@ -500,6 +502,25 @@ async function main() {
     const keys = sdrLines.map((l) => l.replace(/^\[SDR\]\s*/i, "").trim().toLowerCase())
     const dup = keys.filter((k, i) => keys.indexOf(k) !== i)
     stamp("notas_sdr_sem_dup", dup.length === 0, { lines: sdrLines.length, dups: dup.slice(0, 5) })
+
+    // ——— E2E 7 (agenda real) — roda por último: reinicia a conversa de teste ———
+    leadAlertMod.sendAlertToLeo = origSendAlert
+    {
+      const { spawnSync } = require("child_process")
+      const agendaOut = path.resolve(__dirname, "../../../tmp-e2e-sdr-v2-agenda.json")
+      try { fs.unlinkSync(agendaOut) } catch { /* ignore */ }
+      spawnSync(process.execPath, [path.resolve(__dirname, "_e2e-sdr-v2-agenda.js")], { stdio: "inherit", env: process.env })
+      let agenda = null
+      try { agenda = JSON.parse(fs.readFileSync(agendaOut, "utf8")) } catch { /* ignore */ }
+      if (!agenda) {
+        stamp("E2E7_agenda_real", false, "script de agenda não gerou relatório")
+      } else {
+        for (const row of agenda.checklist.filter((r) => /^(E2E7|fallback_texto_fixo|notas_sdr_sem_dup_agenda)/.test(r.id))) {
+          stamp(row.id, row.ok, row.detail)
+        }
+        evidence.agenda = agenda.evidence
+      }
+    }
 
     const passed = checklist.filter((c) => c.ok).length
     const failed = checklist.filter((c) => !c.ok).length

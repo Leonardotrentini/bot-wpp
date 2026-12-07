@@ -52,6 +52,7 @@ async function main() {
       return evolution.sendText(inst, jid, text, ...rest)
     },
   }
+  const startedAt = new Date()
   const createdEvents = []
   const leoAlerts = []
   const origAlert = leadAlert.sendAlertToLeo
@@ -210,6 +211,17 @@ async function main() {
     }
     await prisma.crmAiSdrSlotHold.deleteMany({ where: { conversationId: convo.id } })
     stamp("eventos_teste_apagados", true, { count: createdEvents.length })
+
+    const fbEvents = await prisma.crmAiSdrEvent.findMany({ where: { type: "sdr_fallback_text", createdAt: { gte: startedAt } } })
+    evidence.fallbackText = fbEvents.map((e) => ({ at: e.createdAt, payload: e.payload }))
+    stamp("fallback_texto_fixo_usos", true, { count: fbEvents.length, eventos: fbEvents.map((e) => e.payload) })
+
+    {
+      const notes = String((await prisma.crmContact.findUnique({ where: { id: contact.id } }))?.notes || "")
+      const keys = notes.split(/\n+/).filter((l) => /^\[SDR\]/i.test(l)).map((l) => l.replace(/^\[SDR\]\s*/i, "").trim().toLowerCase())
+      const dup = keys.filter((k, i) => keys.indexOf(k) !== i)
+      stamp("notas_sdr_sem_dup_agenda", dup.length === 0, { lines: keys.length, dups: dup.slice(0, 5), notas: keys.slice(-6) })
+    }
 
     const passed = checklist.filter((x) => x.ok).length
     const failed = checklist.filter((x) => !x.ok).length

@@ -19,6 +19,7 @@ import { ConversationAnalysis } from './pages/dashboard/ConversationAnalysis.jsx
 import { Settings } from './pages/dashboard/Settings.jsx'
 import { Admin } from './pages/dashboard/Admin.jsx'
 import { AcceptInvite } from './pages/AcceptInvite.jsx'
+import { Privacidade, Termos } from './pages/Legal.jsx'
 
 function ProtectedRoute({ children }) {
   const { user } = useAuth()
@@ -52,6 +53,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/privacidade" element={<Privacidade />} />
+      <Route path="/termos" element={<Termos />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/accept-invite" element={<AcceptInvite />} />
