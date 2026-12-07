@@ -18,6 +18,7 @@ const {
   AUTO_CONTINUE_MS,
   DRAFT_REMIND_MS,
   ACTIVE_IDLE_MS,
+  PROACTIVE_MAX_LEAD_SILENCE_MS,
   isSdrGloballyEnabled,
   getSdrMode,
   resolveSdrMode,
@@ -29,6 +30,8 @@ const {
   normalizePhone,
   phoneMatchesBlocked,
   isExcludedTagName,
+  isProactiveExcludedTagName,
+  isProactiveExcludedStageName,
   isVestoOfficialUser,
   isGroupOrBroadcast,
   tagTriggersAutoOff,
@@ -115,30 +118,38 @@ async function isSdrCandidate(deps, conversation) {
   return true
 }
 
+/**
+ * @param {object} opts
+ * @param {'reactive'|'proactive'} [opts.mode='reactive']
+ *   reactive = resposta a mensagem nova do lead (só bloqueia ATENDIMENTO HUMANO + bloqueados/grupo)
+ *   proactive = FU / cadência / mensagem sem inbound recente
+ * @param {boolean} [opts.allowFollowUp] — alias de mode=proactive (legado)
+ */
 async function shouldSkipSdr(deps, conversation, opts = {}) {
   const { prisma } = deps
-  const full = conversation.contact
-    ? conversation
-    : await prisma.crmConversation.findUnique({
-        where: { id: conversation.id },
-        include: { contact: { include: { tags: { include: { tag: true } } } }, kanbanStage: true },
-      })
+  const mode = opts.mode === "proactive" || opts.allowFollowUp ? "proactive" : "reactive"
+  let full = conversation
+  const needsLoad =
+    !conversation?.contact ||
+    !Array.isArray(conversation.contact?.tags) ||
+    (mode === "proactive" && conversation.contact?.archived == null)
+  if (needsLoad && conversation?.id) {
+    full = await prisma.crmConversation.findUnique({
+      where: { id: conversation.id },
+      include: { contact: { include: { tags: { include: { tag: true } } } }, kanbanStage: true },
+    })
+  }
 
   if (!full) return { skip: true, reason: "no_conversation" }
   if (isGroupOrBroadcast(full.remoteJid)) return { skip: true, reason: "group" }
 
-  // 24h em todas as 1:1 elegíveis (novas + pipeline antigo). Cutover parcial legado ignorado.
-
-  // Bloqueio fixo (Lania / lista AI_SDR_BLOCKED_PHONES)
+  // Bloqueio fixo (Lania / AI_SDR_BLOCKED_PHONES) — nunca enviar
   if (phoneMatchesBlocked(full.remoteJid) || phoneMatchesBlocked(full.contact?.phone)) {
     return { skip: true, reason: "blocked_phone" }
   }
 
-  const stageName = String(full.kanbanStage?.name || "").toLowerCase()
-  if (EXCLUDED_STAGES.has(stageName)) return { skip: true, reason: "excluded_stage" }
-
   const tags = (full.contact?.tags || []).map((t) => String(t.tag?.name || "").toLowerCase())
-  if (tags.some((t) => isExcludedTagName(t) || EXCLUDED_TAGS.has(t) || t === HUMAN_TAG.toLowerCase())) {
+  if (tags.some((t) => t === HUMAN_TAG.toLowerCase() || t.includes("atendimento humano"))) {
     return { skip: true, reason: "excluded_tag" }
   }
 
@@ -148,15 +159,8 @@ async function shouldSkipSdr(deps, conversation, opts = {}) {
     return { skip: true, reason: "paused_24h" }
   }
 
-  if (full.contact?.flowsStoppedAt) {
-    return { skip: true, reason: "exclusion_list" }
-  }
-  if (tags.some((t) => t.includes("exclus") && t.includes("sdr"))) {
-    return { skip: true, reason: "exclusion_list" }
-  }
-
-  // Máx. N outbound seguidos sem reply — NÃO aplica a follow-ups (cadência quente passa de 5).
-  if (!opts.allowFollowUp) {
+  // ── REATIVO: lead mandou mensagem agora → responde (exceto HUMANO acima) ──
+  if (mode === "reactive") {
     const recent = await prisma.crmMessage.findMany({
       where: { conversationId: full.id },
       orderBy: { timestamp: "desc" },
@@ -170,6 +174,38 @@ async function shouldSkipSdr(deps, conversation, opts = {}) {
       else break
     }
     if (streak >= MAX_OUTBOUND_WITHOUT_REPLY) return { skip: true, reason: "max_outbound_streak" }
+    return { skip: false, conversation: full }
+  }
+
+  // ── PROATIVO / CADÊNCIA ──
+  if (full.contact?.archived) return { skip: true, reason: "archived" }
+
+  const stageName = String(full.kanbanStage?.name || "")
+  if (isProactiveExcludedStageName(stageName) || EXCLUDED_STAGES.has(stageName.toLowerCase())) {
+    return { skip: true, reason: "excluded_stage" }
+  }
+
+  if (tags.some((t) => isProactiveExcludedTagName(t) || isExcludedTagName(t) || EXCLUDED_TAGS.has(t))) {
+    return { skip: true, reason: "excluded_tag" }
+  }
+
+  if (full.contact?.flowsStoppedAt) {
+    return { skip: true, reason: "exclusion_list" }
+  }
+  if (tags.some((t) => t.includes("exclus") && t.includes("sdr"))) {
+    return { skip: true, reason: "exclusion_list" }
+  }
+
+  // Lead sem mensagem há > 30 dias → não iniciar/continuar cadência
+  const lastInbound = await prisma.crmMessage.findFirst({
+    where: { conversationId: full.id, fromMe: false },
+    orderBy: { timestamp: "desc" },
+    select: { timestamp: true },
+  })
+  if (!lastInbound?.timestamp) return { skip: true, reason: "no_inbound" }
+  const silenceMs = Date.now() - new Date(lastInbound.timestamp).getTime()
+  if (silenceMs > PROACTIVE_MAX_LEAD_SILENCE_MS) {
+    return { skip: true, reason: "lead_silent_30d", silenceDays: Math.round(silenceMs / 86400000) }
   }
 
   return { skip: false, conversation: full }
@@ -1163,7 +1199,7 @@ async function materializeSdrDelivery(deps, delivery) {
   const fuTouchPreview = isFu
     ? Number(delivery.actionPayload?.touch || String(delivery.sourceId || "").match(/fu(\d+)/i)?.[1] || 1)
     : null
-  const gate = await shouldSkipSdr(deps, conversation, { allowFollowUp: Boolean(isFu) })
+  const gate = await shouldSkipSdr(deps, conversation, { mode: isFu ? "proactive" : "reactive" })
   if (gate.skip) {
     await prisma.crmDelivery.update({
       where: { id: delivery.id },
@@ -1305,15 +1341,20 @@ async function materializeSdrDelivery(deps, delivery) {
         costUsd: composed.costUsd,
         model: composed.model,
       })
-      // Após envio reativo (não FU), agenda cadência (7 + extensão quente)
+      // Após envio reativo (não FU), agenda cadência só se elegível a PROATIVO
       if (!isFu) {
-        await scheduleFollowUpCadence(prisma, {
-          conversationId: conversation.id,
-          userId: conversation.userId,
-          remoteJid: conversation.remoteJid,
-          fromTouch: 1,
-          conversation,
-        }).catch((e) => console.warn("[ai-sdr] fu schedule:", e?.message || e))
+        const proGate = await shouldSkipSdr(deps, conversation, { mode: "proactive" })
+        if (!proGate.skip) {
+          await scheduleFollowUpCadence(prisma, {
+            conversationId: conversation.id,
+            userId: conversation.userId,
+            remoteJid: conversation.remoteJid,
+            fromTouch: 1,
+            conversation,
+          }).catch((e) => console.warn("[ai-sdr] fu schedule:", e?.message || e))
+        } else {
+          await cancelPendingFollowUps(prisma, conversation.id).catch(() => {})
+        }
       } else if (fuTouch) {
         const angle = delivery.actionPayload?.angle || FU_ANGLES[fuTouch] || FU_ANGLES.hot
         await recordFollowUpTouch(prisma, {

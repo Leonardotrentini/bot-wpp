@@ -118,12 +118,30 @@ async function scheduleFollowUpCadence(prisma, { conversationId, userId, remoteJ
   await cancelPendingFollowUps(prisma, conversationId)
 
   let convo = conversation
-  if (!convo) {
+  if (!convo || !convo.contact?.tags) {
     convo = await prisma.crmConversation.findUnique({
       where: { id: conversationId },
-      include: { contact: true, kanbanStage: true },
+      include: { contact: { include: { tags: { include: { tag: true } } } }, kanbanStage: true },
     })
   }
+
+  // Gate proativo (tags/etapas/arquivo/30d/blocked) — nunca agenda fora da regra
+  try {
+    const { shouldSkipSdr } = require("./crmAiSdrVesto")
+    const gate = await shouldSkipSdr({ prisma }, convo, { mode: "proactive" })
+    if (gate.skip) {
+      await trackEvent(prisma, {
+        conversationId,
+        userId,
+        type: "fu_schedule_skipped",
+        payload: { reason: gate.reason },
+      })
+      return { scheduled: 0, skipped: true, reason: gate.reason }
+    }
+  } catch (err) {
+    console.warn("[ai-sdr] fu gate:", err?.message || err)
+  }
+
   const hotInfo = convo ? await isHotLead(prisma, convo) : { hot: false }
 
   const now = Date.now()

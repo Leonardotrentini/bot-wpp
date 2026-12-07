@@ -46,13 +46,28 @@ const EXCLUDED_TAGS = new Set(
     "lista",
     "broadcast",
     "passado pro raul",
+    "desqualificado",
+    "enviar pro raul",
   ].map((s) => s.toLowerCase()),
 )
+
+/** Tags que bloqueiam cadência / mensagem proativa (FU). */
+const PROACTIVE_EXCLUDED_TAGS = new Set(
+  ["base antiga", "desqualificado", "passado pro raul", "enviar pro raul"].map((s) => s.toLowerCase()),
+)
+
+/** Etapas que bloqueiam cadência / mensagem proativa. */
+const PROACTIVE_EXCLUDED_STAGES = new Set(
+  ["descarte", "consultoria (downsell)", "consultoria", "agendado", "fechado"].map((s) => s.toLowerCase()),
+)
+
+/** Lead sem mensagem inbound há mais que isto → sem FU/proativo. */
+const PROACTIVE_MAX_LEAD_SILENCE_MS = Number(process.env.AI_SDR_PROACTIVE_MAX_SILENCE_MS || 30 * 24 * 3600_000)
 
 const HUMAN_TAG = "ATENDIMENTO HUMANO"
 /** Tags que desligam o SDR nesta conversa (override draft / enabled=false). */
 const AUTO_OFF_TAGS = new Set(
-  ["atendimento humano", "desqualificado", "passado pro raul"].map((s) => s.toLowerCase()),
+  ["atendimento humano", "desqualificado", "passado pro raul", "enviar pro raul"].map((s) => s.toLowerCase()),
 )
 
 /** Fluxos a silenciar onde o SDR está ativo (por conversa). Nomes casam por includes. */
@@ -371,6 +386,35 @@ function isExcludedTagName(tagName) {
   if (n.includes("base antiga")) return true
   if (n.includes("broadcast") || n.includes("lista/")) return true
   if (n.includes("auto-resposta") || n.includes("auto resposta")) return true
+  if (n.includes("desqualificado")) return true
+  if (n.includes("passado pro raul")) return true
+  if (n.includes("enviar pro raul")) return true
+  return false
+}
+
+function isProactiveExcludedTagName(tagName) {
+  const n = String(tagName || "")
+    .trim()
+    .toLowerCase()
+  if (!n) return false
+  if (PROACTIVE_EXCLUDED_TAGS.has(n)) return true
+  if (n.includes("base antiga")) return true
+  if (n.includes("desqualificado")) return true
+  if (n.includes("passado pro raul")) return true
+  if (n.includes("enviar pro raul")) return true
+  return false
+}
+
+function isProactiveExcludedStageName(stageName) {
+  const n = String(stageName || "")
+    .trim()
+    .toLowerCase()
+  if (!n) return false
+  if (PROACTIVE_EXCLUDED_STAGES.has(n)) return true
+  if (n.includes("descarte")) return true
+  if (n.includes("consultoria")) return true
+  if (n === "agendado" || n.startsWith("agendado ")) return true
+  if (n === "fechado" || n.startsWith("fechado ")) return true
   return false
 }
 
@@ -410,6 +454,9 @@ module.exports = {
   BLOCKED_PHONES,
   EXCLUDED_STAGES,
   EXCLUDED_TAGS,
+  PROACTIVE_EXCLUDED_TAGS,
+  PROACTIVE_EXCLUDED_STAGES,
+  PROACTIVE_MAX_LEAD_SILENCE_MS,
   HUMAN_TAG,
   AUTO_OFF_TAGS,
   SDR_ACTIVE_SUPPRESS_FLOWS,
@@ -465,6 +512,8 @@ module.exports = {
   normalizePhone,
   phoneMatchesBlocked,
   isExcludedTagName,
+  isProactiveExcludedTagName,
+  isProactiveExcludedStageName,
   isVestoOfficialUser,
   isGroupOrBroadcast,
   conversationCrmUrl,
