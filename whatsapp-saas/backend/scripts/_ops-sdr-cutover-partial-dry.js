@@ -114,8 +114,10 @@ async function main() {
     suppressBoasVindasOnNew: suppress("BOAS VINDAS", fakeNew),
     suppressQualificandoOnNew: suppress("QUALIFICANDO", fakeNew),
     suppressBoasVindasOnOld: sampleOld ? suppress("BOAS VINDAS", sampleOld) : null,
-    flowsThatRollbackWouldReEnable: flows.filter((f) => !f.enabled).map((f) => f.name),
-    allFlowsEnabledNow: flows.every((f) => f.enabled),
+    // rollback real (dryRun=true: não grava nada) — só reativa o que o PRÓPRIO cutover pausou
+    flowsThatRollbackWouldReEnable: (await rollbackSdrCutover(prisma, { dryRun: true })).enabled.map((f) => f.name),
+    flowsDisabledTodayAndUntouchedByRollback: flows.filter((f) => !f.enabled).map((f) => f.name),
+    flowsPausedByPartialCutover: [],
   }
 
   // Restaura env do processo

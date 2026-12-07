@@ -8,7 +8,8 @@ const { trackEvent } = require("./crmAiSdrLearning")
 function flowNameMatches(name, target) {
   const n = String(name || "").toLowerCase()
   const t = String(target || "").toLowerCase()
-  return n.includes(t.toLowerCase()) || n.startsWith(t.toLowerCase().slice(0, 12))
+  // Match estrito (o prefixo de 12 letras casava "FU QUALIFICANDO 2–4" com o alvo "FU QUALIFICANDO 1").
+  return n.includes(t)
 }
 
 async function findVestoFlowsToToggle(prisma) {
@@ -79,23 +80,38 @@ async function cutoverToSdrAuto(prisma, { userId = VESTO_USER_ID, partial = true
 }
 
 /** Rollback: reativa fluxos pausados + limpa cutover parcial (envs no Railway). */
-async function rollbackSdrCutover(prisma, { userId = VESTO_USER_ID } = {}) {
-  const matched = await findVestoFlowsToToggle(prisma)
+async function rollbackSdrCutover(prisma, { userId = VESTO_USER_ID, dryRun = false } = {}) {
+  // Só reativa o que o PRÓPRIO cutover pausou (último evento sdr_cutover_auto).
+  // Nunca reativa fluxos que já estavam desligados por outro motivo (ex.: FU QUALIFICANDO 2–4).
+  const lastCutover = await prisma.crmAiSdrEvent
+    .findFirst({ where: { userId, type: "sdr_cutover_auto" }, orderBy: { createdAt: "desc" } })
+    .catch(() => null)
+  const pausedIds = new Set(
+    (Array.isArray(lastCutover?.payload?.paused) ? lastCutover.payload.paused : []).map((p) => p?.id).filter(Boolean),
+  )
+  const matched = (await findVestoFlowsToToggle(prisma)).filter((f) => pausedIds.has(f.id))
   const enabled = []
   for (const f of matched) {
+    if (!f.enabled && dryRun) {
+      enabled.push({ id: f.id, name: f.name, dryRun: true })
+      continue
+    }
     if (!f.enabled) {
       await prisma.crmFlow.update({ where: { id: f.id }, data: { enabled: true } })
       enabled.push({ id: f.id, name: f.name })
     }
   }
-  await trackEvent(prisma, {
-    conversationId: "system",
-    userId,
-    type: "sdr_rollback_flows",
-    payload: { enabled },
-  }).catch(() => {})
+  if (!dryRun) {
+    await trackEvent(prisma, {
+      conversationId: "system",
+      userId,
+      type: "sdr_rollback_flows",
+      payload: { enabled },
+    }).catch(() => {})
+  }
   return {
     ok: true,
+    dryRun,
     enabled,
     railwaySet: {
       AI_SDR_MODE: "draft",

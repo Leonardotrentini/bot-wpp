@@ -753,7 +753,7 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
     if (rev?.valor_mensal) {
       revenueLine = `FATURAMENTO INFORMADO PELO LEAD: R$ ${Number(rev.valor_mensal).toLocaleString("pt-BR")}/mês${rev.faixa ? ` (faixa dita: "${rev.faixa}"; decida pelo menor valor)` : ""} — trecho: "${rev.fonte_texto}". Use este valor para decidir (≥ R$15 mil plano; < R$15 mil downsell). Não pergunte faturamento de novo.`
     } else {
-      revenueLine = `FATURAMENTO: o lead AINDA NÃO disse um número. Não estime (nada de peças × preço, tráfego ou seguidores). Se precisar decidir plano/downsell, pergunte pelas faixas: "até 10 mil, 10 a 30 mil, 30 a 100 mil ou mais de 100 mil por mês?".`
+      revenueLine = `FATURAMENTO: o lead AINDA NÃO disse um número. Nunca trate tráfego, seguidores ou preço de peça como faturamento. Se ele disse peças × preço, você pode citar a conta como ESTIMATIVA explícita ("tô estimando uns R$ X"); sem isso, se precisar decidir plano/downsell, pergunte pelas faixas: "até 10 mil, 10 a 30 mil, 30 a 100 mil ou mais de 100 mil por mês?".`
     }
   } catch (err) {
     console.warn("[ai-sdr] revenue line:", err?.message || err)
@@ -790,7 +790,7 @@ NOME: só use 1º nome se for nome de pessoa. Nunca chame o lead pelo nome da lo
 Leia TODA a conversa + notas + customFields antes de escrever. Nunca pergunte o que já foi respondido. Nunca cite literalmente msgs curtas (Sim/Ok) — parafraseie.
 Proibido genérico: "Dei um tempo e voltei por aqui", "Passando de leve", "e aí, viu?". Toda mensagem proativa = contexto + dado específico deste lead + 1 pergunta fácil.
 Fora do nicho moda → etapa DESCARTE + MOTIVO: FORA DO PERFIL, sem pitch.
-Faturamento: NÃO confunda investimento em tráfego com faturamento e NÃO estime (use só o valor da linha FATURAMENTO abaixo). ≥ R$15 mil → plano R$997/mês trimestral + anúncio a partir de R$35/dia. Aceitou → pedir ligação (sem citar Raul) → se confirmou, enviar_pacote_raul.
+Faturamento: NÃO confunda investimento em tráfego com faturamento e NÃO invente número (siga a linha FATURAMENTO abaixo). ≥ R$15 mil → plano R$997/mês trimestral + anúncio a partir de R$35/dia. Aceitou → pedir ligação (sem citar Raul) → se confirmou, enviar_pacote_raul.
 Faturamento < R$15 mil ou achou caro → downsell consultoria SEM preço/link; se interessar → interesse_consultoria.
 Se áudio não transcreveu ou pediu Leo / desconto / contrato / reclamação → escalar_humano.
 Tag QUALIFICADO já dispara Meta — não invente evento CAPI.

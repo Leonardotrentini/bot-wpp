@@ -9,7 +9,9 @@ function renderInline(text, keyPrefix = 'i') {
   let n = 0
   while ((m = re.exec(text)) !== null) {
     if (m.index > last) out.push(text.slice(last, m.index))
-    const tok = m[0]
+    let tok = m[0]
+    // Pontuação final da frase não faz parte do link/e-mail.
+    if (/^(https?:|[\w.+-]+@)/.test(tok)) tok = tok.replace(/[.,;:]+$/, '')
     const key = `${keyPrefix}-${n++}`
     if (tok.startsWith('**')) out.push(<strong key={key} className="font-semibold text-stone-100">{tok.slice(2, -2)}</strong>)
     else if (tok.startsWith('`')) out.push(<code key={key} className="rounded bg-brand-900 px-1 py-0.5 text-[0.9em]">{tok.slice(1, -1)}</code>)
