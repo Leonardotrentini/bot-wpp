@@ -339,7 +339,12 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
   }
 
   if (name === "add_tag") {
-    const tag = await ensureTag(prisma, conversation.userId, String(args?.tagName || "").trim())
+    const tagNameRaw = String(args?.tagName || "").trim()
+    // ENVIAR PRO RAUL é MANUAL (só o Leo). SDR nunca aplica.
+    if (/enviar\s*pro\s*raul/i.test(tagNameRaw)) {
+      return { ok: false, error: "Tag ENVIAR PRO RAUL é manual — só o Leo aplica." }
+    }
+    const tag = await ensureTag(prisma, conversation.userId, tagNameRaw)
     let tagCreated = true
     try {
       await prisma.crmContactTag.create({ data: { contactId: conversation.contactId, tagId: tag.id } })
@@ -681,10 +686,27 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
   }
 
   if (name === "enviar_pacote_raul") {
+    // Hard gate: só se o lead ACEITOU a ligação (última fala do lead confirma).
+    const lastLead = await prisma.crmMessage.findFirst({
+      where: { conversationId: conversation.id, fromMe: false },
+      orderBy: { timestamp: "desc" },
+      select: { body: true },
+    })
+    const acceptRe =
+      /\b(pode sim|pode ser|pode ligar|pode chamar|bora|vamos|fechado|confirma|confirmado|quero|topo|topa|sim|ok|fechou|combinado|pode)\b/i
+    const lastTxt = String(lastLead?.body || "")
+    const softConfirm = /aceit|confirm/i.test(String(args?.quotePrice || args?.quotePain || args?.operationSummary || ""))
+    if (!acceptRe.test(lastTxt) && !args?.confirmedExplicitly && !softConfirm) {
+      return {
+        ok: false,
+        error: "Lead ainda não confirmou a ligação. Pergunte se pode ligar agora e só então envie o pacote.",
+        leadMessage: null,
+      }
+    }
     let freeSlots = []
     try {
-      const slots = await offerFreeSlots(prisma, { count: 2 })
-      freeSlots = (slots?.slots || slots?.offers || []).map((s) => s.label || s.startAt || String(s)).slice(0, 2)
+      const slots = await offerFreeSlots(prisma, { count: 2, conversationId: conversation.id })
+      freeSlots = (slots?.slots || slots?.offers || []).map((s) => s.labelSp || s.label || s.startAt || String(s)).slice(0, 2)
     } catch {
       freeSlots = []
     }

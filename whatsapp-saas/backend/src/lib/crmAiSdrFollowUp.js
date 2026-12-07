@@ -1,5 +1,6 @@
 /**
- * Cadência de follow-up SDR v2 (7 toques) — só lead sem resposta.
+ * Cadência de follow-up SDR v2 — 7 toques base + extensão para lead quente.
+ * Vale em qualquer etapa elegível (Novo / Qualificando / Qualificado / Agendando).
  */
 
 const {
@@ -8,8 +9,13 @@ const {
   clampProactiveAt,
   randomFu1DelayMs,
   VESTO_USER_ID,
+  DISQUALIFY_REVENUE,
+  IG_STRONG_FOLLOWERS,
+  conversationCrmUrl,
+  LEO_ALERT_PHONE,
 } = require("./crmAiSdrConfig")
 const { trackEvent } = require("./crmAiSdrLearning")
+const { appendSdrNote } = require("./crmAiSdrNotes")
 
 /** Delays relativos após última outbound sem reply (ms). */
 const FU_SCHEDULE = [
@@ -22,14 +28,76 @@ const FU_SCHEDULE = [
   { touch: 7, delayMs: 12 * 24 * 3600_000 },
 ]
 
+/** Após o 7º: 1 toque a cada ~3.5 dias por 30 dias (~8), depois semanal. */
+const HOT_EXTEND_INTERVAL_MS = 3.5 * 24 * 3600_000
+const HOT_EXTEND_SPAN_MS = 30 * 24 * 3600_000
+const HOT_WEEKLY_MS = 7 * 24 * 3600_000
+const HOT_WEEKLY_COUNT = 8
+
 const FU_ANGLES = {
-  1: "reforço leve: nome + @",
-  2: "curiosidade/valor",
-  3: "seguidores que não viram cliente",
+  1: "reforço leve: nome + @ / retomada do último ponto",
+  2: "curiosidade/valor específico deste lead",
+  3: "seguidores que não viram cliente / IG",
   4: "agência que só trazia curioso",
   5: "prova / insight do mercado de moda",
   6: "pergunta direta (ainda faz sentido?)",
-  7: "encerramento educado",
+  7: "encerramento educado (só se NÃO for lead quente)",
+  hot: "ângulo novo: perfil / mercado / pergunta simples / 2 horários reais",
+}
+
+function parseCf(v) {
+  try {
+    return typeof v === "string" ? JSON.parse(v || "{}") : { ...(v || {}) }
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * Lead quente: faturamento ≥ 15k OU IG forte OU já viu preço/pedido de ligação
+ * OU etapa Qualificado/Agendando.
+ */
+async function isHotLead(prisma, conversation) {
+  const stage = String(conversation?.kanbanStage?.name || "").toLowerCase()
+  if (/qualificado|agendando/.test(stage)) return { hot: true, reason: "stage" }
+
+  let contact = conversation.contact
+  if (!contact && conversation.contactId) {
+    contact = await prisma.crmContact.findUnique({ where: { id: conversation.contactId } })
+  }
+  const cf = parseCf(contact?.customFields)
+  const rev = Number(cf.faturamento_mensal || cf.revenueMonthly || 0)
+  if (Number.isFinite(rev) && rev >= DISQUALIFY_REVENUE) return { hot: true, reason: "revenue", rev }
+
+  const followers = Number(cf.instagram_followers || cf.ig_followers || cf.seguidores || 0)
+  if (Number.isFinite(followers) && followers >= IG_STRONG_FOLLOWERS) {
+    return { hot: true, reason: "ig_strong", followers }
+  }
+
+  const notes = String(contact?.notes || "")
+  const blob = notes
+  if (/997|r\$\s*997|plano|ligação|ligacao|5\s*minutos|raul/i.test(blob)) {
+    return { hot: true, reason: "saw_price_or_call_in_notes" }
+  }
+
+  // Mensagens nossas com preço / pedido de ligação
+  const outs = await prisma.crmMessage.findMany({
+    where: { conversationId: conversation.id, fromMe: true },
+    orderBy: { timestamp: "desc" },
+    take: 40,
+    select: { body: true },
+  })
+  const ourText = outs.map((m) => m.body || "").join("\n")
+  if (/997|r\$\s*997|ligação rápida|ligacao rapida|5\s*minutos|podemos fazer uma ligação/i.test(ourText)) {
+    return { hot: true, reason: "saw_price_or_call", sawPrice: /997|r\$\s*997/i.test(ourText) }
+  }
+  return { hot: false }
+}
+
+function sawPriceOrCallAsk(text) {
+  return /997|r\$\s*997|ligação rápida|ligacao rapida|5\s*minutos|podemos fazer uma ligação|quer.*ligar/i.test(
+    String(text || ""),
+  )
 }
 
 async function cancelPendingFollowUps(prisma, conversationId) {
@@ -45,16 +113,60 @@ async function cancelPendingFollowUps(prisma, conversationId) {
   return { cancelled: result.count || 0 }
 }
 
-async function scheduleFollowUpCadence(prisma, { conversationId, userId, remoteJid, fromTouch = 1 }) {
+async function scheduleFollowUpCadence(prisma, { conversationId, userId, remoteJid, fromTouch = 1, conversation = null }) {
   if (String(userId) !== String(VESTO_USER_ID)) return { scheduled: 0 }
   await cancelPendingFollowUps(prisma, conversationId)
 
+  let convo = conversation
+  if (!convo) {
+    convo = await prisma.crmConversation.findUnique({
+      where: { id: conversationId },
+      include: { contact: true, kanbanStage: true },
+    })
+  }
+  const hotInfo = convo ? await isHotLead(prisma, convo) : { hot: false }
+
   const now = Date.now()
   let scheduled = 0
+  const rows = []
+
   for (const row of FU_SCHEDULE) {
     if (row.touch < fromTouch) continue
+    // Lead quente: toque 7 NÃO é encerramento — vira mais um ângulo, e depois extensão
     const delay = row.touch === 1 ? randomFu1DelayMs() : row.delayMs
     const at = clampProactiveAt(new Date(now + delay))
+    rows.push({ touch: row.touch, at, angle: FU_ANGLES[row.touch] || FU_ANGLES.hot, hot: false })
+  }
+
+  if (hotInfo.hot) {
+    // Extensão: a partir do fim do toque 7 (ou fromTouch se já passou)
+    const baseTouch = Math.max(fromTouch, 8)
+    let t = 0
+    let cursor = now + (fromTouch <= 7 ? FU_SCHEDULE[6].delayMs : 0)
+    while (cursor - now < HOT_EXTEND_SPAN_MS) {
+      cursor += HOT_EXTEND_INTERVAL_MS
+      const touch = baseTouch + t
+      rows.push({
+        touch,
+        at: clampProactiveAt(new Date(cursor)),
+        angle: FU_ANGLES.hot,
+        hot: true,
+      })
+      t += 1
+    }
+    for (let w = 0; w < HOT_WEEKLY_COUNT; w++) {
+      cursor += HOT_WEEKLY_MS
+      rows.push({
+        touch: baseTouch + t + w,
+        at: clampProactiveAt(new Date(cursor)),
+        angle: FU_ANGLES.hot,
+        hot: true,
+      })
+    }
+  }
+
+  for (const row of rows) {
+    if (row.touch < fromTouch) continue
     await prisma.crmDelivery.create({
       data: {
         userId,
@@ -63,20 +175,126 @@ async function scheduleFollowUpCadence(prisma, { conversationId, userId, remoteJ
         kind: KIND_FU,
         sourceId: `${SOURCE_ID}:fu${row.touch}`,
         body: null,
-        scheduledAt: at,
+        scheduledAt: row.at,
         status: "pending",
-        // NÃO usar actionType — crmDelivery trata actionType como flow_action.
+        actionPayload: { touch: row.touch, angle: row.angle, hot: Boolean(row.hot || hotInfo.hot) },
       },
     })
     scheduled += 1
   }
+
   await trackEvent(prisma, {
     conversationId,
     userId,
     type: "fu_scheduled",
-    payload: { fromTouch, scheduled },
+    payload: { fromTouch, scheduled, hot: Boolean(hotInfo.hot), hotReason: hotInfo.reason || null },
   })
-  return { scheduled }
+  return { scheduled, hot: Boolean(hotInfo.hot) }
+}
+
+/** Registra toque enviado (nota + evento) para medir cadência. */
+async function recordFollowUpTouch(prisma, { conversation, touch, angle, text }) {
+  const hhmm = new Date().toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+  const note = `FU${touch} às ${hhmm} — ângulo: ${angle || "—"}${text ? ` | "${String(text).slice(0, 120)}"` : ""}`
+  if (conversation.contactId) {
+    await appendSdrNote(prisma, { contactId: conversation.contactId, note }).catch(() => {})
+  }
+  await trackEvent(prisma, {
+    conversationId: conversation.id,
+    contactId: conversation.contactId,
+    userId: conversation.userId,
+    type: "fu_touch_sent",
+    payload: { touch, angle, preview: String(text || "").slice(0, 200) },
+  })
+}
+
+/**
+ * Lead quente parado: 2 toques seguidos sem resposta DEPOIS de ver preço/pedido de ligação → avisa Leo.
+ * Conta em customFields.sdr_hot_silent_streak.
+ */
+async function maybeAlertHotLeadStalled(deps, conversation, { touch, composedText }) {
+  const { prisma } = deps
+  const hot = await isHotLead(prisma, conversation)
+  if (!hot.hot) return { alerted: false }
+
+  const contact = conversation.contactId
+    ? await prisma.crmContact.findUnique({ where: { id: conversation.contactId } })
+    : conversation.contact
+  const cf = parseCf(contact?.customFields)
+  const outs = await prisma.crmMessage.findMany({
+    where: { conversationId: conversation.id, fromMe: true },
+    orderBy: { timestamp: "desc" },
+    take: 60,
+    select: { body: true },
+  })
+  const saw = outs.some((m) => sawPriceOrCallAsk(m.body)) || sawPriceOrCallAsk(composedText)
+  if (!saw) return { alerted: false, reason: "no_price_yet" }
+
+  const streak = Number(cf.sdr_hot_silent_streak || 0) + 1
+  cf.sdr_hot_silent_streak = streak
+  await prisma.crmContact.update({
+    where: { id: contact.id },
+    data: { customFields: cf },
+  }).catch(() => {})
+
+  if (streak < 2) return { alerted: false, streak }
+
+  // Evita spam: só 1 alerta a cada 7 dias
+  const last = cf.sdr_hot_alert_at ? new Date(cf.sdr_hot_alert_at).getTime() : 0
+  if (last && Date.now() - last < 7 * 24 * 3600_000) return { alerted: false, streak, reason: "cooldown" }
+
+  const name = contact?.name || contact?.pushName || "Lead"
+  const reason = hot.reason || "quente"
+  const link = conversationCrmUrl(conversation.id)
+  const text = `🔥 Lead quente parado — sugiro ENVIAR PRO RAUL: ${name} · ${reason} · ${link}`
+  try {
+    const { sendAlertToLeo } = require("./leadAlert")
+    const { sendText } = require("./evolution")
+    await sendAlertToLeo(
+      { prisma, sendText, ...(deps || {}) },
+      { userId: conversation.userId, text },
+    )
+  } catch (err) {
+    try {
+      const { ensureWhatsAppConnected } = require("./whatsappConnection")
+      const { sendText } = require("./evolution")
+      const conn = await ensureWhatsAppConnected(prisma, conversation.userId)
+      if (conn) await sendText(conn.instanceName, `${LEO_ALERT_PHONE}@s.whatsapp.net`, text)
+    } catch (e2) {
+      console.warn("[ai-sdr] hot alert:", err?.message || err, e2?.message || e2)
+    }
+  }
+  cf.sdr_hot_alert_at = new Date().toISOString()
+  await prisma.crmContact.update({ where: { id: contact.id }, data: { customFields: cf } }).catch(() => {})
+  await appendSdrNote(prisma, {
+    contactId: contact.id,
+    note: `Alerta Leo: lead quente parado (FU${touch}, streak=${streak})`,
+  }).catch(() => {})
+  await trackEvent(prisma, {
+    conversationId: conversation.id,
+    contactId: contact.id,
+    userId: conversation.userId,
+    type: "hot_lead_stalled_alert",
+    payload: { touch, streak, to: LEO_ALERT_PHONE },
+  })
+  return { alerted: true, streak }
+}
+
+/** Lead respondeu → zera streak de silêncio quente. */
+async function resetHotSilentStreak(prisma, contactId) {
+  if (!contactId) return
+  const contact = await prisma.crmContact.findUnique({ where: { id: contactId }, select: { customFields: true } })
+  if (!contact) return
+  const cf = parseCf(contact.customFields)
+  if (!cf.sdr_hot_silent_streak) return
+  cf.sdr_hot_silent_streak = 0
+  await prisma.crmContact.update({ where: { id: contactId }, data: { customFields: cf } }).catch(() => {})
 }
 
 module.exports = {
@@ -84,4 +302,8 @@ module.exports = {
   FU_ANGLES,
   cancelPendingFollowUps,
   scheduleFollowUpCadence,
+  isHotLead,
+  recordFollowUpTouch,
+  maybeAlertHotLeadStalled,
+  resetHotSilentStreak,
 }

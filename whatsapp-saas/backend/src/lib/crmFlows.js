@@ -1016,9 +1016,21 @@ async function testFlowOnConversation(deps, { flow, conversationId, userId }) {
 
 async function runFlow(deps, flow, conversation, reason) {
   const { prisma } = deps
-  // Cutover parcial: BOAS VINDAS / QUALIFICANDO não disparam em conversas novas
+  // SDR ativo nesta conversa: silencia BOAS VINDAS / QUALIFICANDO / FUs antigos (sem duplicar).
+  // Contatos com ATENDIMENTO HUMANO / excluídos continuam com os fluxos.
   try {
-    const { shouldSuppressFlowForCutover } = require("./crmAiSdrConfig")
+    const { shouldSuppressFlowForCutover, shouldSuppressFlowForSdr, getSdrMode } = require("./crmAiSdrConfig")
+    let sdrState = conversation.sdrState || null
+    if (!sdrState && conversation?.id && prisma.crmAiSdrState) {
+      sdrState = await prisma.crmAiSdrState.findUnique({ where: { conversationId: conversation.id } }).catch(() => null)
+    }
+    const convoWithState = { ...conversation, sdrState }
+    const modeHint = getSdrMode() === "auto" ? "auto" : undefined
+    if (shouldSuppressFlowForSdr(flow?.name, convoWithState, { effectiveMode: modeHint })) {
+      await recordSkippedFlowRun(prisma, flow, conversation, reason, "sdr_active_suppress")
+      warnSkippedFlow(flow, conversation, reason, "sdr_active_suppress")
+      return false
+    }
     if (shouldSuppressFlowForCutover(flow?.name, conversation)) {
       await recordSkippedFlowRun(prisma, flow, conversation, reason, "sdr_cutover_suppress")
       warnSkippedFlow(flow, conversation, reason, "sdr_cutover_suppress")
@@ -1562,6 +1574,14 @@ async function onStageChange(deps, { conversation, stageId, eventAt = null, prev
 /** Tag removida do contato — cancela filas cujas condições dependiam dela. */
 async function onTagRemoved(deps, { conversation, tagId }) {
   if (!conversation || !tagId) return
+  try {
+    const { isEnviarProRaulTag, handleEnviarProRaulTagRemoved } = require("./crmAiSdrEnviarProRaul")
+    if (isEnviarProRaulTag(tagId)) {
+      await handleEnviarProRaulTagRemoved(deps, { conversation, tagId }).catch(() => {})
+    }
+  } catch {
+    /* ok */
+  }
   await cancelFlowsBrokenByStageOrTag(deps, {
     conversation,
     removedTagId: String(tagId),
@@ -1576,6 +1596,19 @@ async function onTagAdded(deps, { conversation, tagId }) {
   if (await isFlowsStoppedForContact(prisma, conversation.contactId, conversation.contact)) return
   const wanted = String(tagId)
   const eventAt = new Date()
+
+  // ENVIAR PRO RAUL (manual Leo) — pacote ao Raul sem avisar o lead
+  try {
+    const { isEnviarProRaulTag, handleEnviarProRaulTag } = require("./crmAiSdrEnviarProRaul")
+    if (isEnviarProRaulTag(wanted)) {
+      await handleEnviarProRaulTag(deps, { conversation, tagId: wanted }).catch((err) =>
+        console.error("[crm-flow] enviar_pro_raul:", err?.message || err),
+      )
+    }
+  } catch (err) {
+    console.warn("[crm-flow] enviar_pro_raul hook:", err?.message || err)
+  }
+
   for (const flow of await loadEnabledFlows(prisma, conversation.userId, "tag_added")) {
     const trigger = normalizeTrigger(flow.trigger)
     if (trigger && trigger.tagId === wanted) {

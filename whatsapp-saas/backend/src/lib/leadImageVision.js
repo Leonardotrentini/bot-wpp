@@ -74,21 +74,24 @@ Responda SÓ JSON.`
   return json?.choices?.[0]?.message?.content || ""
 }
 
-async function analyzeLeadImage(deps, { userId, contact, conversation, message, imageBuffer, mime }) {
+async function analyzeLeadImage(deps, { userId, contact, conversation, message, imageBuffer, mime, forSdr = false }) {
   const gate = await assertVestoOrgAllowed(userId)
   if (!gate.ok) return { skipped: true, reason: "not_vesto" }
   if (!message?.id) return { skipped: true, reason: "no_message" }
   if (String(conversation?.remoteJid || "").endsWith("@g.us")) return { skipped: true, reason: "group" }
 
-  let stageName = conversation?.kanbanStage?.name || ""
-  if (!/recep|qualific/i.test(stageName) && conversation?.kanbanStageId) {
-    const st = await prisma.crmKanbanStage.findUnique({
-      where: { id: conversation.kanbanStageId },
-      select: { name: true },
-    })
-    stageName = st?.name || ""
+  // Alertas do pipeline antigo: só Recepção/Qualificando. SDR (forSdr) analisa em qualquer etapa.
+  if (!forSdr) {
+    let stageName = conversation?.kanbanStage?.name || ""
+    if (!/recep|qualific/i.test(stageName) && conversation?.kanbanStageId) {
+      const st = await prisma.crmKanbanStage.findUnique({
+        where: { id: conversation.kanbanStageId },
+        select: { name: true },
+      })
+      stageName = st?.name || ""
+    }
+    if (!/recep|qualific/i.test(stageName)) return { skipped: true, reason: "wrong_stage", stageName }
   }
-  if (!/recep|qualific/i.test(stageName)) return { skipped: true, reason: "wrong_stage", stageName }
 
   const cached = contact?.customFields?.vision_by_message?.[message.id]
   if (cached) return { ok: true, cached: true, ...cached }

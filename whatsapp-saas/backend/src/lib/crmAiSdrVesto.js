@@ -39,7 +39,15 @@ const { textForAgentMessage } = require("./crmAiAudio")
 const { emitCrmEvent, formatConversationRow, CONVERSATION_INCLUDE } = require("./crmCore")
 const { logContactActivity } = require("./crmContactActivity")
 const { buildOpeningReply } = require("./crmAiSdrOpening")
-const { cancelPendingFollowUps, scheduleFollowUpCadence } = require("./crmAiSdrFollowUp")
+const {
+  cancelPendingFollowUps,
+  scheduleFollowUpCadence,
+  isHotLead,
+  recordFollowUpTouch,
+  maybeAlertHotLeadStalled,
+  resetHotSilentStreak,
+  FU_ANGLES,
+} = require("./crmAiSdrFollowUp")
 const { isRaulInbound, handleRaulInbound } = require("./crmAiSdrRaul")
 const { isLeoInbound, handleLeoInbound } = require("./crmAiSdrLeo")
 const { appendSdrNote } = require("./crmAiSdrNotes")
@@ -107,7 +115,7 @@ async function isSdrCandidate(deps, conversation) {
   return true
 }
 
-async function shouldSkipSdr(deps, conversation) {
+async function shouldSkipSdr(deps, conversation, opts = {}) {
   const { prisma } = deps
   const full = conversation.contact
     ? conversation
@@ -119,15 +127,7 @@ async function shouldSkipSdr(deps, conversation) {
   if (!full) return { skip: true, reason: "no_conversation" }
   if (isGroupOrBroadcast(full.remoteJid)) return { skip: true, reason: "group" }
 
-  // Cutover parcial: SDR auto só para conversas criadas após AI_SDR_CUTOVER_AFTER
-  try {
-    const { getSdrCutoverAfter, conversationIsPostCutover, getSdrMode } = require("./crmAiSdrConfig")
-    if (getSdrCutoverAfter() && getSdrMode() === "auto" && !conversationIsPostCutover(full)) {
-      return { skip: true, reason: "pre_cutover_conversation" }
-    }
-  } catch {
-    /* ok */
-  }
+  // 24h em todas as 1:1 elegíveis (novas + pipeline antigo). Cutover parcial legado ignorado.
 
   // Bloqueio fixo (Lania / lista AI_SDR_BLOCKED_PHONES)
   if (phoneMatchesBlocked(full.remoteJid) || phoneMatchesBlocked(full.contact?.phone)) {
@@ -155,20 +155,22 @@ async function shouldSkipSdr(deps, conversation) {
     return { skip: true, reason: "exclusion_list" }
   }
 
-  // Máx. 3 mensagens nossas seguidas sem resposta do lead
-  const recent = await prisma.crmMessage.findMany({
-    where: { conversationId: full.id },
-    orderBy: { timestamp: "desc" },
-    take: 8,
-    select: { fromMe: true, source: true },
-  })
-  let streak = 0
-  for (const m of recent) {
-    if (!m.fromMe) break
-    if (["ai", "ai_sdr", "flow", "sdr"].includes(m.source)) streak += 1
-    else break
+  // Máx. N outbound seguidos sem reply — NÃO aplica a follow-ups (cadência quente passa de 5).
+  if (!opts.allowFollowUp) {
+    const recent = await prisma.crmMessage.findMany({
+      where: { conversationId: full.id },
+      orderBy: { timestamp: "desc" },
+      take: 8,
+      select: { fromMe: true, source: true },
+    })
+    let streak = 0
+    for (const m of recent) {
+      if (!m.fromMe) break
+      if (["ai", "ai_sdr", "flow", "sdr"].includes(m.source)) streak += 1
+      else break
+    }
+    if (streak >= MAX_OUTBOUND_WITHOUT_REPLY) return { skip: true, reason: "max_outbound_streak" }
   }
-  if (streak >= MAX_OUTBOUND_WITHOUT_REPLY) return { skip: true, reason: "max_outbound_streak" }
 
   return { skip: false, conversation: full }
 }
@@ -191,9 +193,13 @@ async function clearAutoContinue(prisma, conversationId, userId, reason) {
   return updated
 }
 
+/** IA ativa permanente: modeOverride=auto sem expiração (AUTO_CONTINUE_MS=0). */
 async function enableAutoContinue(prisma, conversationId, userId, { minutes } = {}) {
-  const ms = Number(minutes) > 0 ? Number(minutes) * 60_000 : AUTO_CONTINUE_MS
-  const until = new Date(Date.now() + ms)
+  const permanent = !(Number(minutes) > 0) && !(AUTO_CONTINUE_MS > 0)
+  const until =
+    permanent
+      ? null
+      : new Date(Date.now() + (Number(minutes) > 0 ? Number(minutes) * 60_000 : AUTO_CONTINUE_MS))
   const updated = await upsertSdrState(prisma, conversationId, userId, {
     modeOverride: "auto",
     autoContinueUntil: until,
@@ -204,14 +210,23 @@ async function enableAutoContinue(prisma, conversationId, userId, { minutes } = 
     conversationId,
     userId,
     type: "auto_continue_on",
-    payload: { until: until.toISOString() },
+    payload: { until: until?.toISOString() || null, permanent },
   })
   return updated
 }
 
 async function extendAutoContinueIfActive(prisma, conversationId, userId) {
   const state = await getSdrState(prisma, conversationId)
+  // Permanente (modeOverride=auto sem until): não expira, não renova.
+  if (state?.modeOverride === "auto" && !state?.autoContinueUntil) return state
   if (!state?.autoContinueUntil) return state
+  if (AUTO_CONTINUE_MS <= 0) {
+    // Migra legado com until → permanente
+    return upsertSdrState(prisma, conversationId, userId, {
+      modeOverride: "auto",
+      autoContinueUntil: null,
+    })
+  }
   if (new Date(state.autoContinueUntil).getTime() <= Date.now()) {
     return clearAutoContinue(prisma, conversationId, userId, "idle_expired")
   }
@@ -390,6 +405,7 @@ async function maybeReplyWithSdr(deps, { conversation, message }) {
 
   // Lead respondeu → cancela follow-ups pendentes na hora
   await cancelPendingFollowUps(prisma, conversation.id).catch(() => {})
+  await resetHotSilentStreak(prisma, conversation.contactId).catch(() => {})
 
   const gate = await shouldSkipSdr(deps, conversation)
   if (gate.skip) return { skipped: true, reason: gate.reason }
@@ -505,6 +521,67 @@ async function maybeReplyWithSdr(deps, { conversation, message }) {
   }
 }
 
+async function ensureVisionOnRecentImages(deps, conversation) {
+  const { prisma } = deps
+  const imgs = await prisma.crmMessage.findMany({
+    where: {
+      conversationId: conversation.id,
+      fromMe: false,
+      OR: [{ type: "image" }, { mediaMime: { contains: "image" } }],
+    },
+    orderBy: { timestamp: "desc" },
+    take: 3,
+  })
+  if (!imgs.length) return
+  const contact =
+    conversation.contact ||
+    (conversation.contactId ? await prisma.crmContact.findUnique({ where: { id: conversation.contactId } }) : null)
+  if (!contact) return
+  const { analyzeLeadImage } = require("./leadImageVision")
+  const { getBase64FromMediaMessage } = require("./evolution")
+  const { ensureWhatsAppConnected } = require("./whatsappConnection")
+  let conn = null
+  for (const msg of imgs) {
+    const cf = (() => {
+      try {
+        return typeof contact.customFields === "string"
+          ? JSON.parse(contact.customFields || "{}")
+          : { ...(contact.customFields || {}) }
+      } catch {
+        return {}
+      }
+    })()
+    if (cf.vision_by_message?.[msg.id]) continue
+    try {
+      if (!conn) conn = await ensureWhatsAppConnected(prisma, conversation.userId)
+      if (!conn || !msg.raw) continue
+      const resp = await getBase64FromMediaMessage(conn.instanceName, msg.raw, {})
+      const b64 = resp?.base64 || resp?.data?.base64 || resp?.media || null
+      if (!b64) continue
+      const buf = Buffer.from(String(b64).replace(/^data:[^;]+;base64,/, ""), "base64")
+      const vision = await analyzeLeadImage(deps, {
+        userId: conversation.userId,
+        contact,
+        conversation,
+        message: msg,
+        imageBuffer: buf,
+        mime: msg.mediaMime || "image/jpeg",
+        forSdr: true,
+      })
+      if (vision?.ok && vision.print_ig && vision.username) {
+        await saveInstagramOnContact(prisma, contact.id, vision.username)
+        // refresh contact customFields in memory
+        contact.customFields = {
+          ...(typeof contact.customFields === "object" ? contact.customFields : {}),
+          instagram: vision.username,
+        }
+      }
+    } catch (err) {
+      console.warn("[ai-sdr] vision:", err?.message || err)
+    }
+  }
+}
+
 async function buildSdrMessages(prisma, conversation) {
   const rows = await prisma.crmMessage.findMany({
     where: { conversationId: conversation.id },
@@ -512,6 +589,19 @@ async function buildSdrMessages(prisma, conversation) {
     take: CONTEXT_LIMIT,
   })
   const chronological = rows.reverse()
+  let visionMap = {}
+  try {
+    const contact =
+      conversation.contact ||
+      (conversation.contactId ? await prisma.crmContact.findUnique({ where: { id: conversation.contactId } }) : null)
+    const cf =
+      typeof contact?.customFields === "string"
+        ? JSON.parse(contact?.customFields || "{}")
+        : { ...(contact?.customFields || {}) }
+    visionMap = cf.vision_by_message || {}
+  } catch {
+    visionMap = {}
+  }
   const messages = []
   let audioBudget = 4
   for (const row of chronological) {
@@ -528,6 +618,15 @@ async function buildSdrMessages(prisma, conversation) {
           text = "[Áudio — falha ao transcrever]"
         }
       } else text = "[Áudio]"
+    } else if (row.type === "image" || row.mediaMime?.includes("image")) {
+      const v = visionMap[row.id]
+      if (v?.print_ig && v.username) {
+        text = `[Print Instagram @${v.username}${v.seguidores != null ? ` · ${v.seguidores} seguidores` : ""}${v.bio ? ` · bio: ${String(v.bio).slice(0, 120)}` : ""}${v.nome_loja ? ` · ${v.nome_loja}` : ""}]`
+      } else if (v?.summary) {
+        text = `[Imagem: ${v.summary}]`
+      } else {
+        text = String(row.body || "").trim() || "[image]"
+      }
     } else {
       text = String(row.body || "").trim() || `[${row.type || "msg"}]`
     }
@@ -691,6 +790,13 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
     }
   }
 
+  // Print de IG: analisa imagens recentes do lead antes de montar o contexto
+  if (!dryRun) {
+    await ensureVisionOnRecentImages(deps, conversation).catch((e) =>
+      console.warn("[ai-sdr] ensureVision:", e?.message || e),
+    )
+  }
+
   const knowledge = loadKnowledgeText()
   const history = await buildSdrMessages(prisma, conversation)
   if (!history.filter((m) => m.role === "user").length && !followUpTouch) {
@@ -773,8 +879,9 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
     offersBlock = ""
   }
 
+  const fuAngle = followUpTouch ? FU_ANGLES[followUpTouch] || FU_ANGLES.hot : null
   const fuHint = followUpTouch
-    ? `\nMODO FOLLOW-UP toque ${followUpTouch}: 1 linha de contexto + algo NOVO + pergunta fácil (A/B ou sim/não). Proibido genérico. Toque 7 = encerramento educado.`
+    ? `\nMODO FOLLOW-UP toque ${followUpTouch}${followUpTouch >= 8 ? " (lead quente — NÃO encerre)" : ""}: contexto + algo NOVO (${fuAngle}) + pergunta fácil. Proibido genérico. Nunca repita ângulo. ${followUpTouch === 7 ? "Se NÃO for lead quente: encerramento educado. Se for quente: continue com ângulo novo." : ""}`
     : ""
 
   const fixedInstructions = `Você é o Leonardo (SDR da Vesto) no WhatsApp da VESTO OFICIAL.
@@ -1053,7 +1160,10 @@ async function materializeSdrDelivery(deps, delivery) {
     return null
   }
 
-  const gate = await shouldSkipSdr(deps, conversation)
+  const fuTouchPreview = isFu
+    ? Number(delivery.actionPayload?.touch || String(delivery.sourceId || "").match(/fu(\d+)/i)?.[1] || 1)
+    : null
+  const gate = await shouldSkipSdr(deps, conversation, { allowFollowUp: Boolean(isFu) })
   if (gate.skip) {
     await prisma.crmDelivery.update({
       where: { id: delivery.id },
@@ -1062,24 +1172,27 @@ async function materializeSdrDelivery(deps, delivery) {
     return null
   }
 
-  // Auto-continue expirou por silêncio do lead → volta a draft.
+  // IA ativa permanente: não expira por silêncio. Só limpa until legado se AUTO_CONTINUE_MS>0.
   let stMode = await getSdrState(prisma, conversation.id)
-  if (stMode?.autoContinueUntil && new Date(stMode.autoContinueUntil).getTime() <= Date.now()) {
-    stMode = await clearAutoContinue(prisma, conversation.id, conversation.userId, "idle_30m")
+  if (
+    AUTO_CONTINUE_MS > 0 &&
+    stMode?.autoContinueUntil &&
+    new Date(stMode.autoContinueUntil).getTime() <= Date.now() &&
+    stMode?.modeOverride !== "auto"
+  ) {
+    stMode = await clearAutoContinue(prisma, conversation.id, conversation.userId, "idle_expired")
     emitSdrStateSocket(io, conversation.userId, {
       conversationId: conversation.id,
       autoContinueUntil: null,
       mode: "draft",
-      reason: "idle_30m",
+      reason: "idle_expired",
     })
   }
 
   await prisma.crmDelivery.update({ where: { id: delivery.id }, data: { status: "sending", error: null } })
 
   try {
-    const fuTouch = isFu
-      ? Number(delivery.actionPayload?.touch || String(delivery.sourceId || "").match(/fu(\d+)/i)?.[1] || 1)
-      : null
+    const fuTouch = fuTouchPreview
     const composed = await composeSdrReply(deps, conversation, { followUpTouch: fuTouch })
     if (composed.handoff && !composed.text) {
       await prisma.crmDelivery.update({
@@ -1099,18 +1212,9 @@ async function materializeSdrDelivery(deps, delivery) {
     stMode = await getSdrState(prisma, conversation.id)
     let mode = resolveEffectiveSdrMode(stMode)
 
-    // Agendamento (proposta de horário / criar call) sempre passa por aprovação humana.
+    // Em auto 24h: agenda/Meet segue automático (não força draft).
     const usedScheduling = (composed.toolResults || []).some((t) => SCHEDULING_TOOLS.has(t.name))
-    if (usedScheduling && mode === "auto") {
-      mode = "draft"
-      await trackEvent(prisma, {
-        conversationId: conversation.id,
-        contactId: conversation.contactId,
-        userId: conversation.userId,
-        type: "force_draft_scheduling",
-        payload: { tools: composed.toolResults.map((t) => t.name) },
-      })
-    }
+    void usedScheduling
 
     if (mode === "draft") {
       if (prisma.crmAiSdrDraft) {
@@ -1201,34 +1305,51 @@ async function materializeSdrDelivery(deps, delivery) {
         costUsd: composed.costUsd,
         model: composed.model,
       })
-      // Após envio reativo (não FU), agenda cadência 7 toques; após FU7 marca SEM RESPOSTA
+      // Após envio reativo (não FU), agenda cadência (7 + extensão quente)
       if (!isFu) {
         await scheduleFollowUpCadence(prisma, {
           conversationId: conversation.id,
           userId: conversation.userId,
           remoteJid: conversation.remoteJid,
           fromTouch: 1,
+          conversation,
         }).catch((e) => console.warn("[ai-sdr] fu schedule:", e?.message || e))
-      } else if (fuTouch >= 7 && conversation.contactId) {
-        const tag = await ensureTag(prisma, conversation.userId, "SEM RESPOSTA SDR", "#64748b")
-        await prisma.crmContactTag.create({
-          data: { contactId: conversation.contactId, tagId: tag.id },
+      } else if (fuTouch) {
+        const angle = delivery.actionPayload?.angle || FU_ANGLES[fuTouch] || FU_ANGLES.hot
+        await recordFollowUpTouch(prisma, {
+          conversation,
+          touch: fuTouch,
+          angle,
+          text: composed.text,
         }).catch(() => {})
-        const motivo = await ensureTag(prisma, conversation.userId, "MOTIVO: SUMIU", "#64748b")
-        await prisma.crmContactTag.create({
-          data: { contactId: conversation.contactId, tagId: motivo.id },
-        }).catch(() => {})
-        const stage = await resolveStageBetween(prisma, conversation.userId).catch(() => null)
-        const recuperar = await prisma.crmKanbanStage.findFirst({
-          where: { userId: conversation.userId, name: { equals: "Recuperar", mode: "insensitive" } },
-        })
-        if (recuperar) {
-          await prisma.crmConversation.update({
-            where: { id: conversation.id },
-            data: { kanbanStageId: recuperar.id },
-          }).catch(() => {})
+        await maybeAlertHotLeadStalled(deps, conversation, {
+          touch: fuTouch,
+          composedText: composed.text,
+        }).catch((e) => console.warn("[ai-sdr] hot alert:", e?.message || e))
+
+        // FU7: encerra SÓ se NÃO for lead quente
+        if (fuTouch >= 7 && conversation.contactId) {
+          const hot = await isHotLead(prisma, conversation)
+          if (!hot.hot && fuTouch === 7) {
+            const tag = await ensureTag(prisma, conversation.userId, "SEM RESPOSTA SDR", "#64748b")
+            await prisma.crmContactTag.create({
+              data: { contactId: conversation.contactId, tagId: tag.id },
+            }).catch(() => {})
+            const motivo = await ensureTag(prisma, conversation.userId, "MOTIVO: SUMIU", "#64748b")
+            await prisma.crmContactTag.create({
+              data: { contactId: conversation.contactId, tagId: motivo.id },
+            }).catch(() => {})
+            const recuperar = await prisma.crmKanbanStage.findFirst({
+              where: { userId: conversation.userId, name: { equals: "Recuperar", mode: "insensitive" } },
+            })
+            if (recuperar) {
+              await prisma.crmConversation.update({
+                where: { id: conversation.id },
+                data: { kanbanStageId: recuperar.id },
+              }).catch(() => {})
+            }
+          }
         }
-        void stage
       }
     }
     await prisma.crmDelivery.update({
@@ -1501,7 +1622,8 @@ async function setConversationSdrMode(deps, { conversationId, userId, mode }) {
   const value = normalized === "auto" || normalized === "draft" ? normalized : null
   const data = { modeOverride: value }
   if (value === "auto") {
-    data.autoContinueUntil = new Date(Date.now() + AUTO_CONTINUE_MS)
+    // Permanente: sem autoContinueUntil (a menos que AUTO_CONTINUE_MS legado > 0)
+    data.autoContinueUntil = AUTO_CONTINUE_MS > 0 ? new Date(Date.now() + AUTO_CONTINUE_MS) : null
     data.pausedUntil = null
     data.enabled = true
   } else if (value === "draft" || value == null) {

@@ -8,19 +8,30 @@ function formatUntil(iso) {
   return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 }
 
-/** Selo "SDR automático até HH:MM" no topo da conversa. */
+/** Selo "IA ativa" permanente (ou legado com horário) no topo da conversa. */
 export default function SdrAutoContinueBanner({ conversationId }) {
   const [until, setUntil] = useState(null)
+  const [permanent, setPermanent] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
     if (!conversationId) return
     try {
       const { data } = await getSdrConversationState(conversationId)
+      const mode = String(data?.effectiveMode || data?.modeOverride || '').toLowerCase()
       const raw = data?.autoContinueUntil
-      if (raw && new Date(raw).getTime() > Date.now()) setUntil(raw)
-      else setUntil(null)
+      if (mode === 'auto' && !raw) {
+        setPermanent(true)
+        setUntil(null)
+      } else if (raw && new Date(raw).getTime() > Date.now()) {
+        setPermanent(false)
+        setUntil(raw)
+      } else {
+        setPermanent(false)
+        setUntil(null)
+      }
     } catch {
+      setPermanent(false)
       setUntil(null)
     }
   }, [conversationId])
@@ -33,24 +44,34 @@ export default function SdrAutoContinueBanner({ conversationId }) {
     if (!conversationId) return undefined
     const off = onSocketEvent('crm:sdr_state', (payload) => {
       if (payload?.conversationId !== conversationId) return
+      const mode = String(payload?.mode || '').toLowerCase()
       const raw = payload?.autoContinueUntil
-      if (raw && new Date(raw).getTime() > Date.now()) setUntil(raw)
-      else setUntil(null)
+      if (mode === 'auto' && !raw) {
+        setPermanent(true)
+        setUntil(null)
+      } else if (raw && new Date(raw).getTime() > Date.now()) {
+        setPermanent(false)
+        setUntil(raw)
+      } else {
+        setPermanent(false)
+        setUntil(null)
+      }
     })
-    const t = setInterval(load, 15_000)
+    const t = setInterval(load, 30_000)
     return () => {
       if (typeof off === 'function') off()
       clearInterval(t)
     }
   }, [conversationId, load])
 
-  if (!conversationId || !until) return null
+  if (!conversationId || (!until && !permanent)) return null
 
   async function handleStop() {
     setBusy(true)
     try {
       await stopSdrAutoContinue(conversationId)
       setUntil(null)
+      setPermanent(false)
     } catch {
       /* ignore */
     } finally {
@@ -62,7 +83,15 @@ export default function SdrAutoContinueBanner({ conversationId }) {
     <div className="mx-3 mb-1 flex items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs text-sky-100 sm:mx-4">
       <Bot className="h-3.5 w-3.5 shrink-0" />
       <span className="min-w-0 flex-1 truncate">
-        SDR automático até <strong className="font-semibold">{formatUntil(until)}</strong>
+        {permanent ? (
+          <>
+            <strong className="font-semibold">IA ativa</strong> nesta conversa
+          </>
+        ) : (
+          <>
+            SDR automático até <strong className="font-semibold">{formatUntil(until)}</strong>
+          </>
+        )}
       </span>
       <button
         type="button"

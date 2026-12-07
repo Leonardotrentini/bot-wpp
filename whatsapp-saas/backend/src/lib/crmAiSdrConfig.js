@@ -45,15 +45,33 @@ const EXCLUDED_TAGS = new Set(
     "lista/broadcast",
     "lista",
     "broadcast",
+    "passado pro raul",
   ].map((s) => s.toLowerCase()),
 )
 
 const HUMAN_TAG = "ATENDIMENTO HUMANO"
+/** Tags que desligam o SDR nesta conversa (override draft / enabled=false). */
 const AUTO_OFF_TAGS = new Set(
-  ["atendimento humano", "qualificado", "desqualificado", "passado pro raul"].map((s) => s.toLowerCase()),
+  ["atendimento humano", "desqualificado", "passado pro raul"].map((s) => s.toLowerCase()),
 )
 
-/** Fluxos a pausar na virada auto (não excluir). */
+/** Fluxos a silenciar onde o SDR está ativo (por conversa). Nomes casam por includes. */
+const SDR_ACTIVE_SUPPRESS_FLOWS = [
+  "BOAS VINDAS",
+  "QUALIFICANDO",
+  "FU RECEPÇÃO 1",
+  "FU RECEPÇÃO 2",
+  "FU RECEPÇÃO 3",
+  "FU QUALIFICANDO 1",
+  "FU QUALIFICANDO 2",
+  "FU QUALIFICANDO 3",
+  "FU QUALIFICANDO 4",
+  "FU AGENDANDO 1",
+  "FU AGENDANDO 2",
+  "FU AGENDANDO 3",
+]
+
+/** Fluxos a pausar na virada auto FULL (não excluir). Cutover parcial NÃO pausa. */
 const FLOWS_TO_PAUSE_ON_AUTO = [
   "BOAS VINDAS",
   "QUALIFICANDO",
@@ -62,6 +80,10 @@ const FLOWS_TO_PAUSE_ON_AUTO = [
   "FU RECEPÇÃO 3",
   "FU QUALIFICANDO 1",
 ]
+
+/** Tag manual do Leo → pacote Raul sem avisar o lead. */
+const ENVIAR_PRO_RAUL_TAG_ID = String(process.env.AI_SDR_ENVIAR_PRO_RAUL_TAG_ID || "cmxdp312e08rsnw02llbf2c3m")
+const ENVIAR_PRO_RAUL_TAG_NAME = "ENVIAR PRO RAUL"
 
 const VIP_REVENUE = Number(process.env.AI_SDR_VIP_REVENUE || 60000)
 /** Abaixo disso → downsell manual (aviso Leo). */
@@ -76,7 +98,9 @@ const PRICE_TIER2_MIN_REVENUE = (() => {
 })()
 
 const ACTIVE_IDLE_MS = Number(process.env.AI_SDR_ACTIVE_IDLE_MS || 30 * 60 * 1000)
-const AUTO_CONTINUE_MS = Number(process.env.AI_SDR_AUTO_CONTINUE_MS || 30 * 60 * 1000)
+/** 0 = IA ativa permanente (sem expiração). Legacy: 30 min. */
+const AUTO_CONTINUE_MS = Number(process.env.AI_SDR_AUTO_CONTINUE_MS || 0)
+const IG_STRONG_FOLLOWERS = Number(process.env.AI_SDR_IG_STRONG_FOLLOWERS || 10000)
 const DRAFT_REMIND_MS = Number(process.env.AI_SDR_DRAFT_REMIND_MS || 5 * 60 * 1000)
 const ACTIVE_LOOP_MAX = Number(process.env.AI_SDR_ACTIVE_LOOP_MAX || 8)
 const ACTIVE_LOOP_WINDOW_MS = Number(process.env.AI_SDR_ACTIVE_LOOP_WINDOW_MS || 15 * 60 * 1000)
@@ -138,15 +162,45 @@ function conversationIsPostCutover(conversation) {
   return created.getTime() >= after.getTime()
 }
 
-/** Fluxos de recepção a silenciar em conversas pós-cutover. */
+/** Fluxos de recepção a silenciar em conversas pós-cutover (legado). */
 const CUTOVER_SUPPRESS_FLOWS = ["BOAS VINDAS", "QUALIFICANDO"]
+
+function flowNameInList(flowName, list) {
+  const n = String(flowName || "").toLowerCase()
+  return (list || []).some((t) => {
+    const tLow = String(t || "").toLowerCase()
+    return n === tLow || n.includes(tLow)
+  })
+}
 
 function shouldSuppressFlowForCutover(flowName, conversation) {
   const after = getSdrCutoverAfter()
   if (!after) return false
   if (!conversationIsPostCutover(conversation)) return false
-  const n = String(flowName || "").toLowerCase()
-  return CUTOVER_SUPPRESS_FLOWS.some((t) => n.includes(t.toLowerCase()) || n.startsWith(t.toLowerCase().slice(0, 12)))
+  return flowNameInList(flowName, CUTOVER_SUPPRESS_FLOWS)
+}
+
+/**
+ * Silencia fluxos antigos onde o SDR está ativo nesta conversa.
+ * Ativo = global auto (ou modeOverride auto) + sem ATENDIMENTO HUMANO / tags excluídas / grupo.
+ * Contatos fora do SDR (HUMANO etc.) continuam com os fluxos.
+ */
+function shouldSuppressFlowForSdr(flowName, conversation, { effectiveMode } = {}) {
+  if (!isSdrGloballyEnabled()) return false
+  if (!flowNameInList(flowName, SDR_ACTIVE_SUPPRESS_FLOWS)) return false
+  if (isGroupOrBroadcast(conversation?.remoteJid)) return false
+  const tags = (conversation?.contact?.tags || []).map((t) => String(t.tag?.name || "").toLowerCase())
+  if (tags.some((t) => t === HUMAN_TAG.toLowerCase() || isExcludedTagName(t) || EXCLUDED_TAGS.has(t))) {
+    return false
+  }
+  if (phoneMatchesBlocked(conversation?.remoteJid) || phoneMatchesBlocked(conversation?.contact?.phone)) {
+    return false
+  }
+  const mode = effectiveMode || resolveEffectiveSdrMode(conversation?.sdrState || null)
+  // Se modeOverride=draft explícito nesta conversa → SDR off → fluxos antigos seguem
+  if (String(conversation?.sdrState?.modeOverride || "").toLowerCase() === "draft") return false
+  if (conversation?.sdrState?.enabled === false) return false
+  return mode === "auto"
 }
 
 function resolveSdrMode(modeOverride) {
@@ -155,11 +209,18 @@ function resolveSdrMode(modeOverride) {
   return getSdrMode()
 }
 
+/**
+ * Precedência: autoContinueUntil futuro → auto; modeOverride auto/draft → esse;
+ * senão AI_SDR_MODE global. IA ativa permanente = modeOverride=auto sem until.
+ */
 function resolveEffectiveSdrMode(state) {
   if (state?.autoContinueUntil && new Date(state.autoContinueUntil).getTime() > Date.now()) {
     return "auto"
   }
-  return resolveSdrMode(state?.modeOverride)
+  const o = String(state?.modeOverride || "").trim().toLowerCase()
+  if (o === "auto") return "auto"
+  if (o === "draft") return "draft"
+  return getSdrMode()
 }
 
 /** Debounce curto v2: 15–20s (juntar msgs picadas). */
@@ -351,13 +412,17 @@ module.exports = {
   EXCLUDED_TAGS,
   HUMAN_TAG,
   AUTO_OFF_TAGS,
+  SDR_ACTIVE_SUPPRESS_FLOWS,
   FLOWS_TO_PAUSE_ON_AUTO,
+  ENVIAR_PRO_RAUL_TAG_ID,
+  ENVIAR_PRO_RAUL_TAG_NAME,
   VIP_REVENUE,
   DISQUALIFY_REVENUE,
   INVITE_REVENUE,
   PRICE_TIER2_MIN_REVENUE,
   ACTIVE_IDLE_MS,
   AUTO_CONTINUE_MS,
+  IG_STRONG_FOLLOWERS,
   DRAFT_REMIND_MS,
   ACTIVE_LOOP_MAX,
   ACTIVE_LOOP_WINDOW_MS,
@@ -381,7 +446,9 @@ module.exports = {
   getSdrCutoverAfter,
   conversationIsPostCutover,
   shouldSuppressFlowForCutover,
+  shouldSuppressFlowForSdr,
   CUTOVER_SUPPRESS_FLOWS,
+  flowNameInList,
   resolveSdrMode,
   resolveEffectiveSdrMode,
   debounceMs,
