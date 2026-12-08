@@ -12,6 +12,33 @@ function maskPhone(raw) {
   return `(${ddd}) ${first}****-${last4}`
 }
 
+/**
+ * Nome exibível de contato sem vazar telefone (LGPD).
+ * Nome vazio, só dígitos/símbolos de telefone ou igual ao número → "Sem nome".
+ */
+function displayContactName(name, phone) {
+  const raw = String(name || "").trim()
+  if (!raw) return "Sem nome"
+  const digits = raw.replace(/\D/g, "")
+  const nonPhoneChars = raw.replace(/[\d\s()+\-.]/g, "")
+  if (digits.length >= 6 && !nonPhoneChars) return "Sem nome"
+  const phoneDigits = String(phone || "").replace(/\D/g, "")
+  if (phoneDigits && digits.length >= 6 && phoneDigits.endsWith(digits.slice(-8))) {
+    if (nonPhoneChars.length <= 2) return "Sem nome"
+  }
+  // Nome com telefone embutido ("Ana 11999998888") → remove a sequência numérica longa
+  return raw.replace(/\+?\d[\d\s()\-.]{7,}\d/g, "").replace(/\s{2,}/g, " ").trim() || "Sem nome"
+}
+
+/** Mascara números de telefone BR dentro de texto livre. */
+function maskPhonesInText(text) {
+  return String(text || "").replace(/(?:\+?55[\s.-]?)?\(?\d{2}\)?[\s.-]?9?\d{4}[\s.-]?\d{4}/g, (m) => {
+    const digits = m.replace(/\D/g, "")
+    if (digits.length < 10) return m
+    return maskPhone(digits) || m
+  })
+}
+
 function slugify(value) {
   return String(value || "")
     .normalize("NFD")
@@ -55,6 +82,8 @@ function clampOutput(payload, maxChars = 25000) {
 
 module.exports = {
   maskPhone,
+  displayContactName,
+  maskPhonesInText,
   slugify,
   formatSp,
   truncateText,

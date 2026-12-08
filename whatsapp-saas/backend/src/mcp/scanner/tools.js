@@ -7,17 +7,29 @@ const { normalizeMessageMediaKind } = require("../../lib/crmCore")
 const {
   extractAudioDurationSec,
   findTranscriptsByMessageIds,
+  loadAudioPayloadForMessage,
+  MAX_AUDIO_SEC,
 } = require("../../lib/mcpAudioTranscript")
+const { transcribeAudioBase64 } = require("../../lib/crmAiAudio")
 const { getMcpCrmDeps } = require("../deps")
 const { scannerScope } = require("./scope")
-const { maskPhone, slugify, formatSp, truncateText } = require("./mask")
+const {
+  maskPhone,
+  displayContactName,
+  maskPhonesInText,
+  slugify,
+  formatSp,
+  truncateText,
+} = require("./mask")
 const {
   resolveMessageAuthor,
   buildFlowBodyIndex,
+  buildQuickReplyIndex,
   isHumanOrPhoneAuthor,
   AUTHORSHIP_RELIABLE_SINCE_NOTE,
+  AUTHOR_DEFINITIONS,
 } = require("./authorship")
-const { scannerAudioDailyLimit } = require("./config")
+const { scannerAudioDailyLimit, isAccountBlocked } = require("./config")
 const { logScannerAccess } = require("./accessLog")
 
 const DEFAULT_LIMIT = 30
@@ -102,99 +114,159 @@ async function withScope(actor, conta, tool, params, fn) {
   return result
 }
 
+async function mapInBatches(items, size, fn) {
+  const out = []
+  for (let i = 0; i < items.length; i += size) {
+    out.push(...(await Promise.all(items.slice(i, i + size).map(fn))))
+  }
+  return out
+}
+
+/**
+ * Lista TODAS as contas legíveis pelo admin (exceto blocklist).
+ * Cada conta = um User (dono ou vendedor). Contas da mesma empresa aparecem em `empresas`.
+ */
 async function listarContas(actor, args = {}) {
-  const incluirDesativadas = Boolean(args.incluir_desativadas)
-  const enabled = await db().user.findMany({
-    where: { scannerEnabled: true },
+  const busca = String(args.busca || "").trim()
+  const soAtivas = Boolean(args.so_ativas)
+  const ordenarPor = ["ultima_mensagem", "leads_30d", "nome"].includes(args.ordenar_por)
+    ? args.ordenar_por
+    : "ultima_mensagem"
+  const since30 = new Date(Date.now() - 30 * 86400000)
+
+  const users = await db().user.findMany({
+    where: busca
+      ? {
+          OR: [
+            { name: { contains: busca, mode: "insensitive" } },
+            { id: busca },
+            { organizationMember: { organization: { name: { contains: busca, mode: "insensitive" } } } },
+          ],
+        }
+      : undefined,
     orderBy: { name: "asc" },
+    take: 1000,
     select: {
       id: true,
       name: true,
-      email: true,
       createdAt: true,
-      scannerEnabled: true,
-      scannerEnabledAt: true,
       whatsappConnection: {
         select: { phone: true, phoneDigits: true, connected: true, status: true },
       },
       organizationMember: {
         select: {
+          role: true,
           organizationId: true,
-          organization: {
-            select: {
-              id: true,
-              name: true,
-              members: {
-                select: {
-                  role: true,
-                  user: { select: { id: true, name: true, email: true } },
-                },
-              },
-            },
-          },
+          organization: { select: { id: true, name: true } },
         },
       },
     },
   })
 
-  const contas = []
-  for (const u of enabled) {
-    const [totalConv, lastInbound] = await Promise.all([
-      db().crmConversation.count({ where: baseConvoWhere(u.id) }),
-      db().crmMessage.findFirst({
+  const blockedCount = users.filter((u) => isAccountBlocked(u.id)).length
+  const visible = users.filter((u) => !isAccountBlocked(u.id))
+  const ids = visible.map((u) => u.id)
+
+  const totals = ids.length
+    ? await db().crmConversation.groupBy({
+        by: ["userId"],
         where: {
-          userId: u.id,
-          fromMe: false,
-          conversation: { NOT: { remoteJid: { endsWith: "@g.us" } } },
+          userId: { in: ids },
+          status: { not: "archived" },
+          NOT: { remoteJid: { endsWith: "@g.us" } },
+          contact: { archived: false },
         },
-        orderBy: { timestamp: "desc" },
-        select: { timestamp: true },
-      }),
-    ])
-    const members = (u.organizationMember?.organization?.members || []).map((m) => ({
-      nome: m.user?.name || null,
-      papel: m.role,
-      email: m.user?.email || null,
-    }))
-    contas.push({
+        _count: { _all: true },
+      })
+    : []
+  const totalByUser = new Map(totals.map((r) => [r.userId, r._count._all]))
+
+  const leads30 = ids.length
+    ? await db().$queryRaw`
+        SELECT c."userId" AS "userId", COUNT(*)::int AS n
+        FROM "CrmConversation" c
+        JOIN LATERAL (
+          SELECT MIN(m."timestamp") AS first_at
+          FROM "CrmMessage" m
+          WHERE m."conversationId" = c."id" AND m."fromMe" = false
+        ) f ON true
+        WHERE c."userId" IN (${Prisma.join(ids)})
+          AND c."remoteJid" NOT LIKE '%@g.us'
+          AND f.first_at >= ${since30}
+        GROUP BY c."userId"
+      `
+    : []
+  const leadsByUser = new Map(leads30.map((r) => [r.userId, Number(r.n) || 0]))
+
+  const lastInbound = await mapInBatches(visible, 8, async (u) => {
+    const row = await db().crmMessage.findFirst({
+      where: {
+        userId: u.id,
+        fromMe: false,
+        conversation: { NOT: { remoteJid: { endsWith: "@g.us" } } },
+      },
+      orderBy: { timestamp: "desc" },
+      select: { timestamp: true },
+    })
+    return [u.id, row?.timestamp || null]
+  })
+  const lastByUser = new Map(lastInbound)
+
+  let contas = visible.map((u) => {
+    const last = lastByUser.get(u.id)
+    return {
       id: u.id,
       nome: u.name,
       slug: slugify(u.name),
+      empresa: u.organizationMember?.organization?.name || null,
+      empresa_id: u.organizationMember?.organizationId || null,
+      papel: u.organizationMember?.role || null,
       telefone_conectado: maskPhone(u.whatsappConnection?.phoneDigits || u.whatsappConnection?.phone),
       whatsapp: u.whatsappConnection?.connected ? "conectado" : "desconectado",
-      status_conexao: u.whatsappConnection?.status || null,
+      total_conversas_1a1: totalByUser.get(u.id) || 0,
+      leads_30d: leadsByUser.get(u.id) || 0,
+      ultima_mensagem_recebida: formatSp(last),
       criada_em: formatSp(u.createdAt),
-      scanner_ativado_em: formatSp(u.scannerEnabledAt),
-      membros: members.length ? members : [{ nome: u.name, papel: "OWNER", email: u.email }],
-      total_conversas_1a1: totalConv,
-      ultima_mensagem_recebida: formatSp(lastInbound?.timestamp),
-    })
-  }
+      _last: last ? new Date(last).getTime() : 0,
+    }
+  })
 
-  let desativadas = undefined
-  if (incluirDesativadas) {
-    const rows = await db().user.findMany({
-      where: { scannerEnabled: false },
-      orderBy: { name: "asc" },
-      take: 200,
-      select: { id: true, name: true },
-    })
-    desativadas = rows.map((r) => ({ id: r.id, nome: r.name, scannerEnabled: false }))
+  if (soAtivas) {
+    contas = contas.filter((c) => c.whatsapp === "conectado" && c._last >= since30.getTime())
   }
+  if (ordenarPor === "leads_30d") contas.sort((a, b) => b.leads_30d - a.leads_30d || b._last - a._last)
+  else if (ordenarPor === "nome") contas.sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"))
+  else contas.sort((a, b) => b._last - a._last)
+
+  const empresasMap = new Map()
+  for (const c of contas) {
+    if (!c.empresa_id) continue
+    if (!empresasMap.has(c.empresa_id)) {
+      empresasMap.set(c.empresa_id, { empresa: c.empresa, empresa_id: c.empresa_id, contas: [] })
+    }
+    empresasMap.get(c.empresa_id).contas.push({ id: c.id, nome: c.nome, papel: c.papel })
+  }
+  const empresas = [...empresasMap.values()].filter((e) => e.contas.length > 1)
+
+  const result = contas.map(({ _last, ...rest }) => rest)
 
   await logScannerAccess({
     actorEmail: actor.email,
     actorUserId: actor.userId,
     tool: "listar_contas",
     accountId: null,
-    params: { incluir_desativadas: incluirDesativadas },
-    resultCount: contas.length,
+    params: { busca: busca || null, so_ativas: soAtivas, ordenar_por: ordenarPor },
+    resultCount: result.length,
   })
 
   return {
-    total: contas.length,
-    contas,
-    ...(desativadas ? { contas_scanner_desligado: desativadas } : {}),
+    total: result.length,
+    filtros: { busca: busca || null, so_ativas: soAtivas, ordenar_por: ordenarPor },
+    nota:
+      "Cada conta é um login do CRM (dono ou vendedor). Leads ficam na conta de quem atende; para auditar uma empresa com vários vendedores, rode o scanner em cada conta listada em `empresas`.",
+    contas: result,
+    ...(empresas.length ? { empresas_com_varias_contas: empresas } : {}),
+    contas_bloqueadas: blockedCount,
   }
 }
 
@@ -265,8 +337,38 @@ async function resumoConta(actor, args = {}) {
       NOT: { remoteJid: { endsWith: "@g.us" } },
       status: { not: "archived" },
     }
+    // noReplyCandidateWhere = NÓS falamos por último e o lead não respondeu (lead sumiu)
     const semResposta = await db().crmConversation.count({ where: stalledWhere })
-    const totalAbertas = await db().crmConversation.count({ where: baseConvoWhere(accountId) })
+    const leadEsperando = await db().crmConversation.count({
+      where: {
+        ...baseConvoWhere(accountId),
+        lastMessageFromMe: false,
+        lastMessageAt: { lt: threshold },
+      },
+    })
+    const totalConversas = await db().crmConversation.count({ where: baseConvoWhere(accountId) })
+    const statusRows = await db().crmConversation.groupBy({
+      by: ["status"],
+      where: baseConvoWhere(accountId),
+      _count: { _all: true },
+    })
+    const porStatus = Object.fromEntries(statusRows.map((r) => [r.status || "(vazio)", r._count._all]))
+
+    // SDR de IA (crmAiSdrVesto) não usa CrmAiAgent: detecta pelo estado por conversa e envios recentes.
+    const since30 = new Date(Date.now() - 30 * 86400000)
+    const [sdrConversas, sdrMsgs30d] = await Promise.all([
+      db().crmAiSdrState.count({ where: { userId: accountId, enabled: true } }).catch(() => null),
+      db()
+        .crmMessage.count({
+          where: {
+            userId: accountId,
+            fromMe: true,
+            timestamp: { gte: since30 },
+            OR: [{ sentBySource: "agente_ia" }, { source: { in: ["sdr", "ai", "ai_sdr", "ai_agent"] } }],
+          },
+        })
+        .catch(() => null),
+    ])
 
     return {
       conta: {
@@ -276,10 +378,15 @@ async function resumoConta(actor, args = {}) {
       },
       porEtapa,
       porTag,
-      conversas_abertas: totalAbertas,
-      sem_resposta_ha_horas: {
+      total_conversas: totalConversas,
+      conversas_por_status: porStatus,
+      conversas_nota:
+        "total_conversas = todas as conversas 1:1 não arquivadas, em qualquer etapa (inclui Fechado/DESCARTE). Status open/pending/resolved vem do CRM.",
+      parados_ha_horas: {
         horas: Number.isFinite(hours) && hours > 0 ? hours : 24,
-        quantidade: semResposta,
+        lead_sumiu: semResposta,
+        lead_esperando_resposta: leadEsperando,
+        nota: "lead_sumiu = nossa mensagem foi a última e o lead não respondeu há mais de X horas (conversas open). lead_esperando_resposta = o lead falou por último e ninguém respondeu há mais de X horas.",
       },
       estrutura: {
         etapas: stages,
@@ -297,6 +404,11 @@ async function resumoConta(actor, args = {}) {
         })),
         meta_conectada: Boolean(meta?.enabled && meta?.pixelId),
         agentes_ia_ativos: agents,
+        sdr_ia: {
+          conversas_com_sdr_ligado: sdrConversas,
+          mensagens_ia_ultimos_30d: sdrMsgs30d,
+          ativo: Boolean(agents.length || (sdrMsgs30d && sdrMsgs30d > 0)),
+        },
       },
     }
   })
@@ -374,54 +486,109 @@ async function buscarContatos(actor, args = {}) {
 
     const desde = parseDate(args.desde)
     const ate = parseDate(args.ate, true)
+    const orderBy = [{ lastMessageAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }]
+    const postFilter = Boolean(desde || ate || args.com_venda != null || args.com_orcamento != null || args.origem)
 
-    const [totalAll, rows] = await Promise.all([
-      db().crmConversation.count({ where }),
-      db().crmConversation.findMany({
-        where,
-        include: {
-          contact: {
-            include: { tags: { include: { tag: true } } },
-          },
-          kanbanStage: true,
+    const loadMoney = async (contactIds) => {
+      const map = new Map()
+      if (!contactIds.length) return map
+      const activities = await db().crmContactActivity.findMany({
+        where: {
+          userId: accountId,
+          contactId: { in: contactIds },
+          type: { in: ["quote_saved", "purchase_confirmed"] },
         },
-        orderBy: [{ lastMessageAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-        skip,
-        take: limit,
-      }),
-    ])
-
-    const contactIds = rows.map((r) => r.contactId).filter(Boolean)
-    const activities = contactIds.length
-      ? await db().crmContactActivity.findMany({
-          where: {
-            userId: accountId,
-            contactId: { in: contactIds },
-            type: { in: ["quote_saved", "purchase_confirmed"] },
-          },
-          orderBy: { createdAt: "desc" },
-        })
-      : []
-    const byContact = new Map()
-    for (const a of activities) {
-      if (!byContact.has(a.contactId)) byContact.set(a.contactId, { quote: null, sale: null })
-      const slot = byContact.get(a.contactId)
-      const amount = Number(a.payload?.amount)
-      if (a.type === "quote_saved" && !slot.quote) slot.quote = Number.isFinite(amount) ? amount : null
-      if (a.type === "purchase_confirmed" && !slot.sale) slot.sale = Number.isFinite(amount) ? amount : null
+        orderBy: { createdAt: "desc" },
+        select: { contactId: true, type: true, payload: true },
+      })
+      for (const a of activities) {
+        if (!map.has(a.contactId)) map.set(a.contactId, { quote: null, sale: null })
+        const slot = map.get(a.contactId)
+        const amount = Number(a.payload?.amount)
+        if (a.type === "quote_saved" && slot.quote == null) slot.quote = Number.isFinite(amount) ? amount : 0
+        if (a.type === "purchase_confirmed" && slot.sale == null) slot.sale = Number.isFinite(amount) ? amount : 0
+      }
+      return map
     }
 
-    const firstMsgs = rows.length
-      ? await db().$queryRaw`
+    const loadFirstLead = async (convoIds) => {
+      if (!convoIds.length) return new Map()
+      const rows = await db().$queryRaw`
           SELECT DISTINCT ON ("conversationId") "conversationId", "timestamp"
           FROM "CrmMessage"
           WHERE "userId" = ${accountId}
             AND "fromMe" = false
-            AND "conversationId" IN (${Prisma.join(rows.map((r) => r.id))})
+            AND "conversationId" IN (${Prisma.join(convoIds)})
           ORDER BY "conversationId", "timestamp" ASC
         `
+      return new Map(rows.map((r) => [r.conversationId, r.timestamp]))
+    }
+
+    const isAdsContact = (contact) => {
+      const cf = contact?.customFields && typeof contact.customFields === "object" ? contact.customFields : {}
+      return Boolean(cf.ctwaClid || cf.ctwa_clid || contact?.conversationStartedEventSentAt)
+    }
+
+    let totalAll
+    let pageIds
+    let firstByConvo
+    let byContact
+    if (postFilter) {
+      // Filtros que dependem de mensagens/atividades: filtra o conjunto inteiro ANTES de paginar.
+      const candidates = await db().crmConversation.findMany({
+        where,
+        orderBy,
+        take: 5000,
+        select: {
+          id: true,
+          contactId: true,
+          contact: { select: { customFields: true, conversationStartedEventSentAt: true } },
+        },
+      })
+      firstByConvo = await loadFirstLead(candidates.map((c) => c.id))
+      byContact = await loadMoney(candidates.map((c) => c.contactId).filter(Boolean))
+      const want = String(args.origem || "").toLowerCase()
+      const matched = candidates.filter((row) => {
+        const first = firstByConvo.get(row.id)
+        if (desde && (!first || new Date(first) < desde)) return false
+        if (ate && (!first || new Date(first) > ate)) return false
+        const money = byContact.get(row.contactId) || {}
+        if (args.com_venda === true && money.sale == null) return false
+        if (args.com_venda === false && money.sale != null) return false
+        if (args.com_orcamento === true && money.quote == null) return false
+        if (args.com_orcamento === false && money.quote != null) return false
+        if (want) {
+          const isAds = isAdsContact(row.contact)
+          if (want.includes("ctwa") || want.includes("anuncio") || want.includes("anúncio")) {
+            if (!isAds) return false
+          } else if (want.includes("organ")) {
+            if (isAds) return false
+          }
+        }
+        return true
+      })
+      totalAll = matched.length
+      pageIds = matched.slice(skip, skip + limit).map((r) => r.id)
+    } else {
+      totalAll = await db().crmConversation.count({ where })
+      const page = await db().crmConversation.findMany({ where, orderBy, skip, take: limit, select: { id: true } })
+      pageIds = page.map((r) => r.id)
+    }
+
+    const rowsUnordered = pageIds.length
+      ? await db().crmConversation.findMany({
+          where: { id: { in: pageIds } },
+          include: {
+            contact: { include: { tags: { include: { tag: true } } } },
+            kanbanStage: true,
+          },
+        })
       : []
-    const firstByConvo = new Map(firstMsgs.map((r) => [r.conversationId, r.timestamp]))
+    const rowById = new Map(rowsUnordered.map((r) => [r.id, r]))
+    const rows = pageIds.map((id) => rowById.get(id)).filter(Boolean)
+
+    if (!firstByConvo) firstByConvo = await loadFirstLead(rows.map((r) => r.id))
+    if (!byContact) byContact = await loadMoney(rows.map((r) => r.contactId).filter(Boolean))
 
     const msgCounts = rows.length
       ? await db().crmMessage.groupBy({
@@ -432,39 +599,13 @@ async function buscarContatos(actor, args = {}) {
       : []
     const countByConvo = new Map(msgCounts.map((r) => [r.conversationId, r._count._all]))
 
-    let filtered = rows
-    if (desde || ate || args.com_venda != null || args.com_orcamento != null || args.origem) {
-      filtered = rows.filter((row) => {
-        const first = firstByConvo.get(row.id)
-        if (desde && (!first || new Date(first) < desde)) return false
-        if (ate && (!first || new Date(first) > ate)) return false
-        const money = byContact.get(row.contactId) || {}
-        if (args.com_venda === true && money.sale == null) return false
-        if (args.com_venda === false && money.sale != null) return false
-        if (args.com_orcamento === true && money.quote == null) return false
-        if (args.com_orcamento === false && money.quote != null) return false
-        if (args.origem) {
-          const want = String(args.origem).toLowerCase()
-          const cf = row.contact?.customFields && typeof row.contact.customFields === "object" ? row.contact.customFields : {}
-          const isAds = Boolean(cf.ctwaClid || cf.ctwa_clid || row.contact?.conversationStartedEventSentAt)
-          if (want.includes("ctwa") || want.includes("anuncio") || want.includes("anúncio")) {
-            if (!isAds) return false
-          } else if (want.includes("organ")) {
-            if (isAds) return false
-          }
-        }
-        return true
-      })
-    }
-
-    const contatos = filtered.map((row) => {
+    const contatos = rows.map((row) => {
       const money = byContact.get(row.contactId) || {}
       const first = firstByConvo.get(row.id)
-      const cf = row.contact?.customFields && typeof row.contact.customFields === "object" ? row.contact.customFields : {}
-      const isAds = Boolean(cf.ctwaClid || cf.ctwa_clid || row.contact?.conversationStartedEventSentAt)
+      const isAds = isAdsContact(row.contact)
       return {
         conversation_id: row.id,
-        nome: row.contact?.name || row.contact?.phone || "Sem nome",
+        nome: displayContactName(row.contact?.name, row.contact?.phone),
         telefone: maskPhone(row.contact?.phone),
         etapa: row.kanbanStage?.name || null,
         tags: (row.contact?.tags || []).map((t) => t.tag?.name).filter(Boolean),
@@ -487,14 +628,18 @@ async function buscarContatos(actor, args = {}) {
       retornados: contatos.length,
       contatos,
       cursor: nextSkip < totalAll ? encodeCursor(nextSkip) : null,
+      ...(postFilter
+        ? { nota: "desde/ate filtram pela 1ª mensagem do lead (mesmo critério de leads_novos em metricas_atendimento)." }
+        : {}),
     }
   })
 }
 
-async function loadAuthorContext(accountId) {
-  const [flows, users] = await Promise.all([
+async function loadAuthorContext(accountId, accountName = null) {
+  const [flows, users, quickReplies] = await Promise.all([
+    // inclui fluxos apagados: mensagens antigas podem ter vindo deles
     db().crmFlow.findMany({
-      where: { userId: accountId, deletedAt: null },
+      where: { userId: accountId },
       select: { id: true, name: true, actions: true },
     }),
     db().user.findMany({
@@ -511,13 +656,19 @@ async function loadAuthorContext(accountId) {
       select: { id: true, name: true },
       take: 100,
     }),
+    db().crmQuickReply.findMany({
+      where: { userId: accountId },
+      select: { id: true, shortcut: true, title: true, body: true },
+    }),
   ])
   const flowNames = new Map(flows.map((f) => [f.id, f.name]))
   const usersById = new Map(users.map((u) => [u.id, u]))
   return {
     flowBodies: buildFlowBodyIndex(flows),
+    quickReplyBodies: buildQuickReplyIndex(quickReplies),
     flowNames,
     usersById,
+    accountName: accountName || usersById.get(accountId)?.name || null,
   }
 }
 
@@ -585,7 +736,8 @@ async function verConversa(actor, args = {}) {
       messages = latest.reverse()
     }
 
-    const authorCtx = await loadAuthorContext(accountId)
+    const authorCtx = await loadAuthorContext(accountId, scope.account.name)
+    const mascararTexto = args.mascarar_texto !== false
     const audioIds = messages
       .filter((m) => normalizeMessageMediaKind(m.type) === "audio")
       .map((m) => m.id)
@@ -613,10 +765,14 @@ async function verConversa(actor, args = {}) {
         inferido: author.inferido,
         ...(author.membro ? { membro: author.membro } : {}),
         ...(author.fluxo ? { fluxo: author.fluxo } : {}),
+        ...(author.atalho ? { atalho: author.atalho } : {}),
+        ...(author.base ? { base_inferencia: author.base } : {}),
         tipo: mediaKind || m.type || "text",
         texto: truncateText(
           m.body && String(m.body).trim()
-            ? String(m.body).trim()
+            ? mascararTexto
+              ? maskPhonesInText(String(m.body).trim())
+              : String(m.body).trim()
             : mediaKind === "audio"
               ? "[audio]"
               : mediaKind === "image"
@@ -633,13 +789,35 @@ async function verConversa(actor, args = {}) {
       if (mediaKind === "audio") {
         entry.message_id = m.id
         entry.duracao_seg = extractAudioDurationSec(m) ?? transcripts.get(m.id)?.durationSec ?? null
-        if (transcripts.get(m.id)?.text) entry.transcricao = transcripts.get(m.id).text
+        if (transcripts.get(m.id)?.text) {
+          entry.transcricao = mascararTexto
+            ? maskPhonesInText(transcripts.get(m.id).text)
+            : transcripts.get(m.id).text
+        }
       }
       timeline.push({ ...entry, _ts: m.timestamp?.getTime?.() || 0 })
     }
 
+    // Nome atual das tags/etapas pelo id (o payload guarda o nome da época, às vezes truncado)
+    const tagIds = [...new Set(activities.map((a) => a.payload?.tagId).filter(Boolean))]
+    const stageIds = [...new Set(activities.map((a) => a.payload?.stageId).filter(Boolean))]
+    const [tagRows, stageRows] = await Promise.all([
+      tagIds.length
+        ? db().crmTag.findMany({ where: { id: { in: tagIds } }, select: { id: true, name: true } })
+        : [],
+      stageIds.length
+        ? db().crmKanbanStage.findMany({ where: { id: { in: stageIds } }, select: { id: true, name: true } })
+        : [],
+    ])
+    const tagNameById = new Map(tagRows.map((t) => [t.id, t.name]))
+    const stageNameById = new Map(stageRows.map((s) => [s.id, s.name]))
+
     for (const a of activities) {
-      const payload = a.payload && typeof a.payload === "object" ? a.payload : {}
+      const payload = a.payload && typeof a.payload === "object" ? { ...a.payload } : {}
+      if (payload.tagId && tagNameById.has(payload.tagId)) payload.tagName = tagNameById.get(payload.tagId)
+      if (payload.stageId && stageNameById.has(payload.stageId)) {
+        payload.stageName = stageNameById.get(payload.stageId)
+      }
       timeline.push({
         tipo_evento: "crm",
         data: formatSp(a.createdAt),
@@ -654,13 +832,14 @@ async function verConversa(actor, args = {}) {
     return {
       conversation_id: convo.id,
       contato: {
-        nome: convo.contact?.name || "Sem nome",
+        nome: displayContactName(convo.contact?.name, convo.contact?.phone),
         telefone: maskPhone(convo.contact?.phone),
         etapa: convo.kanbanStage?.name || null,
         tags: (convo.contact?.tags || []).map((t) => t.tag?.name).filter(Boolean),
       },
       ordem,
       autoria_nota: AUTHORSHIP_RELIABLE_SINCE_NOTE,
+      autores: AUTHOR_DEFINITIONS,
       mensagens: eventos,
       retornados: eventos.length,
     }
@@ -668,8 +847,9 @@ async function verConversa(actor, args = {}) {
 }
 
 async function countScannerTranscriptsToday(actorEmail) {
-  const start = new Date()
-  start.setHours(0, 0, 0, 0)
+  // início do dia em São Paulo (UTC-3)
+  const spNow = new Date(Date.now() - 3 * 3600000)
+  const start = new Date(Date.UTC(spNow.getUTCFullYear(), spNow.getUTCMonth(), spNow.getUTCDate(), 3, 0, 0))
   // Limite próprio do scanner: conta logs de transcrever_audio do dia
   return prisma.scannerAccessLog.count({
     where: {
@@ -704,82 +884,71 @@ async function transcreverAudio(actor, args = {}) {
     if (cached.get(msg.id)?.text) {
       return {
         message_id: msg.id,
-        transcricao: cached.get(msg.id).text,
+        transcricao: maskPhonesInText(cached.get(msg.id).text),
         cache: true,
         duracao_seg: cached.get(msg.id).durationSec ?? extractAudioDurationSec(msg),
       }
     }
 
-    const deps = getMcpCrmDeps()
-    const { ensureWhatsAppConnected } = require("../../lib/whatsappConnection")
-    const { getBase64FromMediaMessage } = require("../../lib/evolution")
-    const {
-      ensureMessageRaw,
-      extractMediaBase64Payload,
-      readStoredMessageMedia,
-    } = require("../../lib/crmMedia")
-    const { transcribeAudioBase64 } = require("../../lib/crmAiAudio")
-
-    const conn = await ensureWhatsAppConnected(deps.prisma, accountId).catch(() => null)
-    let base64 = null
-    let mime = msg.mediaMime || "audio/ogg"
-    const stored = await readStoredMessageMedia(msg).catch(() => null)
-    if (stored?.base64) {
-      base64 = stored.base64
-      mime = stored.mime || mime
-    } else {
-      const raw = await ensureMessageRaw(deps, msg).catch(() => msg.raw)
-      const extracted = extractMediaBase64Payload(raw)
-      if (extracted?.base64) {
-        base64 = extracted.base64
-        mime = extracted.mime || mime
-      } else if (conn?.instanceName && raw) {
-        const media = await getBase64FromMediaMessage(conn.instanceName, raw).catch(() => null)
-        base64 = media?.base64 || null
-        mime = media?.mimeType || mime
-      }
-    }
-    if (!base64) return { erro: "Não foi possível obter o áudio." }
-
-    const { resolveOrgAiClient } = require("../../lib/crmAiCredentials")
-    const member = await deps.prisma.organizationMember.findUnique({
-      where: { userId: accountId },
-      select: { organizationId: true },
-    })
-    let apiKey = String(process.env.OPENAI_API_KEY || "").trim()
-    let baseUrl = String(process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "")
-    if (member?.organizationId) {
-      const org = await resolveOrgAiClient(deps.prisma, member.organizationId)
-      if (org?.configured && org.apiKey) {
-        apiKey = org.apiKey
-        baseUrl = String(org.baseUrl || baseUrl).replace(/\/$/, "")
-      }
-    }
-    if (!apiKey) return { erro: "OPENAI_API_KEY não configurada." }
-
-    const text = await transcribeAudioBase64({
-      apiKey,
-      baseUrl,
-      base64,
-      mimeType: mime,
-      model: process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe",
-    })
     const durationSec = extractAudioDurationSec(msg)
-    await deps.prisma.messageTranscript.upsert({
+    if (durationSec != null && durationSec > MAX_AUDIO_SEC) {
+      return { erro: `Áudio longo (${durationSec}s; máx ${MAX_AUDIO_SEC}s).`, duracao_seg: durationSec }
+    }
+
+    // Chave da Vesto (não a do cliente): auditoria não pode gerar custo na conta do cliente.
+    const apiKey = String(process.env.SCANNER_OPENAI_API_KEY || process.env.OPENAI_API_KEY || "")
+      .trim()
+      .replace(/^["']+|["']+$/g, "")
+    const creds = {
+      apiKey,
+      baseUrl: String(process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, ""),
+    }
+    if (!creds.apiKey) {
+      return { erro: "SCANNER_OPENAI_API_KEY / OPENAI_API_KEY não configurada no backend." }
+    }
+
+    let media
+    try {
+      media = await loadAudioPayloadForMessage(getMcpCrmDeps(), msg)
+    } catch (err) {
+      console.error("[mcp-scanner] áudio download:", err?.message || err)
+      return { erro: `Não foi possível baixar o áudio: ${String(err?.message || err).slice(0, 160)}` }
+    }
+    if (!media?.base64) {
+      return { erro: "Mídia indisponível para esta mensagem (expirou no WhatsApp ou não foi salva)." }
+    }
+
+    let text
+    try {
+      text = await transcribeAudioBase64({
+        apiKey: creds.apiKey,
+        baseUrl: creds.baseUrl,
+        base64: media.base64,
+        mime: media.mimetype || msg.mediaMime || "audio/ogg",
+        model: process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe",
+      })
+    } catch (err) {
+      console.error("[mcp-scanner] transcrição:", err?.message || err)
+      return { erro: `Falha na transcrição: ${String(err?.message || err).slice(0, 160)}` }
+    }
+    if (!text) return { erro: "Transcrição vazia (áudio sem fala ou arquivo inválido)." }
+
+    // Cache de transcrição (mesma tabela do MCP Vesto). Não altera a mensagem nem a conversa.
+    await prisma.messageTranscript.upsert({
       where: { messageId: msg.id },
       create: {
         messageId: msg.id,
         userId: accountId,
-        text: String(text || ""),
+        text: String(text),
         durationSec: durationSec ?? null,
         provider: "openai",
       },
-      update: { text: String(text || ""), durationSec: durationSec ?? null },
+      update: { text: String(text), durationSec: durationSec ?? null },
     })
 
     return {
       message_id: msg.id,
-      transcricao: String(text || ""),
+      transcricao: maskPhonesInText(String(text || "")),
       cache: false,
       duracao_seg: durationSec,
       limite_diario: { usados: used + 1, max: limit },
@@ -820,7 +989,7 @@ function inBusinessHours(date, hoursMap) {
     hour12: false,
   }).formatToParts(date)
   const wd = parts.find((p) => p.type === "weekday")?.value
-  const hour = Number(parts.find((p) => p.type === "hour")?.value)
+  const hour = Number(parts.find((p) => p.type === "hour")?.value) % 24
   const map = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
   const day = map[wd] ?? date.getDay()
   const windows = hoursMap[day] || []
@@ -852,14 +1021,10 @@ async function metricasAtendimento(actor, args = {}) {
       }
     }
     const hoursMap = parseBusinessHours(horarioArg)
+    const detalhar = Boolean(args.detalhar)
 
     const convos = await db().crmConversation.findMany({
-      where: {
-        userId: accountId,
-        status: { not: "archived" },
-        NOT: { remoteJid: { endsWith: "@g.us" } },
-        contact: { archived: false },
-      },
+      where: baseConvoWhere(accountId),
       select: {
         id: true,
         contactId: true,
@@ -873,8 +1038,9 @@ async function metricasAtendimento(actor, args = {}) {
     if (!convoIds.length) {
       return { leads_novos: 0, aviso: "Sem conversas 1:1." }
     }
+    const convoById = new Map(convos.map((c) => [c.id, c]))
 
-    // Primeira msg do lead por conversa
+    // 1ª mensagem do lead por conversa — define "lead novo do período"
     const firstLeads = await db().$queryRaw`
       SELECT DISTINCT ON ("conversationId")
         "conversationId", "timestamp" AS "firstLeadAt"
@@ -888,14 +1054,14 @@ async function metricasAtendimento(actor, args = {}) {
     const newLeadIds = []
     const firstLeadMap = new Map()
     for (const row of firstLeads) {
-      firstLeadMap.set(row.conversationId, row.firstLeadAt)
+      firstLeadMap.set(row.conversationId, new Date(row.firstLeadAt))
       const t = new Date(row.firstLeadAt)
       if (t >= desde && t <= ate) newLeadIds.push(row.conversationId)
     }
 
-    const authorCtx = await loadAuthorContext(accountId)
+    const authorCtx = await loadAuthorContext(accountId, scope.account.name)
 
-    // Mensagens do período (volume + mapa)
+    // Volume e mapa de calor: mensagens dentro do período (todas as conversas)
     const periodMsgs = await db().crmMessage.findMany({
       where: {
         userId: accountId,
@@ -915,47 +1081,56 @@ async function metricasAtendimento(actor, args = {}) {
       orderBy: { timestamp: "asc" },
     })
 
-    const volume = { recebidas: 0, enviadas_humano: 0, enviadas_celular: 0, enviadas_automacao: 0 }
-    const heatmap = {}
-    for (let d = 0; d < 7; d++) {
-      heatmap[d] = Array.from({ length: 24 }, () => 0)
+    const volume = {
+      recebidas: 0,
+      enviadas_humano: 0,
+      enviadas_celular: 0,
+      enviadas_fluxo: 0,
+      enviadas_agente_ia: 0,
+      enviadas_api: 0,
     }
+    const porMembro = new Map()
+    const heatmap = {}
+    for (let d = 0; d < 7; d++) heatmap[d] = Array.from({ length: 24 }, () => 0)
 
     for (const m of periodMsgs) {
-      const author = resolveMessageAuthor(m, authorCtx)
       if (!m.fromMe) {
         volume.recebidas += 1
-        const parts = new Intl.DateTimeFormat("en-US", {
-          timeZone: "America/Sao_Paulo",
-          weekday: "short",
-          hour: "numeric",
-          hour12: false,
-        }).formatToParts(m.timestamp)
-        const wd = parts.find((p) => p.type === "weekday")?.value
-        const hour = Number(parts.find((p) => p.type === "hour")?.value)
-        const map = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
-        const day = map[wd] ?? 0
+        const { day, hour } = spDayHour(m.timestamp)
         if (hour >= 0 && hour < 24) heatmap[day][hour] += 1
-      } else if (author.autor === "humano") volume.enviadas_humano += 1
+        continue
+      }
+      const author = resolveMessageAuthor(m, authorCtx)
+      if (author.autor === "humano" || author.autor === "atalho") volume.enviadas_humano += 1
       else if (author.autor === "celular") volume.enviadas_celular += 1
-      else volume.enviadas_automacao += 1
+      else if (author.autor === "fluxo") volume.enviadas_fluxo += 1
+      else if (author.autor === "agente_ia") volume.enviadas_agente_ia += 1
+      else volume.enviadas_api += 1
+      if (isHumanOrPhoneAuthor(author.autor)) {
+        const nome = author.autor === "celular" ? `${scope.account.name} (celular)` : author.membro || scope.account.name
+        porMembro.set(nome, (porMembro.get(nome) || 0) + 1)
+      }
     }
 
-    // 1ª resposta: carrega msgs das conversas novas (pode ser fora do período)
-    const firstReplyHuman = []
-    const firstReplyAny = []
-    const distHuman = {
+    // 1ª resposta dos leads novos (busca msgs mesmo após o período)
+    const emptyDist = () => ({
       "<5min": 0,
       "5-30min": 0,
       "30min-2h": 0,
       "2-24h": 0,
       ">24h": 0,
       nunca_respondido: 0,
-    }
-    const distHumanBiz = { ...distHuman }
-    const distAny = { ...distHuman }
+    })
+    const distHuman = emptyDist()
+    const distAny = emptyDist()
+    const distHumanBiz = emptyDist()
+    let leadsEmHorarioComercial = 0
+    const firstReplyHuman = []
+    const firstReplyAny = []
+    const humanSecsByMember = new Map()
+    const detalhes = []
 
-    const newSet = new Set(newLeadIds)
+    let newLeadMsgs = new Map()
     if (newLeadIds.length) {
       const msgs = await db().crmMessage.findMany({
         where: { userId: accountId, conversationId: { in: newLeadIds } },
@@ -971,223 +1146,219 @@ async function metricasAtendimento(actor, args = {}) {
           timestamp: true,
         },
       })
-      const byConvo = new Map()
       for (const m of msgs) {
-        if (!byConvo.has(m.conversationId)) byConvo.set(m.conversationId, [])
-        byConvo.get(m.conversationId).push(m)
-      }
-
-      for (const cid of newLeadIds) {
-        const list = byConvo.get(cid) || []
-        const firstLeadAt = firstLeadMap.get(cid)
-        if (!firstLeadAt) continue
-        let humanSec = null
-        let anySec = null
-        let humanAt = null
-        for (const m of list) {
-          if (!m.fromMe) continue
-          if (m.timestamp < firstLeadAt) continue
-          const author = resolveMessageAuthor(m, authorCtx)
-          const sec = (m.timestamp.getTime() - new Date(firstLeadAt).getTime()) / 1000
-          if (anySec == null) anySec = sec
-          if (humanSec == null && isHumanOrPhoneAuthor(author.autor)) {
-            humanSec = sec
-            humanAt = m.timestamp
-          }
-          if (humanSec != null && anySec != null) break
-        }
-        const bH = bucketLatency(humanSec)
-        const bA = bucketLatency(anySec)
-        distHuman[bH] += 1
-        distAny[bA] += 1
-        if (anySec != null) firstReplyAny.push(anySec)
-        if (humanSec != null) {
-          firstReplyHuman.push(humanSec)
-          const biz =
-            inBusinessHours(new Date(firstLeadAt), hoursMap) && humanAt && inBusinessHours(humanAt, hoursMap)
-          if (biz) distHumanBiz[bH] = (distHumanBiz[bH] || 0) + 1
-        } else {
-          distHumanBiz.nunca_respondido += 1
-        }
+        if (!newLeadMsgs.has(m.conversationId)) newLeadMsgs.set(m.conversationId, [])
+        newLeadMsgs.get(m.conversationId).push(m)
       }
     }
 
-    // Sem resposta / pararam
+    for (const cid of newLeadIds) {
+      const list = newLeadMsgs.get(cid) || []
+      const firstLeadAt = firstLeadMap.get(cid)
+      if (!firstLeadAt) continue
+      let humanSec = null
+      let anySec = null
+      let humanAuthor = null
+      let anyAuthor = null
+      for (const m of list) {
+        if (!m.fromMe || m.timestamp < firstLeadAt) continue
+        const author = resolveMessageAuthor(m, authorCtx)
+        const sec = (m.timestamp.getTime() - firstLeadAt.getTime()) / 1000
+        if (anySec == null) {
+          anySec = sec
+          anyAuthor = author
+        }
+        if (humanSec == null && isHumanOrPhoneAuthor(author.autor)) {
+          humanSec = sec
+          humanAuthor = author
+          break
+        }
+      }
+      distHuman[bucketLatency(humanSec)] += 1
+      distAny[bucketLatency(anySec)] += 1
+      if (anySec != null) firstReplyAny.push(anySec)
+      if (humanSec != null) {
+        firstReplyHuman.push(humanSec)
+        const nome = humanAuthor.autor === "celular" ? `${scope.account.name} (celular)` : humanAuthor.membro || scope.account.name
+        if (!humanSecsByMember.has(nome)) humanSecsByMember.set(nome, [])
+        humanSecsByMember.get(nome).push(humanSec)
+      }
+      if (inBusinessHours(firstLeadAt, hoursMap)) {
+        leadsEmHorarioComercial += 1
+        distHumanBiz[bucketLatency(humanSec)] += 1
+      }
+      if (detalhar) {
+        detalhes.push({
+          conversation_id: cid,
+          primeira_msg_lead: formatSp(firstLeadAt),
+          chegou_em_horario_comercial: inBusinessHours(firstLeadAt, hoursMap),
+          primeira_resposta: anySec != null ? { autor: anyAuthor.autor, fluxo: anyAuthor.fluxo || undefined, seg: Math.round(anySec) } : null,
+          primeira_resposta_humana:
+            humanSec != null ? { autor: humanAuthor.autor, membro: humanAuthor.membro || undefined, seg: Math.round(humanSec) } : null,
+        })
+      }
+    }
+
+    // Situação atual (agora) — dos leads do período e da conta inteira
     const now = Date.now()
-    const semResposta = { ">1h": 0, ">24h": 0, ">72h": 0 }
-    const pararamPorEtapa = {}
-    let pararamTotal = 0
+    const situacao = (ids) => {
+      const out = {
+        base: ids.length,
+        lead_esperando_resposta: { ">1h": 0, ">24h": 0, ">72h": 0 },
+        pararam_de_responder: { total: 0, por_etapa: {} },
+      }
+      for (const id of ids) {
+        const c = convoById.get(id)
+        if (!c?.lastMessageAt) continue
+        const ageH = (now - new Date(c.lastMessageAt).getTime()) / 3600000
+        if (!c.lastMessageFromMe) {
+          if (ageH > 1) out.lead_esperando_resposta[">1h"] += 1
+          if (ageH > 24) out.lead_esperando_resposta[">24h"] += 1
+          if (ageH > 72) out.lead_esperando_resposta[">72h"] += 1
+        } else if (ageH > 24) {
+          out.pararam_de_responder.total += 1
+          const etapa = c.kanbanStage?.name || "(sem etapa)"
+          out.pararam_de_responder.por_etapa[etapa] = (out.pararam_de_responder.por_etapa[etapa] || 0) + 1
+        }
+      }
+      return out
+    }
+
+    // Follow-up: conversas dos leads do período paradas (última msg nossa há >24h):
+    // quantos toques demos depois da última fala do lead
+    const stalledIds = newLeadIds.filter((id) => {
+      const c = convoById.get(id)
+      return c?.lastMessageFromMe && c.lastMessageAt && (now - new Date(c.lastMessageAt).getTime()) / 3600000 > 24
+    })
     let followupComToque = 0
     let toquesSum = 0
-    let diasUltimoToqueSum = 0
-    let followupN = 0
-
-    for (const c of convos) {
-      if (!c.lastMessageAt) continue
-      const ageH = (now - new Date(c.lastMessageAt).getTime()) / 3600000
-      if (!c.lastMessageFromMe) {
-        if (ageH > 1) semResposta[">1h"] += 1
-        if (ageH > 24) semResposta[">24h"] += 1
-        if (ageH > 72) semResposta[">72h"] += 1
-      } else if (ageH > 24) {
-        pararamTotal += 1
-        const etapa = c.kanbanStage?.name || "(sem etapa)"
-        pararamPorEtapa[etapa] = (pararamPorEtapa[etapa] || 0) + 1
+    let horasAteUltimoToqueSum = 0
+    let horasN = 0
+    for (const cid of stalledIds) {
+      const list = newLeadMsgs.get(cid) || []
+      let lastInbound = null
+      for (const m of list) if (!m.fromMe) lastInbound = m.timestamp
+      const outsAfter = list.filter((m) => m.fromMe && lastInbound && m.timestamp > lastInbound)
+      // conta "toques": blocos de envio separados por >= 1h (vários balões seguidos = 1 toque)
+      let toques = 0
+      let prev = null
+      for (const m of outsAfter) {
+        if (!prev || m.timestamp.getTime() - prev.getTime() >= 3600000) toques += 1
+        prev = m.timestamp
+      }
+      const followups = Math.max(0, toques - 1) // 1º bloco é a própria resposta
+      if (followups >= 1) followupComToque += 1
+      toquesSum += followups
+      if (outsAfter.length && lastInbound) {
+        horasAteUltimoToqueSum += (outsAfter[outsAfter.length - 1].timestamp.getTime() - lastInbound.getTime()) / 3600000
+        horasN += 1
       }
     }
 
-    // Follow-up simples: conversas que pararam (>24h last fromMe) — conta outbound após última inbound
-    const stalled = convos.filter(
-      (c) => c.lastMessageFromMe && c.lastMessageAt && (now - new Date(c.lastMessageAt).getTime()) / 3600000 > 24,
-    )
-    if (stalled.length) {
-      const stalledIds = stalled.map((c) => c.id)
-      const recent = await db().crmMessage.findMany({
-        where: { userId: accountId, conversationId: { in: stalledIds } },
-        orderBy: { timestamp: "desc" },
-        select: {
-          conversationId: true,
-          fromMe: true,
-          source: true,
-          sentBySource: true,
-          timestamp: true,
-          body: true,
-          flowId: true,
-          sentByUserId: true,
-        },
-      })
-      const byC = new Map()
-      for (const m of recent) {
-        if (!byC.has(m.conversationId)) byC.set(m.conversationId, [])
-        byC.get(m.conversationId).push(m)
-      }
-      for (const cid of stalledIds) {
-        const list = byC.get(cid) || []
-        let outbound = 0
-        let lastOut = null
-        let sawInbound = false
-        for (const m of list) {
-          if (!m.fromMe) {
-            sawInbound = true
-            break
-          }
-          const a = resolveMessageAuthor(m, authorCtx)
-          if (isHumanOrPhoneAuthor(a.autor) || a.autor === "fluxo" || a.autor === "agente_ia") {
-            outbound += 1
-            if (!lastOut) lastOut = m.timestamp
-          }
-        }
-        followupN += 1
-        if (outbound >= 1) followupComToque += 1
-        toquesSum += outbound
-        if (lastOut) {
-          diasUltimoToqueSum += (now - lastOut.getTime()) / 86400000
-        }
-        void sawInbound
-      }
-    }
-
-    // Conversão
-    const purchases = await db().crmContactActivity.findMany({
-      where: {
-        userId: accountId,
-        type: "purchase_confirmed",
-        createdAt: { gte: desde, lte: ate },
-      },
-      select: { contactId: true, payload: true, createdAt: true },
-    })
-    const quotes = await db().crmContactActivity.findMany({
-      where: {
-        userId: accountId,
-        type: "quote_saved",
-        createdAt: { gte: desde, lte: ate },
-      },
-      select: { contactId: true, payload: true, createdAt: true },
-    })
-
-    const saleAmounts = purchases
-      .map((p) => Number(p.payload?.amount))
-      .filter((n) => Number.isFinite(n))
+    // Conversão: atividades de orçamento/venda registradas no período
+    const [purchases, quotes] = await Promise.all([
+      db().crmContactActivity.findMany({
+        where: { userId: accountId, type: "purchase_confirmed", createdAt: { gte: desde, lte: ate } },
+        select: { contactId: true, payload: true, createdAt: true },
+      }),
+      db().crmContactActivity.findMany({
+        where: { userId: accountId, type: "quote_saved", createdAt: { gte: desde, lte: ate } },
+        select: { contactId: true, payload: true, createdAt: true },
+      }),
+    ])
+    const saleAmounts = purchases.map((p) => Number(p.payload?.amount)).filter((n) => Number.isFinite(n))
     const valorTotal = saleAmounts.reduce((a, b) => a + b, 0)
-
-    // tempo até venda: contact → conversation → first lead
     const contactToConvo = new Map(convos.map((c) => [c.contactId, c.id]))
     const saleLatencies = []
     for (const p of purchases) {
       const cid = contactToConvo.get(p.contactId)
       const first = cid ? firstLeadMap.get(cid) : null
-      if (first) {
-        saleLatencies.push((p.createdAt.getTime() - new Date(first).getTime()) / 1000)
-      }
+      if (first) saleLatencies.push((p.createdAt.getTime() - first.getTime()) / 1000)
     }
 
     const sortedHuman = [...firstReplyHuman].sort((a, b) => a - b)
     const sortedAny = [...firstReplyAny].sort((a, b) => a - b)
-    // preencher firstReplyAny
-    // (já calculamos distAny; recoletar secs)
-    // Recompute any secs quickly from dist — already have arrays partially; rebuild:
-    // skip — use dist only; for mean we need arrays. Fix: push in loop above.
-    // I forgot to push firstReplyAny — fix inline by recomputing from newLeadIds is heavy;
-    // patch: during the loop I should have pushed. Let me fix the loop... already written.
-    // I'll recompute lightly:
-
     const sortedSale = saleLatencies.sort((a, b) => a - b)
 
-    const porAtendente = [
-      {
-        nome: scope.account.name,
-        leads_atendidos: newLeadIds.length,
-        mediana_1a_resposta_seg: percentile(sortedHuman, 50),
-        mensagens_enviadas: volume.enviadas_humano + volume.enviadas_celular,
-        orcamentos: quotes.length,
-        vendas: purchases.length,
-      },
-    ]
+    const porAtendente = [...new Set([...porMembro.keys(), ...humanSecsByMember.keys()])].map((nome) => {
+      const secs = [...(humanSecsByMember.get(nome) || [])].sort((a, b) => a - b)
+      return {
+        nome,
+        leads_com_1a_resposta_dele: secs.length,
+        mediana_1a_resposta_seg: percentile(secs, 50),
+        mensagens_enviadas_no_periodo: porMembro.get(nome) || 0,
+      }
+    })
 
     return {
       periodo: { desde: formatSp(desde), ate: formatSp(ate) },
+      definicoes: {
+        leads_novos: "conversas 1:1 (não arquivadas) cuja 1ª mensagem do lead caiu no período. Mesmo critério de buscar_contatos com desde/ate.",
+        resposta_humana: "1ª mensagem de pessoa: autor humano, atalho ou celular. Não contam fluxo, agente_ia (SDR) nem api.",
+        resposta_qualquer: "1ª mensagem enviada por qualquer autor, inclusive automação.",
+        horario_comercial: "recorte dos leads que CHEGARAM em horário comercial; distribuição do tempo até a 1ª resposta humana deles.",
+        situacao_agora: "foto do momento da consulta (não do período). leads_do_periodo = só os leads novos do período; conta_inteira = todas as conversas.",
+        follow_up: "leads do período parados (última msg nossa há >24h). Toque = bloco de envios separado por >=1h, depois da 1ª resposta à última fala do lead.",
+      },
       leads_novos: newLeadIds.length,
       tempo_1a_resposta: {
-        sem_automacao: {
+        humana: {
           media_seg: mean(sortedHuman),
           mediana_seg: percentile(sortedHuman, 50),
           p90_seg: percentile(sortedHuman, 90),
           distribuicao: distHuman,
         },
-        com_automacao: {
+        qualquer_autor: {
           media_seg: mean(sortedAny),
           mediana_seg: percentile(sortedAny, 50),
           p90_seg: percentile(sortedAny, 90),
           distribuicao: distAny,
         },
-        horario_comercial_distribuicao_humano: distHumanBiz,
+        horario_comercial: {
+          leads_que_chegaram_em_horario_comercial: leadsEmHorarioComercial,
+          distribuicao_resposta_humana: distHumanBiz,
+        },
       },
-      sem_resposta: semResposta,
-      leads_pararam_de_responder: {
-        total: pararamTotal,
-        por_etapa: pararamPorEtapa,
+      situacao_agora: {
+        leads_do_periodo: situacao(newLeadIds),
+        conta_inteira: situacao(convoIds),
       },
       follow_up: {
-        base: followupN,
-        pct_com_pelo_menos_1_toque: followupN ? Math.round((1000 * followupComToque) / followupN) / 10 : null,
-        media_toques: followupN ? Math.round((10 * toquesSum) / followupN) / 10 : null,
-        media_dias_ate_ultimo_toque: followupN ? Math.round((10 * diasUltimoToqueSum) / followupN) / 10 : null,
+        base_leads_parados: stalledIds.length,
+        pct_com_pelo_menos_1_follow_up: stalledIds.length ? Math.round((1000 * followupComToque) / stalledIds.length) / 10 : null,
+        media_follow_ups: stalledIds.length ? Math.round((10 * toquesSum) / stalledIds.length) / 10 : null,
+        media_horas_ate_ultimo_toque: horasN ? Math.round((10 * horasAteUltimoToqueSum) / horasN) / 10 : null,
       },
       conversao: {
         leads_novos: newLeadIds.length,
-        orcamentos: quotes.length,
-        vendas: purchases.length,
+        orcamentos_registrados_no_periodo: quotes.length,
+        vendas_registradas_no_periodo: purchases.length,
         pct_orcamento: newLeadIds.length ? Math.round((1000 * quotes.length) / newLeadIds.length) / 10 : null,
         pct_venda: newLeadIds.length ? Math.round((1000 * purchases.length) / newLeadIds.length) / 10 : null,
         valor_total_vendido: valorTotal,
         ticket_medio: saleAmounts.length ? valorTotal / saleAmounts.length : null,
         tempo_medio_ate_venda_seg: mean(sortedSale),
+        nota: "orçamentos/vendas podem ser de leads que chegaram antes do período.",
       },
       por_atendente: porAtendente,
       mapa_horario_leads: heatmap,
       volume_mensagens: volume,
+      ...(detalhar ? { detalhe_por_conversa: detalhes } : {}),
     }
   })
+}
+
+function spDayHour(date) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo",
+    weekday: "short",
+    hour: "numeric",
+    hour12: false,
+  }).formatToParts(date)
+  const wd = parts.find((p) => p.type === "weekday")?.value
+  const hour = Number(parts.find((p) => p.type === "hour")?.value) % 24
+  const map = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
+  return { day: map[wd] ?? 0, hour }
 }
 
 async function amostraConversas(actor, args = {}) {
@@ -1254,7 +1425,7 @@ async function amostraConversas(actor, args = {}) {
       recentes: [],
     }
 
-    const authorCtx = await loadAuthorContext(accountId)
+    const authorCtx = await loadAuthorContext(accountId, scope.account.name)
 
     for (const c of convos) {
       const first = firstMap.get(c.id)
@@ -1385,7 +1556,7 @@ async function vendasEOrcamentos(actor, args = {}) {
       tipo: r.type === "purchase_confirmed" ? "venda" : "orcamento",
       conversation_id: r.contact?.conversation?.id || null,
       contato: {
-        nome: r.contact?.name || null,
+        nome: displayContactName(r.contact?.name, r.contact?.phone),
         telefone: maskPhone(r.contact?.phone),
       },
       valor: Number.isFinite(Number(r.payload?.amount)) ? Number(r.payload.amount) : null,

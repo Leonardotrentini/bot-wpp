@@ -225,18 +225,27 @@ async function testLive() {
   assert.ok(writeBlocked, "conexão readonly deveria recusar UPDATE")
   ok("readonly recusa UPDATE (ou aviso local)")
 
-  // Conta desligada
+  // Acesso admin: conta qualquer (não bloqueada) é legível; bloqueada dá erro sem dados
+  const { scannerBlockedAccountIds } = require("../src/mcp/scanner/config")
+  const blocked = [...scannerBlockedAccountIds()]
   const other = await prisma.user.findFirst({
-    where: { id: { not: vesto.id }, scannerEnabled: false },
+    where: { id: { notIn: [vesto.id, ...blocked] } },
     select: { id: true, name: true },
   })
   if (other) {
     const scope = await scannerScope(ro, other.id)
-    assert.strictEqual(scope.ok, false)
-    assert.match(scope.erro, /scanner não autorizado/i)
-    ok("conta scannerEnabled=false → erro claro")
-  } else {
-    ok("conta desligada skipped", "não há outra conta")
+    assert.strictEqual(scope.ok, true)
+    ok("conta de cliente acessível pelo admin")
+  }
+  if (blocked.length) {
+    const exists = await prisma.user.findFirst({ where: { id: { in: blocked } }, select: { id: true } })
+    if (exists) {
+      const scope = await scannerScope(ro, exists.id)
+      assert.strictEqual(scope.ok, false)
+      assert.match(scope.erro, /bloqueado/i)
+      assert.strictEqual(scope.accountId, undefined)
+      ok("conta bloqueada → erro sem dados")
+    }
   }
 
   const actor = { userId: vesto.id, email: "vestocooficial@gmail.com" }

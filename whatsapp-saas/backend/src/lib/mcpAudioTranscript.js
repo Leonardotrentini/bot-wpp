@@ -396,6 +396,7 @@ async function transcreverAudios(deps, userId, messageIds = []) {
 module.exports = {
   extractAudioDurationSec,
   findTranscriptsByMessageIds,
+  loadAudioPayloadForMessage,
   transcreverAudios,
   remainingTranscriptsToday,
   assertTranscriptAccountAllowed,

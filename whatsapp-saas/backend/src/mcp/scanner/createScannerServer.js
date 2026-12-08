@@ -15,10 +15,10 @@ const { clampOutput } = require("./mask")
 const { MAX_OUTPUT_CHARS } = require("./config")
 
 const SERVER_DESCRIPTION =
-  "Somente leitura. Auditoria de atendimento das contas de clientes do CRM Vesto que autorizaram o scanner. Não executa nenhuma ação nas contas."
+  "Somente leitura. Auditoria de atendimento de qualquer conta do CRM Vesto (acesso admin; contas da blocklist ficam fora). Não executa nenhuma ação nas contas."
 
 const AUTOR_DOC =
-  "Autores de mensagem: lead; humano (+ nome do membro); celular (aparelho fora do CRM); fluxo (+ nome); agente_ia; atalho; api. Histórico sem sentBySource vem com inferido=true."
+  "Autores: lead; humano (+ membro); atalho (pessoa usando atalho /); celular (aparelho fora do CRM); fluxo (+ nome); agente_ia (SDR/IA); api (MCP/integração). Histórico sem sentBySource vem com inferido=true e base_inferencia. Telefones no texto saem mascarados (mascarar_texto=false desliga)."
 
 function textResult(payload) {
   const { text } = clampOutput(payload, MAX_OUTPUT_CHARS)
@@ -37,16 +37,18 @@ function createScannerMcpServer(actor) {
 
   const contaSchema = z
     .string()
-    .describe("Conta: id, slug, nome ou telefone conectado (ex.: \"VESTO OFICIAL\" ou id cuid)")
+    .describe("Conta: id (preferível), nome, slug, apelido (ex.: \"VESTO OFICIAL\") ou telefone conectado (completo ou 4 últimos dígitos). Se ambíguo, a tool devolve as opções.")
 
   server.registerTool(
     "listar_contas",
     {
-      title: "Listar contas autorizadas",
+      title: "Listar contas",
       description:
-        "Somente leitura. Lista contas com scannerEnabled=true (id, nome, slug, telefone mascarado, status WhatsApp, membros, total 1:1, última msg recebida). Opcional incluir_desativadas=true para ver só id/nome das desligadas.",
+        "Somente leitura. Lista todas as contas do CRM legíveis pelo admin (id, nome, empresa, papel, telefone mascarado, WhatsApp, total 1:1, leads 30d, última msg recebida) e agrupa empresas com várias contas. Contas bloqueadas só aparecem como contagem.",
       inputSchema: {
-        incluir_desativadas: z.boolean().optional().describe("Se true, inclui contas com scanner desligado (só id/nome)"),
+        busca: z.string().optional().describe("Filtra por nome da conta, nome da empresa ou id"),
+        so_ativas: z.boolean().optional().describe("Só WhatsApp conectado e com mensagem recebida nos últimos 30 dias"),
+        ordenar_por: z.enum(["ultima_mensagem", "leads_30d", "nome"]).optional().describe("Padrão ultima_mensagem"),
       },
     },
     async (args) => textResult(await listarContas(actor, args || {})),
@@ -57,7 +59,7 @@ function createScannerMcpServer(actor) {
     {
       title: "Resumo da conta",
       description:
-        "Somente leitura. Funil (etapas/tags/abertas/leads parados) + estrutura: etapas, tags, fluxos, atalhos (preview 150), Meta conectada, agentes IA. Ex.: conta=\"VESTO OFICIAL\", parado_ha_horas=24.",
+        "Somente leitura. Funil (etapas, tags, total e status das conversas, leads parados) + estrutura: etapas, tags, fluxos, atalhos (preview 150), Meta conectada, agentes IA e SDR. Ex.: conta=\"VESTO OFICIAL\", parado_ha_horas=24.",
       inputSchema: {
         conta: contaSchema,
         parado_ha_horas: z.number().positive().optional().describe("Padrão 24"),
@@ -79,7 +81,7 @@ function createScannerMcpServer(actor) {
         membro: z.string().optional(),
         ultima_mensagem_de: z.enum(["eu", "lead"]).optional(),
         respondeu: z.boolean().optional(),
-        parado_ha_horas: z.number().positive().optional(),
+        parado_ha_horas: z.number().positive().optional().describe("Conversas em que NÓS falamos por último e o lead não respondeu há X horas"),
         desde: z.string().optional().describe("YYYY-MM-DD — 1ª msg do lead"),
         ate: z.string().optional(),
         com_venda: z.boolean().optional(),
@@ -105,6 +107,7 @@ function createScannerMcpServer(actor) {
         limite: z.number().int().positive().max(100).optional(),
         ordem: z.enum(["recentes", "inicio"]).optional(),
         desde: z.string().optional(),
+        mascarar_texto: z.boolean().optional().describe("Padrão true: mascara telefones dentro do texto das mensagens"),
       },
     },
     async (args) => textResult(await verConversa(actor, args || {})),
@@ -129,7 +132,7 @@ function createScannerMcpServer(actor) {
     {
       title: "Métricas de atendimento",
       description:
-        "Somente leitura. Calcula no servidor: leads novos, tempo 1ª resposta (humano/celular vs com automação), distribuição, horário comercial, sem resposta, follow-up, conversão, por atendente, mapa horário, volume. Ex.: desde=\"2026-02-01\", ate=\"2026-02-28\".",
+        "Somente leitura. Calcula no servidor: leads novos do período, tempo de 1ª resposta (humana vs qualquer autor), horário comercial, situação agora (leads do período e conta inteira), follow-up, conversão, por atendente, mapa horário, volume. detalhar=true devolve a 1ª resposta de cada conversa para auditoria. Definições no retorno. Ex.: desde=\"2026-02-01\", ate=\"2026-02-28\".",
       inputSchema: {
         conta: contaSchema,
         desde: z.string(),
@@ -138,6 +141,7 @@ function createScannerMcpServer(actor) {
           .string()
           .optional()
           .describe('JSON opcional: mapa dia(0=dom)→janelas [[inicio,fim]]. Ex: "{\"1\":[[8,18]]}". Padrão seg–sex 8–18, sáb 8–12'),
+        detalhar: z.boolean().optional().describe("Inclui detalhe_por_conversa (1ª resposta e 1ª resposta humana de cada lead novo)"),
       },
     },
     async (args) => textResult(await metricasAtendimento(actor, args || {})),
