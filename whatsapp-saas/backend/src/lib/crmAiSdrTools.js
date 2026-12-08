@@ -173,7 +173,11 @@ const TOOL_DEFS = {
       parameters: {
         type: "object",
         properties: {
-          scriptText: { type: "string" },
+          scriptText: {
+            type: "string",
+            description:
+              "SCRIPT DA LIGAÇÃO pronto pra ler (lead JÁ confirmou): 1) abertura 2) potencial 3) autoridade curta 4) alinhamento 5) oferecer 2 horários 6) objeção + resposta. Só fatos da conversa.",
+          },
           revenueLine: { type: "string" },
           operationSummary: { type: "string" },
           trafficLine: { type: "string" },
@@ -720,6 +724,7 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
       }
     })()
     const packageText = formatRaulPackage({
+      mode: "confirmado",
       leadName: contact?.name || "Lead",
       company: args?.company || "",
       phone: contact?.phone || conversation.remoteJid,
@@ -742,7 +747,12 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
       scriptText: args?.scriptText,
       urgenciaAmanha: !isWithinRaulCallHours(),
     })
-    const sent = await sendRaulPackage(deps, { conversation, packageText })
+    const sent = await sendRaulPackage(deps, {
+      conversation,
+      packageText,
+      mode: "confirmado",
+      tagPassado: true,
+    })
     const stage = await ensureStage(prisma, conversation.userId, "Agendando")
     await prisma.crmConversation.update({
       where: { id: conversation.id },

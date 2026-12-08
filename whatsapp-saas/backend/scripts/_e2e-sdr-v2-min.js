@@ -184,6 +184,7 @@ async function main() {
     // --- 4. Pacote Raul (formato + send mock se sendText ausente) ---
     const { formatRaulPackage, sendRaulPackage } = require("../src/lib/crmAiSdrRaul")
     const pkg = formatRaulPackage({
+      mode: "confirmado",
       leadName: "Patrícia",
       company: "Mell",
       phone: LEAD_PHONE,
@@ -193,8 +194,26 @@ async function main() {
       scriptText: "Oi Patrícia, aqui é o Raul...",
       freeSlots: ["ter 10h", "qua 14h"],
     })
-    const hasUrgencia = /URGÊNCIA MÁXIMA/i.test(pkg)
-    ok(4, "Pacote Raul formato URGÊNCIA", hasUrgencia && /SCRIPT/i.test(pkg), pkg.slice(0, 180))
+    const pkgManual = formatRaulPackage({
+      mode: "manual_sem_confirmacao",
+      leadName: "Patrícia",
+      company: "Mell",
+      phone: LEAD_PHONE,
+      conversationId: convo.id,
+      revenueLine: "estimado R$25 mil",
+      scriptText: "Abra retomando — Leo pediu, lead não confirmou.",
+      freeSlots: ["ter 10h", "qua 14h"],
+    })
+    const hasUrgencia = /URGÊNCIA MÁXIMA/i.test(pkg) && /confirmou/i.test(pkg) && /SCRIPT DA LIGAÇÃO/i.test(pkg)
+    const hasManual =
+      /ENVIAR PRO RAUL \(manual\)/i.test(pkgManual) &&
+      /NÃO confirmou/i.test(pkgManual) &&
+      /SCRIPT DA LIGAÇÃO/i.test(pkgManual) &&
+      !/lead confirmou/i.test(pkgManual)
+    ok(4, "Pacote Raul confirmado + manual", hasUrgencia && hasManual, {
+      auto: pkg.slice(0, 120),
+      manual: pkgManual.slice(0, 120),
+    })
 
     // --- 5. Parser Raul ---
     const p1 = parseRaulReply("AGENDADO terça 10h30")

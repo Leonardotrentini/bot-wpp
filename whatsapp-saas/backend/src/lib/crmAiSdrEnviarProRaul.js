@@ -1,6 +1,8 @@
 /**
  * Tag MANUAL "ENVIAR PRO RAUL" (Leo aplica; SDR nunca aplica).
- * Monta pacote completo, envia ao Raul, NÃO avisa o lead, NÃO aplica PASSADO PRO RAUL.
+ * = lead NÃO confirmou / não respondeu o pedido de ligação.
+ * Monta pacote completo + SCRIPT DA LIGAÇÃO, envia ao Raul,
+ * NÃO avisa o lead, NÃO aplica PASSADO PRO RAUL.
  * Idempotente via customFields.raul_enviado_em (só reenvia se tag removida e reaplicada).
  */
 const {
@@ -57,6 +59,8 @@ async function buildManualRaulPackage(prisma, conversation) {
   let quotePain = null
   let quotePrice = null
   let operationSummary = null
+  let trafficLine
+  let teamLine
   let revenueLine = cf.faturamento_mensal
     ? `R$ ${Number(cf.faturamento_mensal).toLocaleString("pt-BR")}/mês${cf.faturamento_fonte ? ` — lead: "${cf.faturamento_fonte}"` : ""}`
     : null
@@ -68,12 +72,15 @@ async function buildManualRaulPackage(prisma, conversation) {
         type: "function",
         function: {
           name: "montar_pacote_raul",
-          description: "Monta o resumo do pacote para o Raul a partir da conversa.",
+          description: "Monta briefing + SCRIPT DA LIGAÇÃO para o Raul (lead NÃO confirmou a call).",
           parameters: {
             type: "object",
             properties: {
               operationSummary: { type: "string" },
-              revenueLine: { type: "string", description: "Inclua o TRECHO EXATO do lead entre aspas se houver número" },
+              revenueLine: {
+                type: "string",
+                description: 'Inclua o TRECHO EXATO do lead entre aspas se houver número',
+              },
               trafficLine: { type: "string" },
               teamLine: { type: "string" },
               igSummary: { type: "string" },
@@ -82,7 +89,8 @@ async function buildManualRaulPackage(prisma, conversation) {
               quotePrice: { type: "string" },
               scriptText: {
                 type: "string",
-                description: "Script personalizado: potencial, autoridade, alinhamento, agendamento + objeção provável",
+                description:
+                  "SCRIPT DA LIGAÇÃO pronto pra ler: 1) abertura (por que está ligando — Leo pediu, lead não confirmou) 2) potencial 3) autoridade curta 4) alinhamento/perguntas 5) oferta de 2 horários 6) objeção provável + resposta. Só fatos da conversa.",
               },
             },
             required: ["scriptText", "quotePain"],
@@ -94,7 +102,11 @@ async function buildManualRaulPackage(prisma, conversation) {
         systemBlocks: [
           {
             type: "text",
-            text: "Você monta o briefing do Raul (Closer) da Vesto. Use SÓ fatos da conversa/notas/campos. Faturamento: cite o trecho EXATO do lead. Chame montar_pacote_raul.",
+            text: `Você monta o briefing do Raul (Closer) da Vesto.
+CONTEXTO: o Leo aplicou ENVIAR PRO RAUL porque o lead NÃO confirmou / não respondeu o pedido de ligação.
+NÃO diga que o lead confirmou a call. O script deve aquecer e retomar, não assumir aceite.
+Use SÓ fatos da conversa/notas/campos. Faturamento: cite o trecho EXATO do lead.
+Chame montar_pacote_raul.`,
           },
         ],
         messages: [
@@ -105,7 +117,7 @@ async function buildManualRaulPackage(prisma, conversation) {
         ],
         tools: [TOOL],
         toolChoice: { type: "auto" },
-        maxTokens: 1200,
+        maxTokens: 1400,
       })
       const call = (res.toolCalls || []).find((c) => c.function?.name === "montar_pacote_raul")
       if (call) {
@@ -117,8 +129,8 @@ async function buildManualRaulPackage(prisma, conversation) {
         quotePain = raw.quotePain
         quotePrice = raw.quotePrice
         scriptText = raw.scriptText
-        var trafficLine = raw.trafficLine
-        var teamLine = raw.teamLine
+        trafficLine = raw.trafficLine
+        teamLine = raw.teamLine
       }
     } catch (err) {
       console.warn("[enviar-pro-raul] llm:", err?.message || err)
@@ -126,6 +138,7 @@ async function buildManualRaulPackage(prisma, conversation) {
   }
 
   const packageText = formatRaulPackage({
+    mode: "manual_sem_confirmacao",
     leadName: contact?.name || contact?.pushName || "Lead",
     company: "",
     phone: contact?.phone || conversation.remoteJid,
@@ -139,20 +152,20 @@ async function buildManualRaulPackage(prisma, conversation) {
       ...(points ? [`Pontos fortes: ${points}`] : []),
     ],
     revenueLine: revenueLine || "—",
-    trafficLine: typeof trafficLine !== "undefined" ? trafficLine : null,
-    teamLine: typeof teamLine !== "undefined" ? teamLine : null,
+    trafficLine: trafficLine || null,
+    teamLine: teamLine || null,
     igLines: String(igSummary || "")
       .split(/[;\n]+/)
       .map((s) => s.trim())
       .filter(Boolean),
     quotePain: quotePain || leadLines.slice(-1)[0] || "—",
-    quotePrice: quotePrice || "—",
+    quotePrice: quotePrice || "— (não respondeu / não viu)",
     freeSlots,
-    scriptText: scriptText || "Lead indicado manualmente pelo Leo. Qualificar fit, apresentar autoridade Vesto e agendar call de diagnóstico.",
-    urgenciaAmanha: false,
+    scriptText:
+      scriptText ||
+      "Lead indicado manualmente pelo Leo — NÃO confirmou a ligação. Abra lembrando o contexto, reaqueça, tire dúvidas e ofereça 2 horários para a call de diagnóstico.",
   })
 
-  // Header manual: URGÊNCIA MÁXIMA já está no formatRaulPackage
   return { packageText, freeSlots, contact, cf }
 }
 
@@ -177,12 +190,12 @@ async function handleEnviarProRaulTag(deps, { conversation, tagId, tagName }) {
   const sent = await sendRaulPackage(deps, {
     conversation,
     packageText: built.packageText,
-    tagPassado: false, // NÃO aplica PASSADO PRO RAUL
+    tagPassado: false,
+    mode: "manual_sem_confirmacao",
   })
   if (!sent?.ok) return { ok: false, error: sent?.error || "send_failed" }
 
-  // Move Agendando
-  const { ensureTag, ensureStage } = require("./crmAiSdrTools")
+  const { ensureStage } = require("./crmAiSdrTools")
   const stage = await ensureStage(prisma, conversation.userId, "Agendando")
   await prisma.crmConversation.update({
     where: { id: conversation.id },
@@ -197,25 +210,27 @@ async function handleEnviarProRaulTag(deps, { conversation, tagId, tagName }) {
     minute: "2-digit",
   })
   cf.raul_enviado_em = new Date().toISOString()
-  cf.raul_enviado_modo = "manual_leo"
+  cf.raul_enviado_modo = "manual_sem_confirmacao"
   await prisma.crmContact.update({
     where: { id: conversation.contactId },
     data: { customFields: cf },
   })
   await appendSdrNote(prisma, {
     contactId: conversation.contactId,
-    note: `Enviado ao Raul (manual pelo Leo) em ${hhmm}`,
+    note: `Enviado ao Raul (manual — lead NÃO confirmou) em ${hhmm}`,
   })
   await trackEvent(prisma, {
     conversationId: conversation.id,
     contactId: conversation.contactId,
     userId: conversation.userId,
     type: "raul_manual_send",
-    payload: { tagId: tagId || ENVIAR_PRO_RAUL_TAG_ID, slots: built.freeSlots },
+    payload: {
+      tagId: tagId || ENVIAR_PRO_RAUL_TAG_ID,
+      slots: built.freeSlots,
+      mode: "manual_sem_confirmacao",
+      packageText: String(built.packageText || "").slice(0, 8000),
+    },
   })
-
-  // Garante que a tag ENVIAR PRO RAUL continua (não remove)
-  void ensureTag
 
   return { ok: true, to: sent.to, packageText: built.packageText, slots: built.freeSlots }
 }

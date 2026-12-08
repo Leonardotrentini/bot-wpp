@@ -203,6 +203,7 @@ async function main() {
     await injectInbound(prisma, { userId: VESTO, conversationId: convo.id, remoteJid, body: "Pode sim" })
     const slots = await offerFreeSlots(prisma, { count: 2, conversationId: convo.id })
     const pkgAuto = formatRaulPackage({
+      mode: "confirmado",
       leadName: "Leonardo",
       company: "E2E 24h",
       phone: LEAD,
@@ -215,9 +216,18 @@ async function main() {
       quotePain: "quero crescer",
       quotePrice: "Pode sim",
     })
-    const sentAuto = await sendRaulPackage(deps, { conversation: await loadConvo(prisma, convo.id), packageText: pkgAuto, tagPassado: true })
+    const sentAuto = await sendRaulPackage(deps, {
+      conversation: await loadConvo(prisma, convo.id),
+      packageText: pkgAuto,
+      tagPassado: true,
+      mode: "confirmado",
+    })
     evidence.pacoteAuto = pkgAuto
-    stamp("passado_pro_raul_auto", sentAuto?.ok === true, { to: sentAuto?.to, slots: (slots?.slots || []).length })
+    stamp(
+      "passado_pro_raul_auto",
+      sentAuto?.ok === true && /confirmou/i.test(pkgAuto) && /SCRIPT DA LIGAÇÃO/i.test(pkgAuto) && !/NÃO confirmou/i.test(pkgAuto),
+      { to: sentAuto?.to, slots: (slots?.slots || []).length },
+    )
 
     // ── 5) ENVIAR PRO RAUL manual ──
     // nova conversa limpa (sem raul_enviado_em)
@@ -264,9 +274,21 @@ async function main() {
     })
     // Nada ao lead: sent[] com jid do lead?
     const sentToLead = sent.filter((s) => /99049134|9049134/.test(s.jid) && /URGÊNCIA MÁXIMA/i.test(s.text))
+    const manPkgOk =
+      typeof man1.packageText === "string" &&
+      /ENVIAR PRO RAUL \(manual\)/i.test(man1.packageText) &&
+      /NÃO confirmou/i.test(man1.packageText) &&
+      /SCRIPT DA LIGAÇÃO/i.test(man1.packageText) &&
+      !/lead confirmou/i.test(man1.packageText)
     stamp(
       "enviar_pro_raul_manual",
-      man1.ok === true && man2.skipped === true && !hasPassado && tagKept && /Enviado ao Raul \(manual/.test(note) && sentToLead.length === 0,
+      man1.ok === true &&
+        man2.skipped === true &&
+        !hasPassado &&
+        tagKept &&
+        /Enviado ao Raul \(manual/.test(note) &&
+        sentToLead.length === 0 &&
+        manPkgOk,
       {
         man1: { ok: man1.ok, to: man1.to, slots: man1.slots },
         man2,
@@ -275,6 +297,7 @@ async function main() {
         noteHas: /Enviado ao Raul \(manual/.test(note),
         sentToLead: sentToLead.length,
         beforeTags,
+        manPkgOk,
       },
     )
     stamp("agenda_2_slots_no_pacote", Array.isArray(man1.slots) && man1.slots.length >= 2, { slots: man1.slots })

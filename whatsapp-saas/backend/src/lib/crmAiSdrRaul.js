@@ -13,6 +13,12 @@ const {
 const { appendSdrNote } = require("./crmAiSdrNotes")
 const { trackEvent } = require("./crmAiSdrLearning")
 
+/**
+ * @param {object} opts
+ * @param {'confirmado'|'manual_sem_confirmacao'} [opts.mode='confirmado']
+ *   confirmado = PASSADO PRO RAUL (lead aceitou)
+ *   manual_sem_confirmacao = ENVIAR PRO RAUL (Leo mandou; lead NÃO confirmou)
+ */
 function formatRaulPackage({
   leadName,
   company,
@@ -29,18 +35,30 @@ function formatRaulPackage({
   freeSlots = [],
   scriptText,
   urgenciaAmanha = false,
+  mode = "confirmado",
 }) {
   const wa = phone ? `wa.me/${normalizePhone(phone)}` : "—"
   const ig = instagram ? `instagram.com/${String(instagram).replace(/^@/, "")}` : "—"
   const crm = conversationId ? conversationCrmUrl(conversationId) : "—"
-  const header = urgenciaAmanha
-    ? "🚨 *LIGAR AMANHÃ CEDO — lead confirmou a ligação*"
-    : "🚨 *URGÊNCIA MÁXIMA — lead confirmou que quer a ligação AGORA*"
+  const isManual = mode === "manual_sem_confirmacao"
+  let header
+  if (isManual) {
+    header =
+      "🟡 *ENVIAR PRO RAUL (manual) — lead NÃO confirmou / não respondeu o pedido de ligação*\nLeo mandou o contato pra você ligar e retomar."
+  } else if (urgenciaAmanha) {
+    header = "🚨 *LIGAR AMANHÃ CEDO — lead confirmou a ligação*"
+  } else {
+    header = "🚨 *URGÊNCIA MÁXIMA — lead confirmou que quer a ligação AGORA*"
+  }
 
   const slots =
     freeSlots.length > 0
       ? freeSlots.map((s) => `• ${s}`).join("\n")
       : "• (consultar agenda do Leo)"
+
+  const objetivo = isManual
+    ? "Retomar o lead (não confirmou), aquecer e agendar a call de diagnóstico com o Leo"
+    : "Agendar a call de diagnóstico com o Leo (lead já topou a ligação)"
 
   return `${header}
 
@@ -63,13 +81,13 @@ ${igLines.map((l) => `• ${l}`).join("\n") || "• —"}
 
 💵 *Reação ao preço:* "${String(quotePrice || "—").slice(0, 180)}"
 
-🎯 *Objetivo:* agendar a call de diagnóstico com o Leo
+🎯 *Objetivo:* ${objetivo}
 
 🗓️ *Horários livres do Leo pra oferecer:*
 ${slots}
 
-📞 *SCRIPT*
-${String(scriptText || "—").slice(0, 2500)}
+📞 *SCRIPT DA LIGAÇÃO* (use na call)
+${String(scriptText || "—").slice(0, 2800)}
 
 ✅ *Depois de ligar, responde aqui:*
 *AGENDADO* + dia/hora · *RETORNAR* + quando · *NÃO ATENDEU* · *PERDIDO* + motivo`
@@ -78,7 +96,7 @@ ${String(scriptText || "—").slice(0, 2500)}
 /**
  * Envia pacote ao Raul pela instância Vesto (ou número de teste via AI_SDR_RAUL_PHONE).
  */
-async function sendRaulPackage(deps, { conversation, packageText, tagPassado = true }) {
+async function sendRaulPackage(deps, { conversation, packageText, tagPassado = true, mode = "confirmado" }) {
   const { prisma, sendText } = deps
   const { ensureWhatsAppConnected } = require("./whatsappConnection")
   const { ensureTag } = require("./crmAiSdrTools")
@@ -101,7 +119,7 @@ async function sendRaulPackage(deps, { conversation, packageText, tagPassado = t
     }
     await appendSdrNote(prisma, {
       contactId: conversation.contactId,
-      note: `Pacote enviado ao Raul (${RAUL_PHONE}) — urgência máxima`,
+      note: `Pacote enviado ao Raul (${RAUL_PHONE}) — lead confirmou (PASSADO PRO RAUL)`,
     })
   }
 
@@ -110,7 +128,12 @@ async function sendRaulPackage(deps, { conversation, packageText, tagPassado = t
     contactId: conversation.contactId,
     userId: conversation.userId,
     type: "raul_package_sent",
-    payload: { to: RAUL_PHONE, withinHours: isWithinRaulCallHours() },
+    payload: {
+      to: RAUL_PHONE,
+      withinHours: isWithinRaulCallHours(),
+      mode,
+      packageText: String(packageText || "").slice(0, 8000),
+    },
   })
 
   return { ok: true, to: RAUL_PHONE }
