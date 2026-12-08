@@ -202,6 +202,8 @@ function shouldSuppressFlowForCutover(flowName, conversation) {
  */
 function shouldSuppressFlowForSdr(flowName, conversation, { effectiveMode } = {}) {
   if (!isSdrGloballyEnabled()) return false
+  // SDR só roda na conta Vesto: nunca silenciar fluxos de outras contas.
+  if (!isVestoOfficialUser(conversation?.userId)) return false
   if (!flowNameInList(flowName, SDR_ACTIVE_SUPPRESS_FLOWS)) return false
   if (isGroupOrBroadcast(conversation?.remoteJid)) return false
   const tags = (conversation?.contact?.tags || []).map((t) => String(t.tag?.name || "").toLowerCase())
