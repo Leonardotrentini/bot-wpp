@@ -1434,6 +1434,11 @@ async function countPendingDrafts(prisma, userId) {
 }
 
 async function getConversationSdrState(prisma, conversationId, userId) {
+  // SDR só existe na conta Vesto: nas demais a UI não deve mostrar "IA ativa"
+  // (AI_SDR_MODE global = auto valeria para qualquer conta).
+  if (!isVestoOfficialUser(userId)) {
+    return { enabled: false, modeOverride: null, effectiveMode: "draft", autoContinueUntil: null, pausedUntil: null }
+  }
   const state = await getSdrState(prisma, conversationId)
   if (state && userId && state.userId !== userId) return null
   return {
