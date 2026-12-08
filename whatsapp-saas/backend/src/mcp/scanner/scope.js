@@ -1,104 +1,111 @@
-const { slugify } = require("./mask")
+const { slugify, maskPhone } = require("./mask")
+const { isAccountBlocked, scannerAccountAliases, normalizeAlias } = require("./config")
 
 /**
- * Resolve conta (User) a partir de id | slug | nome | telefone conectado.
- * Valida scannerEnabled. Única porta de entrada para accountId nas tools.
+ * Resolve conta (User) a partir de id | apelido | telefone conectado (completo ou final) | nome | slug.
+ *
+ * Acesso: o actor já passou pela allowlist de e-mails do scanner (admin), então
+ * TODAS as contas são legíveis, exceto as da blocklist (SCANNER_BLOCKED_ACCOUNT_IDS).
+ * Nunca escolhe sozinho quando há mais de um candidato: devolve "conta ambígua".
+ * Única porta de entrada para accountId nas tools.
  *
  * @param {import("@prisma/client").PrismaClient} db
  * @param {string} conta
- * @param {{ requireEnabled?: boolean }} [opts]
  */
-async function scannerScope(db, conta, opts = {}) {
-  const requireEnabled = opts.requireEnabled !== false
+async function scannerScope(db, conta) {
   const q = String(conta || "").trim()
   if (!q) {
     return { ok: false, erro: "Parâmetro conta é obrigatório." }
   }
 
-  const matches = []
+  const unique = await findAccountCandidates(db, q)
 
-  const byId = await db.user.findUnique({
-    where: { id: q },
-    select: accountSelect(),
-  })
-  if (byId) matches.push(byId)
-
-  if (!matches.length) {
-    const digits = q.replace(/\D/g, "")
-    if (digits.length >= 8) {
-      const byPhone = await db.whatsAppConnection.findMany({
-        where: {
-          OR: [
-            { phoneDigits: { contains: digits } },
-            { phone: { contains: digits } },
-          ],
-        },
-        take: 10,
-        select: { user: { select: accountSelect() } },
-      })
-      for (const row of byPhone) {
-        if (row.user) matches.push(row.user)
-      }
-    }
-  }
-
-  if (!matches.length) {
-    const byName = await db.user.findMany({
-      where: { name: { equals: q, mode: "insensitive" } },
-      take: 10,
-      select: accountSelect(),
-    })
-    matches.push(...byName)
-  }
-
-  if (!matches.length) {
-    const slugQ = slugify(q)
-    if (slugQ) {
-      const candidates = await db.user.findMany({
-        where: {
-          OR: [
-            { email: { startsWith: slugQ, mode: "insensitive" } },
-            { name: { contains: q, mode: "insensitive" } },
-          ],
-        },
-        take: 30,
-        select: accountSelect(),
-      })
-      for (const u of candidates) {
-        if (slugify(u.name) === slugQ || slugify(u.email.split("@")[0]) === slugQ) {
-          matches.push(u)
-        }
-      }
-    }
-  }
-
-  const unique = dedupeUsers(matches)
   if (!unique.length) {
     return { ok: false, erro: `Conta não encontrada: ${q}` }
   }
-  if (unique.length > 1) {
+
+  const visible = unique.filter((u) => !isAccountBlocked(u.id))
+  if (!visible.length) {
+    return { ok: false, erro: "scanner bloqueado para esta conta" }
+  }
+  if (visible.length > 1) {
     return {
       ok: false,
-      erro: "Conta ambígua. Escolha uma das opções.",
-      opcoes: unique.map(summarizeOption),
+      erro: "Conta ambígua. Repita a chamada com o id de uma das opções.",
+      opcoes: visible.map(summarizeOption),
     }
   }
 
-  const account = unique[0]
-  if (requireEnabled && !account.scannerEnabled) {
-    return {
-      ok: false,
-      erro: "scanner não autorizado para esta conta",
-      accountId: account.id,
-      nome: account.name,
-    }
-  }
-
+  const account = visible[0]
   return {
     ok: true,
     accountId: account.id,
     account,
   }
+}
+
+async function findAccountCandidates(db, q) {
+  // 1. id exato
+  const byId = await db.user.findUnique({ where: { id: q }, select: accountSelect() })
+  if (byId) return [byId]
+
+  // 2. apelido configurado (ex.: "VESTO OFICIAL")
+  const aliasId = scannerAccountAliases().get(normalizeAlias(q))
+  if (aliasId) {
+    const byAlias = await db.user.findUnique({ where: { id: aliasId }, select: accountSelect() })
+    if (byAlias) return [byAlias]
+  }
+
+  // 3. telefone conectado: completo (>= 8 dígitos) ou final de 4 dígitos
+  const digits = q.replace(/\D/g, "")
+  const looksLikePhone = digits.length >= 4 && digits.length === q.replace(/[\s()+\-.*]/g, "").length
+  if (looksLikePhone) {
+    const rows = await db.whatsAppConnection.findMany({
+      where:
+        digits.length >= 8
+          ? { OR: [{ phoneDigits: { contains: digits } }, { phone: { contains: digits } }] }
+          : { OR: [{ phoneDigits: { endsWith: digits } }, { phone: { endsWith: digits } }] },
+      take: 20,
+      select: { user: { select: accountSelect() } },
+    })
+    const users = dedupeUsers(rows.map((r) => r.user).filter(Boolean))
+    if (users.length) return users
+  }
+
+  // 4. nome exato (sem diferenciar maiúsculas)
+  const byName = await db.user.findMany({
+    where: { name: { equals: q, mode: "insensitive" } },
+    take: 20,
+    select: accountSelect(),
+  })
+  if (byName.length) return dedupeUsers(byName)
+
+  // 5. slug exato (nome ou parte local do e-mail)
+  const slugQ = slugify(q)
+  if (!slugQ) return []
+  const firstToken = q.split(/\s+/)[0]
+  const candidates = await db.user.findMany({
+    where: {
+      OR: [
+        { email: { startsWith: slugQ, mode: "insensitive" } },
+        { name: { contains: firstToken, mode: "insensitive" } },
+      ],
+    },
+    take: 50,
+    select: accountSelect(),
+  })
+  const bySlug = candidates.filter(
+    (u) => slugify(u.name) === slugQ || slugify(String(u.email || "").split("@")[0]) === slugQ,
+  )
+  if (bySlug.length) return dedupeUsers(bySlug)
+
+  // 6. parcial: só vale se houver UM match (senão vira "ambígua")
+  const partial = await db.user.findMany({
+    where: { name: { contains: q, mode: "insensitive" } },
+    take: 20,
+    select: accountSelect(),
+  })
+  return dedupeUsers(partial)
 }
 
 function accountSelect() {
@@ -136,13 +143,15 @@ function dedupeUsers(rows) {
   return [...map.values()]
 }
 
+/** Opção de conta para desambiguação — sem e-mail e com telefone mascarado. */
 function summarizeOption(u) {
   return {
     id: u.id,
     nome: u.name,
     slug: slugify(u.name),
-    email: u.email,
-    telefone_conectado: u.whatsappConnection?.phoneDigits || u.whatsappConnection?.phone || null,
+    telefone_conectado: maskPhone(u.whatsappConnection?.phoneDigits || u.whatsappConnection?.phone),
+    empresa: u.organizationMember?.organization?.name || null,
+    papel: u.organizationMember?.role || null,
   }
 }
 
