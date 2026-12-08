@@ -66,6 +66,9 @@ function addToIndex(index, text, value) {
   if (headKey.length >= PREFIX_LEN && !index.prefix.has(headKey.slice(0, PREFIX_LEN))) {
     index.prefix.set(headKey.slice(0, PREFIX_LEN), value)
   }
+  // Fluxos que trocam só a 1ª linha (ex.: QUALIFICANDO com abertura contextual): casa pelo resto
+  const rest = normalizeBody(raw.split("\n").slice(1).join("\n").split("{{")[0])
+  if (rest.length >= 40) index.segments.push({ text: rest, value })
   if (raw.includes("{{")) {
     const longest = raw
       .split(/\{\{[^}]*\}\}/)
@@ -90,6 +93,10 @@ function resolveMessageAuthor(msg, ctx = {}) {
   const memberName = (userId) => (userId ? ctx.usersById?.get(String(userId))?.name || null : null)
 
   const stored = mapStoredAuthor(msg.sentBySource)
+  const autoPhone = isAutoPhoneBody(ctx, msg.body)
+  if (stored === "celular" && autoPhone) {
+    return { autor: "automacao_aparelho", inferido: false, membro: null, fluxo: null, base: "texto_repetido_resposta_instantanea" }
+  }
   if (stored) {
     let fluxo = stored === "fluxo" && msg.flowId ? ctx.flowNames?.get(String(msg.flowId)) || null : null
     if (stored === "fluxo" && !fluxo) fluxo = lookupBody(ctx.flowBodies, msg.body)?.nome || null
@@ -124,6 +131,10 @@ function resolveMessageAuthor(msg, ctx = {}) {
     }
   }
 
+  if (autor === "celular" && autoPhone) {
+    return { autor: "automacao_aparelho", inferido: true, membro: null, fluxo: null, flowId: null, base: "texto_repetido_resposta_instantanea" }
+  }
+
   let atalho = null
   if (autor === "humano" || autor === "celular" || autor === "atalho") {
     const hit = lookupBody(ctx.quickReplyBodies, msg.body)
@@ -139,13 +150,19 @@ function resolveMessageAuthor(msg, ctx = {}) {
   return { autor, inferido: true, membro, fluxo, atalho, flowId, base }
 }
 
+/** Texto que o aparelho manda igual para muitos leads em segundos (saudação automática/bot externo). */
+function isAutoPhoneBody(ctx, body) {
+  if (!ctx?.autoPhoneBodies?.size || !body) return false
+  return ctx.autoPhoneBodies.has(normalizeBody(body))
+}
+
 /** Mensagem enviada por pessoa (CRM, atalho ou aparelho). */
 function isHumanOrPhoneAuthor(autor) {
   return autor === "humano" || autor === "celular" || autor === "atalho"
 }
 
 function isAutomationAuthor(autor) {
-  return autor === "fluxo" || autor === "agente_ia" || autor === "api"
+  return autor === "fluxo" || autor === "agente_ia" || autor === "api" || autor === "automacao_aparelho"
 }
 
 /** Índice de textos de fluxos (send_message) para inferência. */
@@ -179,6 +196,8 @@ const AUTHOR_DEFINITIONS = {
   lead: "mensagem do lead",
   humano: "enviada por pessoa pelo CRM (membro = quem enviou; sem registro, a dona da conta)",
   celular: "enviada pelo aparelho/WhatsApp fora do CRM (pessoa)",
+  automacao_aparelho:
+    "saiu do aparelho mas é automática: mesmo texto para muitos leads, em segundos (saudação/ausência do WhatsApp Business ou bot externo). Não conta como resposta humana",
   atalho: "pessoa usando atalho / do CRM",
   fluxo: "fluxo automático (nome do fluxo quando identificado)",
   agente_ia: "SDR / agente de IA",

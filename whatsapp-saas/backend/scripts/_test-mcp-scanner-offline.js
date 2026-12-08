@@ -76,6 +76,7 @@ const fakeDb = {
     findMany: async ({ where }) => {
       return state.messages
         .filter((m) => m.userId === where.userId)
+        .filter((m) => (where.fromMe === true ? m.fromMe : true))
         .filter((m) => (where.conversationId?.in ? where.conversationId.in.includes(m.conversationId) : true))
         .filter((m) => (where.timestamp?.gte ? m.timestamp >= where.timestamp.gte : true))
         .filter((m) => (where.timestamp?.lte ? m.timestamp <= where.timestamp.lte : true))
@@ -86,6 +87,7 @@ const fakeDb = {
   },
   crmContactActivity: {
     findMany: async ({ where }) =>
+      !where.userId ? [] :
       state.activities.filter(
         (a) =>
           a.userId === where.userId &&
@@ -101,7 +103,22 @@ const fakeDb = {
   },
   messageTranscript: { upsert: async () => ({}), findMany: async () => [] },
   // $queryRaw: só usado para "1ª msg do lead por conversa"
-  $queryRaw: async (_strings, ...values) => {
+  $queryRaw: async (strings, ...values) => {
+    const sql = Array.isArray(strings) ? strings.join("?") : String(strings)
+    if (sql.includes("percentile_cont")) return state.autoPhoneRows || []
+    if (sql.includes("COUNT(*)")) return []
+    if (sql.includes("JOIN LATERAL") && sql.includes("first_at >=")) {
+      const [userId, desde, ate] = values
+      return state.convos
+        .filter((c) => c.userId === userId)
+        .map((c) => {
+          const first = state.messages
+            .filter((m) => m.conversationId === c.id && !m.fromMe)
+            .sort((a, b) => a.timestamp - b.timestamp)[0]
+          return first ? { ...c, firstLeadAt: first.timestamp } : null
+        })
+        .filter((r) => r && r.firstLeadAt >= desde && r.firstLeadAt <= ate)
+    }
     const ids = values.find((v) => Array.isArray(v)) || []
     const out = []
     for (const id of ids) {
@@ -423,6 +440,74 @@ const d = (s) => new Date(s)
   await t("toda chamada gera log de auditoria", () => {
     assert.ok(state.logs.length >= 6)
     assert.ok(state.logs.every((l) => l.actorEmail === "vestocooficial@gmail.com"))
+  })
+
+  await t("QUALIFICANDO com 1ª linha trocada recebe nome do fluxo", () => {
+    const qFlows = [
+      {
+        id: "f-q2",
+        name: "QUALIFICANDO",
+        actions: [
+          {
+            type: "send_message",
+            body: "show 👀\n\nantes de te explicar como a gente trabalha, deixa eu ser sincero: nosso trabalho não é pra todo mundo.",
+          },
+        ],
+      },
+    ]
+    const c2 = { ...ctx, flowBodies: authorship.buildFlowBodyIndex(qFlows) }
+    const a = authorship.resolveMessageAuthor(
+      {
+        fromMe: true,
+        source: "flow",
+        body: "show, dei uma olhada no teu perfil 👀\n\nantes de te explicar como a gente trabalha, deixa eu ser sincero: nosso trabalho não é pra todo mundo. Muitas pessoas",
+      },
+      c2,
+    )
+    assert.equal(a.fluxo, "QUALIFICANDO")
+  })
+  await t("saudação automática do aparelho não conta como humano", () => {
+    const c3 = {
+      ...ctx,
+      autoPhoneBodies: new Set([authorship.normalizeBody("Me fala seu nome e sobrenome pra salvar seu contato")]),
+    }
+    const a = authorship.resolveMessageAuthor(
+      { fromMe: true, source: "webhook", body: "Me fala seu nome e sobrenome pra salvar seu contato" },
+      c3,
+    )
+    assert.equal(a.autor, "automacao_aparelho")
+    assert.ok(!authorship.isHumanOrPhoneAuthor(a.autor))
+    const b = authorship.resolveMessageAuthor({ fromMe: true, sentBySource: "celular", body: "Pode sim" }, c3)
+    assert.equal(b.autor, "celular")
+  })
+  await t("amostra: acha leads do período e estratifica", async () => {
+    const r = await tools.amostraConversas(actor, { conta: L, desde: "2026-12-01", ate: "2026-12-08", tamanho: 10 })
+    assert.equal(r.leads_no_periodo, 20)
+    assert.equal(r.retornados, 10)
+    assert.ok(r.amostra.every((x) => x.motivo))
+  })
+
+  await t("cliente MCP: schema válido e aceita boolean/número como string", async () => {
+    const { Client } = require("@modelcontextprotocol/sdk/client/index.js")
+    const { InMemoryTransport } = require("@modelcontextprotocol/sdk/inMemory.js")
+    const { createScannerMcpServer } = require("../src/mcp/scanner/createScannerServer")
+    const server = createScannerMcpServer(actor)
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    const client = new Client({ name: "t", version: "1" })
+    await Promise.all([server.connect(a), client.connect(b)])
+    const { tools: list } = await client.listTools()
+    assert.equal(list.length, 9)
+    const lc = list.find((x) => x.name === "listar_contas")
+    assert.equal(lc.inputSchema.properties.so_ativas.type, "boolean")
+    assert.ok(!(lc.inputSchema.required || []).includes("so_ativas"))
+    const bc = list.find((x) => x.name === "buscar_contatos")
+    assert.equal(bc.inputSchema.properties.limite.type, "integer")
+    assert.deepEqual(bc.inputSchema.required, ["conta"])
+    const res = await client.callTool({ name: "buscar_contatos", arguments: { conta: L, limite: "3", respondeu: "false" } })
+    assert.ok(!res.isError, JSON.stringify(res).slice(0, 300))
+    const parsed = JSON.parse(res.content[0].text)
+    assert.equal(parsed.retornados, 3)
+    await client.close()
   })
 
   await t("servidor MCP registra só as 9 ferramentas de leitura com schemas válidos", () => {
