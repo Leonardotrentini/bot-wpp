@@ -409,6 +409,12 @@ async function processOneDelivery(deps, delivery, options = {}) {
         })
       : null
 
+    const kind = String(delivery.kind || "flow")
+    const isFlow = kind === "flow" || kind === "flow_action"
+    const isAi = kind === "ai" || kind === "ai_sdr" || kind === "sdr"
+    const sentBySource = isFlow ? "fluxo" : isAi ? "agente_ia" : "api"
+    const flowId = isFlow ? delivery.sourceId || delivery.flowRunId || null : null
+
     let message = await prisma.crmMessage.upsert({
       where: {
         conversationId_messageId: {
@@ -426,6 +432,8 @@ async function processOneDelivery(deps, delivery, options = {}) {
         mediaMime: storedMime,
         status: "pending",
         source: delivery.kind,
+        sentBySource,
+        flowId: flowId ? String(flowId) : null,
         timestamp: now,
         raw: messageRaw,
       },
@@ -435,6 +443,8 @@ async function processOneDelivery(deps, delivery, options = {}) {
         mediaMime: storedMime,
         status: "pending",
         source: delivery.kind,
+        sentBySource,
+        flowId: flowId ? String(flowId) : null,
         raw: messageRaw ?? undefined,
       },
     })

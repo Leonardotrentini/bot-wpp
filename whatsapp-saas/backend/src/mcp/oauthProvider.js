@@ -116,14 +116,29 @@ function mcpResourceUrl() {
   return new URL("/mcp", `${publicBackendUrl()}/`)
 }
 
+function mcpScannerResourceUrl() {
+  return new URL("/mcp-scanner", `${publicBackendUrl()}/`)
+}
+
+function isScannerResource(resource) {
+  const raw = String(resource || "")
+  return /\/mcp-scanner\/?$/i.test(raw) || raw.includes("/mcp-scanner")
+}
+
 async function authorize(client, params, res) {
   if (!client?.redirect_uris?.includes(params.redirectUri)) {
     throw new InvalidRequestError("Unregistered redirect_uri")
   }
 
   const requestId = crypto.randomUUID()
+  const resource = params.resource ? String(params.resource) : String(mcpResourceUrl())
+  const scanner = isScannerResource(resource)
   const scopes =
-    Array.isArray(params.scopes) && params.scopes.length ? params.scopes : ["mcp:tools"]
+    Array.isArray(params.scopes) && params.scopes.length
+      ? params.scopes
+      : scanner
+        ? ["mcp-scanner:tools"]
+        : ["mcp:tools"]
 
   await prisma.mcpOAuthPendingAuth.create({
     data: {
@@ -133,12 +148,13 @@ async function authorize(client, params, res) {
       codeChallenge: params.codeChallenge,
       state: params.state || null,
       scopes,
-      resource: params.resource ? String(params.resource) : String(mcpResourceUrl()),
+      resource,
       expiresAt: new Date(Date.now() + PENDING_TTL_MS),
     },
   })
 
-  const url = new URL("/mcp/oauth/login", `${publicBackendUrl()}/`)
+  const loginPath = scanner ? "/mcp-scanner/oauth/login" : "/mcp/oauth/login"
+  const url = new URL(loginPath, `${publicBackendUrl()}/`)
   url.searchParams.set("request_id", requestId)
   res.redirect(url.toString())
 }
@@ -340,5 +356,7 @@ module.exports = {
   getPendingAuth,
   publicBackendUrl,
   mcpResourceUrl,
+  mcpScannerResourceUrl,
+  isScannerResource,
   ACCESS_TTL_SEC,
 }

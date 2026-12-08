@@ -360,6 +360,10 @@ const { createMcpRouter, mountMcpOAuth } = require("./routes/mcp")
 mountMcpOAuth(app)
 app.use("/mcp", createMcpRouter())
 
+const { tryCreateMcpScannerRouter, mountMcpScannerOAuth } = require("./routes/mcpScanner")
+mountMcpScannerOAuth(app)
+app.use("/mcp-scanner", tryCreateMcpScannerRouter())
+
 app.get("/health", async (_req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`

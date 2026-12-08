@@ -776,6 +776,15 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
     ? mergeInboundMessageRaw(existing.raw, mapped.raw)
     : mapped.raw
 
+  // Autoria: inbound = lead; outbound webhook novo = celular (eco CRM já tem sentBySource).
+  const authorshipCreate = !mapped.fromMe
+    ? { sentBySource: "lead", sentByUserId: null, flowId: null }
+    : existing?.sentBySource
+      ? {}
+      : source === "webhook" || source === "import"
+        ? { sentBySource: "celular", sentByUserId: null, flowId: null }
+        : {}
+
   let message = await prisma.crmMessage.upsert({
     where: { conversationId_messageId: { conversationId: conversation.id, messageId: mapped.messageId } },
     create: {
@@ -789,6 +798,7 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
       mediaMime: extractMediaMime(record),
       status: mapped.fromMe ? "sent" : "received",
       source,
+      ...authorshipCreate,
       timestamp: mapped.timestamp,
       raw: mapped.raw,
     },
@@ -798,6 +808,12 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
       raw: rawForWrite,
       mediaMime: extractMediaMime(record) || existing?.mediaMime || null,
       ...(source === "webhook" && existing?.source === "import" ? { source: "webhook" } : {}),
+      // Não sobrescreve autoria já gravada por CRM/fluxo/MCP
+      ...(!existing?.sentBySource && mapped.fromMe && (source === "webhook" || source === "import")
+        ? { sentBySource: "celular" }
+        : !existing?.sentBySource && !mapped.fromMe
+          ? { sentBySource: "lead" }
+          : {}),
     },
   })
   let created = !existing

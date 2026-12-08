@@ -432,6 +432,13 @@ async function sendCrmTextMessage(deps, { userId, conversationId, body, source =
 
     const providerMessageId = resp?.key?.id || extractProviderMessageId(resp)
     const now = new Date()
+    const src = source || "mcp"
+    const sentBySource =
+      src === "sdr" || src === "ai" || src === "ai_sdr"
+        ? "agente_ia"
+        : src === "flow"
+          ? "fluxo"
+          : "api"
     const message = await prisma.crmMessage.upsert({
       where: {
         conversationId_messageId: { conversationId: convo.id, messageId: providerMessageId },
@@ -444,14 +451,18 @@ async function sendCrmTextMessage(deps, { userId, conversationId, body, source =
         type: "text",
         body: text,
         status: resp?._crmStatus || "sent",
-        source: source || "mcp",
+        source: src,
+        sentBySource,
+        sentByUserId: sentBySource === "api" ? userId : null,
         timestamp: now,
       },
       update: {
         body: text,
         type: "text",
         status: resp?._crmStatus || "sent",
-        source: source || "mcp",
+        source: src,
+        sentBySource,
+        sentByUserId: sentBySource === "api" ? userId : null,
       },
     })
 

@@ -34,6 +34,9 @@ model User {
   role               UserRole            @default(USER)
   /** Preferência do CRM: exibir ✓ / ✓✓ (status de visualização) nas mensagens enviadas. */
   showReadReceipts   Boolean             @default(true)
+  /** Opt-in LGPD: conta autorizada a ser auditada pelo MCP crm_vesto_scanner. */
+  scannerEnabled     Boolean             @default(false)
+  scannerEnabledAt   DateTime?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   subscriptions      Subscription[]
@@ -44,6 +47,25 @@ model User {
   organizationMember OrganizationMember?
   mcpOAuthAuthCodes  McpOAuthAuthCode[]
   mcpOAuthTokens     McpOAuthToken[]
+  scannerAccessLogs  ScannerAccessLog[]  @relation("ScannerActor")
+}
+
+/** Auditoria de uso do MCP scanner (somente leitura, multi-conta). */
+model ScannerAccessLog {
+  id          String   @id @default(cuid())
+  actorEmail  String
+  actorUserId String?
+  actor       User?    @relation("ScannerActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  tool        String
+  accountId   String?
+  /// Parâmetros sem conteúdo de mensagem.
+  paramsJson  Json?
+  resultCount Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([actorEmail, createdAt])
+  @@index([accountId, createdAt])
+  @@index([createdAt])
 }
 
 /** Cliente OAuth registrado via DCR (Claude.ai / Inspector). */
@@ -765,13 +787,23 @@ model CrmMessage {
   mediaMime      String?
   status         String          @default("received") // received | sent | delivered | read | failed
   source         String          @default("webhook") // webhook | import | manual | flow | ai
+  /// Autor canônico (scanner/auditoria): lead | humano | celular | fluxo | agente_ia | atalho | api | mcp | sdr
+  sentBySource   String?
+  /// Membro do CRM que enviou (quando humano via UI/MCP).
+  sentByUserId   String?
+  /// Fluxo que originou o envio (quando sentBySource=fluxo).
+  flowId         String?
   timestamp      DateTime
   raw            Json?
   createdAt      DateTime        @default(now())
 
   @@unique([conversationId, messageId])
   @@index([userId])
+  @@index([userId, timestamp])
   @@index([conversationId, timestamp])
+  @@index([conversationId, createdAt])
+  @@index([sentByUserId])
+  @@index([flowId])
 }
 
 model CrmTag {

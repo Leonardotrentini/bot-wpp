@@ -21,6 +21,8 @@ function mapAdminUserRow(u) {
     email: u.email,
     phone: u.phone || "",
     role: u.role,
+    scannerEnabled: Boolean(u.scannerEnabled),
+    scannerEnabledAt: u.scannerEnabledAt ? u.scannerEnabledAt.toISOString() : null,
     createdAt: u.createdAt.toISOString(),
     plan: plan ? { id: plan.id, name: plan.name, slug: plan.slug, maxGroups: plan.maxGroups } : null,
     organization: member
@@ -30,6 +32,24 @@ function mapAdminUserRow(u) {
           role: member.role,
         }
       : null,
+  }
+}
+
+function scannerAllowlistEmails() {
+  const raw = String(process.env.SCANNER_ALLOWED_EMAILS || "vestocooficial@gmail.com")
+  return raw
+    .split(/[,;\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+function assertScannerToggleAllowed(req) {
+  const email = String(req.user?.email || "").trim().toLowerCase()
+  if (!email || !scannerAllowlistEmails().includes(email)) {
+    const err = new Error("Somente e-mails da allowlist do scanner podem alterar scannerEnabled.")
+    err.status = 403
+    err.code = "SCANNER_TOGGLE_FORBIDDEN"
+    throw err
   }
 }
 
@@ -92,6 +112,8 @@ router.get("/users", authMiddleware, requireAdmin, async (req, res) => {
         email: true,
         phone: true,
         role: true,
+        scannerEnabled: true,
+        scannerEnabledAt: true,
         createdAt: true,
         organizationMember: {
           include: { organization: { select: { id: true, name: true } } },
@@ -165,6 +187,7 @@ router.patch("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
     name: z.string().min(2).optional(),
     email: z.string().trim().email().optional(),
     password: z.string().min(6).max(128).optional(),
+    scannerEnabled: z.boolean().optional(),
   })
   const parsed = schema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Dados inválidos." })
@@ -172,6 +195,17 @@ router.patch("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
   const id = req.params.id
   const existing = await prisma.user.findUnique({ where: { id } })
   if (!existing) return res.status(404).json({ error: "NOT_FOUND", message: "Utilizador não encontrado." })
+
+  if (parsed.data.scannerEnabled !== undefined) {
+    try {
+      assertScannerToggleAllowed(req)
+    } catch (err) {
+      return res.status(err.status || 403).json({
+        error: err.code || "FORBIDDEN",
+        message: err.message,
+      })
+    }
+  }
 
   if (parsed.data.email) {
     const emailInUse = await prisma.user.findFirst({
@@ -187,6 +221,10 @@ router.patch("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
   if (parsed.data.role !== undefined) data.role = parsed.data.role
   if (parsed.data.name !== undefined) data.name = parsed.data.name
   if (parsed.data.email !== undefined) data.email = parsed.data.email
+  if (parsed.data.scannerEnabled !== undefined) {
+    data.scannerEnabled = parsed.data.scannerEnabled
+    data.scannerEnabledAt = parsed.data.scannerEnabled ? new Date() : null
+  }
   if (parsed.data.password) {
     data.passwordHash = await bcrypt.hash(parsed.data.password, 10)
   }
@@ -204,6 +242,8 @@ router.patch("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
       email: true,
       phone: true,
       role: true,
+      scannerEnabled: true,
+      scannerEnabledAt: true,
       createdAt: true,
       organizationMember: {
         include: { organization: { select: { id: true, name: true } } },

@@ -224,6 +224,19 @@ export function Admin() {
     }
   }
 
+  async function onScannerToggle(u) {
+    setSavingId(u.id)
+    try {
+      await patchAdminUser(u.id, { scannerEnabled: !u.scannerEnabled })
+      toast.success(!u.scannerEnabled ? 'Scanner autorizado nesta conta.' : 'Scanner desligado nesta conta.')
+      await load()
+    } catch (e) {
+      toast.error(e.response?.data?.message || 'Erro ao alterar scanner (allowlist).')
+    } finally {
+      setSavingId(null)
+    }
+  }
+
   async function onPlanChange(userId, planId) {
     if (!planId) return
     setSavingId(userId)
@@ -558,6 +571,7 @@ export function Admin() {
                   <th className="px-4 py-3 font-medium">Papel empresa</th>
                   <th className="px-4 py-3 font-medium">Plano</th>
                   <th className="px-4 py-3 font-medium">Função</th>
+                  <th className="px-4 py-3 font-medium" title="Opt-in LGPD para MCP Scanner">Scanner</th>
                   <th className="px-4 py-3 font-medium">Registo</th>
                   <th className="px-4 py-3 font-medium text-right">Ações</th>
                 </tr>
@@ -601,6 +615,21 @@ export function Admin() {
                         <option value="USER">USER</option>
                         <option value="ADMIN">ADMIN</option>
                       </select>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        disabled={savingId === u.id}
+                        onClick={() => onScannerToggle(u)}
+                        className={`rounded-lg px-2 py-1 text-xs font-medium border transition ${
+                          u.scannerEnabled
+                            ? 'border-emerald-600/50 bg-emerald-500/15 text-emerald-300'
+                            : 'border-brand-700 bg-brand-950 text-stone-400'
+                        }`}
+                        title="Liga/desliga auditoria MCP Scanner (só allowlist)"
+                      >
+                        {u.scannerEnabled ? 'ON' : 'OFF'}
+                      </button>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-stone-500">
                       {u.createdAt ? new Date(u.createdAt).toLocaleString('pt-BR') : '—'}
