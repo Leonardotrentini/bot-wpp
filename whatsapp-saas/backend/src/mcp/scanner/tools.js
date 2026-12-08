@@ -25,6 +25,7 @@ const {
   resolveMessageAuthor,
   buildFlowBodyIndex,
   buildQuickReplyIndex,
+  normalizeBody,
   isHumanOrPhoneAuthor,
   AUTHORSHIP_RELIABLE_SINCE_NOTE,
   AUTHOR_DEFINITIONS,
@@ -404,6 +405,11 @@ async function resumoConta(actor, args = {}) {
         })),
         meta_conectada: Boolean(meta?.enabled && meta?.pixelId),
         agentes_ia_ativos: agents,
+        automacoes_no_aparelho: (await detectAutoPhoneTexts(accountId)).map((r) => ({
+          texto: maskPhonesInText(r.body).slice(0, 160),
+          conversas_30d: r.conversas,
+          mediana_seg_apos_msg_anterior: r.mediana_seg,
+        })),
         sdr_ia: {
           conversas_com_sdr_ligado: sdrConversas,
           mensagens_ia_ultimos_30d: sdrMsgs30d,
@@ -538,7 +544,7 @@ async function buscarContatos(actor, args = {}) {
       const candidates = await db().crmConversation.findMany({
         where,
         orderBy,
-        take: 5000,
+        take: 20000,
         select: {
           id: true,
           contactId: true,
@@ -635,6 +641,56 @@ async function buscarContatos(actor, args = {}) {
   })
 }
 
+/**
+ * Textos que o APARELHO manda iguais para muitos leads, poucos segundos depois da mensagem anterior:
+ * saudação/ausência do WhatsApp Business ou bot externo. Sem isso, essas respostas contam como "humano no celular".
+ * Critério: >= 8 conversas diferentes nos últimos 30 dias e mediana <= 20s desde a mensagem anterior.
+ */
+const autoPhoneCache = new Map()
+async function detectAutoPhoneTexts(accountId) {
+  const hit = autoPhoneCache.get(accountId)
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.rows
+  const since = new Date(Date.now() - 30 * 86400000)
+  let rows = []
+  try {
+    rows = await db().$queryRaw`
+      SELECT body,
+             COUNT(DISTINCT cid)::int AS conversas,
+             percentile_cont(0.5) WITHIN GROUP (ORDER BY delta) AS mediana_seg
+      FROM (
+        SELECT m."body" AS body,
+               m."conversationId" AS cid,
+               m."fromMe" AS from_me,
+               m."sentBySource" AS sbs,
+               m."source" AS src,
+               EXTRACT(EPOCH FROM (m."timestamp" - LAG(m."timestamp") OVER (PARTITION BY m."conversationId" ORDER BY m."timestamp"))) AS delta
+        FROM "CrmMessage" m
+        WHERE m."userId" = ${accountId}
+          AND m."timestamp" >= ${since}
+      ) t
+      WHERE from_me = true
+        AND (sbs = 'celular' OR (sbs IS NULL AND src IN ('webhook', 'import')))
+        AND length(coalesce(body, '')) >= 12
+        AND delta IS NOT NULL
+      GROUP BY body
+      HAVING COUNT(DISTINCT cid) >= 8
+         AND percentile_cont(0.5) WITHIN GROUP (ORDER BY delta) <= 20
+      ORDER BY conversas DESC
+      LIMIT 30
+    `
+  } catch (err) {
+    console.error("[mcp-scanner] auto-aparelho:", err?.message || err)
+    rows = []
+  }
+  const out = rows.map((r) => ({
+    body: String(r.body || ""),
+    conversas: Number(r.conversas) || 0,
+    mediana_seg: r.mediana_seg != null ? Math.round(Number(r.mediana_seg) * 10) / 10 : null,
+  }))
+  autoPhoneCache.set(accountId, { at: Date.now(), rows: out })
+  return out
+}
+
 async function loadAuthorContext(accountId, accountName = null) {
   const [flows, users, quickReplies] = await Promise.all([
     // inclui fluxos apagados: mensagens antigas podem ter vindo deles
@@ -663,7 +719,9 @@ async function loadAuthorContext(accountId, accountName = null) {
   ])
   const flowNames = new Map(flows.map((f) => [f.id, f.name]))
   const usersById = new Map(users.map((u) => [u.id, u]))
+  const autoPhone = await detectAutoPhoneTexts(accountId)
   return {
+    autoPhoneBodies: new Set(autoPhone.map((r) => normalizeBody(r.body))),
     flowBodies: buildFlowBodyIndex(flows),
     quickReplyBodies: buildQuickReplyIndex(quickReplies),
     flowNames,
@@ -1087,6 +1145,7 @@ async function metricasAtendimento(actor, args = {}) {
       enviadas_celular: 0,
       enviadas_fluxo: 0,
       enviadas_agente_ia: 0,
+      enviadas_automacao_aparelho: 0,
       enviadas_api: 0,
     }
     const porMembro = new Map()
@@ -1105,6 +1164,7 @@ async function metricasAtendimento(actor, args = {}) {
       else if (author.autor === "celular") volume.enviadas_celular += 1
       else if (author.autor === "fluxo") volume.enviadas_fluxo += 1
       else if (author.autor === "agente_ia") volume.enviadas_agente_ia += 1
+      else if (author.autor === "automacao_aparelho") volume.enviadas_automacao_aparelho += 1
       else volume.enviadas_api += 1
       if (isHumanOrPhoneAuthor(author.autor)) {
         const nome = author.autor === "celular" ? `${scope.account.name} (celular)` : author.membro || scope.account.name
@@ -1294,7 +1354,8 @@ async function metricasAtendimento(actor, args = {}) {
       periodo: { desde: formatSp(desde), ate: formatSp(ate) },
       definicoes: {
         leads_novos: "conversas 1:1 (não arquivadas) cuja 1ª mensagem do lead caiu no período. Mesmo critério de buscar_contatos com desde/ate.",
-        resposta_humana: "1ª mensagem de pessoa: autor humano, atalho ou celular. Não contam fluxo, agente_ia (SDR) nem api.",
+        resposta_humana:
+          "1ª mensagem de pessoa: autor humano, atalho ou celular. Não contam fluxo, agente_ia (SDR), api nem automacao_aparelho (texto repetido enviado em segundos pelo aparelho).",
         resposta_qualquer: "1ª mensagem enviada por qualquer autor, inclusive automação.",
         horario_comercial: "recorte dos leads que CHEGARAM em horário comercial; distribuição do tempo até a 1ª resposta humana deles.",
         situacao_agora: "foto do momento da consulta (não do período). leads_do_periodo = só os leads novos do período; conta_inteira = todas as conversas.",
@@ -1369,156 +1430,136 @@ async function amostraConversas(actor, args = {}) {
     if (!desde || !ate) return { erro: "desde e ate são obrigatórios." }
     const tamanho = clampLimit(args.tamanho, 20, 40)
 
-    const convos = await db().crmConversation.findMany({
-      where: {
-        userId: accountId,
-        NOT: { remoteJid: { endsWith: "@g.us" } },
-        contact: { archived: false },
-      },
-      select: {
-        id: true,
-        contactId: true,
-        lastMessageAt: true,
-        lastMessageFromMe: true,
-        createdAt: true,
-      },
-      orderBy: { lastMessageAt: "desc" },
-      take: 2000,
-    })
+    // Leads cuja 1ª mensagem caiu no período, direto no SQL (contas com milhares de conversas sem mensagem)
+    const leads = await db().$queryRaw`
+      SELECT c."id" AS id, c."contactId" AS "contactId", c."lastMessageAt" AS "lastMessageAt",
+             c."lastMessageFromMe" AS "lastMessageFromMe", f.first_at AS "firstLeadAt"
+      FROM "CrmConversation" c
+      JOIN "CrmContact" k ON k."id" = c."contactId"
+      JOIN LATERAL (
+        SELECT MIN(m."timestamp") AS first_at
+        FROM "CrmMessage" m
+        WHERE m."conversationId" = c."id" AND m."fromMe" = false
+      ) f ON true
+      WHERE c."userId" = ${accountId}
+        AND c."remoteJid" NOT LIKE '%@g.us'
+        AND c."status" <> 'archived'
+        AND k."archived" = false
+        AND f.first_at >= ${desde}
+        AND f.first_at <= ${ate}
+      ORDER BY c."lastMessageAt" DESC NULLS LAST
+      LIMIT 3000
+    `
+    const totalLeads = leads.length
+    if (!totalLeads) {
+      return { tamanho_pedido: tamanho, retornados: 0, leads_no_periodo: 0, amostra: [], notas: ["Nenhum lead novo no período."] }
+    }
 
-    const firstLeads = convos.length
-      ? await db().$queryRaw`
-          SELECT DISTINCT ON ("conversationId") "conversationId", "timestamp"
-          FROM "CrmMessage"
-          WHERE "userId" = ${accountId}
-            AND "fromMe" = false
-            AND "conversationId" IN (${Prisma.join(convos.map((c) => c.id))})
-          ORDER BY "conversationId", "timestamp" ASC
-        `
-      : []
-    const firstMap = new Map(firstLeads.map((r) => [r.conversationId, r.timestamp]))
-
-    const purchases = await db().crmContactActivity.findMany({
-      where: {
-        userId: accountId,
-        type: "purchase_confirmed",
-        createdAt: { gte: desde, lte: ate },
-      },
-      select: { contactId: true },
-    })
-    const quotes = await db().crmContactActivity.findMany({
-      where: {
-        userId: accountId,
-        type: "quote_saved",
-        createdAt: { gte: desde, lte: ate },
-      },
-      select: { contactId: true },
-    })
+    const [purchases, quotes] = await Promise.all([
+      db().crmContactActivity.findMany({
+        where: { userId: accountId, type: "purchase_confirmed", createdAt: { gte: desde } },
+        select: { contactId: true },
+      }),
+      db().crmContactActivity.findMany({
+        where: { userId: accountId, type: "quote_saved", createdAt: { gte: desde } },
+        select: { contactId: true },
+      }),
+    ])
     const sold = new Set(purchases.map((p) => p.contactId))
     const quoted = new Set(quotes.map((q) => q.contactId))
 
-    const cats = {
-      convertidas: [],
-      orcamento_sem_venda: [],
-      pararam_no_meio: [],
-      nunca_ou_lentas: [],
-      recentes: [],
-    }
-
     const authorCtx = await loadAuthorContext(accountId, scope.account.name)
 
-    for (const c of convos) {
-      const first = firstMap.get(c.id)
-      if (!first) continue
-      const ft = new Date(first)
-      if (ft < desde || ft > ate) continue
-
-      if (sold.has(c.contactId)) cats.convertidas.push(c.id)
-      else if (quoted.has(c.contactId)) cats.orcamento_sem_venda.push(c.id)
-
-      if (c.lastMessageFromMe && c.lastMessageAt) {
-        const ageH = (Date.now() - new Date(c.lastMessageAt).getTime()) / 3600000
-        if (ageH > 24) cats.pararam_no_meio.push(c.id)
-      }
-    }
-
-    // nunca / lentas: precisa 1ª resposta humana
-    for (const c of convos.slice(0, 400)) {
-      const first = firstMap.get(c.id)
-      if (!first) continue
-      const ft = new Date(first)
-      if (ft < desde || ft > ate) continue
+    // 1ª resposta humana: busca só as primeiras mensagens nossas de cada lead (em lotes)
+    const humanDelay = new Map()
+    const ids = leads.map((l) => l.id)
+    for (let i = 0; i < ids.length; i += 500) {
+      const chunk = ids.slice(i, i + 500)
       const outs = await db().crmMessage.findMany({
-        where: {
-          conversationId: c.id,
-          userId: accountId,
-          fromMe: true,
-          timestamp: { gte: ft },
-        },
+        where: { userId: accountId, conversationId: { in: chunk }, fromMe: true },
         orderBy: { timestamp: "asc" },
-        take: 20,
-        select: { source: true, sentBySource: true, timestamp: true, fromMe: true, body: true, flowId: true, sentByUserId: true },
+        select: { conversationId: true, source: true, sentBySource: true, sentByUserId: true, flowId: true, body: true, timestamp: true, fromMe: true },
       })
-      let humanAt = null
+      const firstByLead = new Map(leads.slice(i, i + 500).map((l) => [l.id, new Date(l.firstLeadAt)]))
       for (const m of outs) {
+        if (humanDelay.has(m.conversationId)) continue
+        const first = firstByLead.get(m.conversationId)
+        if (!first || m.timestamp < first) continue
         const a = resolveMessageAuthor(m, authorCtx)
-        if (isHumanOrPhoneAuthor(a.autor)) {
-          humanAt = m.timestamp
-          break
-        }
-      }
-      if (!humanAt || (humanAt.getTime() - ft.getTime()) / 3600000 > 24) {
-        cats.nunca_ou_lentas.push(c.id)
+        if (isHumanOrPhoneAuthor(a.autor)) humanDelay.set(m.conversationId, (m.timestamp - first) / 1000)
       }
     }
 
-    cats.recentes = convos
-      .filter((c) => {
-        const first = firstMap.get(c.id)
-        if (!first) return false
-        const ft = new Date(first)
-        return ft >= desde && ft <= ate
-      })
-      .slice(0, tamanho)
-      .map((c) => c.id)
+    const now = Date.now()
+    const cats = { convertidas: [], orcamento_sem_venda: [], pararam_no_meio: [], nunca_ou_lentas: [], recentes: [] }
+    for (const l of leads) {
+      if (sold.has(l.contactId)) cats.convertidas.push(l.id)
+      else if (quoted.has(l.contactId)) cats.orcamento_sem_venda.push(l.id)
+      const delay = humanDelay.get(l.id)
+      if (delay == null || delay > 24 * 3600) cats.nunca_ou_lentas.push(l.id)
+      else if (l.lastMessageFromMe && l.lastMessageAt && (now - new Date(l.lastMessageAt).getTime()) / 3600000 > 24) {
+        cats.pararam_no_meio.push(l.id)
+      }
+    }
+    cats.recentes = [...leads]
+      .sort((a, b) => new Date(b.firstLeadAt) - new Date(a.firstLeadAt))
+      .map((l) => l.id)
+
+    // embaralha dentro da categoria (exceto recentes) para não pegar sempre as mesmas
+    const shuffle = (arr) => {
+      const a = [...arr]
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[a[i], a[j]] = [a[j], a[i]]
+      }
+      return a
+    }
 
     const perCat = Math.max(1, Math.floor(tamanho / 5))
     const amostra = []
     const used = new Set()
-    const pushCat = (motivo, ids, n) => {
+    const pushCat = (motivo, list, n) => {
       let added = 0
-      for (const id of ids) {
+      for (const id of list) {
+        if (added >= n || amostra.length >= tamanho) break
         if (used.has(id)) continue
         used.add(id)
         amostra.push({ conversation_id: id, motivo })
         added += 1
-        if (added >= n) break
       }
       return added
     }
-
     const got = {
       convertidas: pushCat("convertida_com_venda", cats.convertidas, perCat),
       orcamento_sem_venda: pushCat("orcamento_sem_venda", cats.orcamento_sem_venda, perCat),
-      pararam_no_meio: pushCat("respondeu_e_parou", cats.pararam_no_meio, perCat),
-      nunca_ou_lentas: pushCat("nunca_respondida_ou_mais_24h", cats.nunca_ou_lentas, perCat),
+      pararam_no_meio: pushCat("respondeu_e_parou", shuffle(cats.pararam_no_meio), perCat),
+      nunca_ou_lentas: pushCat("sem_resposta_humana_ou_mais_24h", shuffle(cats.nunca_ou_lentas), perCat),
       recentes: pushCat("recente", cats.recentes, perCat),
     }
-
     if (amostra.length < tamanho) {
-      const need = tamanho - amostra.length
-      const pool = [...cats.recentes, ...cats.pararam_no_meio, ...cats.nunca_ou_lentas, ...cats.convertidas]
-      pushCat("completado_de_outras_categorias", pool, need)
+      const pool = [
+        ...shuffle(cats.pararam_no_meio),
+        ...shuffle(cats.nunca_ou_lentas),
+        ...cats.convertidas,
+        ...cats.orcamento_sem_venda,
+        ...cats.recentes,
+      ]
+      pushCat("completado_de_outras_categorias", pool, tamanho - amostra.length)
     }
 
     return {
       tamanho_pedido: tamanho,
       retornados: amostra.length,
+      leads_no_periodo: totalLeads,
+      disponiveis_por_categoria: Object.fromEntries(Object.entries(cats).map(([k, v]) => [k, v.length])),
       proporcao_por_categoria: got,
       amostra,
-      notas: Object.entries(got)
-        .filter(([, n]) => n < perCat)
-        .map(([k, n]) => `Categoria ${k} só tinha ${n} casos; restante completado com outras.`),
+      notas: [
+        ...Object.entries(got)
+          .filter(([, n]) => n < perCat)
+          .map(([k, n]) => `Categoria ${k} só tinha ${n} casos; restante completado com outras.`),
+        ...(totalLeads >= 3000 ? ["Período com 3000+ leads: amostra feita sobre os 3000 com mensagem mais recente."] : []),
+      ],
     }
   })
 }
