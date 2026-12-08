@@ -1,14 +1,20 @@
 const express = require("express")
 const { StreamableHTTPServerTransport } = require("@modelcontextprotocol/sdk/server/streamableHttp.js")
-const { requireBearerAuth } = require("@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js")
 const {
-  mcpAuthRouter,
+  mcpAuthMetadataRouter,
   getOAuthProtectedResourceMetadataUrl,
+  createOAuthMetadata,
 } = require("@modelcontextprotocol/sdk/server/auth/router.js")
+const {
+  InvalidTokenError,
+  InsufficientScopeError,
+} = require("@modelcontextprotocol/sdk/server/auth/errors.js")
 const {
   mcpOAuthProvider,
   publicBackendUrl,
   mcpScannerResourceUrl,
+  mcpResourceUrl,
+  isScannerResource,
 } = require("../mcp/oauthProvider")
 const { createScannerOAuthUiRouter } = require("../mcp/scanner/oauthUi")
 const { createScannerMcpServer } = require("../mcp/scanner/createScannerServer")
@@ -32,6 +38,17 @@ function resourceMetadataUrl() {
   return getOAuthProtectedResourceMetadataUrl(mcpScannerResourceUrl())
 }
 
+function comparableResource(value) {
+  const text = String(value || "")
+  const hash = text.indexOf("#")
+  return (hash === -1 ? text : text.slice(0, hash)).replace(/\/$/, "")
+}
+
+function sameResource(a, b) {
+  if (!a || !b) return false
+  return comparableResource(a) === comparableResource(b)
+}
+
 function jsonRpcError(res, status, message) {
   if (res.headersSent) return
   return res.status(status).json({
@@ -39,6 +56,13 @@ function jsonRpcError(res, status, message) {
     error: { code: status === 401 ? -32001 : status === 403 ? -32003 : -32603, message },
     id: null,
   })
+}
+
+function wwwAuthenticate(errorCode, message, { scope } = {}) {
+  let header = `Bearer error="${errorCode}", error_description="${message}"`
+  if (scope) header += `, scope="${scope}"`
+  header += `, resource_metadata="${resourceMetadataUrl()}"`
+  return header
 }
 
 function rateLimited(email) {
@@ -55,6 +79,26 @@ function rateLimited(email) {
   return bucket.count > limit
 }
 
+function requestLog(req, res, next) {
+  const start = Date.now()
+  const methodName =
+    req.body && typeof req.body === "object" ? req.body.method || (Array.isArray(req.body) ? "batch" : null) : null
+  res.on("finish", () => {
+    console.log(
+      JSON.stringify({
+        scope: "mcp-scanner",
+        method: req.method,
+        path: req.originalUrl || req.url,
+        rpc: methodName,
+        status: res.statusCode,
+        ms: Date.now() - start,
+        hasAuth: Boolean(readBearerToken(req)),
+      }),
+    )
+  })
+  next()
+}
+
 async function handleScannerPost(req, res) {
   if (!isScannerEnabled()) {
     return jsonRpcError(res, 503, "Scanner desligado (SCANNER_ENABLED=false).")
@@ -69,7 +113,14 @@ async function handleScannerPost(req, res) {
     return jsonRpcError(res, 429, "Rate limit: máximo 60 chamadas/min.")
   }
 
-  const server = createScannerMcpServer({ userId, email })
+  let server
+  try {
+    server = createScannerMcpServer({ userId, email })
+  } catch (err) {
+    console.error("[mcp-scanner] createServer failed:", err?.stack || err?.message || err)
+    return jsonRpcError(res, 500, `Falha ao criar servidor MCP: ${err?.message || "erro"}`)
+  }
+
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -93,9 +144,9 @@ async function handleScannerPost(req, res) {
     await server.connect(transport)
     await transport.handleRequest(req, res, req.body)
   } catch (err) {
-    console.error("[mcp-scanner] handle error:", err?.message || err)
+    console.error("[mcp-scanner] handle error:", err?.stack || err?.message || err)
     cleanup()
-    return jsonRpcError(res, 500, "Internal MCP scanner error")
+    return jsonRpcError(res, 500, `Internal MCP scanner error: ${err?.message || "erro"}`)
   }
 }
 
@@ -110,7 +161,11 @@ function handleStateless(_req, res) {
   })
 }
 
-function scannerUserResolver(req, res, next) {
+/**
+ * Auth próprio do scanner (não reusa requireBearerAuth com fallback quebrado).
+ * Aceita scope mcp-scanner:tools OU mcp:tools, desde que o resource seja o scanner.
+ */
+async function scannerUserResolver(req, res, next) {
   if (!isScannerEnabled()) {
     return res.status(503).json({
       error: "SCANNER_DISABLED",
@@ -118,7 +173,6 @@ function scannerUserResolver(req, res, next) {
     })
   }
 
-  // Static token opcional só se e-mail allowlist do user MCP_USER_ID
   const allowStatic = ["1", "true", "yes"].includes(
     String(process.env.MCP_SCANNER_ALLOW_STATIC_TOKEN || process.env.MCP_ALLOW_STATIC_TOKEN || "").toLowerCase(),
   )
@@ -127,50 +181,52 @@ function scannerUserResolver(req, res, next) {
     const userId = String(process.env.MCP_SCANNER_USER_ID || process.env.MCP_USER_ID || "").trim()
     const token = readBearerToken(req)
     if (expected && userId && token && token === expected) {
-      return prisma.user
-        .findUnique({ where: { id: userId }, select: { id: true, email: true } })
-        .then((user) => {
-          if (!user || !isScannerEmailAllowed(user.email)) {
-            return res.status(403).json({ error: "FORBIDDEN", message: "403: e-mail não autorizado no scanner." })
-          }
-          req.mcpScannerUserId = user.id
-          req.mcpScannerEmail = user.email
-          return next()
-        })
-        .catch(next)
+      try {
+        const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true } })
+        if (!user || !isScannerEmailAllowed(user.email)) {
+          return res.status(403).json({ error: "FORBIDDEN", message: "403: e-mail não autorizado no scanner." })
+        }
+        req.mcpScannerUserId = user.id
+        req.mcpScannerEmail = user.email
+        return next()
+      } catch (e) {
+        return next(e)
+      }
     }
   }
 
-  return requireBearerAuth({
-    verifier: mcpOAuthProvider,
-    requiredScopes: ["mcp-scanner:tools"],
-    resourceMetadataUrl: resourceMetadataUrl(),
-    expectedResource: mcpScannerResourceUrl(),
-  })(req, res, async (err) => {
-    // Aceita também scope mcp:tools se o resource for o scanner (clientes que pedem só mcp:tools)
-    if (err) {
-      return requireBearerAuth({
-        verifier: mcpOAuthProvider,
-        requiredScopes: ["mcp:tools"],
-        resourceMetadataUrl: resourceMetadataUrl(),
-        expectedResource: mcpScannerResourceUrl(),
-      })(req, res, async (err2) => {
-        if (err2) return next(err2)
-        return finishOAuth(req, res, next)
-      })
-    }
-    return finishOAuth(req, res, next)
-  })
-}
-
-async function finishOAuth(req, res, next) {
   try {
-    const userId = req.auth?.extra?.userId
+    const token = readBearerToken(req)
+    if (!token) throw new InvalidTokenError("Missing Authorization header")
+
+    const authInfo = await mcpOAuthProvider.verifyAccessToken(token)
+    const tokenResource = authInfo.resource ? String(authInfo.resource.href || authInfo.resource) : null
+    const scannerUrl = mcpScannerResourceUrl()
+    const crmUrl = mcpResourceUrl()
+
+    // Token do MCP antigo (resource=/mcp) não vale no scanner
+    if (tokenResource && sameResource(tokenResource, crmUrl)) {
+      throw new InvalidTokenError("Token was not issued for this resource")
+    }
+    // Se tem resource, deve ser o scanner
+    if (tokenResource && !isScannerResource(tokenResource) && !sameResource(tokenResource, scannerUrl)) {
+      throw new InvalidTokenError("Token was not issued for this resource")
+    }
+    // Token sem resource: só aceita se tiver scope do scanner (legado)
+    const scopes = Array.isArray(authInfo.scopes) ? authInfo.scopes : []
+    const hasScannerScope = scopes.includes("mcp-scanner:tools")
+    const hasMcpScope = scopes.includes("mcp:tools")
+    if (!hasScannerScope && !hasMcpScope) {
+      throw new InsufficientScopeError("Insufficient scope")
+    }
+    if (!tokenResource && !hasScannerScope) {
+      throw new InvalidTokenError("Token was not issued for this resource")
+    }
+
+    req.auth = authInfo
+    const userId = authInfo?.extra?.userId
     if (!userId) {
-      res.setHeader(
-        "WWW-Authenticate",
-        `Bearer error="invalid_token", error_description="Token sem userId", resource_metadata="${resourceMetadataUrl()}"`,
-      )
+      res.setHeader("WWW-Authenticate", wwwAuthenticate("invalid_token", "Token sem userId"))
       return res.status(401).json({ error: "UNAUTHORIZED", message: "Token OAuth sem usuário." })
     }
     const user = await prisma.user.findUnique({
@@ -183,16 +239,28 @@ async function finishOAuth(req, res, next) {
     req.mcpScannerUserId = user.id
     req.mcpScannerEmail = user.email
     return next()
-  } catch (e) {
-    return next(e)
+  } catch (error) {
+    if (error instanceof InvalidTokenError) {
+      res.setHeader("WWW-Authenticate", wwwAuthenticate(error.errorCode || "invalid_token", error.message, { scope: "mcp-scanner:tools" }))
+      return res.status(401).json(error.toResponseObject ? error.toResponseObject() : { error: "invalid_token", error_description: error.message })
+    }
+    if (error instanceof InsufficientScopeError) {
+      res.setHeader(
+        "WWW-Authenticate",
+        wwwAuthenticate(error.errorCode || "insufficient_scope", error.message, { scope: "mcp-scanner:tools" }),
+      )
+      return res.status(403).json(error.toResponseObject ? error.toResponseObject() : { error: "insufficient_scope", error_description: error.message })
+    }
+    console.error("[mcp-scanner] auth error:", error?.stack || error?.message || error)
+    return next(error)
   }
 }
 
 function createMcpScannerRouter() {
-  // Falha explícita na criação do router se readonly não estiver configurado
   assertReadonlyConfigured()
 
   const router = express.Router()
+  router.use(requestLog)
   router.use(scannerUserResolver)
   router.post("/", handleScannerPost)
   router.get("/", handleStateless)
@@ -221,12 +289,18 @@ function mountMcpScannerOAuth(app) {
   const issuerUrl = new URL(publicBackendUrl())
   const resourceServerUrl = mcpScannerResourceUrl()
 
-  // Metadata do resource scanner (AS já montado pelo MCP principal; reforça resource próprio)
+  // Só metadata do resource scanner — NÃO remonta /authorize /token /register
+  // (o AS único já está em mountMcpOAuth, com scopes_supported incluindo mcp-scanner:tools)
+  const oauthMetadata = createOAuthMetadata({
+    provider: mcpOAuthProvider,
+    issuerUrl,
+    baseUrl: issuerUrl,
+    scopesSupported: ["mcp:tools", "mcp-scanner:tools"],
+  })
+
   app.use(
-    mcpAuthRouter({
-      provider: mcpOAuthProvider,
-      issuerUrl,
-      baseUrl: issuerUrl,
+    mcpAuthMetadataRouter({
+      oauthMetadata,
       resourceServerUrl,
       scopesSupported: ["mcp-scanner:tools", "mcp:tools"],
       resourceName: "Vesto CRM Scanner",

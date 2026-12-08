@@ -31,8 +31,9 @@ function createScannerMcpServer(actor) {
   const server = new McpServer({
     name: "crm_vesto_scanner",
     version: "1.0.0",
-    description: SERVER_DESCRIPTION,
   })
+  // descrição do conector (para docs/Claude) — SERVER_DESCRIPTION
+  void SERVER_DESCRIPTION
 
   const contaSchema = z
     .string()
@@ -134,9 +135,9 @@ function createScannerMcpServer(actor) {
         desde: z.string(),
         ate: z.string(),
         horario_comercial: z
-          .record(z.array(z.tuple([z.number(), z.number()])))
+          .string()
           .optional()
-          .describe("Mapa dia(0=dom)–janelas [[inicio,fim]] em horas; padrão seg–sex 8–18, sáb 8–12"),
+          .describe('JSON opcional: mapa dia(0=dom)→janelas [[inicio,fim]]. Ex: "{\"1\":[[8,18]]}". Padrão seg–sex 8–18, sáb 8–12'),
       },
     },
     async (args) => textResult(await metricasAtendimento(actor, args || {})),

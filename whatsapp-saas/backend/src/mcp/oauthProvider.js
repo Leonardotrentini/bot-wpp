@@ -133,12 +133,16 @@ async function authorize(client, params, res) {
   const requestId = crypto.randomUUID()
   const resource = params.resource ? String(params.resource) : String(mcpResourceUrl())
   const scanner = isScannerResource(resource)
-  const scopes =
+  const scopeSet = new Set(
     Array.isArray(params.scopes) && params.scopes.length
       ? params.scopes
       : scanner
         ? ["mcp-scanner:tools"]
-        : ["mcp:tools"]
+        : ["mcp:tools"],
+  )
+  // Scanner sempre precisa do scope próprio, mesmo se o cliente só pediu mcp:tools
+  if (scanner) scopeSet.add("mcp-scanner:tools")
+  const scopes = [...scopeSet]
 
   await prisma.mcpOAuthPendingAuth.create({
     data: {
@@ -187,11 +191,16 @@ async function exchangeAuthorizationCode(client, authorizationCode, _codeVerifie
     data: { usedAt: new Date() },
   })
 
+  const issuedResource = row.resource || (resource ? String(resource) : String(mcpResourceUrl()))
+  let issuedScopes = row.scopes?.length ? [...row.scopes] : ["mcp:tools"]
+  if (isScannerResource(issuedResource) && !issuedScopes.includes("mcp-scanner:tools")) {
+    issuedScopes.push("mcp-scanner:tools")
+  }
   return issueTokens({
     clientId: client.client_id,
     userId: row.userId,
-    scopes: row.scopes?.length ? row.scopes : ["mcp:tools"],
-    resource: row.resource || (resource ? String(resource) : String(mcpResourceUrl())),
+    scopes: issuedScopes,
+    resource: issuedResource,
   })
 }
 
@@ -204,6 +213,10 @@ async function exchangeRefreshToken(client, refreshToken, scopes, resource) {
   if (row.clientId !== client.client_id) {
     throw new InvalidGrantError("Refresh token was not issued to this client")
   }
+  // Não deixa o refresh trocar o resource do scanner pelo do MCP antigo (ou vice-versa)
+  if (resource && row.resource && String(resource) !== row.resource) {
+    throw new InvalidGrantError("resource mismatch")
+  }
 
   // Rotate refresh token
   await prisma.mcpOAuthToken.update({
@@ -211,13 +224,23 @@ async function exchangeRefreshToken(client, refreshToken, scopes, resource) {
     data: { revokedAt: new Date() },
   })
 
-  const nextScopes =
-    Array.isArray(scopes) && scopes.length ? scopes : row.scopes?.length ? row.scopes : ["mcp:tools"]
+  const nextResource = row.resource || (resource ? String(resource) : String(mcpResourceUrl()))
+  const nextScopesSet = new Set(
+    Array.isArray(scopes) && scopes.length
+      ? scopes
+      : row.scopes?.length
+        ? row.scopes
+        : ["mcp:tools"],
+  )
+  // Preserva scopes do token original (evita perder mcp-scanner:tools no refresh)
+  for (const s of row.scopes || []) nextScopesSet.add(s)
+  if (isScannerResource(nextResource)) nextScopesSet.add("mcp-scanner:tools")
+
   return issueTokens({
     clientId: client.client_id,
     userId: row.userId,
-    scopes: nextScopes,
-    resource: resource ? String(resource) : row.resource || String(mcpResourceUrl()),
+    scopes: [...nextScopesSet],
+    resource: nextResource,
   })
 }
 

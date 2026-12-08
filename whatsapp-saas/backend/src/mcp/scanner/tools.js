@@ -843,7 +843,15 @@ async function metricasAtendimento(actor, args = {}) {
     const ate = parseDate(args.ate, true)
     if (!desde || !ate) return { erro: "desde e ate são obrigatórios (YYYY-MM-DD ou ISO)." }
     if (ate < desde) return { erro: "ate deve ser >= desde." }
-    const hoursMap = parseBusinessHours(args.horario_comercial)
+    let horarioArg = args.horario_comercial
+    if (typeof horarioArg === "string" && horarioArg.trim()) {
+      try {
+        horarioArg = JSON.parse(horarioArg)
+      } catch {
+        return { erro: "horario_comercial inválido (use JSON string)." }
+      }
+    }
+    const hoursMap = parseBusinessHours(horarioArg)
 
     const convos = await db().crmConversation.findMany({
       where: {

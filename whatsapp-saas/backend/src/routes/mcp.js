@@ -165,7 +165,8 @@ function mountMcpOAuth(app) {
       issuerUrl,
       baseUrl: issuerUrl,
       resourceServerUrl,
-      scopesSupported: ["mcp:tools"],
+      // Inclui scope do scanner no AS único (Claude descobre via /.well-known/oauth-authorization-server)
+      scopesSupported: ["mcp:tools", "mcp-scanner:tools"],
       resourceName: "Vesto CRM MCP",
     }),
   )
