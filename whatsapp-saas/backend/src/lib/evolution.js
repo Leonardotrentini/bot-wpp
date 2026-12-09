@@ -470,13 +470,29 @@ function isEvolutionUnreachableError(err) {
   return false
 }
 
-/** Connect; se vier sem QR, restart e tenta de novo (sessão presa em connecting). */
+/**
+ * Cliques repetidos em "Conectar" reiniciavam a sessão a cada clique (09/12: Baseset
+ * levou ~14 reinícios em 4 min e o WhatsApp derrubou o número). Um reinício por
+ * instância a cada QR_RECOVER_RESTART_COOLDOWN_MS; nos demais cliques só pede o QR.
+ */
+const QR_RECOVER_RESTART_COOLDOWN_MS = Number(process.env.QR_RECOVER_RESTART_COOLDOWN_MS || 3 * 60 * 1000)
+const qrRecoverRestartAt = new Map()
+
+/** Connect; se vier sem QR, restart (no máx. 1 por cooldown) e tenta de novo. */
 async function recoverQrIfStuck(instanceName) {
   const manualOpts = { manual: true, source: "recoverQrIfStuck", reason: "user_qr" }
   let qrData = await connectInstance(instanceName, manualOpts)
   let qrReady = await resolveQrForStorage(qrData)
   if (qrReady) return { qrData, qrReady: true }
+  const lastRestart = qrRecoverRestartAt.get(instanceName) || 0
+  if (Date.now() - lastRestart < QR_RECOVER_RESTART_COOLDOWN_MS) {
+    console.warn(
+      `[evolution] recoverQrIfStuck: restart pulado para ${instanceName} (último há ${Math.round((Date.now() - lastRestart) / 1000)}s)`,
+    )
+    return { qrData, qrReady: false, restartThrottled: true }
+  }
   try {
+    qrRecoverRestartAt.set(instanceName, Date.now())
     await restartInstance(instanceName, manualOpts)
     await new Promise((r) => setTimeout(r, 1500))
     qrData = await connectInstance(instanceName, manualOpts)
@@ -1393,6 +1409,7 @@ module.exports = {
   getConnectionStateForProbe,
   isEvolutionUnreachableError,
   recoverQrIfStuck,
+  _qrRecoverRestartAt: qrRecoverRestartAt,
   recoverPairingCode,
   normalizeWhatsappNumber,
   pickPairingCode,
