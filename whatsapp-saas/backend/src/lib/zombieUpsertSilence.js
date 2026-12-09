@@ -5,8 +5,16 @@
  * Kill switch: NUNCA WhatsApp.
  */
 
-const { bindInstanceHost, restartInstance, reassertInstanceWebhook, fetchChatMessages, findChats } =
-  require("./evolution")
+const {
+  bindInstanceHost,
+  restartInstance,
+  reassertInstanceWebhook,
+  fetchChatMessages,
+  findChats,
+  findRecentMessages,
+} = require("./evolution")
+const { computeZombieShadow } = require("./zombieShadow")
+const { RESTART_MAX_PER_DAY } = require("./evolutionActionGuard")
 const { recordZombieEvent, mapHostLabel } = require("./zombieEvents")
 const { notifyWebhookLossConfirmed } = require("./webhookLossAlert")
 const { normalizeNotifyDigits } = require("./internalNotify")
@@ -361,6 +369,19 @@ async function proveStoreCrmGap(deps, row) {
 
 async function recoverOne(deps, row, proof) {
   const { prisma, emitWhatsAppToUser, formatConnectionPayload } = deps
+
+  // MODO SOMBRA: só leitura, antes de qualquer ação; o resultado vai no meta do
+  // evento soft_restart e NÃO influencia nenhuma decisão abaixo.
+  bindInstanceHost(row.instanceName, row.evolutionHost || "primary")
+  const shadow = await computeZombieShadow(
+    { prisma, findRecentMessages, restartMaxPerDay: RESTART_MAX_PER_DAY },
+    row,
+    proof,
+  )
+  if (shadow) {
+    console.log(JSON.stringify({ tag: "zombie-shadow", instance: row.instanceName, ...shadow }))
+  }
+
   const user = await prisma.user
     .findUnique({ where: { id: row.userId }, select: { name: true, email: true } })
     .catch(() => null)
@@ -419,7 +440,12 @@ async function recoverOne(deps, row, proof) {
     proofReason: proof.reason,
     outcome: bf.imported > 0 ? "recovered" : "observe",
     messagesRecovered: bf.imported,
-    meta: { restartOk, cureWaitMs: CURE_WAIT_MS, cureVerifyDueAt: due.toISOString() },
+    meta: {
+      restartOk,
+      cureWaitMs: CURE_WAIT_MS,
+      cureVerifyDueAt: due.toISOString(),
+      ...(shadow ? { shadow } : {}),
+    },
   }).catch(() => {})
 
   if (emitWhatsAppToUser && formatConnectionPayload) {
