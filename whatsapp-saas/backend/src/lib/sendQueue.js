@@ -2,17 +2,24 @@
 const chains = new Map()
 
 function enqueueUserSend(userId, task) {
-  const prev = chains.get(userId) || Promise.resolve()
-  const next = prev
+  // Uma falha anterior não pode contaminar os próximos envios: só esperamos ela terminar.
+  const prev = (chains.get(userId) || Promise.resolve()).catch(() => {})
+  const result = prev
     .then(() => task())
     .catch((err) => {
       console.error("[send-queue]", userId, err?.message || err)
       throw err
     })
-  chains.set(userId, next.finally(() => {
-    if (chains.get(userId) === next) chains.delete(userId)
-  }))
-  return next
+  // Elo interno nunca rejeita (sem "promessa sem tratamento") e sai do mapa quando é o último.
+  const tail = result.then(
+    () => {},
+    () => {},
+  )
+  chains.set(userId, tail)
+  tail.then(() => {
+    if (chains.get(userId) === tail) chains.delete(userId)
+  })
+  return result
 }
 
-module.exports = { enqueueUserSend }
+module.exports = { enqueueUserSend, _chains: chains }
