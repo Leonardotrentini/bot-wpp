@@ -12,8 +12,10 @@ const {
   fetchChatMessages,
   findChats,
   findRecentMessages,
+  checkWhatsappNumbers,
 } = require("./evolution")
 const { computeZombieShadow } = require("./zombieShadow")
+const { evaluateZombieRestartGate, inSkipCooldown, markSkipped } = require("./zombieRestartGate")
 const { RESTART_MAX_PER_DAY } = require("./evolutionActionGuard")
 const { recordZombieEvent, mapHostLabel } = require("./zombieEvents")
 const { notifyWebhookLossConfirmed } = require("./webhookLossAlert")
@@ -370,8 +372,8 @@ async function proveStoreCrmGap(deps, row) {
 async function recoverOne(deps, row, proof) {
   const { prisma, emitWhatsAppToUser, formatConnectionPayload } = deps
 
-  // MODO SOMBRA: só leitura, antes de qualquer ação; o resultado vai no meta do
-  // evento soft_restart e NÃO influencia nenhuma decisão abaixo.
+  // MODO SOMBRA: só leitura, antes de qualquer ação. Desde 09/12/2026 o resultado
+  // alimenta o portão abaixo (zombieRestartGate): só reinicia com prova.
   bindInstanceHost(row.instanceName, row.evolutionHost || "primary")
   const shadow = await computeZombieShadow(
     { prisma, findRecentMessages, restartMaxPerDay: RESTART_MAX_PER_DAY },
@@ -380,6 +382,27 @@ async function recoverOne(deps, row, proof) {
   )
   if (shadow) {
     console.log(JSON.stringify({ tag: "zombie-shadow", instance: row.instanceName, ...shadow }))
+  }
+
+  const gate = await evaluateZombieRestartGate({
+    shadow,
+    instanceName: row.instanceName,
+    checkWhatsappNumbers,
+  })
+  console.log(JSON.stringify({ tag: "zombie-gate", instance: row.instanceName, ...gate }))
+  if (!gate.restart) {
+    markSkipped(row.instanceName)
+    await recordZombieEvent(prisma, {
+      instanceName: row.instanceName,
+      userId: row.userId,
+      host: row.evolutionHost || "primary",
+      eventType: "soft_restart_skipped",
+      proofReason: proof.reason,
+      outcome: gate.reason,
+      messagesRecovered: 0,
+      meta: { gate, ...(shadow ? { shadow } : {}) },
+    }).catch(() => {})
+    return { restartOk: false, imported: 0, skipped: gate.reason }
   }
 
   const user = await prisma.user
@@ -444,6 +467,7 @@ async function recoverOne(deps, row, proof) {
       restartOk,
       cureWaitMs: CURE_WAIT_MS,
       cureVerifyDueAt: due.toISOString(),
+      gate,
       ...(shadow ? { shadow } : {}),
     },
   }).catch(() => {})
@@ -627,6 +651,7 @@ async function runZombieUpsertSilenceTick(deps) {
       const lastRestart = row.lastSoftRestartAt ? new Date(row.lastSoftRestartAt).getTime() : 0
       if (lastRestart && Date.now() - lastRestart < CURE_WAIT_MS) continue
       if (row.cureVerifyDueAt) continue
+      if (inSkipCooldown(row.instanceName)) continue
 
       const traffic = await accountHasTraffic(prisma, row.userId)
       if (!traffic && !(TEST_IGNORE_UPSERT && row.instanceName === TEST_IGNORE_UPSERT)) continue
@@ -636,8 +661,8 @@ async function runZombieUpsertSilenceTick(deps) {
         proof = await proveStoreCrmGap(deps, row)
       }
       if (!proof.zombie) continue
-      marked += 1
-      await recoverOne(deps, row, proof)
+      const rec = await recoverOne(deps, row, proof)
+      if (!rec?.skipped) marked += 1
     }
     const bridge = await runBridgeTick(deps)
     return { checked, marked, bridge, cures, cleared }
