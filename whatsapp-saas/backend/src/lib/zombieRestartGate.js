@@ -57,12 +57,12 @@ function decideZombieRestart({ shadow, socket = null, restartsToday = 0, hourBrt
   return { restart: true, reason: "blind_once_per_day" }
 }
 
-/** Sonda leve do socket: checkWhatsappNumbers responde só se o socket Baileys está vivo. */
+/** Sonda leve do socket. Número inexistente (DDD 00): nunca vem do cache, sempre passa pelo socket. */
 async function probeSocket(checkWhatsappNumbers, instanceName) {
   if (typeof checkWhatsappNumbers !== "function") return "unknown"
   try {
     await Promise.race([
-      checkWhatsappNumbers(instanceName, ["5511999999999"], { timeoutMs: SOCKET_PROBE_TIMEOUT_MS }),
+      checkWhatsappNumbers(instanceName, ["5500000000000"], { timeoutMs: SOCKET_PROBE_TIMEOUT_MS }),
       new Promise((_, rej) => setTimeout(() => rej(new Error("probe_timeout")), SOCKET_PROBE_TIMEOUT_MS + 200)),
     ])
     return "alive"
