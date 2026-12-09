@@ -41,6 +41,7 @@ import { FlowPreview } from '../../components/crm/FlowPreview.jsx'
 import { FlowTester } from '../../components/crm/FlowTester.jsx'
 import { AgentEditorModal } from '../../components/crm/AgentEditorModal.jsx'
 import { AgentTestBench } from '../../components/crm/AgentPlayground.jsx'
+import { SdrSystemCard } from '../../components/crm/SdrSystemPanel.jsx'
 import { describeAgentAudience } from '../../lib/agentPromptTemplates.js'
 import { buildQuickReplyPayload, QUICK_REPLY_MEDIA_LABELS } from '../../lib/quickReplyMedia.js'
 import { contactTitle, contactSubtitle, resolveContactPhone, formatPhoneBr, mergeIncomingConversation } from '../../lib/contactDisplay.js'
@@ -2998,6 +2999,7 @@ export function Crm() {
               </Button>
             )}
           </div>
+          <SdrSystemCard enabled={isOrgOwner} />
           {agentsLoading ? (
             <div className="flex justify-center py-16">
               <Spinner />

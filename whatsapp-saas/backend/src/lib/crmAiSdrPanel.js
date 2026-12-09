@@ -1,0 +1,1175 @@
+/**
+ * Painel SOMENTE LEITURA do SDR Vesto v2 (aba CRM > Agentes IA).
+ *
+ * Regras:
+ *  - Não altera nada: só lê constantes já exportadas, o texto-fonte dos módulos do SDR
+ *    (para mostrar prompts que hoje vivem inline no código) e faz SELECTs no banco.
+ *  - Nunca devolve chave, token ou segredo: só "definida"/"não definida".
+ *  - Cada item informa a origem (código / env / banco / arquivo).
+ */
+
+const fs = require("fs")
+const path = require("path")
+const cfg = require("./crmAiSdrConfig")
+
+const LIB_DIR = __dirname
+const KB_PATH = path.join(__dirname, "../../config/sdr-vesto.md")
+
+function readSource(file) {
+  try {
+    return fs.readFileSync(path.join(LIB_DIR, file), "utf8").replace(/\r\n/g, "\n")
+  } catch {
+    return ""
+  }
+}
+
+/** Extrai o template literal (`...`) que começa depois de `marker`. Devolve null se não achar. */
+function extractTemplate(src, marker) {
+  const at = src.indexOf(marker)
+  if (at < 0) return null
+  const start = src.indexOf("`", at)
+  if (start < 0) return null
+  let depth = 0
+  for (let i = start + 1; i < src.length; i += 1) {
+    const ch = src[i]
+    if (ch === "\\") {
+      i += 1
+      continue
+    }
+    if (ch === "$" && src[i + 1] === "{") {
+      depth += 1
+      i += 1
+      continue
+    }
+    if (depth > 0) {
+      if (ch === "{") depth += 1
+      else if (ch === "}") depth -= 1
+      continue
+    }
+    if (ch === "`") return src.slice(start + 1, i)
+  }
+  return null
+}
+
+/** Lê `const NAME = <expressão numérica>` direto do fonte (mantém o painel em sincronia com o código). */
+function numConst(src, name) {
+  const m = src.match(new RegExp(`const ${name} = ([0-9_.*+\\-\\s()]+?)\\s*(?:\\n|//|;)`))
+  if (!m) return null
+  const expr = m[1].replace(/_/g, "").trim()
+  if (!/^[0-9.*+\-\s()]+$/.test(expr)) return null
+  try {
+    const v = Function(`"use strict"; return (${expr})`)()
+    return Number.isFinite(v) ? v : null
+  } catch {
+    return null
+  }
+}
+
+/** Seção de um markdown: do título `## heading` até o próximo `## `. */
+function mdSection(md, heading) {
+  const lines = String(md || "").split("\n")
+  const from = lines.findIndex((l) => l.startsWith("## ") && l.toLowerCase().includes(heading.toLowerCase()))
+  if (from < 0) return null
+  let to = lines.length
+  for (let i = from + 1; i < lines.length; i += 1) {
+    if (lines[i].startsWith("## ")) {
+      to = i
+      break
+    }
+  }
+  return lines.slice(from + 1, to).join("\n").trim()
+}
+
+function envSet(name) {
+  const v = process.env[name]
+  return v != null && String(v).trim() !== ""
+}
+
+/** Origem de um valor que vem de env com padrão no código. */
+function envOrigin(name, file = "crmAiSdrConfig.js") {
+  return envSet(name) ? `env ${name}` : `código (padrão em ${file}; env ${name} não definida)`
+}
+
+function secretStatus(name) {
+  return envSet(name) ? "definida ✓" : "não definida"
+}
+
+function maskPhone(p) {
+  const d = String(p || "").replace(/\D/g, "")
+  if (d.length <= 4) return d
+  return `${"•".repeat(d.length - 4)}${d.slice(-4)}`
+}
+
+function phoneItem(label, phone, origin, note) {
+  return { label, kind: "phone", value: maskPhone(phone), reveal: String(phone || ""), origin, note }
+}
+
+function fmtMs(ms) {
+  const n = Number(ms)
+  if (!Number.isFinite(n)) return "—"
+  if (n === 0) return "0"
+  const fmt = (v) => String(Math.round(v * 10) / 10).replace(".", ",")
+  if (n < 60_000) return `${fmt(n / 1000)} s`
+  if (n < 3600_000) return `${fmt(n / 60_000)} min`
+  if (n < 86400_000) return `${fmt(n / 3600_000)} h`
+  const days = n / 86400_000
+  return `${fmt(days)} ${days === 1 ? "dia" : "dias"}`
+}
+
+const pad2 = (n) => String(n).padStart(2, "0")
+const hourRange = (a, b) => `${pad2(a)}h–${pad2(b)}h`
+
+/**
+ * Textos do painel que resumem lógica escrita em código (sem constante exportada).
+ * `mustContain` são trechos do fonte: se algum sumir, o painel avisa que o resumo pode estar defasado.
+ */
+const MIRRORS = [
+  {
+    id: "agenda_janela",
+    file: "crmAiGoogleCalendar.js",
+    mustContain: [
+      'if (weekday === "Sat") return { open: 8, close: 12, prefOpen: 10, prefClose: 12 }',
+      "return { open: 8, close: 20, prefOpen: 10, prefClose: 16 }",
+      'if (weekday === "Sun") return null',
+      "businessDays = 3",
+      "bufferMinutes = 60",
+    ],
+  },
+  {
+    id: "raul_horario",
+    file: "crmAiSdrConfig.js",
+    mustContain: [
+      'if (wd === "sat") return hour >= 9 && hour < 12',
+      'if (["mon", "tue", "wed", "thu", "fri"].includes(wd)) return hour >= 9 && hour < 19',
+    ],
+  },
+  {
+    id: "raul_respostas",
+    file: "crmAiSdrRaul.js",
+    mustContain: [
+      "Tentamos te ligar agora e não te alcançamos 🙂 Qual o melhor horário pra gente conectar — ${slotText}",
+      'msg = `Fechado${parsed.when ? `, ${parsed.when}` : ""}! Link do Meet: ${meetLink}`',
+      '"Qual lead? Responde ex.: AGENDADO Patrícia terça 10h30"',
+      '? "Não agora"',
+    ],
+  },
+  {
+    id: "tools_mensagens",
+    file: "crmAiSdrTools.js",
+    mustContain: [
+      '"Perfeito, vou te passar todos os detalhes pessoalmente, já te chamo 🙂"',
+      'leadMessage: "Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂"',
+      "Lead ainda não confirmou a ligação.",
+    ],
+  },
+  {
+    id: "lead_quente",
+    file: "crmAiSdrFollowUp.js",
+    mustContain: [
+      'if (/qualificado|agendando/.test(stage)) return { hot: true, reason: "stage" }',
+      "if (streak < 2) return { alerted: false, streak }",
+      "Date.now() - last < 7 * 24 * 3600_000",
+      "const text = `🔥 Lead quente parado — sugiro ENVIAR PRO RAUL: ${name} · ${reason} · ${link}`",
+    ],
+  },
+  {
+    id: "modelo_chamada",
+    file: "crmAiSdrVesto.js",
+    mustContain: [
+      "maxTokens: followUpTouch ? 500 : 1500,",
+      'effort: followUpTouch ? "low" : "medium",',
+      "const until = new Date(Date.now() + 24 * 3600 * 1000)",
+      'const tag = await ensureTag(prisma, conversation.userId, "SEM RESPOSTA SDR", "#64748b")',
+    ],
+  },
+  {
+    id: "leo_fora_agenda",
+    file: "crmAiSdrLeo.js",
+    mustContain: ["fora da agenda. Responde *OK* ou *NÃO*`"],
+  },
+]
+
+function checkMirrors() {
+  const stale = []
+  for (const m of MIRRORS) {
+    const src = readSource(m.file)
+    const missing = m.mustContain.filter((s) => !src.includes(s))
+    if (missing.length) stale.push({ id: m.id, file: m.file, missing: missing.length })
+  }
+  return stale
+}
+
+function summarizeEventPayload(payload) {
+  if (!payload || typeof payload !== "object") return ""
+  const keys = [
+    "reason",
+    "code",
+    "kind",
+    "phase",
+    "action",
+    "when",
+    "touch",
+    "fuTouch",
+    "fromTouch",
+    "scheduled",
+    "hot",
+    "hotReason",
+    "parts",
+    "mode",
+    "permanent",
+    "streak",
+    "vip",
+  ]
+  const bits = []
+  for (const k of keys) {
+    const v = payload[k]
+    if (v == null || typeof v === "object") continue
+    bits.push(`${k}=${String(v).slice(0, 60)}`)
+  }
+  return bits.join(" · ").slice(0, 200)
+}
+
+// ───────────────────────── seções de configuração (sem banco) ─────────────────────────
+
+function buildStatusSection() {
+  const enabled = cfg.isSdrGloballyEnabled()
+  const mode = cfg.getSdrMode()
+  const cutover = cfg.getSdrCutoverAfter()
+  const startedAt = new Date(Date.now() - process.uptime() * 1000)
+  const commit = String(process.env.RAILWAY_GIT_COMMIT_SHA || "").slice(0, 7)
+  return {
+    id: "status",
+    title: "Status",
+    items: [
+      { label: "SDR", value: enabled ? "Ligado" : "Desligado", badge: enabled ? "success" : "muted", origin: "env AI_SDR_ENABLED" },
+      {
+        label: "Modo global",
+        value: mode === "auto" ? "auto (envia sozinho)" : "draft (gera rascunho para aprovar)",
+        origin: envOrigin("AI_SDR_MODE"),
+        note: "Pode ser sobreposto por conversa (banco CrmAiSdrState.modeOverride).",
+      },
+      {
+        label: "Cutover",
+        value: cutover ? cutover.toISOString() : "não definido",
+        origin: "env AI_SDR_CUTOVER_AFTER",
+        note: "Quando definido, só silencia BOAS VINDAS / QUALIFICANDO em conversas criadas depois dessa data. Não decide onde o SDR atua.",
+      },
+      {
+        label: "Último deploy",
+        value: `processo no ar desde ${startedAt.toISOString()}${commit ? ` · commit ${commit}` : ""}`,
+        kind: "datetime",
+        datetime: startedAt.toISOString(),
+        suffix: commit ? `commit ${commit}` : null,
+        origin: "servidor (início do processo; env RAILWAY_GIT_COMMIT_SHA)",
+      },
+      { label: "Chave Anthropic", value: secretStatus("ANTHROPIC_API_KEY"), origin: "env ANTHROPIC_API_KEY" },
+      { label: "Conta", value: cfg.VESTO_USER_ID, origin: envOrigin("AI_SDR_USER_ID"), note: "O SDR só roda nesta conta." },
+    ],
+  }
+}
+
+function buildScopeSection() {
+  const vesto = readSource("crmAiSdrVesto.js")
+  const maxStreak = numConst(vesto, "MAX_OUTBOUND_WITHOUT_REPLY")
+  const blocked = [...cfg.BLOCKED_PHONES]
+  return {
+    id: "onde_atua",
+    title: "Onde atua",
+    items: [
+      {
+        label: "Requisitos para atuar",
+        kind: "list",
+        value: [
+          "SDR ligado (AI_SDR_ENABLED)",
+          "Chave Anthropic definida",
+          "Conta VESTO OFICIAL",
+          "Conversa 1:1 (grupo, broadcast e newsletter ficam de fora)",
+        ],
+        origin: "código (crmAiSdrVesto.js · isSdrCandidate)",
+      },
+      phoneItem("Número da instância", cfg.VESTO_INSTANCE_PHONE, envOrigin("AI_SDR_INSTANCE_PHONE")),
+      {
+        label: "Tag que bloqueia resposta e follow-up",
+        value: cfg.HUMAN_TAG,
+        origin: "código (crmAiSdrConfig.js · HUMAN_TAG)",
+      },
+      {
+        label: "Telefones bloqueados",
+        kind: "phones",
+        value: blocked.map(maskPhone),
+        reveal: blocked,
+        origin: envOrigin("AI_SDR_BLOCKED_PHONES"),
+      },
+      {
+        label: "Tags que desligam o SDR na conversa",
+        kind: "list",
+        value: [...cfg.AUTO_OFF_TAGS],
+        origin: "código (crmAiSdrConfig.js · AUTO_OFF_TAGS)",
+      },
+      {
+        label: "Tags que bloqueiam follow-up / proativo",
+        kind: "list",
+        value: [...cfg.EXCLUDED_TAGS],
+        origin: "código (crmAiSdrConfig.js · EXCLUDED_TAGS)",
+      },
+      {
+        label: "Etapas que bloqueiam follow-up / proativo",
+        kind: "list",
+        value: [...new Set([...cfg.EXCLUDED_STAGES, ...cfg.PROACTIVE_EXCLUDED_STAGES])],
+        origin: "código (crmAiSdrConfig.js · EXCLUDED_STAGES, PROACTIVE_EXCLUDED_STAGES)",
+      },
+      {
+        label: "Outros bloqueios de follow-up",
+        kind: "list",
+        value: [
+          "Contato arquivado",
+          "Contato com fluxos parados (flowsStoppedAt)",
+          `Lead sem mensagem há mais de ${fmtMs(cfg.PROACTIVE_MAX_LEAD_SILENCE_MS)}`,
+        ],
+        origin: `código (crmAiSdrVesto.js · shouldSkipSdr) · ${envOrigin("AI_SDR_PROACTIVE_MAX_SILENCE_MS")}`,
+      },
+      {
+        label: "Trava de sequência",
+        value: maxStreak != null ? `máx. ${maxStreak} mensagens nossas seguidas sem resposta do lead` : "não foi possível ler do código",
+        origin: "código (crmAiSdrVesto.js · MAX_OUTBOUND_WITHOUT_REPLY)",
+      },
+      {
+        label: "Resposta humana manual",
+        value: "pausa o SDR nessa conversa por 24 h e descarta rascunhos pendentes",
+        origin: "código (crmAiSdrVesto.js · pauseSdrForManualReply)",
+      },
+      {
+        label: "Debounce (junta mensagens picadas)",
+        value: `${fmtMs(Number(process.env.AI_SDR_DEBOUNCE_MIN_MS || 15000))} a ${fmtMs(Number(process.env.AI_SDR_DEBOUNCE_MAX_MS || 20000))} (sorteado)`,
+        origin: `${envOrigin("AI_SDR_DEBOUNCE_MIN_MS")} · ${envOrigin("AI_SDR_DEBOUNCE_MAX_MS")}`,
+      },
+      {
+        label: "Resposta a lead",
+        value:
+          cfg.ACTIVE_WINDOW_START === 0 && cfg.ACTIVE_WINDOW_END === 24
+            ? "24 horas"
+            : hourRange(cfg.ACTIVE_WINDOW_START, cfg.ACTIVE_WINDOW_END),
+        origin: `${envOrigin("AI_SDR_ACTIVE_WINDOW_START")} · ${envOrigin("AI_SDR_ACTIVE_WINDOW_END")}`,
+      },
+      {
+        label: "Janela proativa / follow-up",
+        value: `${hourRange(cfg.PROACTIVE_WINDOW_START, cfg.PROACTIVE_WINDOW_END)} (America/Sao_Paulo; fim exclusivo)`,
+        origin: `${envOrigin("AI_SDR_PROACTIVE_WINDOW_START")} · ${envOrigin("AI_SDR_PROACTIVE_WINDOW_END")}`,
+      },
+      {
+        label: "Conversa considerada ativa",
+        value: `lead falou nos últimos ${fmtMs(cfg.ACTIVE_IDLE_MS)}`,
+        origin: envOrigin("AI_SDR_ACTIVE_IDLE_MS"),
+      },
+      {
+        label: "Intervalo entre balões",
+        value: `${fmtMs(cfg.ACTIVE_TYPING_MIN_MS)} a ${fmtMs(cfg.ACTIVE_TYPING_MAX_MS)}`,
+        origin: `${envOrigin("AI_SDR_ACTIVE_TYPING_MIN_MS")} · ${envOrigin("AI_SDR_ACTIVE_TYPING_MAX_MS")}`,
+      },
+      {
+        label: "Pipeline de 1º contato (só simulação)",
+        value: `${hourRange(cfg.PIPELINE_WINDOW_START, cfg.PIPELINE_WINDOW_END)} · máx. ${cfg.PIPELINE_MAX_PER_DAY}/dia · intervalo ${fmtMs(cfg.PIPELINE_GAP_MS)}`,
+        origin: "env AI_SDR_PIPELINE_* (usado só no dry-run do pipeline)",
+      },
+    ],
+  }
+}
+
+function buildBrainSection(knowledge) {
+  const anth = require("./crmAiAnthropic")
+  const vesto = readSource("crmAiSdrVesto.js")
+  const revenue = readSource("crmAiSdrRevenue.js")
+  const manualRaul = readSource("crmAiSdrEnviarProRaul.js")
+  const { buildSdrTools } = require("./crmAiSdrTools")
+  const fixed = extractTemplate(vesto, "const fixedInstructions = ")
+  const fuHint = extractTemplate(vesto, "const fuHint = followUpTouch")
+  const revenueLineOn = extractTemplate(vesto, "if (rev?.valor_mensal) {\n      revenueLine = ")
+  const revenueLineOff = extractTemplate(vesto, "} else {\n      revenueLine = ")
+  const tools = buildSdrTools().map((t) => `${t.function.name} — ${t.function.description}`)
+  const missing = "Não foi possível ler este texto do código-fonte."
+  return {
+    id: "cerebro",
+    title: "Cérebro",
+    items: [
+      { label: "Modelo principal", value: anth.PRIMARY_MODEL, origin: envOrigin("AI_SDR_MODEL", "crmAiAnthropic.js") },
+      {
+        label: "Modelo reserva",
+        value: `${anth.FALLBACK_MODEL} (entra se o principal der 404, 529 ou sobrecarga; também faz a extração de faturamento e o pacote manual do Raul)`,
+        origin: envOrigin("AI_SDR_FALLBACK_MODEL", "crmAiAnthropic.js"),
+      },
+      {
+        label: "Temperatura",
+        value: "não é enviada (vale o padrão da API). O controle é por esforço de raciocínio.",
+        origin: "código (crmAiAnthropic.js · callAnthropicMessages)",
+      },
+      {
+        label: "Esforço e limite de tokens",
+        value: "resposta: esforço médio, 1500 tokens · follow-up: esforço baixo, 500 tokens",
+        origin: "código (crmAiSdrVesto.js · composeSdrReply)",
+        mirror: "modelo_chamada",
+      },
+      {
+        label: "Tempo máximo por chamada",
+        value: fmtMs(Number(process.env.AI_SDR_TIMEOUT_MS || 90000)),
+        origin: envOrigin("AI_SDR_TIMEOUT_MS", "crmAiAnthropic.js"),
+      },
+      {
+        label: "Contexto enviado",
+        value: `últimas ${numConst(vesto, "CONTEXT_LIMIT") ?? "?"} mensagens da conversa · até 4 áudios transcritos · até ${numConst(vesto, "MAX_TOOL_ROUNDS") ?? "?"} rodadas de ferramentas`,
+        origin: "código (crmAiSdrVesto.js · CONTEXT_LIMIT, MAX_TOOL_ROUNDS)",
+      },
+      {
+        label: "System prompt — bloco 1 (instruções fixas)",
+        kind: "long",
+        copy: true,
+        value: fixed || missing,
+        origin: "código (crmAiSdrVesto.js · fixedInstructions)",
+        note: "Os trechos ${...} são preenchidos a cada resposta com etapa, tags, ficha do lead, faturamento e horários já oferecidos.",
+      },
+      {
+        label: "System prompt — bloco 2 (base de conhecimento)",
+        kind: "long",
+        copy: true,
+        value: knowledge || missing,
+        origin: "arquivo (backend/config/sdr-vesto.md)",
+      },
+      {
+        label: "Linha de faturamento — quando o lead já informou",
+        kind: "long",
+        copy: true,
+        value: revenueLineOn || missing,
+        origin: "código (crmAiSdrVesto.js · revenueLine)",
+      },
+      {
+        label: "Linha de faturamento — quando o lead ainda não informou",
+        kind: "long",
+        copy: true,
+        value: revenueLineOff || missing,
+        origin: "código (crmAiSdrVesto.js · revenueLine)",
+      },
+      {
+        label: "Instrução extra em follow-up",
+        kind: "long",
+        copy: true,
+        value: fuHint || missing,
+        origin: "código (crmAiSdrVesto.js · fuHint)",
+      },
+      {
+        label: "System prompt — extração de faturamento",
+        kind: "long",
+        copy: true,
+        value: extractTemplate(revenue, "const SYSTEM = ") || missing,
+        origin: "código (crmAiSdrRevenue.js · SYSTEM)",
+      },
+      {
+        label: "System prompt — pacote manual do Raul (ENVIAR PRO RAUL)",
+        kind: "long",
+        copy: true,
+        value: extractTemplate(manualRaul, "text: `Você monta o briefing do Raul") || missing,
+        origin: "código (crmAiSdrEnviarProRaul.js · buildManualRaulPackage)",
+      },
+      {
+        label: `Ferramentas do modelo (${tools.length})`,
+        kind: "list",
+        value: tools,
+        origin: "código (crmAiSdrTools.js · TOOL_DEFS)",
+        note: "Follow-up roda sem ferramentas.",
+      },
+    ],
+  }
+}
+
+function buildMessagesSection(knowledge) {
+  const op = require("./crmAiSdrOpening")
+  const opening = readSource("crmAiSdrOpening.js")
+  const quick = extractTemplate(opening, "balloons.unshift(")
+  return {
+    id: "mensagens",
+    title: "Mensagens",
+    items: [
+      { label: "Msg 01 (texto fixo)", kind: "long", copy: true, value: op.MSG_01, origin: "código (crmAiSdrOpening.js · MSG_01)" },
+      { label: "Msg 02 (texto fixo)", kind: "long", copy: true, value: op.MSG_02, origin: "código (crmAiSdrOpening.js · MSG_02)" },
+      {
+        label: "Balão extra quando a 1ª mensagem do lead traz pergunta",
+        kind: "long",
+        copy: true,
+        value: quick || "Não foi possível ler este texto do código-fonte.",
+        origin: "código (crmAiSdrOpening.js · buildOpeningReply)",
+        note: "Vai antes da msg 01. Detecta “?” ou termos como preço, valor, quanto custa, como funciona.",
+      },
+      {
+        label: "Reforço do @ (uma vez só)",
+        kind: "long",
+        copy: true,
+        value: `${op.REINFORCE_AT("{nome}")}\n\n— sem nome —\n${op.REINFORCE_AT("")}`,
+        origin: "código (crmAiSdrOpening.js · REINFORCE_AT)",
+      },
+      {
+        label: "Msg 03 (texto fixo)",
+        kind: "long",
+        copy: true,
+        value: op.MSG_03_BASE,
+        origin: "código (crmAiSdrOpening.js · MSG_03_BASE)",
+        note: "Quando há dados do perfil, vem precedida de “Olhei o @perfil (seguidores · bio · último post) 🙂”.",
+      },
+      { label: "1ª pergunta da qualificação", kind: "long", copy: true, value: op.MSG_03_Q1, origin: "código (crmAiSdrOpening.js · MSG_03_Q1)" },
+      {
+        label: "Regra da abertura",
+        value: "Lead que já tem alguma mensagem nossa no histórico nunca recebe as msgs 01/02 de novo.",
+        origin: "código (crmAiSdrOpening.js · buildOpeningReply)",
+      },
+      {
+        label: "Tom",
+        kind: "long",
+        value: mdSection(knowledge, "Tom") || "—",
+        origin: "arquivo (backend/config/sdr-vesto.md · Tom)",
+      },
+      {
+        label: "Pedido de ligação e confirmação",
+        kind: "long",
+        copy: true,
+        value: mdSection(knowledge, "Qualificado") || "—",
+        origin: "arquivo (backend/config/sdr-vesto.md · Qualificado → ligação)",
+        note: "Texto orientado ao modelo: ele escreve a mensagem seguindo este roteiro.",
+      },
+      {
+        label: "Encerramento",
+        value:
+          "No toque 7 do follow-up, se o lead NÃO for quente: mensagem de encerramento escrita pelo modelo, tags SEM RESPOSTA SDR e MOTIVO: SUMIU, etapa Recuperar.",
+        origin: "código (crmAiSdrVesto.js · materializeSdrDelivery)",
+        mirror: "modelo_chamada",
+      },
+      {
+        label: "Textos de reserva (quando o modelo devolve vazio)",
+        kind: "list",
+        value: ["“Fechado! Call agendada pra {dia e hora} 🙂”", "“Consegue {horário 1} ou {horário 2}?”"],
+        origin: "código (crmAiSdrVesto.js · composeSdrReply)",
+      },
+    ],
+  }
+}
+
+function buildQualificationSection(knowledge) {
+  const visionSrc = readSource("leadImageVision.js")
+  const tier2 = cfg.PRICE_TIER2_MIN_REVENUE
+  return {
+    id: "qualificacao_preco",
+    title: "Qualificação e preço",
+    items: [
+      {
+        label: "Ordem e roteiro da qualificação",
+        kind: "long",
+        value: mdSection(knowledge, "Qualificação") || "—",
+        origin: "arquivo (backend/config/sdr-vesto.md · Qualificação)",
+      },
+      {
+        label: "Leitura do perfil do Instagram",
+        value: "Quando o lead manda o @, o perfil é avaliado, o @ é salvo no contato (customFields.instagram) e a msg 03 cita dados reais do perfil.",
+        origin: "código (crmAiSdrVesto.js · composeSdrReply → mcpInstagramEval.js)",
+      },
+      {
+        label: "Print de Instagram (visão)",
+        value: `As 3 imagens mais recentes do lead são analisadas. Modelo ${process.env.OPENAI_VISION_MODEL || "gpt-4o-mini"} (OpenAI) · limite ${numConst(visionSrc, "MAX_PER_DAY") ?? "?"}/dia · até ${fmtBytes(numConst(visionSrc, "MAX_BYTES"))} por imagem.`,
+        origin: `código (leadImageVision.js) · ${envOrigin("OPENAI_VISION_MODEL", "leadImageVision.js")}`,
+      },
+      {
+        label: "Prompt da visão",
+        kind: "long",
+        copy: true,
+        value: extractTemplate(visionSrc, "const prompt = ") || "Não foi possível ler este texto do código-fonte.",
+        origin: "código (leadImageVision.js · callVision)",
+      },
+      { label: "Chave OpenAI (visão e transcrição de áudio)", value: secretStatus("OPENAI_API_KEY"), origin: "env OPENAI_API_KEY" },
+      {
+        label: "Instagram forte",
+        value: `a partir de ${cfg.IG_STRONG_FOLLOWERS.toLocaleString("pt-BR")} seguidores (com sinais de fábrica/atacado; ver base de conhecimento)`,
+        origin: envOrigin("AI_SDR_IG_STRONG_FOLLOWERS"),
+      },
+      {
+        label: "Extração de faturamento",
+        value:
+          "Feita pelo modelo reserva, só com as falas do lead. O valor precisa aparecer literalmente no trecho citado; faixa vira o menor valor. Grava em customFields.faturamento_mensal / _faixa / _fonte.",
+        origin: "código (crmAiSdrRevenue.js) · banco (CrmContact.customFields)",
+      },
+      {
+        label: "Corte do plano",
+        value: `R$ ${cfg.DISQUALIFY_REVENUE.toLocaleString("pt-BR")}/mês`,
+        origin: envOrigin("AI_SDR_MIN_PLAN_REVENUE"),
+      },
+      {
+        label: "Tabela de decisão",
+        kind: "long",
+        value: mdSection(knowledge, "Decisão") || "—",
+        origin: "arquivo (backend/config/sdr-vesto.md · Decisão)",
+      },
+      {
+        label: "Downsell (abaixo do corte ou achou caro)",
+        kind: "long",
+        value: mdSection(knowledge, "Downsell") || "—",
+        origin: "arquivo (backend/config/sdr-vesto.md · Downsell) · código (crmAiSdrTools.js · interesse_consultoria)",
+        note: "A ferramenta interesse_consultoria avisa o Leo, aplica ATENDIMENTO HUMANO, move para Consultoria (downsell) e para o SDR.",
+        mirror: "tools_mensagens",
+      },
+      {
+        label: "Tier 2 (R$ 1.397 + R$ 50/dia)",
+        value: tier2 ? `corte configurado em R$ ${tier2.toLocaleString("pt-BR")}/mês` : "desativado (sem corte definido)",
+        origin: "env PRICE_TIER2_MIN_REVENUE",
+        badge: "warning",
+        note: "Atenção: hoje o código lê esta variável mas não a usa em nenhuma decisão. O tier 2 só existe como frase na base de conhecimento.",
+      },
+      {
+        label: "VIP",
+        value: `a partir de R$ ${cfg.VIP_REVENUE.toLocaleString("pt-BR")}/mês: só marca o alerta como VIP, o atendimento segue normal`,
+        origin: envOrigin("AI_SDR_VIP_REVENUE"),
+      },
+    ],
+  }
+}
+
+function fmtBytes(n) {
+  if (!Number.isFinite(Number(n))) return "?"
+  return `${Math.round(Number(n) / (1024 * 1024))} MB`
+}
+
+function buildRaulSection() {
+  const { formatRaulPackage } = require("./crmAiSdrRaul")
+  const sample = (mode, urgenciaAmanha = false) =>
+    formatRaulPackage({
+      mode,
+      urgenciaAmanha,
+      leadName: "{nome do lead}",
+      company: "{empresa}",
+      phone: "",
+      instagram: "",
+      conversationId: "",
+      operationLines: ["{resumo da operação}"],
+      revenueLine: "{faturamento, com o trecho dito pelo lead}",
+      trafficLine: "{tráfego}",
+      teamLine: "{equipe}",
+      igLines: ["{resumo do Instagram}"],
+      quotePain: "{fala do lead}",
+      quotePrice: "{reação ao preço}",
+      freeSlots: ["{horário 1}", "{horário 2}"],
+      scriptText: "{script personalizado escrito pelo modelo}",
+    })
+  return {
+    id: "raul",
+    title: "Passagem pro Raul",
+    items: [
+      phoneItem("Número do Raul", cfg.RAUL_PHONE, envOrigin("AI_SDR_RAUL_PHONE")),
+      {
+        label: "Trava de envio",
+        value: "O pacote automático só sai se a última fala do lead confirmar a ligação.",
+        origin: "código (crmAiSdrTools.js · enviar_pacote_raul)",
+        mirror: "tools_mensagens",
+      },
+      {
+        label: "Horário de ligação do Raul",
+        value: "seg–sex 09h–19h · sáb 09h–12h · domingo não. Fora disso o cabeçalho vira “LIGAR AMANHÃ CEDO”.",
+        origin: "código (crmAiSdrConfig.js · isWithinRaulCallHours)",
+        note: "A env RAUL_CALL_HOURS existe mas não é usada: o horário está fixo no código.",
+        mirror: "raul_horario",
+      },
+      {
+        label: "Modelo do pacote — lead confirmou (automático)",
+        kind: "long",
+        copy: true,
+        value: sample("confirmado"),
+        origin: "código (crmAiSdrRaul.js · formatRaulPackage)",
+      },
+      {
+        label: "Modelo do pacote — manual (lead não confirmou)",
+        kind: "long",
+        copy: true,
+        value: sample("manual_sem_confirmacao"),
+        origin: "código (crmAiSdrRaul.js · formatRaulPackage)",
+      },
+      {
+        label: "Tag PASSADO PRO RAUL (automática)",
+        value: "Aplicada pelo SDR ao enviar o pacote confirmado. Move para a etapa Agendando.",
+        origin: "código (crmAiSdrRaul.js · sendRaulPackage)",
+      },
+      {
+        label: `Tag ${cfg.ENVIAR_PRO_RAUL_TAG_NAME} (manual)`,
+        value:
+          "Aplicada só pelo Leo. Monta o pacote manual, envia ao Raul, não avisa o lead, não aplica PASSADO PRO RAUL, move para Agendando. Só reenvia se a tag for removida e reaplicada.",
+        origin: `código (crmAiSdrEnviarProRaul.js) · ${envOrigin("AI_SDR_ENVIAR_PRO_RAUL_TAG_ID")}`,
+      },
+      {
+        label: "Comandos de resposta do Raul",
+        kind: "list",
+        value: [
+          "AGENDADO + dia/hora → etapa Agendado, cria o evento com Meet e manda o link ao lead (“Fechado, …! Link do Meet: …”)",
+          "RETORNAR + quando → só registra nota no contato",
+          "NÃO ATENDEU → lead recebe “Tentamos te ligar agora e não te alcançamos 🙂 Qual o melhor horário pra gente conectar — …” com 2 horários",
+          "PERDIDO + motivo → etapa “Não agora” (motivo cita preço, momento, agência ou pesquisa) ou DESCARTE, mais tag MOTIVO",
+          "Mais de um lead em aberto e sem nome → pergunta “Qual lead? Responde ex.: AGENDADO Patrícia terça 10h30”",
+        ],
+        origin: "código (crmAiSdrRaul.js · parseRaulReply, handleRaulInbound)",
+        mirror: "raul_respostas",
+      },
+    ],
+  }
+}
+
+function buildAgendaSection(knowledge, google) {
+  const cal = require("./crmAiGoogleCalendar")
+  const calSrc = readSource("crmAiGoogleCalendar.js")
+  const envCreds =
+    envSet("GOOGLE_CALENDAR_CLIENT_ID") && envSet("GOOGLE_CALENDAR_CLIENT_SECRET") && envSet("GOOGLE_CALENDAR_REFRESH_TOKEN")
+  let conn
+  if (google?.connected) {
+    conn = `conectado ✓ pelo painel${google.last4 ? ` (token termina em ${google.last4})` : ""}${google.accountEmail ? ` · ${google.accountEmail}` : ""}`
+  } else if (envCreds) {
+    conn = "conectado ✓ por credenciais de ambiente"
+  } else {
+    conn = "não conectado (agenda em modo manual)"
+  }
+  return {
+    id: "agenda",
+    title: "Agenda",
+    items: [
+      {
+        label: "Conexão com o Google Agenda",
+        value: conn,
+        badge: google?.connected || envCreds ? "success" : "warning",
+        origin: "banco (OrganizationGoogleCalendar) · env GOOGLE_CALENDAR_*",
+        note: "Indica credencial configurada. A validade do token só é confirmada quando o SDR consulta a agenda.",
+      },
+      {
+        label: "Credenciais de ambiente",
+        kind: "list",
+        value: [
+          `GOOGLE_CALENDAR_CLIENT_ID: ${secretStatus("GOOGLE_CALENDAR_CLIENT_ID")}`,
+          `GOOGLE_CALENDAR_CLIENT_SECRET: ${secretStatus("GOOGLE_CALENDAR_CLIENT_SECRET")}`,
+          `GOOGLE_CALENDAR_REFRESH_TOKEN: ${secretStatus("GOOGLE_CALENDAR_REFRESH_TOKEN")}`,
+        ],
+        origin: "env GOOGLE_CALENDAR_*",
+      },
+      {
+        label: "Calendário",
+        value: google?.connected ? google.calendarId || "primary" : process.env.GOOGLE_CALENDAR_ID || "primary",
+        origin: google?.connected ? "banco (OrganizationGoogleCalendar.calendarId)" : envOrigin("GOOGLE_CALENDAR_ID", "crmAiGoogleCalendar.js"),
+      },
+      {
+        label: "Horário aberto",
+        value: "seg–sex 08h–20h · sáb 08h–12h · domingo fechado (America/Sao_Paulo)",
+        origin: "código (crmAiGoogleCalendar.js · dayWindow)",
+        mirror: "agenda_janela",
+      },
+      {
+        label: "Preferência (oferecida primeiro)",
+        value: "seg–sex 10h–16h · sáb 10h–12h · em dias diferentes quando possível",
+        origin: "código (crmAiGoogleCalendar.js · dayWindow, pickSlots)",
+        mirror: "agenda_janela",
+      },
+      {
+        label: "Slots",
+        value: `${cal.SLOT_MINUTES} min · 2 horários por oferta · próximos 3 dias úteis · 1 h de antecedência mínima · reserva provisória de ${fmtMs(numConst(calSrc, "HOLD_MS"))}`,
+        origin: "código (crmAiGoogleCalendar.js · SLOT_MINUTES, HOLD_MS, buildCandidates)",
+        mirror: "agenda_janela",
+      },
+      {
+        label: "Horário pedido fora da agenda",
+        value:
+          "O SDR não confirma: diz “deixa eu confirmar esse horário e já te retorno” e o Leo recebe “🗓️ {lead} pediu call {quando}, fora da agenda. Responde *OK* ou *NÃO*”. OK cria o evento; NÃO oferece 2 horários livres.",
+        origin: "código (crmAiSdrLeo.js · requestOutOfHoursConfirm, handleLeoInbound)",
+        mirror: "leo_fora_agenda",
+      },
+      phoneItem("Número do Leo (alertas)", cfg.LEO_ALERT_PHONE, `${envOrigin("AI_SDR_LEO_PHONE")} · env LEAD_ALERT_TO ${envSet("LEAD_ALERT_TO") ? "definida" : "não definida"}`),
+      {
+        label: "Regras da agenda passadas ao modelo",
+        kind: "long",
+        value: mdSection(knowledge, "Agenda do Leo") || "—",
+        origin: "arquivo (backend/config/sdr-vesto.md · Agenda do Leo)",
+      },
+    ],
+  }
+}
+
+function buildFollowUpSection(knowledge) {
+  const fu = require("./crmAiSdrFollowUp")
+  const src = readSource("crmAiSdrFollowUp.js")
+  const timeline = fu.FU_SCHEDULE.map((row) => ({
+    touch: row.touch,
+    after: row.touch === 1 ? `${fmtMs(cfg.FU1_MIN_MS)} a ${fmtMs(cfg.FU1_MAX_MS)}` : fmtMs(row.delayMs),
+    angle: fu.FU_ANGLES[row.touch] || "",
+    hot: false,
+  }))
+  const interval = numConst(src, "HOT_EXTEND_INTERVAL_MS")
+  const span = numConst(src, "HOT_EXTEND_SPAN_MS")
+  const weekly = numConst(src, "HOT_WEEKLY_MS")
+  const weeklyCount = numConst(src, "HOT_WEEKLY_COUNT")
+  const base = fu.FU_SCHEDULE[fu.FU_SCHEDULE.length - 1].delayMs
+  if (interval && span && weekly && weeklyCount) {
+    // Mesma conta de scheduleFollowUpCadence (fromTouch = 1).
+    let touch = 8
+    let cursor = base
+    while (cursor < span) {
+      cursor += interval
+      timeline.push({ touch, after: fmtMs(cursor), angle: fu.FU_ANGLES.hot, hot: true })
+      touch += 1
+    }
+    for (let w = 0; w < weeklyCount; w += 1) {
+      cursor += weekly
+      timeline.push({ touch, after: fmtMs(cursor), angle: fu.FU_ANGLES.hot, hot: true })
+      touch += 1
+    }
+  }
+  return {
+    id: "follow_up",
+    title: "Follow-up",
+    items: [
+      {
+        label: "Cadência",
+        kind: "timeline",
+        value: timeline,
+        origin: `código (crmAiSdrFollowUp.js · FU_SCHEDULE, FU_ANGLES, HOT_*) · ${envOrigin("AI_SDR_FU1_MIN_MS")} · ${envOrigin("AI_SDR_FU1_MAX_MS")}`,
+        note: "Tempos contados a partir da última resposta nossa ao lead, ajustados para a janela proativa. Toques marcados como “quente” só existem para lead quente.",
+      },
+      {
+        label: "Cancelamento",
+        value: "Lead respondeu → todos os follow-ups pendentes da conversa são cancelados na hora.",
+        origin: "código (crmAiSdrVesto.js · maybeReplyWithSdr)",
+      },
+      {
+        label: "Lead quente",
+        kind: "list",
+        value: [
+          "Etapa Qualificado ou Agendando",
+          `Faturamento salvo a partir de R$ ${cfg.DISQUALIFY_REVENUE.toLocaleString("pt-BR")}/mês`,
+          `Instagram com ${cfg.IG_STRONG_FOLLOWERS.toLocaleString("pt-BR")} seguidores ou mais`,
+          "Já viu o preço ou o pedido de ligação (nas nossas mensagens ou nas notas)",
+        ],
+        origin: "código (crmAiSdrFollowUp.js · isHotLead)",
+        mirror: "lead_quente",
+      },
+      {
+        label: "Lead quente no toque 7",
+        value: "Não recebe encerramento: o toque 7 vira mais um ângulo e a cadência continua pelos toques “quente”.",
+        origin: "código (crmAiSdrFollowUp.js · scheduleFollowUpCadence)",
+      },
+      {
+        label: "Alerta “🔥 Lead quente parado”",
+        value:
+          "Enviado ao Leo após 2 follow-ups seguidos sem resposta depois de o lead ter visto o preço ou o pedido de ligação. No máximo 1 alerta a cada 7 dias por contato. Texto: “🔥 Lead quente parado — sugiro ENVIAR PRO RAUL: {nome} · {motivo} · {link}”.",
+        origin: "código (crmAiSdrFollowUp.js · maybeAlertHotLeadStalled)",
+        mirror: "lead_quente",
+      },
+      {
+        label: "Regra passada ao modelo",
+        kind: "long",
+        value: mdSection(knowledge, "Follow-up") || "—",
+        origin: "arquivo (backend/config/sdr-vesto.md · Follow-up)",
+      },
+    ],
+  }
+}
+
+async function buildFlowsSection(prisma, userId) {
+  let rows = null
+  let error = null
+  try {
+    const flows = await prisma.crmFlow.findMany({
+      where: { userId },
+      select: { id: true, name: true, enabled: true, deletedAt: true },
+    })
+    rows = cfg.SDR_ACTIVE_SUPPRESS_FLOWS.map((target) => {
+      const hits = flows.filter((f) => !f.deletedAt && cfg.flowNameInList(f.name, [target]))
+      return {
+        target,
+        found: hits.map((f) => ({ name: f.name, enabled: Boolean(f.enabled) })),
+      }
+    })
+  } catch (err) {
+    error = String(err?.message || err).slice(0, 200)
+  }
+  return {
+    id: "fluxos",
+    title: "Fluxos suprimidos",
+    items: [
+      {
+        label: "Fluxos antigos silenciados onde o SDR está ativo",
+        kind: "flows",
+        value: rows || cfg.SDR_ACTIVE_SUPPRESS_FLOWS.map((target) => ({ target, found: null })),
+        origin: "código (crmAiSdrConfig.js · SDR_ACTIVE_SUPPRESS_FLOWS) · banco (CrmFlow)",
+        note: "O nome casa por “contém”. “Ativo” aqui é o interruptor do fluxo no CRM: mesmo ativo, ele é pulado nas conversas em que o SDR atua.",
+        error,
+      },
+      {
+        label: "Quando o fluxo antigo continua rodando",
+        kind: "list",
+        value: [
+          "Grupo ou broadcast",
+          "Contato com ATENDIMENTO HUMANO ou outra tag excluída",
+          "Telefone bloqueado",
+          "Conversa em draft explícito ou com o SDR desligado",
+        ],
+        origin: "código (crmAiSdrConfig.js · shouldSuppressFlowForSdr)",
+      },
+      {
+        label: "Fluxos pausados na virada total",
+        kind: "list",
+        value: cfg.FLOWS_TO_PAUSE_ON_AUTO,
+        origin: "código (crmAiSdrConfig.js · FLOWS_TO_PAUSE_ON_AUTO; crmAiSdrFlows.js)",
+        note: "Só são pausados se a virada total for executada. A virada parcial não pausa nada.",
+      },
+    ],
+  }
+}
+
+async function buildActivity(prisma, userId) {
+  const out = {
+    lastActivityAt: null,
+    conversations: { withState: null, active: null, paused: null, disabled: null, recent: [] },
+    followUps: { pending: null, next: [] },
+    events: [],
+    errors: [],
+    abVariants: [],
+    loadErrors: [],
+  }
+  const now = new Date()
+  const guard = async (label, fn) => {
+    try {
+      await fn()
+    } catch (err) {
+      out.loadErrors.push(`${label}: ${String(err?.message || err).slice(0, 160)}`)
+    }
+  }
+  const names = new Map()
+  const loadNames = async (ids) => {
+    const need = [...new Set(ids.filter((id) => id && id !== "system" && !names.has(id)))]
+    if (!need.length) return
+    const rows = await prisma.crmConversation.findMany({
+      where: { id: { in: need }, userId },
+      select: { id: true, contact: { select: { name: true } } },
+    })
+    for (const r of rows) names.set(r.id, r.contact?.name || "Lead")
+  }
+  const nameOf = (id) => names.get(id) || (id === "system" ? "sistema" : "—")
+
+  await guard("estado das conversas", async () => {
+    const globalAuto = cfg.getSdrMode() === "auto"
+    const notPaused = { OR: [{ pausedUntil: null }, { pausedUntil: { lte: now } }] }
+    // Mesmo critério de resolveEffectiveSdrMode: em auto global só sai quem está em draft explícito.
+    const modeCond = globalAuto
+      ? { OR: [{ modeOverride: null }, { modeOverride: { not: "draft" } }, { autoContinueUntil: { gt: now } }] }
+      : { OR: [{ modeOverride: "auto" }, { autoContinueUntil: { gt: now } }] }
+    const activeWhere = { userId, enabled: true, AND: [notPaused, modeCond] }
+    const [withState, active, paused, disabled, recent] = await Promise.all([
+      prisma.crmAiSdrState.count({ where: { userId } }),
+      prisma.crmAiSdrState.count({ where: activeWhere }),
+      prisma.crmAiSdrState.count({ where: { userId, pausedUntil: { gt: now } } }),
+      prisma.crmAiSdrState.count({ where: { userId, enabled: false } }),
+      prisma.crmAiSdrState.findMany({
+        where: activeWhere,
+        orderBy: { updatedAt: "desc" },
+        take: 20,
+        select: { conversationId: true, modeOverride: true, updatedAt: true, calendarEventId: true },
+      }),
+    ])
+    await loadNames(recent.map((r) => r.conversationId))
+    out.conversations = {
+      withState,
+      active,
+      paused,
+      disabled,
+      recent: recent.map((r) => ({
+        conversationId: r.conversationId,
+        name: nameOf(r.conversationId),
+        mode: r.modeOverride || `global (${cfg.getSdrMode()})`,
+        hasEvent: Boolean(r.calendarEventId),
+        updatedAt: r.updatedAt,
+      })),
+    }
+  })
+
+  await guard("follow-ups agendados", async () => {
+    const where = { userId, kind: cfg.KIND_FU, status: "pending" }
+    const [pending, next] = await Promise.all([
+      prisma.crmDelivery.count({ where }),
+      prisma.crmDelivery.findMany({
+        where,
+        orderBy: { scheduledAt: "asc" },
+        take: 20,
+        select: { conversationId: true, scheduledAt: true, actionPayload: true, sourceId: true },
+      }),
+    ])
+    await loadNames(next.map((r) => r.conversationId))
+    out.followUps = {
+      pending,
+      next: next.map((r) => ({
+        conversationId: r.conversationId,
+        name: nameOf(r.conversationId),
+        scheduledAt: r.scheduledAt,
+        touch: Number(r.actionPayload?.touch || String(r.sourceId || "").match(/fu(\d+)/i)?.[1] || 0) || null,
+        hot: Boolean(r.actionPayload?.hot),
+      })),
+    }
+  })
+
+  await guard("eventos", async () => {
+    const rows = await prisma.crmAiSdrEvent.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: { conversationId: true, type: true, payload: true, model: true, createdAt: true },
+    })
+    await loadNames(rows.map((r) => r.conversationId))
+    out.lastActivityAt = rows[0]?.createdAt || null
+    out.events = rows.map((r) => ({
+      at: r.createdAt,
+      type: r.type,
+      conversationId: r.conversationId,
+      name: nameOf(r.conversationId),
+      model: r.model || null,
+      detail: summarizeEventPayload(r.payload),
+    }))
+  })
+
+  await guard("erros", async () => {
+    const [evs, dels] = await Promise.all([
+      prisma.crmAiSdrEvent.findMany({
+        where: { userId, type: { in: ["send_blocked", "sdr_fallback_text"] } },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: { conversationId: true, type: true, payload: true, createdAt: true },
+      }),
+      prisma.crmDelivery.findMany({
+        where: {
+          userId,
+          kind: { in: [cfg.KIND, cfg.KIND_FU] },
+          OR: [{ status: "failed" }, { error: "compose_error" }],
+        },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: { conversationId: true, kind: true, status: true, error: true, createdAt: true },
+      }),
+    ])
+    await loadNames([...evs, ...dels].map((r) => r.conversationId))
+    const merged = [
+      ...evs.map((r) => ({
+        at: r.createdAt,
+        type: r.type,
+        conversationId: r.conversationId,
+        name: nameOf(r.conversationId),
+        detail: summarizeEventPayload(r.payload),
+      })),
+      ...dels.map((r) => ({
+        at: r.createdAt,
+        type: r.kind === cfg.KIND_FU ? "follow_up_falhou" : "resposta_falhou",
+        conversationId: r.conversationId,
+        name: nameOf(r.conversationId),
+        detail: `${r.status}${r.error ? ` · ${String(r.error).slice(0, 160)}` : ""}`,
+      })),
+    ]
+    merged.sort((a, b) => new Date(b.at) - new Date(a.at))
+    out.errors = merged.slice(0, 20)
+  })
+
+  await guard("variantes A/B", async () => {
+    const rows = await prisma.crmAiSdrAbStat.findMany({ orderBy: [{ situationKey: "asc" }, { variant: "asc" }] })
+    out.abVariants = rows.map((r) => ({
+      key: r.situationKey,
+      variant: r.variant,
+      text: r.text || null,
+      shown: r.shown,
+      conversions: r.conversions,
+    }))
+  })
+
+  return out
+}
+
+/**
+ * Monta o painel completo. Só leitura.
+ * @param {object} prisma
+ * @param {{ userId?: string, organizationId?: string }} [opts]
+ */
+async function buildSdrPanel(prisma, { userId = cfg.VESTO_USER_ID, organizationId = cfg.VESTO_ORG_ID } = {}) {
+  let knowledge = ""
+  try {
+    knowledge = fs.readFileSync(KB_PATH, "utf8").replace(/\r\n/g, "\n")
+  } catch {
+    knowledge = ""
+  }
+
+  let google = null
+  try {
+    const { publicCalendarStatus } = require("./crmAiGoogleOAuth")
+    const st = await publicCalendarStatus(prisma, organizationId)
+    google = {
+      connected: Boolean(st?.connected),
+      accountEmail: st?.accountEmail || null,
+      last4: st?.last4 || null,
+      connectedAt: st?.connectedAt || null,
+      calendarId: st?.calendarId || null,
+    }
+  } catch {
+    google = null
+  }
+
+  const activity = await buildActivity(prisma, userId)
+  const status = buildStatusSection()
+  status.items.splice(4, 0, {
+    label: "Última atividade",
+    kind: "datetime",
+    datetime: activity.lastActivityAt ? new Date(activity.lastActivityAt).toISOString() : null,
+    value: activity.lastActivityAt ? new Date(activity.lastActivityAt).toISOString() : "sem eventos registrados",
+    origin: "banco (CrmAiSdrEvent)",
+  })
+
+  const sections = [
+    status,
+    buildScopeSection(),
+    buildBrainSection(knowledge),
+    buildMessagesSection(knowledge),
+    buildQualificationSection(knowledge),
+    buildRaulSection(),
+    buildAgendaSection(knowledge, google),
+    buildFollowUpSection(knowledge),
+    await buildFlowsSection(prisma, userId),
+  ]
+
+  const abItem = {
+    label: "Variantes A/B da abertura",
+    kind: "list",
+    value: activity.abVariants.length
+      ? activity.abVariants.map(
+          (v) => `${v.key} · ${v.variant}: ${v.text ? `“${v.text}”` : "sem texto (padrão da base)"} — exibida ${v.shown}×, ${v.conversions} conversões`,
+        )
+      : ["Nenhuma variante cadastrada: o modelo recebe “padrão da base”."],
+    origin: "banco (CrmAiSdrAbStat)",
+  }
+  sections[2].items.push(abItem)
+
+  return {
+    name: "SDR Vesto v2",
+    kind: "system",
+    readOnly: true,
+    generatedAt: new Date().toISOString(),
+    enabled: cfg.isSdrGloballyEnabled(),
+    mode: cfg.getSdrMode(),
+    staleSummaries: checkMirrors(),
+    sections,
+    activity: {
+      lastActivityAt: activity.lastActivityAt,
+      conversations: activity.conversations,
+      followUps: activity.followUps,
+      events: activity.events,
+      errors: activity.errors,
+      loadErrors: activity.loadErrors,
+    },
+  }
+}
+
+module.exports = {
+  buildSdrPanel,
+  extractTemplate,
+  numConst,
+  mdSection,
+  maskPhone,
+  checkMirrors,
+  summarizeEventPayload,
+  MIRRORS,
+}
