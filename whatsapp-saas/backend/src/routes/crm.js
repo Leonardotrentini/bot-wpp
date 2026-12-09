@@ -3501,6 +3501,20 @@ function createCrmRouter({ io }) {
     }
   })
 
+  /** Cancela os FU pendentes DESTA conversa se ela tem tag/etapa bloqueada (uma conversa por chamada). */
+  router.post("/sdr/conversations/:id/followups/cancel-if-blocked", async (req, res) => {
+    if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
+    const convo = await findScopedConversation(req, req.params.id)
+    if (!convo) return res.status(404).json({ error: "NOT_FOUND" })
+    try {
+      const { cancelFollowUpsIfBlocked } = require("../lib/crmAiSdrFollowUp")
+      const out = await cancelFollowUpsIfBlocked(prisma, { conversationId: convo.id })
+      return res.json({ ok: true, cancelled: out.cancelled || 0, reason: out.reason || null })
+    } catch (err) {
+      return res.status(500).json({ error: "CANCEL_ERROR", message: String(err?.message || err).slice(0, 200) })
+    }
+  })
+
   router.get("/sdr/conversations/:id/state", async (req, res) => {
     const sdr = require("../lib/crmAiSdrVesto")
     const convo = await findScopedConversation(req, req.params.id)

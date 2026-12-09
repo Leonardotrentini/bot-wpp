@@ -39,7 +39,7 @@ NOME: só use 1º nome se for nome de pessoa. Nunca chame o lead pelo nome da lo
 Leia TODA a conversa + notas + customFields antes de escrever. Nunca pergunte o que já foi respondido. Nunca cite literalmente msgs curtas (Sim/Ok) — parafraseie.
 Proibido genérico: "Dei um tempo e voltei por aqui", "Passando de leve", "e aí, viu?". Toda mensagem proativa = contexto + dado específico deste lead + 1 pergunta fácil.
 Fora do nicho moda → etapa DESCARTE + MOTIVO: FORA DO PERFIL, sem pitch.
-Faturamento: NÃO confunda investimento em tráfego com faturamento e NÃO invente número (siga a linha FATURAMENTO abaixo). {{regraPreco}} Aceitou → pedir ligação (sem citar Raul) → se confirmou, enviar_pacote_raul.
+Faturamento: NÃO confunda investimento em tráfego com faturamento e NÃO invente número (siga a linha FATURAMENTO abaixo). {{regraPreco}} Lead aceitou a ligação → só então enviar_pacote_raul (antes disso nunca cite o Raul).
 Faturamento < {{corteDownsell}} ou achou caro → downsell consultoria SEM preço/link; se interessar → interesse_consultoria.
 Se áudio não transcreveu ou pediu Leo / desconto / contrato / reclamação → escalar_humano.
 Tag QUALIFICADO já dispara Meta — não invente evento CAPI.
@@ -564,6 +564,10 @@ function moneyShort(n) {
 }
 const price = (n) => `R$${brl(n)}`
 
+/** Fecho obrigatório de toda resposta que apresenta proposta (R$997 / R$1.397). */
+const PEDIDO_LIGACAO = "faz sentido pra você? se fizer, podemos fazer uma ligação rápida de 5 minutos, só pra alinhar alguns pontos?"
+const REGRA_PEDIDO_LIGACAO = `Sempre que apresentar a proposta, a MESMA resposta termina com o pedido de ligação, neste texto: "${PEDIDO_LIGACAO}". Não cite o Raul antes de o lead aceitar a ligação.`
+
 function pricing(s = get()) {
   const cut = s["preco.corteDownsell"]
   const t2 = s["preco.corteTier2"]
@@ -575,8 +579,8 @@ function pricing(s = get()) {
   const plan2 = `plano ${price(p2)}/mês trimestral + anúncio a partir de ${price(v2)}/dia`
   const tier2On = t2 != null
   const regraPreco = tier2On
-    ? `De ${moneyShort(cut)} até ${price(t2 - 1)} → ${plan1}. A partir de ${moneyShort(t2)} → ${plan2}. Apresente SOMENTE a proposta da linha PROPOSTA abaixo (nunca as duas; faixa de faturamento = menor valor; sem faturamento informado nunca use a de ${price(p2)}).`
-    : `≥ ${moneyShort(cut)} → ${plan1}.`
+    ? `De ${moneyShort(cut)} até ${price(t2 - 1)} → ${plan1}. A partir de ${moneyShort(t2)} → ${plan2}. Apresente SOMENTE a proposta da linha PROPOSTA abaixo (nunca as duas; faixa de faturamento = menor valor; sem faturamento informado nunca use a de ${price(p2)}). ${REGRA_PEDIDO_LIGACAO}`
+    : `≥ ${moneyShort(cut)} → ${plan1}. ${REGRA_PEDIDO_LIGACAO}`
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1)
   const tail = " (verba vai pra Meta). Valor final ajustado no diagnóstico. |"
   const tabelaPreco = tier2On
@@ -597,13 +601,13 @@ function pricing(s = get()) {
       return `PROPOSTA: faturamento ainda não informado. Se precisar apresentar plano pelos sinais alternativos, use SOMENTE ${plan1}. Nunca apresente a proposta de ${price(p2)} sem faturamento informado.`
     }
     if (rev < cut) return `PROPOSTA PARA ESTE LEAD: downsell consultoria (faturamento abaixo de ${moneyShort(cut)}). Não apresente plano.`
-    if (rev >= t2) return `PROPOSTA PARA ESTE LEAD: ${plan2}. Não cite a outra proposta.`
-    return `PROPOSTA PARA ESTE LEAD: ${plan1}. Não cite a outra proposta.`
+    if (rev >= t2) return `PROPOSTA PARA ESTE LEAD: ${plan2}. Não cite a outra proposta. Termine a mesma resposta com: "${PEDIDO_LIGACAO}"`
+    return `PROPOSTA PARA ESTE LEAD: ${plan1}. Não cite a outra proposta. Termine a mesma resposta com: "${PEDIDO_LIGACAO}"`
   }
   /** Trecho de regex que reconhece menção de preço nas nossas mensagens. */
   const forms = (n) => [String(n), brl(n).replace(/\./g, "\\.")]
   const mention = [...new Set([...forms(p1), ...(tier2On ? forms(p2) : [])])].join("|")
-  return { cut, tier2: t2, tier2On, plan1, plan2, regraPreco, tabelaPreco, notaTier2, proposta, mention, cutLabel: moneyShort(cut) }
+  return { cut, tier2: t2, tier2On, plan1, plan2, pedidoLigacao: PEDIDO_LIGACAO, regraPreco, tabelaPreco, notaTier2, proposta, mention, cutLabel: moneyShort(cut) }
 }
 
 function knowledgeText(s = get()) {

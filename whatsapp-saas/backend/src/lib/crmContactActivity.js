@@ -87,7 +87,7 @@ function formatActivityRow(row) {
 }
 
 async function logContactActivity(prisma, { userId, contactId, type, payload = {}, at }) {
-  return prisma.crmContactActivity.create({
+  const row = await prisma.crmContactActivity.create({
     data: {
       userId,
       contactId,
@@ -96,6 +96,30 @@ async function logContactActivity(prisma, { userId, contactId, type, payload = {
       ...(at ? { createdAt: new Date(at) } : {}),
     },
   })
+  if ((type === "tag_added" || type === "stage_changed") && !at) {
+    cancelSdrFollowUpsForContact(prisma, { userId, contactId })
+  }
+  return row
+}
+
+/**
+ * SDR Vesto: tag ou etapa bloqueada aplicada → cancela na hora os follow-ups pendentes
+ * daquela conversa. Só a conversa deste contato; fora da conta Vesto não faz nada.
+ */
+function cancelSdrFollowUpsForContact(prisma, { userId, contactId }) {
+  if (!prisma || !contactId || typeof prisma.$transaction !== "function") return
+  let vestoUserId
+  try {
+    vestoUserId = require("./crmAiSdrConfig").VESTO_USER_ID
+  } catch {
+    return
+  }
+  if (String(userId) !== String(vestoUserId)) return
+  setTimeout(() => {
+    require("./crmAiSdrFollowUp")
+      .cancelFollowUpsIfBlocked(prisma, { contactId })
+      .catch((err) => console.warn("[ai-sdr] cancelar FU bloqueado:", err?.message || err))
+  }, 300).unref?.()
 }
 
 async function ensureTag(prisma, userId, name, color = "#fbbf24") {

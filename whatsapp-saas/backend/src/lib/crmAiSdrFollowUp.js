@@ -109,7 +109,7 @@ function sawPriceOrCallAsk(text) {
   )
 }
 
-async function cancelPendingFollowUps(prisma, conversationId) {
+async function cancelPendingFollowUps(prisma, conversationId, reason = "lead_replied") {
   if (!prisma?.crmDelivery) return { cancelled: 0 }
   const result = await prisma.crmDelivery.updateMany({
     where: {
@@ -117,9 +117,49 @@ async function cancelPendingFollowUps(prisma, conversationId) {
       kind: KIND_FU,
       status: { in: ["pending", "sending"] },
     },
-    data: { status: "cancelled", error: "lead_replied" },
+    data: { status: "cancelled", error: String(reason).slice(0, 120) },
   })
   return { cancelled: result.count || 0 }
+}
+
+/**
+ * Motivo pelo qual esta conversa não pode receber follow-up do SDR (tag ou etapa bloqueada),
+ * ou null. Tags: ATENDIMENTO HUMANO, BASE ANTIGA, DESQUALIFICADO, PASSADO/ENVIAR PRO RAUL.
+ */
+function followUpBlockReason({ tagNames = [], stageName = null } = {}) {
+  const cfg = require("./crmAiSdrConfig")
+  for (const t of tagNames) {
+    if (/atendimento\s*humano/i.test(String(t || "")) || cfg.isProactiveExcludedTagName(t)) return `tag:${t}`
+  }
+  const st = String(stageName || "").trim()
+  if (st && (cfg.isProactiveExcludedStageName(st) || cfg.EXCLUDED_STAGES.has(st.toLowerCase()))) return `etapa:${st}`
+  return null
+}
+
+/**
+ * Cancela na hora os follow-ups pendentes DESTA conversa se ela tem tag ou etapa bloqueada.
+ * Chamado quando uma tag é aplicada ou a etapa muda. Age só na conversa indicada (nunca em lote).
+ */
+async function cancelFollowUpsIfBlocked(prisma, { conversationId = null, contactId = null } = {}) {
+  if (!prisma?.crmDelivery || (!conversationId && !contactId)) return { cancelled: 0, reason: null }
+  const convo = await prisma.crmConversation.findFirst({
+    where: conversationId ? { id: conversationId } : { contactId },
+    select: {
+      id: true,
+      userId: true,
+      kanbanStage: { select: { name: true } },
+      contact: { select: { tags: { select: { tag: { select: { name: true } } } } } },
+    },
+  })
+  if (!convo || String(convo.userId) !== String(VESTO_USER_ID)) return { cancelled: 0, reason: null }
+  const reason = followUpBlockReason({
+    tagNames: (convo.contact?.tags || []).map((l) => l.tag?.name).filter(Boolean),
+    stageName: convo.kanbanStage?.name || null,
+  })
+  if (!reason) return { cancelled: 0, reason: null }
+  const out = await cancelPendingFollowUps(prisma, convo.id, `bloqueado ${reason}`)
+  if (out.cancelled > 0) console.log(`[ai-sdr] FU cancelados conv=${convo.id} n=${out.cancelled} motivo=${reason}`)
+  return { ...out, reason, conversationId: convo.id }
 }
 
 async function scheduleFollowUpCadence(prisma, { conversationId, userId, remoteJid, fromTouch = 1, conversation = null }) {
@@ -335,6 +375,8 @@ module.exports = {
   FU_ANGLES_DEFAULT,
   HOT_DEFAULTS,
   cancelPendingFollowUps,
+  followUpBlockReason,
+  cancelFollowUpsIfBlocked,
   scheduleFollowUpCadence,
   isHotLead,
   recordFollowUpTouch,

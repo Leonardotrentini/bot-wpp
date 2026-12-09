@@ -4129,6 +4129,7 @@ function scheduleCrmBackfillAfterRecovery(userId, instanceName, reason = "recove
       }
       // 3) Backfill leve (pula sozinho se empty_store).
       // extraTargets: sampleJid do chat_activity (lead novo sob @lid que ainda não existe no CRM).
+      const recoveryRunStart = new Date()
       const backfill = await backfillRecentCrmAfterRecovery(deps, {
         userId,
         instanceName,
@@ -4140,6 +4141,13 @@ function scheduleCrmBackfillAfterRecovery(userId, instanceName, reason = "recove
         console.log(
           `[sync-health] backfill pós-reconnect ${instanceName}: imported=${backfill.imported ?? 0} chats=${backfill.chatsTried || backfill.chats || 0} skipped=${backfill.skipped || false} reason=${backfill.reason || ""}`,
         )
+      }
+      // SDR Vesto: trata só o que ESTA rodada importou (conversa nova → SDR; existente → só registra + alerta).
+      try {
+        const { postProcessRecoveredMessages } = require("./lib/crmAiSdrRecovery")
+        await postProcessRecoveredMessages(deps, { userId, runStart: recoveryRunStart, reason })
+      } catch (err) {
+        console.warn("[ai-sdr] recovery pós-reconnect:", err?.message || err)
       }
       // Replay Meta ConversationStarted só com 1ª inbound real no CRM (janela 7d). Não inventa.
       // Cobertura: max(48h, desde lastWebhookAt-2h) pra pegar o buraco do zombie no reconnect.
@@ -5494,7 +5502,8 @@ async function refreshConnectedInstanceWebhooks() {
   }
   try {
     const { refreshDynamicHostsFromDb } = require("./lib/evolutionHosts")
-    const dyn = await refreshDynamicHostsFromDb(prisma)
+    // Hosts dinâmicos (Evo3+) ainda não estão na main: sem a função, não há o que carregar.
+    const dyn = typeof refreshDynamicHostsFromDb === "function" ? await refreshDynamicHostsFromDb(prisma) : []
     if (dyn?.length) {
       console.log(`[evolution] ${dyn.length} host(s) dinâmico(s) ready (Evo3+).`)
     }
@@ -5773,6 +5782,19 @@ httpServer.listen(port, () => {
         )
       } else {
         console.log("[sync-health] crmSync.syncSingleChat OK no boot")
+        // SDR Vesto: mensagens que chegaram enquanto o backend estava fora (deploy/restart).
+        setTimeout(() => {
+          const { runVestoBootRecovery } = require("./lib/crmAiSdrRecovery")
+          void heavyCrmJobSemaphore
+            .run(() =>
+              runVestoBootRecovery({
+                ...getCrmDeps(),
+                syncSingleChat: crmSyncBoot.syncSingleChat,
+                extractIndividualChats: crmSyncBoot.extractIndividualChats,
+              }),
+            )
+            .catch((err) => console.warn("[ai-sdr] boot recovery:", err?.message || err))
+        }, Number(process.env.AI_SDR_BOOT_RECOVERY_DELAY_MS || 60_000)).unref?.()
       }
     }
 

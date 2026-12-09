@@ -1783,6 +1783,13 @@ async function processNoReplyFlows(deps) {
 async function dispatchCrmMessageFlows(deps, result, { includeAi = false } = {}) {
   if (!result?.shouldDispatchFlows || !result.message || result.message.fromMe) return
   const { conversation, message, isNewConversation, dispatchNewConversation } = result
+  // SDR Vesto: conversa nova sem resposta em 3 min → abertura fixa + alerta (agendado só agora, por esta mensagem).
+  try {
+    const { maybeScheduleOpeningFallback } = require("./crmAiSdrFallback")
+    await maybeScheduleOpeningFallback(deps, { conversation, message })
+  } catch (err) {
+    console.warn("[ai-sdr] fallback schedule:", err?.message || err)
+  }
   await onCrmMessage(deps, {
     conversation,
     message,
