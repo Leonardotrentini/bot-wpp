@@ -801,7 +801,7 @@ function registerAdminTools(server, userId) {
     ...fluxoRef,
     permitir_retroativo: z.boolean().optional().describe("Necessário se no_reply com onlyAfterFlowCreated=false atingir conversas antigas"),
   })
-  write("pausar_fluxo", "Pausar fluxo", "Desliga o fluxo. Envios já na fila continuam, a menos que cancelar_pendentes=true.", {
+  write("pausar_fluxo", "Pausar fluxo", "Desliga o fluxo e cancela os envios dele que estão na fila (inclusive os que esperam o delay).", {
     ...fluxoRef,
     cancelar_pendentes: z.boolean().optional(),
   })

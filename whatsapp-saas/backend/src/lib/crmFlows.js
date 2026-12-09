@@ -609,6 +609,14 @@ async function executeActions(deps, flow, conversation, options = {}) {
       flowsStopped = true
       return true
     }
+    // Fluxo pausado no meio da execução: não segue para as próximas ações.
+    if (!immediate && flowRunId && flow?.id) {
+      const live = await prisma.crmFlow.findUnique({ where: { id: flow.id }, select: { enabled: true, deletedAt: true } })
+      if (!live || !live.enabled || live.deletedAt) {
+        flowsStopped = true
+        return true
+      }
+    }
     if (await isFlowsStoppedForContact(prisma, conversation.contactId, conversation.contact)) {
       flowsStopped = true
       return true
@@ -1184,6 +1192,15 @@ async function clearContactReplyTriggerTags(prisma, conversation, matchedTagIds)
 }
 
 /** Chamado quando chega mensagem do contato (nunca fromMe/flow/ai). */
+/** Mensagens da conversa anteriores a esta (qualquer direção/origem). */
+async function countMessagesBefore(prisma, conversationId, message) {
+  const at = message?.timestamp || message?.createdAt || null
+  const where = { conversationId }
+  if (message?.id) where.id = { not: message.id }
+  if (at) where.timestamp = { lt: new Date(at) }
+  return prisma.crmMessage.count({ where })
+}
+
 async function onCrmMessage(deps, { conversation, message, isNewConversation, dispatchNewConversation }) {
   if (!conversation || !message) return
   if (message.fromMe || ["flow", "ai"].includes(message.source)) return
@@ -1307,7 +1324,11 @@ async function onCrmMessage(deps, { conversation, message, isNewConversation, di
   }
 
   if (isNewConversation || dispatchNewConversation) {
-    for (const flow of await loadEnabledFlows(prisma, conversation.userId, "new_conversation")) {
+    // BOAS VINDAS só em conversa sem NENHUMA mensagem anterior (enviada ou recebida, qualquer origem).
+    const priorAny = await countMessagesBefore(prisma, conversation.id, message)
+    const newConversationFlows =
+      priorAny === 0 ? await loadEnabledFlows(prisma, conversation.userId, "new_conversation") : []
+    for (const flow of newConversationFlows) {
       if (!isEventAfterFlowActivation(flow, eventAt)) continue
       await runFlow(deps, flow, conversation, "new_conversation").catch((err) =>
         console.error("[crm-flow] new_conversation:", err?.message || err),
@@ -1423,6 +1444,33 @@ async function cancelPendingFlowDeliveries(prisma, conversationId, opts = {}) {
 }
 
 /**
+ * Fluxo pausado/excluído: cancela TODAS as execuções pendentes dele (todas as conversas),
+ * inclusive as que estão esperando o delay entre ações.
+ */
+async function cancelPendingDeliveriesForFlow(prisma, flowId, reason = "fluxo_pausado") {
+  if (!prisma || !flowId) return { cancelled: 0 }
+  const result = await prisma.crmDelivery.updateMany({
+    where: { sourceId: String(flowId), kind: { in: ["flow", "flow_action"] }, status: "pending" },
+    data: { status: "cancelled", error: reason },
+  })
+  return { cancelled: result.count || 0 }
+}
+
+/**
+ * Entrega de fluxo real (não teste manual) cujo fluxo está pausado, excluído ou não existe mais.
+ * Teste manual (flowRunId nulo) roda mesmo com o fluxo pausado, como antes.
+ */
+async function isDeliveryFlowPaused(prisma, delivery) {
+  if (!delivery?.sourceId || !delivery.flowRunId) return false
+  if (delivery.kind !== "flow" && delivery.kind !== "flow_action") return false
+  const flow = await prisma.crmFlow.findUnique({
+    where: { id: String(delivery.sourceId) },
+    select: { enabled: true, deletedAt: true },
+  })
+  return !flow || !flow.enabled || Boolean(flow.deletedAt)
+}
+
+/**
  * Humano enviou mensagem (CRM manual, celular/webhook, ou Claude MCP).
  * Cancela fila cancelIfHumanReplies; na VESTO marca ATENDIMENTO HUMANO (bloqueia FU QUAL/FU REC).
  */
@@ -1459,6 +1507,9 @@ async function onHumanOutboundMessage(deps, { conversationId, userId = null }) {
           tagName: TAG_ATENDIMENTO_HUMANO,
           color: "#38bdf8",
         })
+        // Interruptor "IA ativa" passa a mostrar o estado real (SDR bloqueado pela tag).
+        const { syncConversationAiFlag } = require("./crmAiSdrVesto")
+        await syncConversationAiFlag(deps, { conversationId, userId: uid, enabled: false })
       }
     }
   } catch (err) {
@@ -1768,6 +1819,9 @@ module.exports = {
   onHumanOutboundMessage,
   onLeadInboundCancelNoReply,
   cancelPendingFlowDeliveries,
+  cancelPendingDeliveriesForFlow,
+  isDeliveryFlowPaused,
+  countMessagesBefore,
   cancelFlowsBrokenByStageOrTag,
   processNoReplyFlows,
   noReplyCandidateWhere,
