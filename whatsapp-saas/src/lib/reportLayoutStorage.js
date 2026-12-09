@@ -61,12 +61,36 @@ function defaultLayout() {
   }
 }
 
+const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/
+
+function isIsoDay(value) {
+  return typeof value === 'string' && ISO_DAY_RE.test(value) && !Number.isNaN(Date.parse(`${value}T12:00:00Z`))
+}
+
 function sanitizeFilters(filters = {}) {
   const next = { ...DEFAULT_REPORT_FILTERS, ...filters }
   if (next.period && next.period !== 'custom') {
     delete next.startDate
     delete next.endDate
+    return next
   }
+  // "Personalizado" salvo sem datas (clicou e saiu sem escolher) deixava o painel
+  // preso no carregamento para sempre: volta ao período padrão.
+  if (!isIsoDay(next.startDate)) {
+    delete next.startDate
+    delete next.endDate
+    next.period = DEFAULT_REPORT_FILTERS.period
+    next.metaPeriod = DEFAULT_REPORT_FILTERS.metaPeriod
+    return next
+  }
+  // Só a data inicial: trata como um único dia (mesmo critério do backend).
+  if (!isIsoDay(next.endDate)) next.endDate = next.startDate
+  if (next.endDate < next.startDate) {
+    const start = next.endDate
+    next.endDate = next.startDate
+    next.startDate = start
+  }
+  next.metaPeriod = 'custom'
   return next
 }
 
