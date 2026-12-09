@@ -89,8 +89,7 @@ async function buildManualRaulPackage(prisma, conversation) {
               quotePrice: { type: "string" },
               scriptText: {
                 type: "string",
-                description:
-                  "SCRIPT DA LIGAÇÃO pronto pra ler: 1) abertura (por que está ligando — Leo pediu, lead não confirmou) 2) potencial 3) autoridade curta 4) alinhamento/perguntas 5) oferta de 2 horários 6) objeção provável + resposta. Só fatos da conversa.",
+                description: require("./crmAiSdrSettings").get()["raul.scriptManual"],
               },
             },
             required: ["scriptText", "quotePain"],

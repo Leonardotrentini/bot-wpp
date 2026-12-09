@@ -20,13 +20,9 @@ function isLeoInbound(message, conversation) {
   ]
   for (const raw of candidates) {
     const phone = normalizePhone(raw)
-    if (
-      phone &&
-      (phone === LEO_ALERT_PHONE ||
-        phone.endsWith(LEO_ALERT_PHONE.slice(-10)) ||
-        LEO_ALERT_PHONE.endsWith(phone.slice(-10)))
-    ) {
-      return true
+    if (!phone) continue
+    for (const leo of require("./crmAiSdrConfig").leoPhones()) {
+      if (phone === leo || phone.endsWith(leo.slice(-10)) || leo.endsWith(phone.slice(-10))) return true
     }
   }
   return false

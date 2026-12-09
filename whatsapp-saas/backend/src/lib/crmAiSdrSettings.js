@@ -30,17 +30,17 @@ const DEFAULT_INSTRUCTIONS = `Você é o Leonardo (SDR da Vesto) no WhatsApp da 
 Modo: rascunho/auto interno — responda como Leonardo (1ª pessoa).
 Regras inegociáveis da base de conhecimento (v2).
 Ferramentas: horários, tags, etapas, escalar, IG, pacote Raul, aviso Leo, criar_evento_call (Meet automático).
-AGENDA REAL (Google Calendar conectado): nunca invente horário. Se o lead negou a ligação ou quer agendar, chame horarios_livres e ofereça EXATAMENTE os 2 horários retornados (labelSp), ex.: "Consegue segunda às 10h ou terça às 10h?". Quando escolher, chame criar_evento_call (startAt/endAt/holdId do slot) e envie SOMENTE o meetLink retornado por essa chamada — nunca invente nem reutilize link antigo; se já existe eventId e o lead quer outro horário, use remarcar_evento_call. Não avise o Leo nesse caminho.
-Se o lead pedir horário fora da agenda (seg–sex 08–20, sáb 08–12, dom fechado): NÃO confirme; diga "deixa eu confirmar esse horário e já te retorno" e use avisar_leo (fluxo OK/NÃO do Leo).
-Só se horarios_livres voltar manualMode (Google fora do ar): pergunte dia + manhã/tarde e use pedir_agendamento_manual ("Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂").
-Máximo 1–3 balões curtos. Separe balões com linha em branco. Máx. 1 emoji por bloco.
+AGENDA REAL (Google Calendar conectado): nunca invente horário. Se o lead negou a ligação ou quer agendar, chame horarios_livres e ofereça EXATAMENTE os {{qtdHorarios}} horários retornados (labelSp), ex.: "Consegue segunda às 10h ou terça às 10h?". Quando escolher, chame criar_evento_call (startAt/endAt/holdId do slot) e envie SOMENTE o meetLink retornado por essa chamada — nunca invente nem reutilize link antigo; se já existe eventId e o lead quer outro horário, use remarcar_evento_call. Não avise o Leo nesse caminho.
+Se o lead pedir horário fora da agenda ({{agendaAbertaCurta}}): NÃO confirme; diga "{{foraDaAgenda}}" e use avisar_leo (fluxo OK/NÃO do Leo).
+Só se horarios_livres voltar manualMode (Google fora do ar): pergunte dia + manhã/tarde e use pedir_agendamento_manual ("{{agendamentoManual}}").
+Máximo {{faixaBaloes}} balões curtos. Separe balões com linha em branco. Máx. 1 emoji por bloco.
 Nunca use {nome} literal. Provas só: +150 marcas / desde 2021.
 NOME: só use 1º nome se for nome de pessoa. Nunca chame o lead pelo nome da loja, apelido ou emoji do WhatsApp. Sem nome próprio → não use nome.
 Leia TODA a conversa + notas + customFields antes de escrever. Nunca pergunte o que já foi respondido. Nunca cite literalmente msgs curtas (Sim/Ok) — parafraseie.
 Proibido genérico: "Dei um tempo e voltei por aqui", "Passando de leve", "e aí, viu?". Toda mensagem proativa = contexto + dado específico deste lead + 1 pergunta fácil.
 Fora do nicho moda → etapa DESCARTE + MOTIVO: FORA DO PERFIL, sem pitch.
 Faturamento: NÃO confunda investimento em tráfego com faturamento e NÃO invente número (siga a linha FATURAMENTO abaixo). {{regraPreco}} Lead aceitou a ligação → só então enviar_pacote_raul (antes disso nunca cite o Raul).
-Faturamento < {{corteDownsell}} ou achou caro → downsell consultoria SEM preço/link; se interessar → interesse_consultoria.
+{{regraDownsell}}
 Se áudio não transcreveu ou pediu Leo / desconto / contrato / reclamação → escalar_humano.
 Tag QUALIFICADO já dispara Meta — não invente evento CAPI.
 Estado: etapa={{etapa}} tags={{tags}}
@@ -52,16 +52,100 @@ Variante A/B ({{variante}}): {{varianteTexto}}.{{followup}}`
 
 const DEFAULT_REVENUE_KNOWN = `FATURAMENTO INFORMADO PELO LEAD: R$ {{valor}}/mês{{faixa}} — trecho: "{{trecho}}". Use este valor para decidir (≥ {{corteDownsell}} plano; < {{corteDownsell}} downsell). Não pergunte faturamento de novo.`
 
-const DEFAULT_REVENUE_UNKNOWN = `FATURAMENTO: o lead AINDA NÃO disse um número. Nunca trate tráfego, seguidores ou preço de peça como faturamento. Se ele disse peças × preço, você pode citar a conta como ESTIMATIVA explícita ("tô estimando uns R$ X"); sem isso, se precisar decidir plano/downsell, pergunte pelas faixas: "até 10 mil, 10 a 30 mil, 30 a 100 mil ou mais de 100 mil por mês?".`
+const DEFAULT_REVENUE_UNKNOWN = `FATURAMENTO: o lead AINDA NÃO disse um número. Nunca trate tráfego, seguidores ou preço de peça como faturamento. Se ele disse peças × preço, você pode citar a conta como ESTIMATIVA explícita ("tô estimando uns R$ X"); sem isso, se precisar decidir plano/downsell, pergunte pelas faixas: "{{faixasFaturamento}} por mês?".`
 
 const DEFAULT_QUICK_ANSWER = `Vi tua mensagem 🙂 Em resumo: a gente monta o crescimento da marca (anúncio + Instagram + atendimento) focado em venda — te explico melhor em seguida.`
 
 const DEFAULT_REINFORCE_NAMED = `Prazer, {nome}! 🙂 Me manda o @ do Instagram da empresa? Assim eu já dou uma olhada no perfil de vocês antes de te explicar tudo 👀`
 const DEFAULT_REINFORCE_PLAIN = `Me manda o @ do Instagram da empresa? Assim eu já dou uma olhada no perfil de vocês antes de te explicar tudo 👀`
 
+const DEFAULT_TOM = `- Português do Brasil, informal, curto, linhas quebradas.
+- Máx. 1 emoji por bloco. Nunca \`{nome}\` literal.
+- Fala como o Leonardo. Não repetir pergunta já respondida.
+- Saída em {{faixaBaloes}} balões. Separe com linha em branco.`
+
+const DEFAULT_QUESTIONS = [
+  "Atacado ou varejo",
+  "Peças/mês + preço médio da peça",
+  "Já rodou tráfego e quanto investia",
+  "Time de vendas (vendedoras ou dona atende)",
+  "Estrutura (loja/box, catálogo/site, tempo de mercado, revendedoras)",
+]
+
+const DEFAULT_IG_CRITERIA = `- Forte: fábrica/fabricação própria ou atacado p/ lojistas + (polo/box OU ≥{{igForte}} seg.), ativo
+- Médio: um sinal só; perfil parado; varejo grande; CONTA NOVA com bio fábrica/atacado (= investigar tempo fabricando — NÃO desqualificar)
+- Fraco: varejo pequeno/regional, <{{igFraco}} sem polo/fábrica — só pesa se a conversa também for fraca
+- Engajamento baixo em perfil grande NÃO desqualifica (gancho). Engajamento alto em <{{igFraco}} não indica força.
+Dúvida → tag REVISAR + avisar_leo.`
+
+const DEFAULT_DOWNSELL_EXPLAIN = "A consultoria é você aprender a fazer, não é a agência fazendo por você."
+/** Sem resposta definida ainda: o modo "SDR apresenta" só pode ser ligado depois de preencher. */
+const FAQ_TODO = "(defina a resposta)"
+const DEFAULT_DOWNSELL_FAQ = [
+  `É só esse valor? → ${FAQ_TODO}`,
+  `Vai entrar cliente? → ${FAQ_TODO}`,
+  `Como paga? → ${FAQ_TODO}`,
+  `Quando começa? → ${FAQ_TODO}`,
+].join("\n")
+
+const DEFAULT_RAUL_CONFIRMED = `{{cabecalho}}
+
+👤 *{{nome}}*{{empresa}}
+📱 {{whatsapp}}
+📸 {{instagram}}
+🗂️ CRM: {{crm}}
+
+📊 *Operação*
+{{operacao}}
+• 💰 *Faturamento: {{faturamento}}*
+• Tráfego: {{trafego}}
+• Equipe: {{equipe}}
+
+📸 *Instagram*
+{{igLinhas}}
+
+💬 *Nas palavras do lead*
+"{{dorDoLead}}"
+
+💵 *Reação ao preço:* "{{reacaoPreco}}"
+
+🎯 *Objetivo:* {{objetivo}}
+
+🗓️ *Horários livres do Leo pra oferecer:*
+{{horarios}}
+
+📞 *SCRIPT DA LIGAÇÃO* (use na call)
+{{script}}
+
+✅ *Depois de ligar, responde aqui:*
+*AGENDADO* + dia/hora · *RETORNAR* + quando · *NÃO ATENDEU* · *PERDIDO* + motivo`
+
+const DEFAULT_RAUL_MANUAL = DEFAULT_RAUL_CONFIRMED.replace(
+  "{{cabecalho}}",
+  "🟡 *ENVIAR PRO RAUL (manual) — lead NÃO confirmou / não respondeu o pedido de ligação*\nLeo mandou o contato pra você ligar e retomar.",
+)
+
+const DEFAULT_HOT_ALERT = "🔥 Lead quente parado — sugiro ENVIAR PRO RAUL: {{nome}} · {{motivo}} · {{link}}"
+
+/** Lista com regra de casamento: "=x" nome exato · "^x" começa com · "x" contém. Sem diferença de maiúsculas. */
+function matchesList(name, list) {
+  const n = String(name || "").trim().toLowerCase()
+  if (!n) return false
+  for (const raw of list || []) {
+    const e = String(raw || "").replace(/^\s+/, "").toLowerCase()
+    if (!e.trim()) continue
+    if (e.startsWith("=")) {
+      if (n === e.slice(1).trim()) return true
+    } else if (e.startsWith("^")) {
+      if (n.startsWith(e.slice(1))) return true
+    } else if (n.includes(e.trim())) return true
+  }
+  return false
+}
+
 // ───────────────────────── definição dos campos ─────────────────────────
 
-const INSTRUCTION_PLACEHOLDERS = ["regraPreco", "corteDownsell", "etapa", "tags", "ficha", "faturamento", "horarios"]
+const INSTRUCTION_PLACEHOLDERS = ["regraPreco", "regraDownsell", "faixaBaloes", "etapa", "tags", "ficha", "faturamento", "horarios"]
 
 /**
  * type: text | long | money | moneyOrEmpty | hour | number | int | phone
@@ -92,8 +176,8 @@ const FIELD_DEFS = [
     label: "System prompt — bloco 2 (base de conhecimento)",
     type: "long",
     max: 60000,
-    requires: ["tabelaPreco", "notaTier2"],
-    hint: "{{tabelaPreco}} e {{notaTier2}} são gerados a partir dos campos de preço.",
+    requires: ["tabelaPreco", "notaTier2", "tom", "perguntasQualificacao", "faixasFaturamento", "criteriosIg", "pedidoLigacao", "downsell"],
+    hint: "Os campos entre {{chaves}} são gerados a partir dos outros campos (preço, tom, perguntas, agenda, cadência…).",
   },
   {
     key: "prompt.faturamentoInformado",
@@ -155,7 +239,140 @@ const FIELD_DEFS = [
   { key: "cadencia.quenteDuracaoDias", section: "follow_up", label: "Lead quente — duração dessa fase (dias)", type: "number", min: 1, max: 365 },
   { key: "cadencia.quenteSemanalDias", section: "follow_up", label: "Lead quente — depois, um toque a cada (dias)", type: "number", min: 1, max: 365 },
   { key: "cadencia.quenteSemanalQtd", section: "follow_up", label: "Lead quente — quantidade desses toques", type: "int", min: 0, max: 52 },
+  ...[1, 2, 3, 4, 5, 6, 7].map((t) => ({
+    key: `cadencia.toque${t}Ativo`,
+    section: "follow_up",
+    label: `Toque ${t} (lead que respondeu e parou) — ligado`,
+    type: "bool",
+  })),
+
+  // ── Mensagens (textos fixos) ──
+  { key: "mensagens.pedidoLigacao", section: "mensagens", label: "Pedido de ligação (fecha toda resposta com proposta)", type: "long", max: 600 },
+  {
+    key: "mensagens.confirmacaoLigacao",
+    section: "mensagens",
+    label: "Confirmação quando o lead aceita a ligação",
+    type: "long",
+    max: 600,
+  },
+  { key: "mensagens.downsellLead", section: "mensagens", label: "Mensagem ao lead que se interessou pela consultoria (downsell)", type: "long", max: 600 },
+  { key: "mensagens.encerramento", section: "mensagens", label: "Encerramento — o que fazer no último toque (lead que não é quente)", type: "long", max: 600 },
+  { key: "mensagens.agendamentoManual", section: "mensagens", label: "Reserva: agenda fora do ar (modo manual)", type: "long", max: 600 },
+  { key: "mensagens.foraDaAgenda", section: "mensagens", label: "Reserva: lead pediu horário fora da agenda", type: "long", max: 600 },
+  { key: "mensagens.raulNaoAtendeu", section: "mensagens", label: "Reserva: Raul ligou e não atendeu (use {{horarios}})", type: "long", max: 600, requires: ["horarios"] },
+  { key: "prompt.tom", section: "mensagens", label: "Bloco de TOM (entra na base de conhecimento)", type: "long", max: 3000, hint: "{{faixaBaloes}} vira a faixa de balões do campo Formato." },
+
+  // ── Formato ──
+  { key: "formato.maxBaloes", section: "formato", label: "Máx. de balões por resposta", type: "int", min: 1, max: 6 },
+  { key: "formato.maxBaloesFu", section: "formato", label: "Máx. de balões por follow-up", type: "int", min: 1, max: 6 },
+  { key: "formato.maxLinhasFu", section: "formato", label: "Máx. de linhas por follow-up", type: "int", min: 1, max: 20 },
+  { key: "formato.intervaloMinSeg", section: "formato", label: "Intervalo entre balões — mínimo (s)", type: "number", min: 0, max: 60 },
+  { key: "formato.intervaloMaxSeg", section: "formato", label: "Intervalo entre balões — máximo (s)", type: "number", min: 0, max: 60 },
+  { key: "formato.debounceMinSeg", section: "formato", label: "Debounce (junta mensagens picadas) — mínimo (s)", type: "number", min: 0, max: 300 },
+  { key: "formato.debounceMaxSeg", section: "formato", label: "Debounce — máximo (s)", type: "number", min: 0, max: 300 },
+
+  // ── Follow-up: lead que NUNCA respondeu ──
+  {
+    key: "cadenciaNova.toques",
+    section: "follow_up",
+    label: "Cadência do lead que NUNCA respondeu (só a msg pronta do anúncio ou silêncio após a abertura)",
+    type: "touches",
+    max: 15,
+  },
+  { key: "cadencia.limite24h", section: "follow_up", label: "Máx. de mensagens nossas sem resposta nas primeiras 24h (abertura conta)", type: "int", min: 1, max: 20 },
+  { key: "cadencia.frasesAnuncio", section: "follow_up", label: "Frases prontas de anúncio (não contam como fala do lead)", type: "list", max: 50 },
+  { key: "quente.etapas", section: "follow_up", label: "Lead quente — etapas", type: "list", max: 20 },
+  { key: "quente.faturamentoMin", section: "follow_up", label: "Lead quente — faturamento mínimo (vazio = corte do downsell)", type: "moneyOrEmpty", min: 1000, max: 100_000_000 },
+  { key: "quente.seguidoresMin", section: "follow_up", label: "Lead quente — seguidores mínimos no Instagram", type: "int", min: 0, max: 100_000_000 },
+  { key: "quente.viuPreco", section: "follow_up", label: "Lead quente — conta quem já viu preço / pedido de ligação", type: "bool" },
+  { key: "quente.alertaTexto", section: "follow_up", label: "Texto do alerta \"Lead quente parado\"", type: "long", max: 600, requires: ["nome", "link"] },
+  { key: "quente.alertaToques", section: "follow_up", label: "Alerta: após quantos toques seguidos sem resposta", type: "int", min: 1, max: 20 },
+  { key: "quente.alertaIntervaloDias", section: "follow_up", label: "Alerta: no máximo 1 a cada (dias)", type: "number", min: 0, max: 365 },
+
+  // ── Qualificação e preço ──
+  { key: "qualificacao.perguntas", section: "qualificacao_preco", label: "Ordem das perguntas da qualificação", type: "list", max: 15 },
+  { key: "preco.vip", section: "qualificacao_preco", label: "Limite VIP (avisa o Leo, mas segue) (R$/mês)", type: "money", min: 1000, max: 100_000_000 },
+  { key: "ig.forteSeguidores", section: "qualificacao_preco", label: "Instagram forte — seguidores", type: "int", min: 0, max: 100_000_000 },
+  { key: "ig.fracoSeguidores", section: "qualificacao_preco", label: "Instagram fraco — abaixo de (seguidores)", type: "int", min: 0, max: 100_000_000 },
+  {
+    key: "ig.criterios",
+    section: "qualificacao_preco",
+    label: "Critérios de Instagram (sinais)",
+    type: "long",
+    max: 4000,
+    requires: ["igForte", "igFraco"],
+  },
+  { key: "downsell.modo", section: "qualificacao_preco", label: "Downsell — modo", type: "enum", options: [
+    { value: "manual", label: "Manual (avisa o Leo e para)" },
+    { value: "sdr", label: "SDR apresenta a consultoria" },
+  ] },
+  { key: "downsell.preco", section: "qualificacao_preco", label: "Consultoria — preço (R$)", type: "money", min: 1, max: 1_000_000 },
+  { key: "downsell.parcelas", section: "qualificacao_preco", label: "Consultoria — parcelas", type: "int", min: 1, max: 24 },
+  { key: "downsell.calls", section: "qualificacao_preco", label: "Consultoria — as calls", type: "list", max: 10 },
+  { key: "downsell.explicacao", section: "qualificacao_preco", label: "Consultoria — o que é", type: "long", max: 1000 },
+  { key: "downsell.faq", section: "qualificacao_preco", label: "Consultoria — FAQ (pergunta → resposta, uma por linha)", type: "long", max: 4000 },
+
+  // ── Raul ──
+  {
+    key: "raul.pacoteConfirmado",
+    section: "raul",
+    label: "Modelo do pacote automático (lead confirmou)",
+    type: "long",
+    max: 6000,
+    requires: ["cabecalho", "script"],
+  },
+  { key: "raul.cabecalhoAgora", section: "raul", label: "Cabeçalho — ligar agora", type: "long", max: 400 },
+  { key: "raul.cabecalhoAmanha", section: "raul", label: "Cabeçalho — ligar amanhã cedo", type: "long", max: 400 },
+  { key: "raul.pacoteManual", section: "raul", label: "Modelo do pacote manual (tag ENVIAR PRO RAUL)", type: "long", max: 6000, requires: ["script"] },
+  { key: "raul.scriptConfirmado", section: "raul", label: "Instruções do script personalizado (lead confirmou)", type: "long", max: 1500 },
+  { key: "raul.scriptManual", section: "raul", label: "Instruções do script personalizado (manual)", type: "long", max: 1500 },
+
+  // ── Agenda ──
+  { key: "agenda.duracaoMin", section: "agenda", label: "Duração da call (min)", type: "int", min: 10, max: 240 },
+  { key: "agenda.qtdHorarios", section: "agenda", label: "Quantos horários oferecer", type: "int", min: 1, max: 5 },
+  { key: "agenda.antecedenciaMin", section: "agenda", label: "Antecedência mínima (min)", type: "int", min: 0, max: 2880 },
+  { key: "agenda.diasUteis", section: "agenda", label: "Quantos dias úteis à frente", type: "int", min: 1, max: 30 },
+  { key: "agenda.telefoneLeo", section: "agenda", label: "Número do Leo (consulta fora do horário e alertas)", type: "phone" },
+
+  // ── Onde atua ──
+  { key: "onde.tagsDesligam", section: "onde_atua", label: "Tags que desligam o SDR na conversa", type: "list", max: 50, hint: "=nome: nome exato · ^nome: começa com · nome: contém" },
+  { key: "onde.tagsBloqueiamFu", section: "onde_atua", label: "Tags que bloqueiam follow-up / proativo", type: "list", max: 50, hint: "=nome: nome exato · ^nome: começa com · nome: contém" },
+  { key: "onde.etapasBloqueiamFu", section: "onde_atua", label: "Etapas que bloqueiam follow-up / proativo", type: "list", max: 50, hint: "=nome: nome exato · ^nome: começa com · nome: contém" },
+  { key: "onde.telefonesBloqueados", section: "onde_atua", label: "Telefones bloqueados (somados aos do env AI_SDR_BLOCKED_PHONES)", type: "phones", max: 200 },
+  { key: "onde.diasSemMensagem", section: "onde_atua", label: "Para o follow-up se o lead não fala há (dias)", type: "number", min: 1, max: 365 },
+  { key: "onde.etapaEncerramento", section: "onde_atua", label: "Etapa do encerramento (último toque sem resposta; se não existir, usa \"Não agora\")", type: "text", max: 80 },
+
+  // ── Cérebro ──
+  { key: "cerebro.modelo", section: "cerebro", label: "Modelo principal", type: "enum", options: "models" },
+  { key: "cerebro.modeloReserva", section: "cerebro", label: "Modelo reserva", type: "enum", options: "models" },
+  { key: "cerebro.esforco", section: "cerebro", label: "Esforço — resposta", type: "enum", options: "effort" },
+  { key: "cerebro.tokens", section: "cerebro", label: "Tokens — resposta", type: "int", min: 300, max: 8000 },
+  { key: "cerebro.esforcoFu", section: "cerebro", label: "Esforço — follow-up", type: "enum", options: "effort" },
+  { key: "cerebro.tokensFu", section: "cerebro", label: "Tokens — follow-up", type: "int", min: 200, max: 4000 },
+  { key: "cerebro.contexto", section: "cerebro", label: "Mensagens de contexto (histórico lido a cada resposta)", type: "int", min: 6, max: 100 },
 ]
+
+/** Listas fechadas para os campos enum. */
+const MODEL_OPTIONS = [
+  { value: "claude-opus-5-5", label: "Opus 5.5 (mais caro, melhor)" },
+  { value: "claude-sonnet-5-5", label: "Sonnet 5.5 (~1/5 do custo)" },
+  { value: "claude-haiku-5-5", label: "Haiku 5.5 (~1/15 do custo)" },
+  { value: "claude-fable-5-2", label: "Fable 5.2" },
+]
+const EFFORT_OPTIONS = [
+  { value: "low", label: "baixo" },
+  { value: "medium", label: "médio" },
+  { value: "high", label: "alto (mais caro e lento)" },
+]
+function enumOptions(def) {
+  if (def.options === "models") {
+    const cur = [process.env.AI_SDR_MODEL, process.env.AI_SDR_FALLBACK_MODEL].filter(Boolean)
+    const extra = cur.filter((m) => !MODEL_OPTIONS.some((o) => o.value === m)).map((m) => ({ value: m, label: `${m} (env)` }))
+    return [...MODEL_OPTIONS, ...extra]
+  }
+  if (def.options === "effort") return EFFORT_OPTIONS
+  return Array.isArray(def.options) ? def.options : []
+}
 
 const FIELD_BY_KEY = new Map(FIELD_DEFS.map((f) => [f.key, f]))
 
@@ -172,14 +389,48 @@ const KB_TIER2_LINE = "Tier2 R$1.397 + R$50/dia: só se PRICE_TIER2_MIN_REVENUE 
  * Transforma o arquivo da base no modelo editável. Com tier 2 desligado e preços padrão,
  * render(modelo) devolve o arquivo byte a byte (teste: scripts/test-sdr-settings.js).
  */
+/**
+ * Trechos da base que viram campos gerados. Cada [original, modelo]: com os valores padrão,
+ * render(modelo) devolve o original byte a byte (teste: scripts/test-sdr-config-total.js).
+ * Exceção intencional (pedido de 09/12): a pergunta de faixas de faturamento passa a ser gerada pelos cortes.
+ */
+const KB_SWAPS = [
+  ["- Português do Brasil, informal, curto, linhas quebradas.\n- Máx. 1 emoji por bloco. Nunca `{nome}` literal.\n- Fala como o Leonardo. Não repetir pergunta já respondida.\n- Saída em 1–3 balões. Separe com linha em branco.", "{{tom}}"],
+  ["1. Atacado ou varejo\n2. Peças/mês + preço médio da peça\n3. Já rodou tráfego e quanto investia\n4. Time de vendas (vendedoras ou dona atende)\n5. Estrutura (loja/box, catálogo/site, tempo de mercado, revendedoras)", "{{perguntasQualificacao}}"],
+  ["2. Se não vier: faixas \"até 10 mil, 10 a 20 mil ou acima de 20 mil?\"", "2. Se não vier: faixas \"{{faixasFaturamento}}?\""],
+  ["- Forte: fábrica/fabricação própria ou atacado p/ lojistas + (polo/box OU ≥10k seg.), ativo\n- Médio: um sinal só; perfil parado; varejo grande; CONTA NOVA com bio fábrica/atacado (= investigar tempo fabricando — NÃO desqualificar)\n- Fraco: varejo pequeno/regional, <1k sem polo/fábrica — só pesa se a conversa também for fraca\n- Engajamento baixo em perfil grande NÃO desqualifica (gancho). Engajamento alto em <1k não indica força.\nDúvida → tag REVISAR + avisar_leo.", "{{criteriosIg}}"],
+  ["```\nfaz sentido pra você? se fizer, podemos fazer uma ligação rápida de 5 minutos, só pra alinhar alguns pontos?\n```", "```\n{{pedidoLigacao}}\n```"],
+  ["Confirmou → \"Perfeito! O Raul, do nosso time, já vai entrar em contato com você 📞\" + tool", "Confirmou → \"{{confirmacaoLigacao}}\" + tool"],
+  ["## Downsell consultoria (POR ENQUANTO MANUAL)\nExplicar que agência ainda não é o ideal e que existe caminho de consultoria. SEM preço, SEM link, SEM fechar.\nInteressou → interesse_consultoria (avisa Leo + ATENDIMENTO HUMANO + para SDR).\nMensagem ao lead: \"Perfeito, vou te passar todos os detalhes pessoalmente, já te chamo 🙂\"", "{{downsell}}"],
+  ["- Aberta: seg–sex 08–20; sáb 08–12; domingo fechado.", "- Aberta: {{agendaAberta}}."],
+  ["- Preferência (oferecer primeiro): seg–sex 10–16; sáb 10–12.", "- Preferência (oferecer primeiro): {{agendaPreferencia}}."],
+  ["devolve 2 horários reais livres (próximos 3 dias úteis, preferência 10–16). Oferecer exatamente esses 2;", "devolve {{qtdHorarios}} horários reais livres (próximos {{diasUteis}} dias úteis, preferência {{prefSemana}}). Oferecer exatamente esses {{qtdHorarios}};"],
+  ["oferecer os 2 horários reais e criar", "oferecer os {{qtdHorarios}} horários reais e criar"],
+  ["\"deixa eu confirmar esse horário e já te retorno\" + avisar_leo", "\"{{foraDaAgenda}}\" + avisar_leo"],
+  ["- Call 30 min;", "- Call {{duracaoCall}} min;"],
+  ["Lead: \"Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂\".", "Lead: \"{{agendamentoManual}}\"."],
+  ["7 toques, janela 08–23. FU1 10–15 min.", "{{resumoFollowUp}}"],
+  ["Toque 7 = encerramento.", "Toque {{ultimoToque}} = encerramento."],
+  ["- VIP ≥ R$60 mil:", "- VIP ≥ {{vip}}:"],
+]
+const KB_REQUIRED = ["tabelaPreco", "notaTier2", "tom", "perguntasQualificacao", "faixasFaturamento", "criteriosIg", "pedidoLigacao", "downsell"]
+
+/**
+ * Transforma o arquivo da base no modelo editável. Linhas de preço viram {{tabelaPreco}} / {{notaTier2}};
+ * horários, cadência, textos fixos e listas viram os campos de KB_SWAPS.
+ */
 function knowledgeTemplate(raw) {
   const eol = raw.includes("\r\n") ? "\r\n" : "\n"
-  const table = KB_PRICE_LINES.join(eol)
-  if (!raw.includes(table) || !raw.includes(KB_TIER2_LINE)) {
-    // Arquivo diferente do esperado: anexa os campos no fim para o preço continuar vindo da configuração.
-    return `${raw}${eol}${eol}{{tabelaPreco}}${eol}{{notaTier2}}${eol}`
+  let t = raw.replace(/\r\n/g, "\n")
+  const table = KB_PRICE_LINES.join("\n")
+  if (t.includes(table) && t.includes(KB_TIER2_LINE)) {
+    t = t.replace(table, "{{tabelaPreco}}").replace(KB_TIER2_LINE, "{{notaTier2}}")
   }
-  return raw.replace(table, "{{tabelaPreco}}").replace(KB_TIER2_LINE, "{{notaTier2}}")
+  for (const [from, to] of KB_SWAPS) if (t.includes(from)) t = t.replace(from, to)
+  // Arquivo diferente do esperado: anexa o que faltar no fim para os valores continuarem vindo da configuração.
+  const missing = KB_REQUIRED.filter((k) => !t.includes("{{" + k + "}}"))
+  if (missing.length) t = t + "\n\n" + missing.map((k) => "{{" + k + "}}").join("\n") + "\n"
+  return eol === "\r\n" ? t.replace(/\n/g, "\r\n") : t
 }
 
 function buildDefaults() {
@@ -256,6 +507,104 @@ function buildDefaults() {
     "cadencia.quenteDuracaoDias": fu.HOT_DEFAULTS.spanMs / (24 * HOUR),
     "cadencia.quenteSemanalDias": fu.HOT_DEFAULTS.weeklyMs / (24 * HOUR),
     "cadencia.quenteSemanalQtd": fu.HOT_DEFAULTS.weeklyCount,
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((t) => [`cadencia.toque${t}Ativo`, true])),
+
+    "mensagens.pedidoLigacao": PEDIDO_LIGACAO,
+    "mensagens.confirmacaoLigacao": "Perfeito! O Raul, do nosso time, já vai entrar em contato com você 📞",
+    "mensagens.downsellLead": "Perfeito, vou te passar todos os detalhes pessoalmente, já te chamo 🙂",
+    "mensagens.encerramento": "encerramento educado",
+    "mensagens.agendamentoManual": "Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂",
+    "mensagens.foraDaAgenda": "deixa eu confirmar esse horário e já te retorno",
+    "mensagens.raulNaoAtendeu": "Tentamos te ligar agora e não te alcançamos 🙂 Qual o melhor horário pra gente conectar — {{horarios}}",
+    "prompt.tom": DEFAULT_TOM,
+
+    "formato.maxBaloes": 3,
+    "formato.maxBaloesFu": 1,
+    "formato.maxLinhasFu": 2,
+    "formato.intervaloMinSeg": cfg.ACTIVE_TYPING_MIN_MS / 1000,
+    "formato.intervaloMaxSeg": cfg.ACTIVE_TYPING_MAX_MS / 1000,
+    "formato.debounceMinSeg": Number(process.env.AI_SDR_DEBOUNCE_MIN_MS || 15000) / 1000,
+    "formato.debounceMaxSeg": Number(process.env.AI_SDR_DEBOUNCE_MAX_MS || 20000) / 1000,
+
+    // Lead que nunca respondeu: 1º toque em 2h com algo novo; depois segue os prazos da cadência normal (toques 3–7).
+    "cadenciaNova.toques": [
+      { horas: 2, angulo: "algo novo deste lead (perfil, produto ou mercado) — proibido repetir o pedido de nome/@", ativo: true },
+      ...[3, 4, 5, 6, 7].map((t) => ({ horas: delay(t), angulo: fu.FU_ANGLES_DEFAULT[t], ativo: true })),
+    ],
+    "cadencia.limite24h": 3,
+    "cadencia.frasesAnuncio": [
+      "Quero aumentar as vendas da minha empresa!",
+      "Olá, vim do Insta e queria aumentar minhas vendas! 🚀",
+    ],
+    "quente.etapas": ["qualificado", "agendando"],
+    "quente.faturamentoMin": null,
+    "quente.seguidoresMin": cfg.IG_STRONG_FOLLOWERS,
+    "quente.viuPreco": true,
+    "quente.alertaTexto": DEFAULT_HOT_ALERT,
+    "quente.alertaToques": 2,
+    "quente.alertaIntervaloDias": 7,
+
+    "qualificacao.perguntas": DEFAULT_QUESTIONS,
+    "preco.vip": cfg.VIP_REVENUE,
+    "ig.forteSeguidores": cfg.IG_STRONG_FOLLOWERS,
+    "ig.fracoSeguidores": 1000,
+    "ig.criterios": DEFAULT_IG_CRITERIA,
+    "downsell.modo": "manual",
+    "downsell.preco": 497,
+    "downsell.parcelas": 3,
+    "downsell.calls": ["posicionamento", "captação", "comercial"],
+    "downsell.explicacao": DEFAULT_DOWNSELL_EXPLAIN,
+    "downsell.faq": DEFAULT_DOWNSELL_FAQ,
+
+    "raul.pacoteConfirmado": DEFAULT_RAUL_CONFIRMED,
+    "raul.cabecalhoAgora": "🚨 *URGÊNCIA MÁXIMA — lead confirmou que quer a ligação AGORA*",
+    "raul.cabecalhoAmanha": "🚨 *LIGAR AMANHÃ CEDO — lead confirmou a ligação*",
+    "raul.pacoteManual": DEFAULT_RAUL_MANUAL,
+    "raul.scriptConfirmado":
+      "SCRIPT DA LIGAÇÃO pronto pra ler (lead JÁ confirmou): 1) abertura 2) potencial 3) autoridade curta 4) alinhamento 5) oferecer 2 horários 6) objeção + resposta. Só fatos da conversa.",
+    "raul.scriptManual":
+      "SCRIPT DA LIGAÇÃO pronto pra ler: 1) abertura (por que está ligando — Leo pediu, lead não confirmou) 2) potencial 3) autoridade curta 4) alinhamento/perguntas 5) oferta de 2 horários 6) objeção provável + resposta. Só fatos da conversa.",
+
+    "agenda.duracaoMin": 30,
+    "agenda.qtdHorarios": 2,
+    "agenda.antecedenciaMin": 60,
+    "agenda.diasUteis": 3,
+    "agenda.telefoneLeo": cfg.LEO_ALERT_PHONE,
+
+    "onde.tagsDesligam": ["=atendimento humano", "=desqualificado", "=passado pro raul", "=enviar pro raul"],
+    "onde.tagsBloqueiamFu": [
+      "atendimento humano",
+      "base antiga",
+      "desqualificado",
+      "passado pro raul",
+      "enviar pro raul",
+      "auto-resposta",
+      "auto resposta",
+      "broadcast",
+      "lista/",
+      "=lista",
+    ],
+    "onde.etapasBloqueiamFu": [
+      "descarte",
+      "consultoria",
+      "=agendado",
+      "^agendado ",
+      "=fechado",
+      "^fechado ",
+      "=reunião realizada",
+      "=reuniao realizada",
+    ],
+    "onde.telefonesBloqueados": [],
+    "onde.diasSemMensagem": cfg.PROACTIVE_MAX_LEAD_SILENCE_MS / (24 * HOUR),
+    "onde.etapaEncerramento": "Recuperar",
+
+    "cerebro.modelo": require("./crmAiAnthropic").PRIMARY_MODEL,
+    "cerebro.modeloReserva": require("./crmAiAnthropic").FALLBACK_MODEL,
+    "cerebro.esforco": "medium",
+    "cerebro.tokens": 1500,
+    "cerebro.esforcoFu": "low",
+    "cerebro.tokensFu": 500,
+    "cerebro.contexto": 40,
   })
   return defaultsMemo
 }
@@ -280,6 +629,51 @@ function defaultOrigin(key) {
 
 function normalizeValue(def, raw) {
   const fail = (msg) => ({ error: `${def.label}: ${msg}` })
+  if (def.type === "bool") {
+    if (raw === true || raw === "true" || raw === 1) return { value: true }
+    if (raw === false || raw === "false" || raw === 0) return { value: false }
+    return fail("precisa ser ligado ou desligado")
+  }
+  if (def.type === "enum") {
+    const opts = enumOptions(def).map((o) => o.value)
+    if (!opts.includes(raw)) return fail("opção inválida (" + opts.join(", ") + ")")
+    return { value: raw }
+  }
+  if (def.type === "list" || def.type === "phones") {
+    const arr = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/\r?\n/) : null
+    if (!arr) return fail("precisa ser uma lista")
+    const items = arr.map((x) => String(x ?? "").replace(/\s+$/, "").replace(/^\s+(?=\S)/, "")).filter((x) => x.trim())
+    if (items.length > (def.max || 50)) return fail("no máximo " + (def.max || 50) + " itens")
+    if (def.type === "phones") {
+      const out = []
+      for (const it of items) {
+        const d = it.replace(/\D/g, "")
+        if (d.length < 10 || d.length > 13) return fail("telefone inválido: " + it)
+        out.push(d)
+      }
+      return { value: [...new Set(out)] }
+    }
+    if (!items.length) return fail("a lista não pode ficar vazia")
+    for (const it of items) if (it.length > 300) return fail("item passou de 300 caracteres")
+    return { value: items }
+  }
+  if (def.type === "touches") {
+    if (!Array.isArray(raw)) return fail("precisa ser uma lista de toques")
+    if (raw.length < 1 || raw.length > (def.max || 15)) return fail("de 1 a " + (def.max || 15) + " toques")
+    const out = []
+    let prev = 0
+    for (const [i, t] of raw.entries()) {
+      const horas = Number(String(t?.horas ?? "").replace(",", "."))
+      if (!Number.isFinite(horas) || horas < 0.1 || horas > 8760) return fail("toque " + (i + 1) + ": atraso de 0,1 a 8760 horas")
+      if (horas <= prev) return fail("toque " + (i + 1) + ": precisa vir depois do toque " + i)
+      prev = horas
+      const angulo = String(t?.angulo ?? "").trim()
+      if (!angulo) return fail("toque " + (i + 1) + ": ângulo não pode ficar vazio")
+      if (angulo.length > 300) return fail("toque " + (i + 1) + ": ângulo passou de 300 caracteres")
+      out.push({ horas, angulo, ativo: t?.ativo !== false })
+    }
+    return { value: out }
+  }
   if (def.type === "text" || def.type === "long") {
     if (typeof raw !== "string") return fail("precisa ser texto")
     const v = raw.replace(/\r\n/g, "\n")
@@ -310,6 +704,7 @@ function normalizeValue(def, raw) {
 
 function sameValue(a, b) {
   if (a === b) return true
+  if (a && b && typeof a === "object" && typeof b === "object") return JSON.stringify(a) === JSON.stringify(b)
   if (typeof a === "string" && typeof b === "string") return a.replace(/\r\n/g, "\n") === b.replace(/\r\n/g, "\n")
   return false
 }
@@ -351,6 +746,12 @@ function validateOverrides(input) {
     if (!(eff[`cadencia.toque${t - 1}Horas`] < eff[`cadencia.toque${t}Horas`])) {
       errors.push(`Cadência: o toque ${t} precisa vir depois do toque ${t - 1}`)
     }
+  }
+  if (eff["formato.intervaloMinSeg"] > eff["formato.intervaloMaxSeg"]) errors.push("Intervalo entre balões: o mínimo não pode ser maior que o máximo")
+  if (eff["formato.debounceMinSeg"] > eff["formato.debounceMaxSeg"]) errors.push("Debounce: o mínimo não pode ser maior que o máximo")
+  if (eff["cerebro.modelo"] === eff["cerebro.modeloReserva"]) errors.push("Cérebro: o modelo reserva precisa ser diferente do principal")
+  if (eff["downsell.modo"] === "sdr" && String(eff["downsell.faq"]).includes(FAQ_TODO)) {
+    errors.push("Downsell: para o SDR apresentar a consultoria, responda todas as perguntas do FAQ")
   }
   if (eff["preco.corteTier2"] != null && !(eff["preco.corteTier2"] > eff["preco.corteDownsell"])) {
     errors.push("Preço: o corte do tier 2 precisa ser maior que o corte do downsell")
@@ -566,7 +967,8 @@ const price = (n) => `R$${brl(n)}`
 
 /** Fecho obrigatório de toda resposta que apresenta proposta (R$997 / R$1.397). */
 const PEDIDO_LIGACAO = "faz sentido pra você? se fizer, podemos fazer uma ligação rápida de 5 minutos, só pra alinhar alguns pontos?"
-const REGRA_PEDIDO_LIGACAO = `Sempre que apresentar a proposta, a MESMA resposta termina com o pedido de ligação, neste texto: "${PEDIDO_LIGACAO}". Não cite o Raul antes de o lead aceitar a ligação.`
+const regraPedidoLigacao = (pedido) =>
+  `Sempre que apresentar a proposta, a MESMA resposta termina com o pedido de ligação, neste texto: "${pedido}". Não cite o Raul antes de o lead aceitar a ligação.`
 
 function pricing(s = get()) {
   const cut = s["preco.corteDownsell"]
@@ -575,6 +977,9 @@ function pricing(s = get()) {
   const v1 = s["preco.plano1Verba"]
   const p2 = s["preco.plano2Preco"]
   const v2 = s["preco.plano2Verba"]
+  const pedido = s["mensagens.pedidoLigacao"]
+  const REGRA_PEDIDO_LIGACAO = regraPedidoLigacao(pedido)
+  const PEDIDO_LIGACAO = pedido
   const plan1 = `plano ${price(p1)}/mês trimestral + anúncio a partir de ${price(v1)}/dia`
   const plan2 = `plano ${price(p2)}/mês trimestral + anúncio a partir de ${price(v2)}/dia`
   const tier2On = t2 != null
@@ -610,42 +1015,160 @@ function pricing(s = get()) {
   return { cut, tier2: t2, tier2On, plan1, plan2, pedidoLigacao: PEDIDO_LIGACAO, regraPreco, tabelaPreco, notaTier2, proposta, mention, cutLabel: moneyShort(cut) }
 }
 
-function knowledgeText(s = get()) {
+const pad2 = (n) => String(n).padStart(2, "0")
+/** 15000 → "15 mil" (faixas faladas). */
+const milLabel = (n) => (Number(n) % 1000 === 0 ? brl(Number(n) / 1000) + " mil" : brl(n))
+/** 10000 → "10k" (critérios de Instagram). */
+const kLabel = (n) => (Number(n) >= 1000 && Number(n) % 1000 === 0 ? brl(Number(n) / 1000) + "k" : brl(n))
+
+/** Toques ligados da cadência normal (lead que respondeu e parou). */
+function activeTouches(s = get()) {
+  return [1, 2, 3, 4, 5, 6, 7].filter((t) => s["cadencia.toque" + t + "Ativo"] !== false)
+}
+
+function downsellBlock(s = get()) {
+  if (s["downsell.modo"] !== "sdr") {
+    return [
+      "## Downsell consultoria (POR ENQUANTO MANUAL)",
+      "Explicar que agência ainda não é o ideal e que existe caminho de consultoria. SEM preço, SEM link, SEM fechar.",
+      "Interessou → interesse_consultoria (avisa Leo + ATENDIMENTO HUMANO + para SDR).",
+      'Mensagem ao lead: "' + s["mensagens.downsellLead"] + '"',
+    ].join("\n")
+  }
+  const callsList = s["downsell.calls"] || []
+  const calls = callsList.map((c, i) => i + 1 + ") " + c).join(" · ")
+  return [
+    "## Downsell consultoria (o SDR apresenta)",
+    "Quando: faturamento abaixo de " + moneyShort(s["preco.corteDownsell"]) + " ou achou o plano caro.",
+    "Consultoria: " + price(s["downsell.preco"]) + " em até " + s["downsell.parcelas"] + "x. São " + callsList.length + " calls: " + calls + ".",
+    "Deixe claro: " + s["downsell.explicacao"],
+    "Perguntas frequentes (responda com estas respostas, sem inventar):",
+    render(s["downsell.faq"], { parcelas: s["downsell.parcelas"], preco: price(s["downsell.preco"]) }),
+    'Interessou em fechar → interesse_consultoria (avisa Leo + ATENDIMENTO HUMANO + para SDR). Mensagem ao lead: "' + s["mensagens.downsellLead"] + '"',
+  ].join("\n")
+}
+
+/** Todos os {{campos}} gerados a partir da configuração (instruções e base). */
+function promptVars(s = get()) {
   const p = pricing(s)
+  const maxB = s["formato.maxBaloes"]
+  const faixaBaloes = maxB > 1 ? "1–" + maxB : "1"
+  const cut = s["preco.corteDownsell"]
+  const t2 = s["preco.corteTier2"]
+  const faixasFaturamento =
+    t2 != null
+      ? "até " + milLabel(cut) + ", de " + milLabel(cut) + " a " + milLabel(t2) + " ou acima de " + milLabel(t2)
+      : "até " + milLabel(cut) + " ou acima de " + milLabel(cut)
+  const h = (k) => pad2(s[k])
+  const touches = activeTouches(s)
+  const regraDownsell =
+    s["downsell.modo"] === "sdr"
+      ? "Faturamento < " + p.cutLabel + " ou achou caro → apresente a consultoria (seção Downsell da base); se quiser fechar → interesse_consultoria."
+      : "Faturamento < " + p.cutLabel + " ou achou caro → downsell consultoria SEM preço/link; se interessar → interesse_consultoria."
+  const num = (v) => String(v).replace(".", ",")
+  return {
+    regraPreco: p.regraPreco,
+    corteDownsell: p.cutLabel,
+    regraDownsell,
+    faixaBaloes,
+    faixasFaturamento,
+    qtdHorarios: s["agenda.qtdHorarios"],
+    diasUteis: s["agenda.diasUteis"],
+    duracaoCall: s["agenda.duracaoMin"],
+    agendaAbertaCurta:
+      "seg–sex " + h("horarios.agendaSemanaAbre") + "–" + h("horarios.agendaSemanaFecha") + ", sáb " + h("horarios.agendaSabAbre") + "–" + h("horarios.agendaSabFecha") + ", dom fechado",
+    agendaAberta:
+      "seg–sex " + h("horarios.agendaSemanaAbre") + "–" + h("horarios.agendaSemanaFecha") + "; sáb " + h("horarios.agendaSabAbre") + "–" + h("horarios.agendaSabFecha") + "; domingo fechado",
+    agendaPreferencia:
+      "seg–sex " + h("horarios.agendaSemanaPrefAbre") + "–" + h("horarios.agendaSemanaPrefFecha") + "; sáb " + h("horarios.agendaSabPrefAbre") + "–" + h("horarios.agendaSabPrefFecha"),
+    prefSemana: h("horarios.agendaSemanaPrefAbre") + "–" + h("horarios.agendaSemanaPrefFecha"),
+    foraDaAgenda: s["mensagens.foraDaAgenda"],
+    agendamentoManual: s["mensagens.agendamentoManual"],
+    pedidoLigacao: s["mensagens.pedidoLigacao"],
+    confirmacaoLigacao: s["mensagens.confirmacaoLigacao"],
+    resumoFollowUp:
+      touches.length + " toques, janela " + h("horarios.proativoInicio") + "–" + h("horarios.proativoFim") + ". FU1 " + num(s["cadencia.fu1MinMinutos"]) + "–" + num(s["cadencia.fu1MaxMinutos"]) + " min.",
+    ultimoToque: touches.length ? touches[touches.length - 1] : 7,
+    vip: moneyShort(s["preco.vip"]),
+    tom: render(s["prompt.tom"], { faixaBaloes }),
+    perguntasQualificacao: (s["qualificacao.perguntas"] || []).map((q, i) => i + 1 + ". " + q).join("\n"),
+    criteriosIg: render(s["ig.criterios"], { igForte: kLabel(s["ig.forteSeguidores"]), igFraco: kLabel(s["ig.fracoSeguidores"]) }),
+    downsell: downsellBlock(s),
+    tabelaPreco: p.tabelaPreco,
+    notaTier2: p.notaTier2,
+  }
+}
+
+function knowledgeText(s = get()) {
   const tpl = String(s["prompt.conhecimento"] || "")
   const eol = tpl.includes("\r\n") ? "\r\n" : "\n"
-  return render(tpl, { tabelaPreco: p.tabelaPreco.replace(/\n/g, eol), notaTier2: p.notaTier2 })
+  const vars = {}
+  for (const [k, v] of Object.entries(promptVars(s))) vars[k] = String(v).replace(/\r?\n/g, eol)
+  return render(tpl, vars)
 }
+
+/** "até 15 mil" / "menos de 15 mil": o lead está ABAIXO do número citado. */
+const UP_TO_RE = /^\s*(at[eé]|menos de|abaixo de)(?=\s|\d|$)/i
 
 /** Linha FATURAMENTO do system prompt (+ linha PROPOSTA quando o tier 2 está ligado). */
 function revenueBlock(rev, s = get()) {
   const p = pricing(s)
+  const v = promptVars(s)
   let line
   if (rev?.valor_mensal) {
     line = render(s["prompt.faturamentoInformado"], {
       valor: Number(rev.valor_mensal).toLocaleString("pt-BR"),
-      faixa: rev.faixa ? ` (faixa dita: "${rev.faixa}"; decida pelo menor valor)` : "",
+      faixa: rev.faixa
+        ? UP_TO_RE.test(String(rev.faixa))
+          ? ' (faixa dita: "' + rev.faixa + '"; o lead está ABAIXO desse valor)'
+          : ' (faixa dita: "' + rev.faixa + '"; decida pelo menor valor)'
+        : "",
       trecho: rev.fonte_texto,
       corteDownsell: p.cutLabel,
     })
   } else {
-    line = render(s["prompt.faturamentoNaoInformado"], { corteDownsell: p.cutLabel })
+    line = render(s["prompt.faturamentoNaoInformado"], { corteDownsell: p.cutLabel, faixasFaturamento: v.faixasFaturamento })
   }
-  const proposta = p.proposta(rev?.valor_mensal)
-  return proposta ? `${line}\n${proposta}` : line
+  const decision = rev?.valor_mensal && UP_TO_RE.test(String(rev.faixa || "")) ? Number(rev.valor_mensal) - 1 : rev?.valor_mensal
+  const proposta = p.proposta(decision)
+  return proposta ? line + "\n" + proposta : line
 }
 
 /** Bloco 1 do system prompt (instruções fixas) com os campos preenchidos. */
 function renderInstructions(vars, s = get()) {
-  const p = pricing(s)
-  return render(s["prompt.instrucoes"], { regraPreco: p.regraPreco, corteDownsell: p.cutLabel, ...vars })
+  return render(s["prompt.instrucoes"], { ...promptVars(s), ...vars })
 }
 
 function fuSchedule(s = get()) {
   return [
     { touch: 1, delayMs: null },
     ...[2, 3, 4, 5, 6, 7].map((t) => ({ touch: t, delayMs: s[`cadencia.toque${t}Horas`] * HOUR })),
-  ]
+  ].filter((r) => s[`cadencia.toque${r.touch}Ativo`] !== false)
+}
+
+/** Cadência do lead que NUNCA respondeu: toques ligados, numerados 1..n, atraso desde a nossa última mensagem. */
+function fuScheduleNew(s = get()) {
+  return (s["cadenciaNova.toques"] || [])
+    .filter((t) => t.ativo !== false)
+    .map((t, i) => ({ touch: i + 1, delayMs: t.horas * HOUR, angle: t.angulo }))
+}
+
+/** Frase pronta de anúncio (ex.: "Quero aumentar as vendas da minha empresa!") — não é fala do lead. */
+const normPhrase = (t) =>
+  String(t || "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .toLowerCase()
+function isAdPhrase(text, s = get()) {
+  const n = normPhrase(text)
+  if (!n) return false
+  return (s["cadencia.frasesAnuncio"] || []).some((p) => normPhrase(p) === n)
+}
+
+function tagMatches(listKey, name, s = get()) {
+  return matchesList(name, s[listKey])
 }
 
 function fuAngles(s = get()) {
@@ -697,6 +1220,16 @@ function agendaWindow(weekday, allowOutsideWindow, s = get()) {
 
 module.exports = {
   FIELD_DEFS,
+  enumOptions,
+  matchesList,
+  promptVars,
+  downsellBlock,
+  activeTouches,
+  fuScheduleNew,
+  isAdPhrase,
+  tagMatches,
+  FAQ_TODO,
+  UP_TO_RE,
   FIELD_BY_KEY,
   INSTRUCTION_PLACEHOLDERS,
   DEFAULT_INSTRUCTIONS,

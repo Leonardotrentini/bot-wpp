@@ -67,8 +67,9 @@ function parseCf(v) {
  * OU etapa Qualificado/Agendando.
  */
 async function isHotLead(prisma, conversation) {
+  const st = sdrSettings().get()
   const stage = String(conversation?.kanbanStage?.name || "").toLowerCase()
-  if (/qualificado|agendando/.test(stage)) return { hot: true, reason: "stage" }
+  if (stage && sdrSettings().matchesList(stage, st["quente.etapas"] || [])) return { hot: true, reason: "stage" }
 
   let contact = conversation.contact
   if (!contact && conversation.contactId) {
@@ -76,12 +77,15 @@ async function isHotLead(prisma, conversation) {
   }
   const cf = parseCf(contact?.customFields)
   const rev = Number(cf.faturamento_mensal || cf.revenueMonthly || 0)
-  if (Number.isFinite(rev) && rev >= sdrSettings().get()["preco.corteDownsell"]) return { hot: true, reason: "revenue", rev }
+  const revMin = st["quente.faturamentoMin"] != null ? st["quente.faturamentoMin"] : st["preco.corteDownsell"]
+  if (Number.isFinite(rev) && rev > 0 && rev >= revMin) return { hot: true, reason: "revenue", rev }
 
   const followers = Number(cf.instagram_followers || cf.ig_followers || cf.seguidores || 0)
-  if (Number.isFinite(followers) && followers >= IG_STRONG_FOLLOWERS) {
+  const folMin = Number(st["quente.seguidoresMin"] ?? IG_STRONG_FOLLOWERS)
+  if (Number.isFinite(followers) && followers > 0 && followers >= folMin) {
     return { hot: true, reason: "ig_strong", followers }
   }
+  if (st["quente.viuPreco"] === false) return { hot: false }
 
   const notes = String(contact?.notes || "")
   const blob = notes
@@ -137,6 +141,26 @@ function followUpBlockReason({ tagNames = [], stageName = null } = {}) {
 }
 
 /**
+ * Estado real do SDR numa conversa, para o selo "IA ativa":
+ * off = SDR não responde (ATENDIMENTO HUMANO, tag que desliga, telefone bloqueado);
+ * fuBlocked = responde, mas sem follow-up (tag/etapa que bloqueia FU).
+ */
+function sdrBlockInfo({ tagNames = [], stageName = null, phones = [] } = {}) {
+  const cfg = require("./crmAiSdrConfig")
+  let off = null
+  for (const t of tagNames) {
+    if (/atendimentos*humano/i.test(String(t || "")) || cfg.tagTriggersAutoOff(t)) {
+      off = `tag ${t}`
+      break
+    }
+  }
+  if (!off && phones.some((p) => p && cfg.phoneMatchesBlocked(p))) off = "telefone bloqueado"
+  const fu = followUpBlockReason({ tagNames, stageName })
+  const fuBlocked = fu ? fu.replace(/^tag:/, "tag ").replace(/^etapa:/, "etapa ") : null
+  return { off, fuBlocked }
+}
+
+/**
  * Cancela na hora os follow-ups pendentes DESTA conversa se ela tem tag ou etapa bloqueada.
  * Chamado quando uma tag é aplicada ou a etapa muda. Age só na conversa indicada (nunca em lote).
  */
@@ -160,6 +184,20 @@ async function cancelFollowUpsIfBlocked(prisma, { conversationId = null, contact
   const out = await cancelPendingFollowUps(prisma, convo.id, `bloqueado ${reason}`)
   if (out.cancelled > 0) console.log(`[ai-sdr] FU cancelados conv=${convo.id} n=${out.cancelled} motivo=${reason}`)
   return { ...out, reason, conversationId: convo.id }
+}
+
+/**
+ * O lead já escreveu algo dele? Frases prontas de anúncio (painel: Follow-up) não contam.
+ * Mídia (áudio, imagem…) conta como resposta.
+ */
+async function leadHasRealReply(prisma, conversationId) {
+  const rows = await prisma.crmMessage.findMany({
+    where: { conversationId, fromMe: false },
+    orderBy: { timestamp: "desc" },
+    take: 30,
+    select: { body: true, type: true },
+  })
+  return rows.some((m) => (m.type && m.type !== "text" && m.type !== "conversation") || !sdrSettings().isAdPhrase(m.body))
 }
 
 async function scheduleFollowUpCadence(prisma, { conversationId, userId, remoteJid, fromTouch = 1, conversation = null }) {
@@ -196,24 +234,31 @@ async function scheduleFollowUpCadence(prisma, { conversationId, userId, remoteJ
   }
 
   const hotInfo = convo ? await isHotLead(prisma, convo) : { hot: false }
+  // Cadência A (lead nunca escreveu nada dele) × B (respondeu e parou).
+  const neverReplied = !(await leadHasRealReply(prisma, conversationId).catch(() => true))
+  const cadence = neverReplied ? "nova" : "normal"
+  const base = neverReplied ? sdrSettings().fuScheduleNew() : FU_SCHEDULE
+  const lastBase = base.length ? base[base.length - 1] : null
 
   const now = Date.now()
   let scheduled = 0
   const rows = []
 
-  for (const row of FU_SCHEDULE) {
+  for (const row of base) {
     if (row.touch < fromTouch) continue
-    // Lead quente: toque 7 NÃO é encerramento — vira mais um ângulo, e depois extensão
-    const delay = row.touch === 1 ? randomFu1DelayMs() : row.delayMs
+    // Lead quente: último toque NÃO é encerramento — vira mais um ângulo, e depois extensão
+    const delay = !neverReplied && row.touch === 1 ? randomFu1DelayMs() : row.delayMs
     const at = clampProactiveAt(new Date(now + delay))
-    rows.push({ touch: row.touch, at, angle: FU_ANGLES[row.touch] || FU_ANGLES.hot, hot: false })
+    const angle = neverReplied ? row.angle : FU_ANGLES[row.touch] || FU_ANGLES.hot
+    rows.push({ touch: row.touch, at, angle, hot: false, last: row === lastBase })
   }
 
   if (hotInfo.hot) {
-    // Extensão: a partir do fim do toque 7 (ou fromTouch se já passou)
-    const baseTouch = Math.max(fromTouch, 8)
+    // Extensão: a partir do fim do último toque (ou fromTouch se já passou)
+    const lastTouchNo = lastBase ? lastBase.touch : 0
+    const baseTouch = Math.max(fromTouch, 8, lastTouchNo + 1)
     let t = 0
-    let cursor = now + (fromTouch <= 7 ? FU_SCHEDULE[6].delayMs : 0)
+    let cursor = now + (lastBase && fromTouch <= lastTouchNo ? lastBase.delayMs || 0 : 0)
     while (cursor - now < hotCfg.spanMs) {
       cursor += hotCfg.intervalMs
       const touch = baseTouch + t
@@ -248,7 +293,7 @@ async function scheduleFollowUpCadence(prisma, { conversationId, userId, remoteJ
         body: null,
         scheduledAt: row.at,
         status: "pending",
-        actionPayload: { touch: row.touch, angle: row.angle, hot: Boolean(row.hot || hotInfo.hot) },
+        actionPayload: { touch: row.touch, angle: row.angle, hot: Boolean(row.hot || hotInfo.hot), cadence, last: Boolean(row.last) },
       },
     })
     scheduled += 1
@@ -258,9 +303,9 @@ async function scheduleFollowUpCadence(prisma, { conversationId, userId, remoteJ
     conversationId,
     userId,
     type: "fu_scheduled",
-    payload: { fromTouch, scheduled, hot: Boolean(hotInfo.hot), hotReason: hotInfo.reason || null },
+    payload: { fromTouch, scheduled, cadence, hot: Boolean(hotInfo.hot), hotReason: hotInfo.reason || null },
   })
-  return { scheduled, hot: Boolean(hotInfo.hot) }
+  return { scheduled, cadence, hot: Boolean(hotInfo.hot) }
 }
 
 /** Registra toque enviado (nota + evento) para medir cadência. */
@@ -314,16 +359,20 @@ async function maybeAlertHotLeadStalled(deps, conversation, { touch, composedTex
     data: { customFields: cf },
   }).catch(() => {})
 
-  if (streak < 2) return { alerted: false, streak }
+  const st = sdrSettings().get()
+  if (streak < Number(st["quente.alertaToques"] || 2)) return { alerted: false, streak }
 
-  // Evita spam: só 1 alerta a cada 7 dias
+  // Evita spam: só 1 alerta a cada N dias (painel)
   const last = cf.sdr_hot_alert_at ? new Date(cf.sdr_hot_alert_at).getTime() : 0
-  if (last && Date.now() - last < 7 * 24 * 3600_000) return { alerted: false, streak, reason: "cooldown" }
+  const coolMs = Number(st["quente.alertaIntervaloDias"] || 7) * 24 * 3600_000
+  if (last && Date.now() - last < coolMs) return { alerted: false, streak, reason: "cooldown" }
 
   const name = contact?.name || contact?.pushName || "Lead"
   const reason = hot.reason || "quente"
   const link = conversationCrmUrl(conversation.id)
-  const text = `🔥 Lead quente parado — sugiro ENVIAR PRO RAUL: ${name} · ${reason} · ${link}`
+  const text = sdrSettings().render(st["quente.alertaTexto"], { nome: name, motivo: reason, link })
+  const leoPhones = require("./crmAiSdrConfig").leoPhones()
+  const leoPhone = leoPhones[leoPhones.length - 1] || String(LEO_ALERT_PHONE)
   try {
     const { sendAlertToLeo } = require("./leadAlert")
     const { sendText } = require("./evolution")
@@ -336,7 +385,7 @@ async function maybeAlertHotLeadStalled(deps, conversation, { touch, composedTex
       const { ensureWhatsAppConnected } = require("./whatsappConnection")
       const { sendText } = require("./evolution")
       const conn = await ensureWhatsAppConnected(prisma, conversation.userId)
-      if (conn) await sendText(conn.instanceName, `${LEO_ALERT_PHONE}@s.whatsapp.net`, text)
+      if (conn) await sendText(conn.instanceName, `${leoPhone}@s.whatsapp.net`, text)
     } catch (e2) {
       console.warn("[ai-sdr] hot alert:", err?.message || err, e2?.message || e2)
     }
@@ -352,7 +401,7 @@ async function maybeAlertHotLeadStalled(deps, conversation, { touch, composedTex
     contactId: contact.id,
     userId: conversation.userId,
     type: "hot_lead_stalled_alert",
-    payload: { touch, streak, to: LEO_ALERT_PHONE },
+    payload: { touch, streak, to: `…${leoPhone.slice(-4)}` },
   })
   return { alerted: true, streak }
 }
@@ -376,8 +425,10 @@ module.exports = {
   HOT_DEFAULTS,
   cancelPendingFollowUps,
   followUpBlockReason,
+  sdrBlockInfo,
   cancelFollowUpsIfBlocked,
   scheduleFollowUpCadence,
+  leadHasRealReply,
   isHotLead,
   recordFollowUpTouch,
   maybeAlertHotLeadStalled,

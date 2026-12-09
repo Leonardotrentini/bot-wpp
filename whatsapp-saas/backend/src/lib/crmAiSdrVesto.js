@@ -35,6 +35,7 @@ const {
   isVestoOfficialUser,
   isGroupOrBroadcast,
   tagTriggersAutoOff,
+  clampProactiveAt,
 } = require("./crmAiSdrConfig")
 const { buildSdrTools, executeSdrTool, resolveStageBetween, ensureTag } = require("./crmAiSdrTools")
 const { trackEvent, saveEditDiff, pickVariant, bumpAbShown } = require("./crmAiSdrLearning")
@@ -59,6 +60,9 @@ const burstTimers = new Map()
 /** Máx. nossas seguidas sem lead (abertura 01+02=2; reforço/msg03 em turnos separados). */
 const MAX_OUTBOUND_WITHOUT_REPLY = 5
 const CONTEXT_LIMIT = 40
+/** Configuração em vigor (painel do SDR). */
+const sdrCfg = () => require("./crmAiSdrSettings").get()
+const contextLimit = () => Math.max(10, Math.min(120, Number(sdrCfg()["cerebro.contexto"]) || CONTEXT_LIMIT))
 const SCHEDULING_TOOLS = new Set([
   "horarios_livres",
   "criar_evento_call",
@@ -214,7 +218,7 @@ async function shouldSkipSdr(deps, conversation, opts = {}) {
   })
   if (!lastInbound?.timestamp) return { skip: true, reason: "no_inbound" }
   const silenceMs = Date.now() - new Date(lastInbound.timestamp).getTime()
-  if (silenceMs > PROACTIVE_MAX_LEAD_SILENCE_MS) {
+  if (silenceMs > require("./crmAiSdrConfig").proactiveMaxSilenceMs()) {
     return { skip: true, reason: "lead_silent_30d", silenceDays: Math.round(silenceMs / 86400000) }
   }
 
@@ -726,7 +730,7 @@ async function buildSdrMessages(prisma, conversation) {
   const rows = await prisma.crmMessage.findMany({
     where: { conversationId: conversation.id },
     orderBy: { timestamp: "desc" },
-    take: CONTEXT_LIMIT,
+    take: contextLimit(),
   })
   const chronological = rows.reverse()
   let visionMap = {}
@@ -769,6 +773,10 @@ async function buildSdrMessages(prisma, conversation) {
       }
     } else {
       text = String(row.body || "").trim() || `[${row.type || "msg"}]`
+      // Frase pronta do anúncio: não é fala do lead (não vira "você comentou que…").
+      if (!row.fromMe && require("./crmAiSdrSettings").isAdPhrase(text)) {
+        text = `[Mensagem automática do anúncio — o lead não escreveu isso: "${text}"]`
+      }
     }
     if (!text) continue
     messages.push({
@@ -789,19 +797,38 @@ async function buildSdrMessages(prisma, conversation) {
   return merged
 }
 
-function splitBalloons(text) {
+/**
+ * Divide a resposta em balões (máx. do painel: Formato).
+ * followUp: aplica o máx. de balões e de linhas do follow-up SEM cortar texto (o excedente é juntado).
+ */
+function splitBalloons(text, { followUp = false } = {}) {
   const raw = String(text || "").trim()
   if (!raw) return []
+  const st = sdrCfg()
+  const max = Math.max(1, Number(followUp ? st["formato.maxBaloesFu"] : st["formato.maxBaloes"]) || 3)
   const parts = raw
     .split(/\n{2,}|---|\|\|\|/)
     .map((p) => p.trim())
     .filter(Boolean)
+  let out
   if (parts.length <= 1) {
     // Frases curtas: se muito longo, quebra por linha
     const lines = raw.split(/\n+/).map((l) => l.trim()).filter(Boolean)
-    return lines.slice(0, 3)
+    out = followUp ? [lines.join("\n")] : lines.slice(0, max)
+  } else if (followUp && parts.length > max) {
+    out = [...parts.slice(0, max - 1), parts.slice(max - 1).join("\n")]
+  } else {
+    out = parts.slice(0, max)
   }
-  return parts.slice(0, 3)
+  if (followUp) {
+    const maxLines = Math.max(1, Number(st["formato.maxLinhasFu"]) || 2)
+    out = out.map((b) => {
+      const lines = b.split(/\n+/).map((l) => l.trim()).filter(Boolean)
+      if (lines.length <= maxLines) return lines.join("\n")
+      return [...lines.slice(0, maxLines - 1), lines.slice(maxLines - 1).join(" ")].join("\n")
+    })
+  }
+  return out.filter(Boolean)
 }
 
 async function saveInstagramOnContact(prisma, contactId, username) {
@@ -865,12 +892,53 @@ async function logFallbackText(prisma, conversation, { kind, balloons, emptyDiag
   }
 }
 
+/** Modelo principal e reserva do painel (Cérebro). */
+function modelOpts() {
+  const st = sdrCfg()
+  return { model: st["cerebro.modelo"] || undefined, fallbackModel: st["cerebro.modeloReserva"] || undefined }
+}
+
+const OUR_SOURCES = ["ai", "ai_sdr", "flow", "sdr"]
+/**
+ * Primeiras 24h desde a 1ª mensagem do lead: no máximo N mensagens nossas sem resposta (a abertura conta).
+ * Devolve a data para segurar o toque (fim das 24h) ou null.
+ */
+async function fuHoldFor24hLimit(prisma, conversationId) {
+  const limit = Number(sdrCfg()["cadencia.limite24h"])
+  if (!Number.isFinite(limit) || limit <= 0) return null
+  const first = await prisma.crmMessage.findFirst({
+    where: { conversationId, fromMe: false },
+    orderBy: { timestamp: "asc" },
+    select: { timestamp: true },
+  })
+  if (!first?.timestamp) return null
+  const end = new Date(first.timestamp).getTime() + 24 * 3600_000
+  if (Date.now() >= end) return null
+  const recent = await prisma.crmMessage.findMany({
+    where: { conversationId },
+    orderBy: { timestamp: "desc" },
+    take: 30,
+    select: { fromMe: true, source: true, body: true, type: true },
+  })
+  const isAd = require("./crmAiSdrSettings").isAdPhrase
+  let ours = 0
+  for (const m of recent) {
+    if (!m.fromMe) {
+      // Frase pronta do anúncio não é resposta: continua contando por cima dela.
+      if ((!m.type || m.type === "text" || m.type === "conversation") && isAd(m.body)) continue
+      break
+    }
+    if (OUR_SOURCES.includes(m.source)) ours += 1
+  }
+  return ours >= limit ? new Date(end) : null
+}
+
 /**
  * @param {object} opts
  * @param {number|null} opts.followUpTouch — toque de FU (sem tools).
  * @param {boolean} opts.dryRun — só gera o texto: sem tools, sem eventos/contadores/notas (usado no dry-run do pipeline).
  */
-async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRun = false, simulate = null } = {}) {
+async function composeSdrReply(deps, conversation, { followUpTouch = null, followUp = null, dryRun = false, simulate = null } = {}) {
   const { prisma } = deps
   // simulate = "Testar" do painel: prisma em memória, ferramentas simuladas, nada é gravado ou enviado.
   if (simulate) dryRun = true
@@ -1020,9 +1088,13 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
   }
 
   const fuAngles = require("./crmAiSdrSettings").fuAngles()
-  const fuAngle = followUpTouch ? fuAngles[followUpTouch] || fuAngles.hot : null
+  const fuInfo = followUp || {}
+  const fuAngle = followUpTouch ? fuInfo.angle || fuAngles[followUpTouch] || fuAngles.hot : null
+  const fuIsLast = fuInfo.last != null ? Boolean(fuInfo.last) : followUpTouch === 7
+  const stCfg = sdrCfg()
+  const fuBal = Number(stCfg["formato.maxBaloesFu"]) || 1
   const fuHint = followUpTouch
-    ? `\nMODO FOLLOW-UP toque ${followUpTouch}${followUpTouch >= 8 ? " (lead quente — NÃO encerre)" : ""}: contexto + algo NOVO (${fuAngle}) + pergunta fácil. Proibido genérico. Nunca repita ângulo. ${followUpTouch === 7 ? "Se NÃO for lead quente: encerramento educado. Se for quente: continue com ângulo novo." : ""}`
+    ? `\nMODO FOLLOW-UP toque ${followUpTouch}${followUpTouch >= 8 ? " (lead quente — NÃO encerre)" : ""}: contexto + algo NOVO (${fuAngle}) + pergunta fácil. Proibido genérico. Nunca repita ângulo. ${fuIsLast ? `Se NÃO for lead quente: ${stCfg["mensagens.encerramento"]}. Se for quente: continue com ângulo novo.` : ""}${fuInfo.cadence === "nova" ? " O lead ainda não escreveu nada dele (só a mensagem pronta do anúncio): não repita o pedido de nome/@." : ""} FORMATO: ${fuBal} ${fuBal > 1 ? "balões" : "balão"}, no máximo ${stCfg["formato.maxLinhasFu"]} linhas cada.`
     : ""
 
   const fixedInstructions = require("./crmAiSdrSettings").renderInstructions({
@@ -1049,8 +1121,9 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
     systemBlocks,
     messages: history,
     tools,
-    maxTokens: followUpTouch ? 500 : 1500,
-    effort: followUpTouch ? "low" : "medium",
+    maxTokens: followUpTouch ? Number(stCfg["cerebro.tokensFu"]) : Number(stCfg["cerebro.tokens"]),
+    effort: followUpTouch ? stCfg["cerebro.esforcoFu"] : stCfg["cerebro.esforco"],
+    ...modelOpts(),
   })
   // Resposta vazia (ex.: estourou max_tokens só com raciocínio) → 1 retry com esforço baixo.
   const emptyDiag = []
@@ -1067,8 +1140,9 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
       systemBlocks,
       messages: history,
       tools,
-      maxTokens: followUpTouch ? 700 : 2000,
+      maxTokens: followUpTouch ? Number(stCfg["cerebro.tokensFu"]) + 200 : Number(stCfg["cerebro.tokens"]) + 500,
       effort: "low",
+      ...modelOpts(),
     })
     if (!result.content && !result.toolCalls?.length) emptyDiag.push(diagOf("first_retry", result))
   }
@@ -1134,6 +1208,7 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
       tools,
       maxTokens: 1200,
       effort: "low",
+      ...modelOpts(),
       // Última rodada permitida: obriga resposta em texto (sem novas tools), evitando loop de tools sem texto final.
       ...(guard >= MAX_TOOL_ROUNDS - 1 ? { toolChoice: { type: "none" } } : {}),
     })
@@ -1146,8 +1221,9 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
         messages: [...loopMessages.slice(0, -1), { role: "user", content: [...toolResultMessages, NUDGE_STRICT] }],
         tools,
         toolChoice: { type: "none" },
-        maxTokens: 1500,
-        effort: retry === 1 ? "low" : "medium",
+        maxTokens: Number(stCfg["cerebro.tokens"]),
+        effort: retry === 1 ? "low" : stCfg["cerebro.esforco"],
+        ...modelOpts(),
       })
     }
   }
@@ -1167,7 +1243,7 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
     return { handoff: true, reason: "tool_escalate", costUsd: result.costUsd, model: result.model, toolResults }
   }
 
-  let balloons = splitBalloons(result.content)
+  let balloons = splitBalloons(result.content, { followUp: Boolean(followUpTouch) })
 
   // Link do Meet é determinístico: usa SEMPRE o retornado pela tool (o modelo pode errar/copiar link antigo).
   const schedOut = [...toolResults]
@@ -1248,7 +1324,7 @@ async function materializeSdrDelivery(deps, delivery) {
     const lastAt = latestInbound?.timestamp || latestInbound?.createdAt
     if (lastAt) {
       const elapsed = Date.now() - new Date(lastAt).getTime()
-      const need = Number(process.env.AI_SDR_DEBOUNCE_MIN_MS || 15000)
+      const need = Number(sdrCfg()["formato.debounceMinSeg"]) * 1000 || Number(process.env.AI_SDR_DEBOUNCE_MIN_MS || 15000)
       if (elapsed < need - 400) {
         const waitMs = need - elapsed
         await prisma.crmDelivery.update({
@@ -1325,7 +1401,21 @@ async function materializeSdrDelivery(deps, delivery) {
 
   try {
     const fuTouch = fuTouchPreview
-    const composed = await composeSdrReply(deps, conversation, { followUpTouch: fuTouch })
+    // Limite de mensagens nossas sem resposta nas primeiras 24h (a abertura conta): adia o toque.
+    if (isFu) {
+      const hold = await fuHoldFor24hLimit(prisma, conversation.id)
+      if (hold) {
+        await prisma.crmDelivery.update({
+          where: { id: delivery.id },
+          data: { status: "pending", scheduledAt: clampProactiveAt(hold), error: "limite_24h" },
+        })
+        return null
+      }
+    }
+    const composed = await composeSdrReply(deps, conversation, {
+      followUpTouch: fuTouch,
+      followUp: isFu ? delivery.actionPayload || null : null,
+    })
     if (composed.handoff && !composed.text) {
       await prisma.crmDelivery.update({
         where: { id: delivery.id },
@@ -1465,10 +1555,12 @@ async function materializeSdrDelivery(deps, delivery) {
           composedText: composed.text,
         }).catch((e) => console.warn("[ai-sdr] hot alert:", e?.message || e))
 
-        // FU7: encerra SÓ se NÃO for lead quente
-        if (fuTouch >= 7 && conversation.contactId) {
+        // Último toque: encerra SÓ se NÃO for lead quente
+        const isLastTouch =
+          delivery.actionPayload?.last != null ? Boolean(delivery.actionPayload.last) : fuTouch === 7
+        if (isLastTouch && conversation.contactId) {
           const hot = await isHotLead(prisma, conversation)
-          if (!hot.hot && fuTouch === 7) {
+          if (!hot.hot) {
             const tag = await ensureTag(prisma, conversation.userId, "SEM RESPOSTA SDR", "#64748b")
             await prisma.crmContactTag.create({
               data: { contactId: conversation.contactId, tagId: tag.id },
@@ -1477,9 +1569,16 @@ async function materializeSdrDelivery(deps, delivery) {
             await prisma.crmContactTag.create({
               data: { contactId: conversation.contactId, tagId: motivo.id },
             }).catch(() => {})
-            const recuperar = await prisma.crmKanbanStage.findFirst({
-              where: { userId: conversation.userId, name: { equals: "Recuperar", mode: "insensitive" } },
+            // Etapa do encerramento (painel: Onde atua). Se não existir no CRM, usa "Não agora".
+            const wanted = String(sdrCfg()["onde.etapaEncerramento"] || "Recuperar").trim()
+            let recuperar = await prisma.crmKanbanStage.findFirst({
+              where: { userId: conversation.userId, name: { equals: wanted, mode: "insensitive" } },
             })
+            if (!recuperar) {
+              recuperar = await prisma.crmKanbanStage.findFirst({
+                where: { userId: conversation.userId, name: { equals: "Não agora", mode: "insensitive" } },
+              })
+            }
             if (recuperar) {
               await prisma.crmConversation.update({
                 where: { id: conversation.id },
@@ -1931,6 +2030,7 @@ module.exports = {
   resolveEffectiveSdrMode,
   isSdrGloballyEnabled,
   splitBalloons,
+  fuHoldFor24hLimit,
   ACTIVE_IDLE_MS,
   scheduleFollowUpCadence,
   cancelPendingFollowUps,

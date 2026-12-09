@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Bot, Check, ChevronDown, Copy, Eye, EyeOff, FlaskConical, History, Pencil, RefreshCw, RotateCcw, Save, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bot, Check, ChevronDown, Copy, Eye, EyeOff, FlaskConical, GripVertical, History, Pencil, Plus, RefreshCw, RotateCcw, Save, Trash2, X } from 'lucide-react'
 import { Card } from '../common/Card.jsx'
 import { Badge } from '../common/Badge.jsx'
 import { Button } from '../common/Button.jsx'
@@ -178,14 +178,30 @@ function ItemValue({ item }) {
   )
 }
 
+const STRUCTURED = ['list', 'phones', 'touches']
 const sameValue = (a, b) => {
   if (a === b) return true
+  if ((a && typeof a === 'object') || (b && typeof b === 'object')) return JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
   if ((a == null || a === '') && (b == null || b === '')) return true
   return String(a ?? '').replace(/\r\n/g, '\n') === String(b ?? '').replace(/\r\n/g, '\n')
 }
 
+/** Texto de leitura de qualquer tipo de campo (usado no diff, no histórico e em "voltar ao padrão"). */
+function asText(edit, v) {
+  if (edit?.type === 'list' || edit?.type === 'phones') return (Array.isArray(v) ? v : []).join('\n')
+  if (edit?.type === 'touches') {
+    return (Array.isArray(v) ? v : [])
+      .map((t, i) => `toque ${i + 1} · ${String(t.horas).replace('.', ',')} h · ${t.angulo}${t.ativo === false ? ' (desligado)' : ''}`)
+      .join('\n')
+  }
+  return displayValue(edit, v)
+}
+
 function displayValue(edit, v) {
+  if (edit?.type === 'bool') return v ? 'ligado' : 'desligado'
+  if (STRUCTURED.includes(edit?.type)) return `${Array.isArray(v) ? v.length : 0} itens`
   if (v == null || v === '') return edit?.type === 'moneyOrEmpty' ? 'desligado (vazio)' : '—'
+  if (edit?.type === 'enum') return (edit.options || []).find((o) => o.value === v)?.label || String(v)
   if (edit?.type === 'hour') return `${String(v).padStart(2, '0')}h`
   if (edit?.type === 'money' || edit?.type === 'moneyOrEmpty') return `R$ ${Number(v).toLocaleString('pt-BR')}`
   return String(v)
@@ -217,8 +233,11 @@ function lineDiff(before, after) {
   return out
 }
 
-function DiffView({ before, after, edit }) {
-  const long = edit?.type === 'long' || String(before ?? '').includes('\n') || String(after ?? '').includes('\n')
+function DiffView({ before: rawBefore, after: rawAfter, edit }) {
+  const structured = STRUCTURED.includes(edit?.type)
+  const before = structured ? asText(edit, rawBefore) : rawBefore
+  const after = structured ? asText(edit, rawAfter) : rawAfter
+  const long = structured || edit?.type === 'long' || String(before ?? '').includes('\n') || String(after ?? '').includes('\n')
   if (!long) {
     return (
       <p className="text-sm">
@@ -251,6 +270,71 @@ function DiffView({ before, after, edit }) {
   )
 }
 
+/** Move o item i para a posição j. */
+function moveItem(arr, i, j) {
+  if (j < 0 || j >= arr.length || i === j) return arr
+  const out = [...arr]
+  const [x] = out.splice(i, 1)
+  out.splice(j, 0, x)
+  return out
+}
+
+/** Lista editável: arrastar (ou ↑↓) para reordenar, adicionar e remover. */
+function ListEditor({ value, onChange, phones, renderRow, newItem, inputCls }) {
+  const rows = Array.isArray(value) ? value : []
+  const [drag, setDrag] = useState(null)
+  const btn = 'rounded p-1 text-stone-400 hover:bg-brand-800 hover:text-stone-100 disabled:opacity-30'
+  return (
+    <div className="space-y-1.5">
+      {rows.map((row, i) => (
+        <div
+          key={i}
+          draggable
+          onDragStart={() => setDrag(i)}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={() => {
+            if (drag != null) onChange(moveItem(rows, drag, i))
+            setDrag(null)
+          }}
+          className={`flex items-start gap-1.5 rounded-lg ${drag === i ? 'opacity-50' : ''}`}
+        >
+          <GripVertical className="mt-2.5 h-4 w-4 shrink-0 cursor-grab text-stone-600" aria-hidden />
+          <span className="mt-2 w-5 shrink-0 text-right text-[11px] text-stone-500">{i + 1}.</span>
+          <div className="min-w-0 flex-1">
+            {renderRow ? (
+              renderRow(row, (next) => onChange(rows.map((r, k) => (k === i ? next : r))))
+            ) : (
+              <input
+                type="text"
+                inputMode={phones ? 'tel' : 'text'}
+                value={row}
+                onChange={(e) => onChange(rows.map((r, k) => (k === i ? e.target.value : r)))}
+                className={inputCls}
+              />
+            )}
+          </div>
+          <button type="button" className={btn} disabled={i === 0} onClick={() => onChange(moveItem(rows, i, i - 1))} aria-label="subir">
+            <ArrowUp className="h-3.5 w-3.5" />
+          </button>
+          <button type="button" className={btn} disabled={i === rows.length - 1} onClick={() => onChange(moveItem(rows, i, i + 1))} aria-label="descer">
+            <ArrowDown className="h-3.5 w-3.5" />
+          </button>
+          <button type="button" className={btn} onClick={() => onChange(rows.filter((_r, k) => k !== i))} aria-label="remover">
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => onChange([...rows, newItem()])}
+        className="inline-flex items-center gap-1 rounded-lg border border-brand-700 px-2 py-1 text-xs text-stone-300 hover:bg-brand-800"
+      >
+        <Plus className="h-3.5 w-3.5" /> adicionar
+      </button>
+    </div>
+  )
+}
+
 function FieldEditor({ item, value, onChange }) {
   const edit = item.edit
   const missing = (edit.requires || []).filter((ph) => !String(value ?? '').includes(`{{${ph}}}`))
@@ -258,7 +342,73 @@ function FieldEditor({ item, value, onChange }) {
   const inputCls =
     'w-full rounded-xl border border-brand-700 bg-brand-950/60 px-3 py-2 text-sm text-stone-100 outline-none focus:border-accent-500/60'
   let control
-  if (edit.type === 'long') {
+  if (edit.type === 'bool') {
+    control = (
+      <button
+        type="button"
+        role="switch"
+        aria-checked={Boolean(value)}
+        onClick={() => onChange(!value)}
+        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs ${value ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200' : 'border-brand-700 bg-brand-950/60 text-stone-400'}`}
+      >
+        <span className={`h-2.5 w-2.5 rounded-full ${value ? 'bg-emerald-400' : 'bg-stone-600'}`} />
+        {value ? 'ligado' : 'desligado'}
+      </button>
+    )
+  } else if (edit.type === 'enum') {
+    control = (
+      <select value={value ?? ''} onChange={(e) => onChange(e.target.value)} className={`${inputCls} max-w-[320px]`}>
+        {(edit.options || []).map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    )
+  } else if (edit.type === 'list' || edit.type === 'phones') {
+    control = <ListEditor value={value} onChange={onChange} phones={edit.type === 'phones'} newItem={() => ''} inputCls={inputCls} />
+  } else if (edit.type === 'touches') {
+    control = (
+      <ListEditor
+        value={value}
+        onChange={onChange}
+        inputCls={inputCls}
+        newItem={() => {
+          const rows = Array.isArray(value) ? value : []
+          const last = rows[rows.length - 1]
+          return { horas: last ? Number(last.horas) * 2 : 2, angulo: '', ativo: true }
+        }}
+        renderRow={(row, set) => (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <input
+              type="text"
+              inputMode="decimal"
+              value={row.horas ?? ''}
+              onChange={(e) => {
+                const n = Number(e.target.value.replace(',', '.'))
+                set({ ...row, horas: e.target.value.trim() === '' ? '' : Number.isFinite(n) ? n : e.target.value })
+              }}
+              className={`${inputCls} w-20`}
+              aria-label="atraso em horas"
+            />
+            <span className="text-[11px] text-stone-500">h</span>
+            <input
+              type="text"
+              value={row.angulo ?? ''}
+              onChange={(e) => set({ ...row, angulo: e.target.value })}
+              className={`${inputCls} min-w-[200px] flex-1`}
+              aria-label="ângulo"
+              placeholder="ângulo do toque"
+            />
+            <label className="inline-flex items-center gap-1 text-[11px] text-stone-400">
+              <input type="checkbox" checked={row.ativo !== false} onChange={(e) => set({ ...row, ativo: e.target.checked })} />
+              ligado
+            </label>
+          </div>
+        )}
+      />
+    )
+  } else if (edit.type === 'long') {
     const lines = String(value ?? '').split('\n').length
     control = (
       <textarea
@@ -294,7 +444,7 @@ function FieldEditor({ item, value, onChange }) {
         {edit.hint && <span>{edit.hint}</span>}
         {!isDefault && (
           <button type="button" className="text-sky-300 hover:underline" onClick={() => onChange(edit.defaultValue)}>
-            voltar ao padrão ({edit.type === 'long' ? 'texto original' : displayValue(edit, edit.defaultValue)})
+            voltar ao padrão ({edit.type === 'long' ? 'texto original' : STRUCTURED.includes(edit.type) ? 'lista original' : displayValue(edit, edit.defaultValue)})
           </button>
         )}
       </div>
@@ -417,6 +567,7 @@ function ActivitySection({ activity }) {
       <div>
         <p className="mb-1 text-xs font-medium uppercase tracking-wide text-stone-400">
           Conversas em que o SDR está ativo (20 mais recentes)
+          {c.blockedHidden ? ` · ${c.blockedHidden} com telefone bloqueado fora da lista` : ''}
         </p>
         {c.recent?.length ? (
           <ul className="space-y-1 text-sm text-stone-200">
@@ -425,6 +576,7 @@ function ActivitySection({ activity }) {
                 <a href={`/dashboard/chat?c=${encodeURIComponent(r.conversationId)}`} className="text-sky-300 hover:underline">
                   {r.name}
                 </a>
+                {r.phone && <span className="text-xs text-stone-400">{r.phone}</span>}
                 <span className="text-xs text-stone-500">
                   modo {r.mode}{r.hasEvent ? ' · call agendada' : ''} · {formatDateTime(r.updatedAt)}
                 </span>
@@ -444,6 +596,7 @@ function ActivitySection({ activity }) {
               <li key={`${r.conversationId}-${i}`} className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-800 py-1.5 first:border-t-0">
                 <span>
                   {r.name}
+                  {r.phone && <span className="text-stone-400"> · {r.phone}</span>}
                   <span className="text-stone-500"> · toque {r.touch ?? '?'}</span>
                   {r.hot && <Badge variant="warning" className="ml-2">quente</Badge>}
                 </span>

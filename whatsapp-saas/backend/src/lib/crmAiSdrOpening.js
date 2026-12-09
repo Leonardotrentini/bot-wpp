@@ -125,7 +125,9 @@ async function detectOpeningPhase(prisma, conversation) {
   })
   const msgs = recent.slice().reverse()
   const ours = msgs.filter((m) => m.fromMe && ["sdr", "ai_sdr", "ai", "flow"].includes(m.source))
-  const theirs = msgs.filter((m) => !m.fromMe)
+  // Frase pronta do anúncio não conta como fala do lead (painel: Follow-up › frases de anúncio).
+  const isAd = require("./crmAiSdrSettings").isAdPhrase
+  const theirs = msgs.filter((m) => !m.fromMe && !isAd(m.body))
   const ourText = ours.map((m) => String(m.body || "")).join("\n")
   const theirText = theirs.map((m) => String(m.body || "")).join("\n")
 
@@ -193,11 +195,12 @@ async function buildOpeningReply(prisma, conversation, { latestInboundText } = {
     const cur = texts()
     const balloons = [cur.msg01, cur.msg02]
     const inbound = String(latestInboundText || "").trim()
-    if (inbound && firstMessageHasQuestion(inbound)) {
+    if (inbound && !require("./crmAiSdrSettings").isAdPhrase(inbound) && firstMessageHasQuestion(inbound)) {
       balloons.unshift(cur.quick)
     }
+    const maxB = Math.max(1, Number(require("./crmAiSdrSettings").get()["formato.maxBaloes"]) || 3)
     return {
-      balloons: balloons.slice(0, 3),
+      balloons: balloons.slice(0, Math.max(maxB, 2)),
       text: balloons.join("\n\n"),
       openingPhase: "01_02",
       model: "fixed-opening",
