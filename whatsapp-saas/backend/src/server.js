@@ -5502,7 +5502,8 @@ async function refreshConnectedInstanceWebhooks() {
   }
   try {
     const { refreshDynamicHostsFromDb } = require("./lib/evolutionHosts")
-    const dyn = await refreshDynamicHostsFromDb(prisma)
+    // Hosts dinâmicos (Evo3+) ainda não estão na main: sem a função, não há o que carregar.
+    const dyn = typeof refreshDynamicHostsFromDb === "function" ? await refreshDynamicHostsFromDb(prisma) : []
     if (dyn?.length) {
       console.log(`[evolution] ${dyn.length} host(s) dinâmico(s) ready (Evo3+).`)
     }

@@ -380,6 +380,29 @@ async function findOrphanLidTwin(client, { userId, contact }) {
   return twin?.contact || null
 }
 
+/**
+ * Move as execuções de fluxo da conversa duplicada para a principal sem violar
+ * @@unique([flowId, conversationId, triggerKey]): a execução repetida (mesmo fluxo e
+ * mesma chave já registrados na principal) é descartada em vez de quebrar a mesclagem.
+ */
+async function moveFlowRunsAvoidingDupes(tx, { sourceConversationId, targetConversationId, toUserId }) {
+  const [targetRuns, sourceRuns] = await Promise.all([
+    tx.crmFlowRun.findMany({ where: { conversationId: targetConversationId }, select: { flowId: true, triggerKey: true } }),
+    tx.crmFlowRun.findMany({ where: { conversationId: sourceConversationId }, select: { id: true, flowId: true, triggerKey: true } }),
+  ])
+  const key = (r) => `${r.flowId}|${r.triggerKey}`
+  const taken = new Set(targetRuns.filter((r) => r.triggerKey != null).map(key))
+  const dupIds = sourceRuns.filter((r) => r.triggerKey != null && taken.has(key(r))).map((r) => r.id)
+  if (dupIds.length) {
+    await tx.crmFlowRun.deleteMany({ where: { id: { in: dupIds } } })
+  }
+  await tx.crmFlowRun.updateMany({
+    where: { conversationId: sourceConversationId },
+    data: { conversationId: targetConversationId, userId: toUserId },
+  })
+  return { moved: sourceRuns.length - dupIds.length, droppedDupes: dupIds.length }
+}
+
 async function moveMessagesAvoidingDupes(tx, { sourceConversationId, targetConversationId, toUserId }) {
   const existing = await tx.crmMessage.findMany({
     where: { conversationId: targetConversationId },
@@ -426,9 +449,10 @@ async function mergeCrmContacts(tx, { source, target, toUserId }) {
       where: { conversationId: sourceConvo.id },
       data: { conversationId: targetConvo.id, userId: toUserId },
     })
-    await tx.crmFlowRun.updateMany({
-      where: { conversationId: sourceConvo.id },
-      data: { conversationId: targetConvo.id, userId: toUserId },
+    await moveFlowRunsAvoidingDupes(tx, {
+      sourceConversationId: sourceConvo.id,
+      targetConversationId: targetConvo.id,
+      toUserId,
     })
   } else if (sourceConvo && !targetConvo) {
     await tx.crmConversation.update({
@@ -750,6 +774,7 @@ module.exports = {
   findContactByAvatarFingerprint,
   findOrphanLidTwin,
   mergeCrmContacts,
+  moveFlowRunsAvoidingDupes,
   unifyContactSiblings,
   unifyLidPhoneDuplicates,
   emitUnificationEvents,
