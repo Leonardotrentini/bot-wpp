@@ -53,6 +53,10 @@ import { ChatEmojiPicker } from '../../components/crm/ChatEmojiPicker.jsx'
 import { ContactLeadActions } from '../../components/crm/ContactLeadActions.jsx'
 import SdrDraftPanel from '../../components/crm/SdrDraftPanel.jsx'
 import SdrAutoContinueBanner from '../../components/crm/SdrAutoContinueBanner.jsx'
+
+/** ATENDIMENTO HUMANO bloqueia o SDR: o interruptor "IA ativa" não pode aparecer ligado com ela. */
+const hasHumanHoldTag = (c) => (c?.contact?.tags || []).some((t) => /atendimento\s*humano/i.test(String(t?.name || '')))
+const aiReallyOn = (c) => Boolean(c?.aiEnabled) && !hasHumanHoldTag(c)
 import { AddCrmContactModal } from '../../components/crm/AddCrmContactModal.jsx'
 import { AudioRecorderButton } from '../../components/crm/AudioRecorderButton.jsx'
 import { ChatAttachSheet } from '../../components/crm/ChatAttachSheet.jsx'
@@ -2417,7 +2421,7 @@ export function Chat() {
                   Detalhes
                 </Link>
               )}
-              {!activeIsGroup && active.aiEnabled && (
+              {!activeIsGroup && aiReallyOn(active) && (
                 <Badge variant="default" className="border-sky-500/30 bg-sky-500/10 text-sky-300 max-lg:hidden">
                   <Bot className="mr-1 h-3 w-3" /> IA ativa
                 </Badge>
@@ -3184,12 +3188,19 @@ export function Chat() {
                 Atendimento por IA
               </p>
               <Toggle
-                checked={active.aiEnabled}
-                onChange={(v) => {
+                checked={aiReallyOn(active)}
+                onChange={async (v) => {
+                  // Primeiro o SDR (tira/aplica ATENDIMENTO HUMANO), depois a conversa — a tela fica com o estado real.
+                  await setSdrConversationEnabled(active.id, v).catch(() => {})
                   updateConversation({ aiEnabled: v })
-                  setSdrConversationEnabled(active.id, v).catch(() => {})
                 }}
-                label={active.aiEnabled ? 'IA / SDR respondendo' : 'Desligada'}
+                label={
+                  aiReallyOn(active)
+                    ? 'IA / SDR respondendo'
+                    : hasHumanHoldTag(active)
+                      ? 'Desligada (ATENDIMENTO HUMANO)'
+                      : 'Desligada'
+                }
               />
               <p className="mt-1 text-[11px] text-stone-500">
                 SDR Vesto: kill switch global <code className="text-stone-400">AI_SDR_ENABLED</code>, modo{' '}

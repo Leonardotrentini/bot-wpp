@@ -64,6 +64,7 @@ const {
   testFlowOnConversation,
   dispatchCrmMessageFlows,
   onHumanOutboundMessage,
+  cancelPendingDeliveriesForFlow,
 } = require("../lib/crmFlows")
 const { importCrmPack } = require("../lib/crmPackImport")
 const { processPendingCrmDeliveries, flushCrmDeliveries } = require("../lib/crmDelivery")
@@ -2105,6 +2106,20 @@ function createCrmRouter({ io }) {
         console.warn("[crm-flow] tag_removed cancel:", err?.message || err),
       )
     }
+    // VESTO: tirar ATENDIMENTO HUMANO libera o SDR nesta conversa (e responde a última msg do lead, se pendente).
+    if (conversation && tag?.name) {
+      try {
+        const sdr = require("../lib/crmAiSdrVesto")
+        if (sdr.isHumanTagName(tag.name)) {
+          await sdr.releaseSdrForConversation(
+            { prisma, io, sendText, sendMedia, sendWhatsAppAudio, sendPresence },
+            { conversationId: conversation.id, userId, source: "tag_removida" },
+          )
+        }
+      } catch (err) {
+        console.warn("[crm] sdr release on tag removal:", err?.message || err)
+      }
+    }
     const updated = await prisma.crmContact.findUnique({
       where: { id: contact.id },
       include: { tags: { include: { tag: true } } },
@@ -2944,6 +2959,7 @@ function createCrmRouter({ io }) {
         ...flowEnabledAtData(parsed.data.enabled === true, flow.enabled),
       },
     })
+    if (!updated.enabled) await cancelPendingDeliveriesForFlow(prisma, flow.id, "fluxo_pausado")
     return res.json({ flow: formatFlowRow(updated) })
   })
 
@@ -2960,12 +2976,14 @@ function createCrmRouter({ io }) {
         ...flowEnabledAtData(parsed.data.enabled, flow.enabled),
       },
     })
+    if (!updated.enabled) await cancelPendingDeliveriesForFlow(prisma, flow.id, "fluxo_pausado")
     return res.json({ flow: formatFlowRow(updated) })
   })
 
   router.delete("/flows/:id", async (req, res) => {
     const flow = await prisma.crmFlow.findFirst({ where: { id: req.params.id, userId: req.user.sub } })
     if (!flow) return res.status(404).json({ error: "NOT_FOUND", message: "Fluxo não encontrado." })
+    await cancelPendingDeliveriesForFlow(prisma, flow.id, "fluxo_excluido")
     await prisma.crmFlow.delete({ where: { id: flow.id } })
     return res.json({ ok: true })
   })
@@ -3463,12 +3481,19 @@ function createCrmRouter({ io }) {
     if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR" })
     const out = {}
     if (typeof parsed.data.enabled === "boolean") {
+      const sdrDeps = { prisma, io, sendText, sendMedia, sendWhatsAppAudio, sendPresence }
+      // VESTO: ligar = libera (tira ATENDIMENTO HUMANO e responde a última msg do lead, só nesta conversa);
+      // desligar = aplica ATENDIMENTO HUMANO. Demais contas: comportamento antigo.
+      const fn = parsed.data.enabled ? sdr.releaseSdrForConversation : sdr.holdSdrForConversation
+      const r = await fn(sdrDeps, { conversationId: convo.id, userId: convo.userId, source: "ia_ativa" })
       Object.assign(
         out,
-        await sdr.setConversationSdrEnabled(
-          { prisma, io },
-          { conversationId: convo.id, userId: convo.userId, enabled: parsed.data.enabled },
-        ),
+        r && r.ok !== false
+          ? r
+          : await sdr.setConversationSdrEnabled(
+              { prisma, io },
+              { conversationId: convo.id, userId: convo.userId, enabled: parsed.data.enabled },
+            ),
       )
     }
     if (parsed.data.stopAutoContinue) {

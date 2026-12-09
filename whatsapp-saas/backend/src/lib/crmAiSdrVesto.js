@@ -322,6 +322,9 @@ async function onSdrTagAdded(deps, { conversationId, userId, tagName }) {
   if (/atendimento\s*humano|desqualificado/i.test(String(tagName || ""))) {
     await upsertSdrState(prisma, conversationId, userId, { enabled: false })
   }
+  if (isHumanTagName(tagName)) {
+    await syncConversationAiFlag(deps, { conversationId, userId, enabled: false }).catch(() => {})
+  }
   emitSdrStateSocket(io, userId, {
     conversationId,
     autoContinueUntil: null,
@@ -329,6 +332,96 @@ async function onSdrTagAdded(deps, { conversationId, userId, tagName }) {
     reason: `tag:${tagName}`,
   })
   return updated
+}
+
+const isHumanTagName = (name) => /atendimento\s*humano/i.test(String(name || ""))
+
+/** Espelha o estado real do SDR no interruptor "IA ativa" da conversa (aiEnabled). */
+async function syncConversationAiFlag(deps, { conversationId, userId, enabled }) {
+  const { prisma, io } = deps
+  const convo = await prisma.crmConversation.findUnique({ where: { id: conversationId }, select: { aiEnabled: true } })
+  if (!convo) return null
+  if (convo.aiEnabled !== Boolean(enabled)) {
+    await prisma.crmConversation.update({
+      where: { id: conversationId },
+      data: { aiEnabled: Boolean(enabled), assignedTo: enabled ? "ai" : "human" },
+    })
+  }
+  const updated = await prisma.crmConversation.findUnique({ where: { id: conversationId }, include: CONVERSATION_INCLUDE })
+  if (io && updated) emitCrmEvent(io, userId, "crm:conversation", { conversation: formatConversationRow(updated) })
+  return updated
+}
+
+/**
+ * Libera o SDR nesta conversa (ligou "IA ativa" ou tirou ATENDIMENTO HUMANO):
+ * tira a tag, reativa o SDR (sem pausa de 24h nem rascunho forçado) e, se a última
+ * mensagem da conversa é do lead e ainda não foi respondida, o SDR responde agora.
+ * Age SÓ nesta conversa, no momento do clique — nunca em lote.
+ */
+async function releaseSdrForConversation(deps, { conversationId, userId, source = "ui", answerPending = true }) {
+  const { prisma, io } = deps
+  if (!isVestoOfficialUser(userId)) return { ok: false, reason: "not_vesto" }
+  const convo = await prisma.crmConversation.findUnique({ where: { id: conversationId }, include: CONVERSATION_INCLUDE })
+  if (!convo || convo.userId !== userId) return { ok: false, reason: "not_found" }
+  if (isGroupOrBroadcast(convo.remoteJid)) return { ok: false, reason: "group" }
+
+  let tagRemoved = 0
+  if (convo.contactId) {
+    const links = await prisma.crmContactTag.findMany({ where: { contactId: convo.contactId }, include: { tag: true } })
+    const human = links.filter((l) => isHumanTagName(l.tag?.name))
+    if (human.length) {
+      const r = await prisma.crmContactTag.deleteMany({ where: { id: { in: human.map((l) => l.id) } } })
+      tagRemoved = r.count || 0
+    }
+  }
+
+  const prev = await getSdrState(prisma, conversationId)
+  const data = { enabled: true, pausedUntil: null }
+  if (prev?.modeOverride === "draft") data.modeOverride = null
+  await upsertSdrState(prisma, conversationId, userId, data)
+  await syncConversationAiFlag(deps, { conversationId, userId, enabled: true })
+  const st = await getSdrState(prisma, conversationId)
+  emitSdrStateSocket(io, userId, {
+    conversationId,
+    autoContinueUntil: st?.autoContinueUntil || null,
+    enabled: true,
+    mode: resolveEffectiveSdrMode(st),
+    reason: `release:${source}`,
+  })
+  await trackEvent(prisma, {
+    conversationId,
+    contactId: convo.contactId,
+    userId,
+    type: "sdr_released",
+    payload: { source, tagRemoved },
+  }).catch(() => {})
+
+  let reply = null
+  if (answerPending) {
+    const last = await prisma.crmMessage.findFirst({ where: { conversationId }, orderBy: { timestamp: "desc" } })
+    if (last && !last.fromMe && !["flow", "ai", "import", "sdr", "ai_sdr"].includes(last.source)) {
+      const fresh = await prisma.crmConversation.findUnique({ where: { id: conversationId }, include: CONVERSATION_INCLUDE })
+      reply = await maybeReplyWithSdr(deps, { conversation: fresh, message: last })
+    } else {
+      reply = { skipped: true, reason: last ? "last_message_not_from_lead" : "no_messages" }
+    }
+  }
+  return { ok: true, enabled: true, tagRemoved, reply }
+}
+
+/** Desliga o SDR nesta conversa ("IA ativa" desligado): aplica ATENDIMENTO HUMANO. */
+async function holdSdrForConversation(deps, { conversationId, userId, source = "ui" }) {
+  const { prisma } = deps
+  if (!isVestoOfficialUser(userId)) return setConversationSdrEnabled(deps, { conversationId, userId, enabled: false })
+  const convo = await prisma.crmConversation.findUnique({ where: { id: conversationId }, select: { contactId: true } })
+  if (convo?.contactId) {
+    const tag = await ensureTag(prisma, userId, HUMAN_TAG, "#38bdf8")
+    await prisma.crmContactTag.create({ data: { contactId: convo.contactId, tagId: tag.id } }).catch(() => {})
+  }
+  const out = await setConversationSdrEnabled(deps, { conversationId, userId, enabled: false })
+  await syncConversationAiFlag(deps, { conversationId, userId, enabled: false })
+  await trackEvent(prisma, { conversationId, userId, type: "sdr_held", payload: { source } }).catch(() => {})
+  return { ...out, tagAdded: Boolean(convo?.contactId) }
 }
 
 function emitDraftSocket(io, userId, conversationId, draft) {
@@ -1812,6 +1905,10 @@ module.exports = {
   materializeSdrDelivery,
   pauseSdrForManualReply,
   onSdrTagAdded,
+  releaseSdrForConversation,
+  holdSdrForConversation,
+  syncConversationAiFlag,
+  isHumanTagName,
   clearAutoContinue,
   enableAutoContinue,
   listPendingDrafts,

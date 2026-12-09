@@ -242,6 +242,18 @@ async function processOneDelivery(deps, delivery, options = {}) {
     return
   }
 
+  // Fluxo pausado/excluído depois de enfileirar: não envia nem executa a ação.
+  if (delivery.kind === "flow" || delivery.kind === "flow_action") {
+    const { isDeliveryFlowPaused } = require("./crmFlows")
+    if (await isDeliveryFlowPaused(prisma, delivery)) {
+      await prisma.crmDelivery.update({
+        where: { id: delivery.id },
+        data: { status: "cancelled", error: "fluxo_pausado" },
+      })
+      return
+    }
+  }
+
   // Ações atrasadas não-send: não precisam de WhatsApp conectado.
   // SDR (ai_sdr / ai_sdr_fu) nunca entra aqui — mesmo se actionType estiver setado.
   if (

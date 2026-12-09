@@ -838,7 +838,8 @@ async function pausarFluxo(userId, args = {}) {
     const flow = await findFlow(userId, args)
     if (!flow.enabled) return { aviso: "Fluxo já está pausado.", fluxoId: flow.id }
     const pendentes = await pendingFlowDeliveries(flow.id)
-    const cancelar = yes(args.cancelar_pendentes)
+    // Pausar sempre cancela os envios pendentes (inclusive os que esperam o delay).
+    const cancelar = true
     return previewOrApply({
       confirmar: yes(args.confirmar),
       estadoAtual: { enabled: true },
@@ -856,7 +857,7 @@ async function pausarFluxo(userId, args = {}) {
           let cancelados = 0
           if (cancelar) {
             const res = await tx.crmDelivery.updateMany({
-              where: { sourceId: flow.id, kind: "flow", status: "pending" },
+              where: { sourceId: flow.id, kind: { in: ["flow", "flow_action"] }, status: "pending" },
               data: { status: "cancelled", error: "Fluxo pausado (MCP admin)." },
             })
             cancelados = res.count
