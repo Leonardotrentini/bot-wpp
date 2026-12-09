@@ -107,18 +107,22 @@ for (const rev of [
   check(`informado R$${rev.valor_mensal}${rev.faixa ? " (faixa)" : ""}`, got === oldRevOn(rev), firstDiff(got, oldRevOn(rev)))
 }
 const gotOff = settings.runWith(OFF, () => settings.revenueBlock({ valor_mensal: null }))
-check("não informado", gotOff === revOff, firstDiff(gotOff, revOff))
+// Única mudança intencional (pedido de 09/12): as faixas passam a ser geradas pelos cortes.
+const NEW_RANGES_OFF = "até 15 mil ou acima de 15 mil"
+const revOffNew = revOff.replace("até 10 mil, 10 a 30 mil, 30 a 100 mil ou mais de 100 mil", NEW_RANGES_OFF)
+check("não informado (faixas geradas dos cortes)", gotOff === revOffNew, firstDiff(gotOff, revOffNew))
 
 // ── 3. Base de conhecimento
 console.log("\n3. Base de conhecimento")
 const kbFile = fs.readFileSync(path.join(root, "config/sdr-vesto.md"), "utf8")
 const kbOff = settings.runWith(OFF, () => settings.knowledgeText())
-check("tier 2 desligado = arquivo sdr-vesto.md byte a byte", kbOff === kbFile, firstDiff(kbOff, kbFile))
+const kbFileNew = kbFile.replace("até 10 mil, 10 a 20 mil ou acima de 20 mil", NEW_RANGES_OFF)
+check("tier 2 desligado = arquivo sdr-vesto.md byte a byte (exceto a faixa gerada)", kbOff === kbFileNew, firstDiff(kbOff, kbFileNew))
 const kbOn = settings.knowledgeText()
 const removed = kbFile.split(/\r?\n/).filter((l) => !kbOn.split(/\r?\n/).includes(l))
 check(
   "tier 2 ligado muda só as linhas de preço",
-  removed.length === 2 && removed.every((l) => /R\$15 mil|Tier2/.test(l)),
+  removed.length === 3 && removed.every((l) => /R\$15 mil|Tier2|faixas "/.test(l)),
   JSON.stringify(removed),
 )
 check("tier 2 ligado mostra as duas propostas", /R\$997\/mês.*R\$35\/dia/.test(kbOn) && /R\$1\.397\/mês.*R\$50\/dia/.test(kbOn) && /≥ R\$50 mil/.test(kbOn))

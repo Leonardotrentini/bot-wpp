@@ -3520,7 +3520,26 @@ function createCrmRouter({ io }) {
     const convo = await findScopedConversation(req, req.params.id)
     if (!convo) return res.status(404).json({ error: "NOT_FOUND" })
     const state = await sdr.getConversationSdrState(prisma, convo.id, convo.userId)
-    return res.json(state || { enabled: true, effectiveMode: "draft", autoContinueUntil: null })
+    // Bloqueio real (tag/etapa/telefone) para o selo "IA ativa" não mentir.
+    let block = { off: null, fuBlocked: null }
+    try {
+      const full = await prisma.crmConversation.findUnique({
+        where: { id: convo.id },
+        select: {
+          remoteJid: true,
+          kanbanStage: { select: { name: true } },
+          contact: { select: { phone: true, tags: { select: { tag: { select: { name: true } } } } } },
+        },
+      })
+      block = require("../lib/crmAiSdrFollowUp").sdrBlockInfo({
+        tagNames: (full?.contact?.tags || []).map((l) => l.tag?.name).filter(Boolean),
+        stageName: full?.kanbanStage?.name || null,
+        phones: [full?.remoteJid, full?.contact?.phone],
+      })
+    } catch {
+      /* sem bloqueio conhecido */
+    }
+    return res.json({ ...(state || { enabled: true, effectiveMode: "draft", autoContinueUntil: null }), block })
   })
 
   router.post("/sdr/drafts/:id/send", async (req, res) => {

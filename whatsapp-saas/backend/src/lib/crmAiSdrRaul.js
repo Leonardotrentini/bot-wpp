@@ -50,6 +50,8 @@ function formatRaulPackage({
   urgenciaAmanha = false,
   mode = "confirmado",
 }) {
+  const st = require("./crmAiSdrSettings")
+  const cfgNow = st.get()
   const wa = phone ? `wa.me/${normalizePhone(phone)}` : "—"
   const ig = instagram ? `instagram.com/${String(instagram).replace(/^@/, "")}` : "—"
   const crm = conversationId ? conversationCrmUrl(conversationId) : "—"
@@ -59,9 +61,9 @@ function formatRaulPackage({
     header =
       "🟡 *ENVIAR PRO RAUL (manual) — lead NÃO confirmou / não respondeu o pedido de ligação*\nLeo mandou o contato pra você ligar e retomar."
   } else if (urgenciaAmanha) {
-    header = "🚨 *LIGAR AMANHÃ CEDO — lead confirmou a ligação*"
+    header = cfgNow["raul.cabecalhoAmanha"]
   } else {
-    header = "🚨 *URGÊNCIA MÁXIMA — lead confirmou que quer a ligação AGORA*"
+    header = cfgNow["raul.cabecalhoAgora"]
   }
 
   const slots =
@@ -73,38 +75,27 @@ function formatRaulPackage({
     ? "Retomar o lead (não confirmou), aquecer e agendar a call de diagnóstico com o Leo"
     : "Agendar a call de diagnóstico com o Leo (lead já topou a ligação)"
 
-  return `${header}
-
-👤 *${leadName || "Lead"}*${company ? `, da ${company}` : ""}
-📱 ${wa}
-📸 ${ig}
-🗂️ CRM: ${crm}
-
-📊 *Operação*
-${operationLines.map((l) => `• ${l}`).join("\n") || "• —"}
-• 💰 *Faturamento: ${revenueLine || "—"}*
-• Tráfego: ${trafficLine || "—"}
-• Equipe: ${teamLine || "—"}
-
-📸 *Instagram*
-${igLines.map((l) => `• ${l}`).join("\n") || "• —"}
-
-💬 *Nas palavras do lead*
-"${String(quotePain || "—").slice(0, 280)}"
-
-💵 *Reação ao preço:* "${String(quotePrice || "—").slice(0, 180)}"
-
-🎯 *Objetivo:* ${objetivo}
-
-🗓️ *Horários livres do Leo pra oferecer:*
-${slots}
-
-📞 *SCRIPT DA LIGAÇÃO* (use na call)
-${String(scriptText || "—").slice(0, 2800)}
-
-✅ *Depois de ligar, responde aqui:*
-*AGENDADO* + dia/hora · *RETORNAR* + quando · *NÃO ATENDEU* · *PERDIDO* + motivo`
+  const template = isManual ? cfgNow["raul.pacoteManual"] : cfgNow["raul.pacoteConfirmado"]
+  return st.render(template, {
+    cabecalho: header,
+    nome: leadName || "Lead",
+    empresa: company ? `, da ${company}` : "",
+    whatsapp: wa,
+    instagram: ig,
+    crm,
+    operacao: operationLines.map((l) => `• ${l}`).join("\n") || "• —",
+    faturamento: revenueLine || "—",
+    trafego: trafficLine || "—",
+    equipe: teamLine || "—",
+    igLinhas: igLines.map((l) => `• ${l}`).join("\n") || "• —",
+    dorDoLead: String(quotePain || "—").slice(0, 280),
+    reacaoPreco: String(quotePrice || "—").slice(0, 180),
+    objetivo,
+    horarios: slots,
+    script: String(scriptText || "—").slice(0, 2800),
+  })
 }
+
 
 /**
  * Envia pacote ao Raul pela instância Vesto (ou número de teste via AI_SDR_RAUL_PHONE).
@@ -388,6 +379,7 @@ async function handleRaulInbound(deps, { conversation, message }) {
             .map((s) => s.label || s.startAt)
             .filter(Boolean)
             .slice(0, 2)
+          // (mensagem ao lead vem do painel: Mensagens › Raul não atendeu)
           if (labels.length) slotText = `consegue ${labels[0]} ou ${labels[1]}?`
         } catch {
           /* ignore */
@@ -396,7 +388,7 @@ async function handleRaulInbound(deps, { conversation, message }) {
           await sendText(
             conn.instanceName,
             leadConvo.remoteJid,
-            `Tentamos te ligar agora e não te alcançamos 🙂 Qual o melhor horário pra gente conectar — ${slotText}`,
+            require("./crmAiSdrSettings").render(require("./crmAiSdrSettings").get()["mensagens.raulNaoAtendeu"], { horarios: slotText }),
           )
         }
       } catch (err) {

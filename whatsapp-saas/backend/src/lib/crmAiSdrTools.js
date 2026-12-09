@@ -241,8 +241,15 @@ const TOOL_DEFS = {
   },
 }
 
+/** Ferramentas com os textos em vigor (painel: Passagem pro Raul). */
 function buildSdrTools() {
-  return Object.values(TOOL_DEFS)
+  const st = require("./crmAiSdrSettings").get()
+  return Object.values(TOOL_DEFS).map((t) => {
+    if (t.function?.name !== "enviar_pacote_raul" || !st["raul.scriptConfirmado"]) return t
+    const copy = JSON.parse(JSON.stringify(t))
+    copy.function.parameters.properties.scriptText.description = st["raul.scriptConfirmado"]
+    return copy
+  })
 }
 
 async function ensureTag(prisma, userId, name) {
@@ -469,7 +476,7 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
 
   if (name === "horarios_livres") {
     const result = await offerFreeSlots(prisma, {
-      count: 2,
+      count: Number(require("./crmAiSdrSettings").get()["agenda.qtdHorarios"]) || 2,
       conversationId: conversation.id,
       allowOutsideWindow: Boolean(args?.allowOutsideWindow),
     })
@@ -527,7 +534,7 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
     return {
       ok: true,
       manualMode: true,
-      leadMessage: "Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂",
+      leadMessage: require("./crmAiSdrSettings").get()["mensagens.agendamentoManual"],
       handoff: false,
     }
   }
@@ -644,7 +651,7 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
 
   if (name === "escalar_humano") {
     const reason = String(args?.reason || "escalado").slice(0, 300)
-    const vip = Boolean(args?.vip) || Number(state.revenueMonthly) >= VIP_REVENUE
+    const vip = Boolean(args?.vip) || Number(state.revenueMonthly) >= Number(require("./crmAiSdrSettings").get()["preco.vip"] || VIP_REVENUE)
     const tag = await ensureTag(prisma, conversation.userId, HUMAN_TAG)
     try {
       await prisma.crmContactTag.create({ data: { contactId: conversation.contactId, tagId: tag.id } })
@@ -721,8 +728,9 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
     }
     let freeSlots = []
     try {
-      const slots = await offerFreeSlots(prisma, { count: 2, conversationId: conversation.id })
-      freeSlots = (slots?.slots || slots?.offers || []).map((s) => s.labelSp || s.label || s.startAt || String(s)).slice(0, 2)
+      const qtd = Number(require("./crmAiSdrSettings").get()["agenda.qtdHorarios"]) || 2
+      const slots = await offerFreeSlots(prisma, { count: qtd, conversationId: conversation.id })
+      freeSlots = (slots?.slots || slots?.offers || []).map((s) => s.labelSp || s.label || s.startAt || String(s)).slice(0, qtd)
     } catch {
       freeSlots = []
     }
@@ -856,8 +864,7 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
     return {
       ok: true,
       handoff: true,
-      leadMessage:
-        "Perfeito, vou te passar todos os detalhes pessoalmente, já te chamo 🙂",
+      leadMessage: require("./crmAiSdrSettings").get()["mensagens.downsellLead"],
     }
   }
 

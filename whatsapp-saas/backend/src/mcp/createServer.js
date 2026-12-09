@@ -743,6 +743,60 @@ function createCrmMcpServer(userId) {
 
   registerAdminTools(server, userId)
 
+
+  // ── SDR Vesto v2: só leitura, só conta VESTO OFICIAL ──
+  if (require("../lib/crmAiSdrConfig").isVestoOfficialUser(userId)) {
+    const sdrMcp = require("../lib/crmAiSdrMcp")
+    server.registerTool(
+      "ver_config_sdr",
+      {
+        title: "Ver configuração do SDR",
+        description:
+          "Só leitura. Configuração em vigor do SDR Vesto v2 em JSON, por seção (mensagens, formato, follow_up, qualificacao_preco, raul, agenda, onde_atua, cerebro), com valor, padrão e origem. Sem segredos; telefones mascarados.",
+        inputSchema: {
+          secao: z
+            .enum(Object.keys(sdrMcp.SECTION_TITLES))
+            .optional()
+            .describe("Só uma seção. Vazio = todas."),
+        },
+      },
+      async (args) => {
+        logToolCall("ver_config_sdr", args || {}, userId)
+        try {
+          return textResult(await sdrMcp.verConfigSdr(userId, args || {}))
+        } catch (err) {
+          return textResult({ erro: String(err?.message || err).slice(0, 200) })
+        }
+      },
+    )
+    server.registerTool(
+      "testar_sdr",
+      {
+        title: "Testar o SDR (simulação)",
+        description:
+          "Só leitura. Simula a resposta do SDR para uma conversa inventada, com a configuração em vigor (ou com alterações de teste). Não grava nada e não envia nenhuma mensagem.",
+        inputSchema: {
+          mensagens: z
+            .array(z.object({ de: z.enum(["lead", "sdr"]), texto: z.string().min(1).max(2000) }))
+            .min(1)
+            .max(40)
+            .describe("Conversa em ordem; a última costuma ser do lead."),
+          alteracoes: z.record(z.string(), z.any()).optional().describe("Campos a testar sem salvar (mesmas chaves de ver_config_sdr)."),
+          nome: z.string().max(60).optional(),
+          etapa: z.string().max(60).optional(),
+          tags: z.array(z.string().max(60)).max(10).optional(),
+        },
+      },
+      async (args) => {
+        logToolCall("testar_sdr", { n: args?.mensagens?.length || 0, alteracoes: Object.keys(args?.alteracoes || {}) }, userId)
+        try {
+          return textResult(await sdrMcp.testarSdr(userId, args || {}))
+        } catch (err) {
+          return textResult({ erro: String(err?.message || err).slice(0, 200) })
+        }
+      },
+    )
+  }
   return server
 }
 

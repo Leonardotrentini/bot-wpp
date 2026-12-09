@@ -143,10 +143,13 @@ async function callAnthropicMessages(opts = {}) {
   }
 }
 
-/** Tenta Opus; em falha de modelo/overload cai no Sonnet. */
+/** Tenta o modelo principal; em falha de modelo/overload cai no reserva (painel: Cérebro). */
 async function callSdrModel(opts = {}) {
+  const { fallbackModel, ...rest } = opts
+  const primary = opts.model || PRIMARY_MODEL
+  const fallback = fallbackModel || FALLBACK_MODEL
   try {
-    return await callAnthropicMessages({ ...opts, model: opts.model || PRIMARY_MODEL })
+    return await callAnthropicMessages({ ...rest, model: primary })
   } catch (err) {
     const msg = String(err?.message || "")
     const retryable =
@@ -155,9 +158,9 @@ async function callSdrModel(opts = {}) {
       /not_found|overloaded|retired|unavailable/i.test(msg) ||
       err?.code === "not_found_error" ||
       err?.code === "overloaded_error"
-    if (!retryable || (opts.model || PRIMARY_MODEL) === FALLBACK_MODEL) throw err
-    console.warn(`[ai-sdr] fallback ${FALLBACK_MODEL}:`, msg.slice(0, 160))
-    return callAnthropicMessages({ ...opts, model: FALLBACK_MODEL })
+    if (!retryable || primary === fallback) throw err
+    console.warn(`[ai-sdr] fallback ${fallback}:`, msg.slice(0, 160))
+    return callAnthropicMessages({ ...rest, model: fallback })
   }
 }
 

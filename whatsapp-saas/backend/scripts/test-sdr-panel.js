@@ -94,10 +94,10 @@ async function main() {
     assert.ok(reads.length > 0, "esperava leituras")
   })
 
-  ok("10 blocos: 9 seções + atividade", () => {
+  ok("11 blocos: 10 seções (ordem do pedido) + atividade", () => {
     assert.deepEqual(
       panel.sections.map((s) => s.id),
-      ["status", "onde_atua", "cerebro", "mensagens", "qualificacao_preco", "raul", "agenda", "follow_up", "fluxos"],
+      ["status", "mensagens", "formato", "follow_up", "qualificacao_preco", "raul", "agenda", "onde_atua", "cerebro", "fluxos"],
     )
     assert.ok(panel.activity && Array.isArray(panel.activity.events))
     assert.equal(panel.readOnly, false)
@@ -122,8 +122,10 @@ async function main() {
     const settings = require("../src/lib/crmAiSdrSettings")
     const kb = fs.readFileSync(require.resolve("../config/sdr-vesto.md"), "utf8")
     const v = item("cerebro", "System prompt — bloco 2").value
-    assert.ok(v.includes("{{tabelaPreco}}") && v.includes("{{notaTier2}}"))
-    assert.equal(settings.runWith({ "preco.corteTier2": null }, () => settings.knowledgeText()), kb)
+    assert.ok(v.includes("{{tabelaPreco}}") && v.includes("{{notaTier2}}") && v.includes("{{tom}}") && v.includes("{{faixasFaturamento}}"))
+    // Igual ao arquivo, exceto a pergunta de faixas (agora gerada dos cortes).
+    const kbNew = kb.replace("até 10 mil, 10 a 20 mil ou acima de 20 mil", "até 15 mil ou acima de 15 mil")
+    assert.equal(settings.runWith({ "preco.corteTier2": null }, () => settings.knowledgeText()), kbNew)
   })
 
   ok("todos os campos editáveis aparecem uma vez", () => {
@@ -133,9 +135,15 @@ async function main() {
     assert.deepEqual([...keys].sort(), settings.FIELD_DEFS.map((d) => d.key).sort())
   })
 
-  ok("as duas versões das faixas de faturamento aparecem", () => {
-    assert.ok(/30 a 100 mil/.test(item("cerebro", "Linha de faturamento — quando o lead ainda não informou").value))
-    assert.ok(/10 a 20 mil/.test(item("cerebro", "Faixas da pergunta de faturamento — versão da BASE").value))
+  ok("uma só pergunta de faixas, gerada dos cortes (prompt e base)", () => {
+    const gen = item("qualificacao_preco", "Pergunta de faixa de faturamento").value
+    assert.ok(/até 15 mil, de 15 mil a 50 mil ou acima de 50 mil/.test(gen), gen)
+    const settingsLib = require("../src/lib/crmAiSdrSettings")
+    const kb = settingsLib.knowledgeText()
+    assert.ok(!/10 a 20 mil|30 a 100 mil/.test(kb))
+    assert.ok(kb.includes('faixas "até 15 mil, de 15 mil a 50 mil ou acima de 50 mil?"'))
+    const rev = settingsLib.revenueBlock(null)
+    assert.ok(rev.includes("até 15 mil, de 15 mil a 50 mil ou acima de 50 mil por mês?") && !/30 a 100 mil/.test(rev))
   })
 
   ok("tier 2 ligado por padrão em R$ 50.000", () => {
@@ -177,7 +185,7 @@ async function main() {
   })
 
   ok("cadência: 7 toques base + extensão de lead quente", () => {
-    const tl = item("follow_up", "Cadência").value
+    const tl = item("follow_up", "b) Lead que respondeu e parou").value
     assert.equal(tl.filter((t) => !t.hot).length, 7)
     assert.ok(tl.filter((t) => t.hot).length >= 8)
     assert.deepEqual(tl.map((t) => t.touch), tl.map((_t, i) => i + 1))

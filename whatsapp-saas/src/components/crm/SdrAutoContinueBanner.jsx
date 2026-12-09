@@ -13,11 +13,14 @@ export default function SdrAutoContinueBanner({ conversationId }) {
   const [until, setUntil] = useState(null)
   const [permanent, setPermanent] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Bloqueio real vindo do servidor: off = SDR não responde; fuBlocked = responde, sem follow-up.
+  const [block, setBlock] = useState({ off: null, fuBlocked: null })
 
   const load = useCallback(async () => {
     if (!conversationId) return
     try {
       const { data } = await getSdrConversationState(conversationId)
+      setBlock({ off: data?.block?.off || null, fuBlocked: data?.block?.fuBlocked || null })
       const mode = String(data?.effectiveMode || data?.modeOverride || '').toLowerCase()
       const raw = data?.autoContinueUntil
       if (mode === 'auto' && !raw) {
@@ -44,6 +47,7 @@ export default function SdrAutoContinueBanner({ conversationId }) {
     if (!conversationId) return undefined
     const off = onSocketEvent('crm:sdr_state', (payload) => {
       if (payload?.conversationId !== conversationId) return
+      load()
       const mode = String(payload?.mode || '').toLowerCase()
       const raw = payload?.autoContinueUntil
       if (mode === 'auto' && !raw) {
@@ -65,6 +69,16 @@ export default function SdrAutoContinueBanner({ conversationId }) {
   }, [conversationId, load])
 
   if (!conversationId || (!until && !permanent)) return null
+  if (block.off) {
+    return (
+      <div className="mx-3 mb-1 flex items-center gap-2 rounded-lg border border-stone-600/40 bg-stone-700/20 px-3 py-1.5 text-xs text-stone-300 sm:mx-4">
+        <Bot className="h-3.5 w-3.5 shrink-0" />
+        <span className="min-w-0 flex-1 truncate">
+          <strong className="font-semibold">IA desligada</strong> nesta conversa ({block.off})
+        </span>
+      </div>
+    )
+  }
 
   async function handleStop() {
     setBusy(true)
@@ -86,6 +100,7 @@ export default function SdrAutoContinueBanner({ conversationId }) {
         {permanent ? (
           <>
             <strong className="font-semibold">IA ativa</strong> nesta conversa
+            {block.fuBlocked ? <span className="text-amber-200"> · sem follow-up ({block.fuBlocked})</span> : null}
           </>
         ) : (
           <>

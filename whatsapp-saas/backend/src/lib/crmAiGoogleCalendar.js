@@ -6,6 +6,22 @@
 
 const TIME_ZONE = "America/Sao_Paulo"
 const SLOT_MINUTES = 30
+/** Agenda em vigor (painel: Agenda). SLOT_MINUTES / 3 dias / 60 min / 2 horários são o padrão. */
+function agendaCfg() {
+  let st = {}
+  try {
+    st = require("./crmAiSdrSettings").get()
+  } catch {
+    st = {}
+  }
+  const n = (k, d) => (Number.isFinite(Number(st[k])) && Number(st[k]) > 0 ? Number(st[k]) : d)
+  return {
+    slot: n("agenda.duracaoMin", SLOT_MINUTES),
+    days: n("agenda.diasUteis", 3),
+    buffer: n("agenda.antecedenciaMin", 60),
+    count: n("agenda.qtdHorarios", 2),
+  }
+}
 const HOLD_MS = 2 * 60 * 60 * 1000
 
 const { getStoredRefreshToken, clientId, VESTO_ORG_ID } = require("./crmAiGoogleOAuth")
@@ -190,7 +206,8 @@ function dayWindow(weekday, allowOutsideWindow) {
 }
 
 /** Candidatos (a partir de agora + buffer) nos próximos N dias úteis (ou corridos se allowOutsideWindow). */
-function buildCandidates({ businessDays = 3, allowOutsideWindow = false, bufferMinutes = 60, now = new Date() } = {}) {
+function buildCandidates({ businessDays = agendaCfg().days, allowOutsideWindow = false, bufferMinutes = agendaCfg().buffer, now = new Date() } = {}) {
+  const SLOT_MINUTES = agendaCfg().slot
   const parts = spParts(now)
   const minStart = new Date(now.getTime() + bufferMinutes * 60 * 1000)
   const candidates = []
@@ -206,7 +223,7 @@ function buildCandidates({ businessDays = 3, allowOutsideWindow = false, bufferM
     for (let mins = win.open * 60; mins + SLOT_MINUTES <= win.close * 60; mins += SLOT_MINUTES) {
       const start = spLocalToDate(day.year, day.month, day.day, Math.floor(mins / 60), mins % 60)
       if (start < minStart) continue
-      const end = new Date(start.getTime() + SLOT_MINUTES * 60 * 1000)
+      const end = new Date(start.getTime() + agendaCfg().slot * 60 * 1000)
       const preferred = mins >= win.prefOpen * 60 && mins + SLOT_MINUTES <= win.prefClose * 60
       candidates.push({ start, end, preferred, dayKey: `${day.year}-${day.month}-${day.day}` })
       added += 1
@@ -288,7 +305,7 @@ function slotOut(s) {
 }
 
 /** Lista todos os horários livres dos próximos N dias úteis (sem criar hold). */
-async function listFreeSlots(prisma, { businessDays = 3, allowOutsideWindow = false } = {}) {
+async function listFreeSlots(prisma, { businessDays = agendaCfg().days, allowOutsideWindow = false } = {}) {
   if (prisma) setCalendarPrisma(prisma)
   if (!(await calendarConfigured())) return { ok: false, calendarConfigured: false, slots: [] }
   const { free } = await freeCandidates(prisma, { businessDays, allowOutsideWindow })
@@ -300,7 +317,7 @@ async function listFreeSlots(prisma, { businessDays = 3, allowOutsideWindow = fa
  */
 async function offerFreeSlots(
   prisma,
-  { count = 2, allowOutsideWindow = false, businessDays = 3, conversationId = null, forceNew = false } = {},
+  { count = agendaCfg().count, allowOutsideWindow = false, businessDays = agendaCfg().days, conversationId = null, forceNew = false } = {},
 ) {
   if (prisma) setCalendarPrisma(prisma)
   if (!buildCandidates({ businessDays, allowOutsideWindow }).length) {
@@ -370,7 +387,7 @@ function formatSlotLabel(date) {
 async function createCallEvent({ title, startAt, endAt, description, attendeeEmail, prisma }) {
   if (prisma) setCalendarPrisma(prisma)
   const start = new Date(startAt)
-  const end = new Date(endAt || start.getTime() + SLOT_MINUTES * 60 * 1000)
+  const end = new Date(endAt || start.getTime() + agendaCfg().slot * 60 * 1000)
   const body = {
     summary: title,
     description: description || "",
@@ -414,7 +431,7 @@ async function createCallEvent({ title, startAt, endAt, description, attendeeEma
 async function moveCallEvent(eventId, { startAt, endAt, prisma }) {
   if (prisma) setCalendarPrisma(prisma)
   const start = new Date(startAt)
-  const end = new Date(endAt || start.getTime() + SLOT_MINUTES * 60 * 1000)
+  const end = new Date(endAt || start.getTime() + agendaCfg().slot * 60 * 1000)
   const existing = await gcalFetch(`/calendars/${encodeURIComponent(calendarId())}/events/${encodeURIComponent(eventId)}`)
   const body = {
     ...existing,

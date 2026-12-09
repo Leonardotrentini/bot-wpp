@@ -242,8 +242,9 @@ function resolveEffectiveSdrMode(state) {
 
 /** Debounce curto v2: 15–20s (juntar msgs picadas). */
 function debounceMs() {
-  const min = Number(process.env.AI_SDR_DEBOUNCE_MIN_MS || 15000)
-  const max = Number(process.env.AI_SDR_DEBOUNCE_MAX_MS || 20000)
+  const st = settingsGet()
+  const min = Number(st["formato.debounceMinSeg"]) * 1000 || Number(process.env.AI_SDR_DEBOUNCE_MIN_MS || 15000)
+  const max = Number(st["formato.debounceMaxSeg"]) * 1000 || Number(process.env.AI_SDR_DEBOUNCE_MAX_MS || 20000)
   const lo = Math.min(min, max)
   const hi = Math.max(min, max)
   return lo + Math.floor(Math.random() * (hi - lo + 1))
@@ -362,8 +363,13 @@ function isWithinPipelineSendWindow(now = new Date()) {
 }
 
 function randomActiveTypingGapMs() {
-  const lo = Math.min(ACTIVE_TYPING_MIN_MS, ACTIVE_TYPING_MAX_MS)
-  const hi = Math.max(ACTIVE_TYPING_MIN_MS, ACTIVE_TYPING_MAX_MS)
+  const st = settingsGet()
+  const min = Number(st["formato.intervaloMinSeg"]) * 1000
+  const max = Number(st["formato.intervaloMaxSeg"]) * 1000
+  const a = Number.isFinite(min) ? min : ACTIVE_TYPING_MIN_MS
+  const b = Number.isFinite(max) ? max : ACTIVE_TYPING_MAX_MS
+  const lo = Math.min(a, b)
+  const hi = Math.max(a, b)
   return lo + Math.floor(Math.random() * (hi - lo + 1))
 }
 
@@ -371,11 +377,57 @@ function randomFu1DelayMs() {
   return require("./crmAiSdrSettings").randomFu1DelayMs()
 }
 
+/** Configuração do painel (cai nos valores deste arquivo se o módulo ainda não carregou). */
+function settingsGet() {
+  try {
+    return require("./crmAiSdrSettings").get()
+  } catch {
+    return {}
+  }
+}
+function listFromSettings(key) {
+  const v = settingsGet()[key]
+  return Array.isArray(v) ? v : null
+}
+const matchesList = (name, list) => require("./crmAiSdrSettings").matchesList(name, list)
+
+/** Tags que, ao serem colocadas, desligam o SDR na conversa (painel: Onde atua). */
 function tagTriggersAutoOff(tagName) {
   const n = String(tagName || "")
     .trim()
     .toLowerCase()
+  const list = listFromSettings("onde.tagsDesligam")
+  if (list) return matchesList(n, list)
   return AUTO_OFF_TAGS.has(n)
+}
+
+/** Telefones bloqueados = AI_SDR_BLOCKED_PHONES (env) + lista do painel. */
+function blockedPhones() {
+  const extra = (listFromSettings("onde.telefonesBloqueados") || []).map((p) => normalizePhone(p)).filter(Boolean)
+  return [...new Set([...BLOCKED_PHONES, ...extra])]
+}
+
+/**
+ * Números do Leo: o do ambiente + o do painel (Agenda), este só se estiver em INTERNAL_NOTIFY_NUMBERS
+ * (o painel nunca libera um número fora da lista de números internos).
+ */
+function leoPhones() {
+  const out = [normalizePhone(LEO_ALERT_PHONE)]
+  const panel = normalizePhone(settingsGet()["agenda.telefoneLeo"])
+  if (panel && panel !== out[0]) {
+    try {
+      if (require("./internalNotify").isInternalNotifyPhone(panel)) out.push(panel)
+    } catch {
+      /* sem lista interna: ignora o número do painel */
+    }
+  }
+  return out.filter(Boolean)
+}
+
+/** Dias sem mensagem do lead para parar o follow-up (painel). */
+function proactiveMaxSilenceMs() {
+  const d = Number(settingsGet()["onde.diasSemMensagem"])
+  return Number.isFinite(d) && d > 0 ? d * 24 * 3600_000 : PROACTIVE_MAX_LEAD_SILENCE_MS
 }
 
 function normalizePhone(value) {
@@ -385,7 +437,7 @@ function normalizePhone(value) {
 function phoneMatchesBlocked(phoneOrJid) {
   const digits = normalizePhone(phoneOrJid)
   if (!digits) return false
-  for (const blocked of BLOCKED_PHONES) {
+  for (const blocked of blockedPhones()) {
     if (digits === blocked || digits.endsWith(blocked) || blocked.endsWith(digits.slice(-10))) return true
   }
   return false
@@ -396,6 +448,8 @@ function isExcludedTagName(tagName) {
     .trim()
     .toLowerCase()
   if (!n) return false
+  const list = listFromSettings("onde.tagsBloqueiamFu")
+  if (list) return matchesList(n, list)
   if (EXCLUDED_TAGS.has(n)) return true
   if (n.includes("base antiga")) return true
   if (n.includes("broadcast") || n.includes("lista/")) return true
@@ -411,6 +465,8 @@ function isProactiveExcludedTagName(tagName) {
     .trim()
     .toLowerCase()
   if (!n) return false
+  const list = listFromSettings("onde.tagsBloqueiamFu")
+  if (list) return matchesList(n, list)
   if (PROACTIVE_EXCLUDED_TAGS.has(n)) return true
   if (n.includes("base antiga")) return true
   if (n.includes("desqualificado")) return true
@@ -424,6 +480,8 @@ function isProactiveExcludedStageName(stageName) {
     .trim()
     .toLowerCase()
   if (!n) return false
+  const list = listFromSettings("onde.etapasBloqueiamFu")
+  if (list) return matchesList(n, list)
   if (PROACTIVE_EXCLUDED_STAGES.has(n)) return true
   if (n.includes("descarte")) return true
   if (n.includes("consultoria")) return true
@@ -524,6 +582,9 @@ module.exports = {
   nextSendWindowAt,
   clampProactiveAt,
   randomActiveTypingGapMs,
+  blockedPhones,
+  proactiveMaxSilenceMs,
+  leoPhones,
   randomFu1DelayMs,
   tagTriggersAutoOff,
   normalizePhone,
