@@ -1885,6 +1885,36 @@ export async function getSdrPanel() {
   return { data: (typeof window !== 'undefined' && window.__SDR_PANEL_DEMO__) || null }
 }
 
+/** Configuração editável do SDR (painel). Sem backend (demonstração) não salva nada. */
+export async function saveSdrConfig(changes, note) {
+  if (resolveUseRealApi()) return apiClient.put('/crm/sdr/config', { changes, note })
+  return { data: { ok: true, version: 1, changes: Object.keys(changes || {}).map((key) => ({ key, label: key })) } }
+}
+
+export async function getSdrConfigVersions() {
+  if (resolveUseRealApi()) return apiClient.get('/crm/sdr/config/versions')
+  return { data: { current: 0, versions: [] } }
+}
+
+export async function restoreSdrConfig(version) {
+  if (resolveUseRealApi()) return apiClient.post('/crm/sdr/config/restore', { version })
+  return { data: { ok: true, version: 1, changes: [] } }
+}
+
+export async function testSdrConfig(payload) {
+  if (resolveUseRealApi()) return apiClient.post('/crm/sdr/config/test', payload, { timeout: 180000 })
+  return {
+    data: (typeof window !== 'undefined' && window.__SDR_TEST_DEMO__) || {
+      ok: true,
+      simulated: true,
+      sent: false,
+      balloons: ['(modo demonstração: sem backend não há simulação)'],
+      actions: [],
+      toolsCalled: [],
+    },
+  }
+}
+
 export async function getSdrMetrics(days = 7) {
   if (resolveUseRealApi()) return apiClient.get('/crm/sdr/metrics', { params: { days } })
   return { data: {} }

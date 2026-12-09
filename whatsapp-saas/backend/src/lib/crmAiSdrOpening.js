@@ -21,6 +21,33 @@ const MSG_03 = MSG_03_BASE
 
 const MSG_03_Q1 = `Me conta: vocês vendem mais no atacado ou no varejo?`
 
+/** Textos em vigor (painel do SDR). As constantes acima são o padrão. */
+function texts() {
+  const s = require("./crmAiSdrSettings").get()
+  return {
+    msg01: s["mensagens.msg01"],
+    msg02: s["mensagens.msg02"],
+    msg03: s["mensagens.msg03"],
+    q1: s["mensagens.pergunta1"],
+    quick: s["mensagens.respostaPergunta"],
+    reinforcePlain: s["mensagens.reforcoSemNome"],
+  }
+}
+
+/** Trecho inicial de um texto, para reconhecer que ele já foi enviado nesta conversa. */
+function sentSnippet(text) {
+  const first = String(text || "")
+    .split("\n")
+    .map((l) => l.trim())
+    .find(Boolean)
+  return first && first.length >= 12 ? first.slice(0, 60) : null
+}
+
+function alreadySent(ourText, text) {
+  const snip = sentSnippet(text)
+  return Boolean(snip && ourText.includes(snip))
+}
+
 /**
  * Monta msg 03 citando algo real do perfil IG quando houver.
  * @param {{ handle?: string, followers?: string|number, bio?: string, lastPost?: string }|null} ig
@@ -40,21 +67,16 @@ function buildMsg03(ig = null) {
     const lp = String(ig.lastPost).replace(/\s+/g, " ").trim().slice(0, 70)
     if (lp) bits.push(`último post: ${lp}`)
   }
-  if (!bits.length) return MSG_03_BASE
+  const base = texts().msg03
+  if (!bits.length) return base
   const tip =
     bits.length === 1
       ? `Olhei o ${bits[0]} 🙂`
       : `Olhei o ${bits[0]}${bits[1] ? ` (${bits.slice(1).join(" · ")})` : ""} 🙂`
-  return `${tip}\n\n${MSG_03_BASE}`
+  return `${tip}\n\n${base}`
 }
 
-const REINFORCE_AT = (name) => {
-  const n = String(name || "").trim()
-  if (n) {
-    return `Prazer, ${n}! 🙂 Me manda o @ do Instagram da empresa? Assim eu já dou uma olhada no perfil de vocês antes de te explicar tudo 👀`
-  }
-  return `Me manda o @ do Instagram da empresa? Assim eu já dou uma olhada no perfil de vocês antes de te explicar tudo 👀`
-}
+const REINFORCE_AT = (name) => require("./crmAiSdrSettings").reinforceAt(name)
 
 function extractInstagramHandle(text) {
   const raw = String(text || "")
@@ -107,10 +129,12 @@ async function detectOpeningPhase(prisma, conversation) {
   const ourText = ours.map((m) => String(m.body || "")).join("\n")
   const theirText = theirs.map((m) => String(m.body || "")).join("\n")
 
-  const sent01 = /fundador da VESTO|escalar \+150 marcas/i.test(ourText)
-  const sent02 = /me fala seu nome e me envia o @|@ da sua empresa/i.test(ourText)
-  const sent03 = /ecossistema vai muito além do tráfego|gera VENDAS REAIS/i.test(ourText)
-  const reinforcedAt = /Me manda o @ do Instagram/i.test(ourText)
+  // Reconhece tanto o texto original quanto o texto em vigor (se foi editado no painel).
+  const cur = texts()
+  const sent01 = /fundador da VESTO|escalar \+150 marcas/i.test(ourText) || alreadySent(ourText, cur.msg01)
+  const sent02 = /me fala seu nome e me envia o @|@ da sua empresa/i.test(ourText) || alreadySent(ourText, cur.msg02)
+  const sent03 = /ecossistema vai muito além do tráfego|gera VENDAS REAIS/i.test(ourText) || alreadySent(ourText, cur.msg03)
+  const reinforcedAt = /Me manda o @ do Instagram/i.test(ourText) || alreadySent(ourText, cur.reinforcePlain)
 
   const igFromContact = (() => {
     try {
@@ -166,12 +190,11 @@ async function buildOpeningReply(prisma, conversation, { latestInboundText } = {
   }
 
   if (detected.phase === "need_01_02") {
-    const balloons = [MSG_01, MSG_02]
+    const cur = texts()
+    const balloons = [cur.msg01, cur.msg02]
     const inbound = String(latestInboundText || "").trim()
     if (inbound && firstMessageHasQuestion(inbound)) {
-      balloons.unshift(
-        `Vi tua mensagem 🙂 Em resumo: a gente monta o crescimento da marca (anúncio + Instagram + atendimento) focado em venda — te explico melhor em seguida.`,
-      )
+      balloons.unshift(cur.quick)
     }
     return {
       balloons: balloons.slice(0, 3),
@@ -198,9 +221,10 @@ async function buildOpeningReply(prisma, conversation, { latestInboundText } = {
   if (detected.phase === "need_03") {
     // igHint pode ser preenchido depois (composeSdrReply) com dados reais do perfil
     const msg03 = buildMsg03(detected.igHint || (detected.ig ? { handle: detected.ig } : null))
+    const q1 = texts().q1
     return {
-      balloons: [msg03, MSG_03_Q1],
-      text: `${msg03}\n\n${MSG_03_Q1}`,
+      balloons: [msg03, q1],
+      text: `${msg03}\n\n${q1}`,
       openingPhase: "03",
       ig: detected.ig || null,
       model: "fixed-opening",

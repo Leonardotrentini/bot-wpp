@@ -825,7 +825,7 @@ async function executeSdrTool(deps, { conversation, toolName, args, state = {} }
       const { sendAlertToLeo } = require("./leadAlert")
       await sendAlertToLeo(deps, {
         userId: conversation.userId,
-        text: `💼 Interesse consultoria (downsell)\n${contact?.name || "Lead"} — fat. < R$${DISQUALIFY_REVENUE}\n${summary}\n${conversationCrmUrl(conversation.id)}`,
+        text: `💼 Interesse consultoria (downsell)\n${contact?.name || "Lead"} — fat. < R$${require("./crmAiSdrSettings").get()["preco.corteDownsell"]}\n${summary}\n${conversationCrmUrl(conversation.id)}`,
       })
     } catch (err) {
       console.warn("[ai-sdr] downsell alert:", err?.message || err)

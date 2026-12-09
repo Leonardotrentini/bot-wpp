@@ -185,10 +185,8 @@ async function loadDbHolds(prisma, timeMin, timeMax, { excludeConversationId = n
  * Preferência: seg–sex 10–16, sáb 10–12. Slots de 30 min.
  */
 function dayWindow(weekday, allowOutsideWindow) {
-  if (allowOutsideWindow) return { open: 8, close: 20, prefOpen: 10, prefClose: 16 }
-  if (weekday === "Sun") return null
-  if (weekday === "Sat") return { open: 8, close: 12, prefOpen: 10, prefClose: 12 }
-  return { open: 8, close: 20, prefOpen: 10, prefClose: 16 }
+  // Padrão: seg–sex 08–20 (pref. 10–16), sáb 08–12 (pref. 10–12), dom fechado. Editável no painel do SDR.
+  return require("./crmAiSdrSettings").agendaWindow(weekday, allowOutsideWindow)
 }
 
 /** Candidatos (a partir de agora + buffer) nos próximos N dias úteis (ou corridos se allowOutsideWindow). */
@@ -489,4 +487,5 @@ module.exports = {
   bindHoldToConversation,
   releaseHold,
   formatSlotLabel,
+  buildCandidates,
 }

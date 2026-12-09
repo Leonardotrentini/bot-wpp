@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Bot, Check, ChevronDown, Copy, Eye, EyeOff, Lock, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Bot, Check, ChevronDown, Copy, Eye, EyeOff, FlaskConical, History, Pencil, RefreshCw, RotateCcw, Save, X } from 'lucide-react'
 import { Card } from '../common/Card.jsx'
 import { Badge } from '../common/Badge.jsx'
 import { Button } from '../common/Button.jsx'
 import { Modal } from '../common/Modal.jsx'
 import { Spinner } from '../common/Spinner.jsx'
-import { getSdrPanel } from '../../services/api.js'
+import { getSdrConfigVersions, getSdrPanel, restoreSdrConfig, saveSdrConfig, testSdrConfig } from '../../services/api.js'
 
 /**
- * Card + painel SOMENTE LEITURA do "SDR Vesto v2 (sistema)" na aba Agentes IA.
+ * Card + painel do "SDR Vesto v2 (sistema)" na aba Agentes IA.
  * O backend só responde para o admin da VESTO OFICIAL; para os demais o card não aparece.
- * Nenhuma ação aqui altera o SDR.
+ * Abrir e ler não altera nada. "Editar" + "Salvar" cria uma nova versão da configuração (com histórico);
+ * "Testar" simula a resposta sem enviar nada. Ligar/desligar e draft/auto continuam só no Railway.
  */
 
 function formatDateTime(value) {
@@ -177,14 +178,155 @@ function ItemValue({ item }) {
   )
 }
 
-function PanelItem({ item, stale }) {
+const sameValue = (a, b) => {
+  if (a === b) return true
+  if ((a == null || a === '') && (b == null || b === '')) return true
+  return String(a ?? '').replace(/\r\n/g, '\n') === String(b ?? '').replace(/\r\n/g, '\n')
+}
+
+function displayValue(edit, v) {
+  if (v == null || v === '') return edit?.type === 'moneyOrEmpty' ? 'desligado (vazio)' : '—'
+  if (edit?.type === 'hour') return `${String(v).padStart(2, '0')}h`
+  if (edit?.type === 'money' || edit?.type === 'moneyOrEmpty') return `R$ ${Number(v).toLocaleString('pt-BR')}`
+  return String(v)
+}
+
+/** Diff por linha (LCS). Devolve [{type:'same'|'add'|'del', text}]. */
+function lineDiff(before, after) {
+  const a = String(before ?? '').replace(/\r\n/g, '\n').split('\n')
+  const b = String(after ?? '').replace(/\r\n/g, '\n').split('\n')
+  const n = a.length
+  const m = b.length
+  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0))
+  for (let i = n - 1; i >= 0; i -= 1) {
+    for (let j = m - 1; j >= 0; j -= 1) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1])
+  }
+  const out = []
+  let i = 0
+  let j = 0
+  while (i < n && j < m) {
+    if (a[i] === b[j]) {
+      out.push({ type: 'same', text: a[i] })
+      i += 1
+      j += 1
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) out.push({ type: 'del', text: a[i++] })
+    else out.push({ type: 'add', text: b[j++] })
+  }
+  while (i < n) out.push({ type: 'del', text: a[i++] })
+  while (j < m) out.push({ type: 'add', text: b[j++] })
+  return out
+}
+
+function DiffView({ before, after, edit }) {
+  const long = edit?.type === 'long' || String(before ?? '').includes('\n') || String(after ?? '').includes('\n')
+  if (!long) {
+    return (
+      <p className="text-sm">
+        <span className="rounded bg-red-500/15 px-1 text-red-200 line-through">{displayValue(edit, before)}</span>
+        <span className="mx-2 text-stone-500">→</span>
+        <span className="rounded bg-emerald-500/15 px-1 text-emerald-200">{displayValue(edit, after)}</span>
+      </p>
+    )
+  }
+  const rows = lineDiff(before, after)
+  // Só mostra trechos alterados com 1 linha de contexto.
+  const changed = (r) => Boolean(r) && r.type !== 'same'
+  const keep = rows.map((r, idx) => changed(r) || changed(rows[idx - 1]) || changed(rows[idx + 1]))
   return (
-    <div className="space-y-1.5 border-t border-brand-800/70 py-3 first:border-t-0 first:pt-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{item.label}</p>
-        {item.copy && <CopyButton text={item.value} />}
+    <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-brand-800 bg-brand-950/60 p-2 font-mono text-[11px] leading-5">
+      {rows.map((r, idx) =>
+        keep[idx] ? (
+          <div
+            key={idx}
+            className={r.type === 'add' ? 'bg-emerald-500/10 text-emerald-200' : r.type === 'del' ? 'bg-red-500/10 text-red-200' : 'text-stone-500'}
+          >
+            {r.type === 'add' ? '+ ' : r.type === 'del' ? '− ' : '  '}
+            {r.text || ' '}
+          </div>
+        ) : idx > 0 && keep[idx - 1] ? (
+          <div key={idx} className="text-stone-600">  …</div>
+        ) : null,
+      )}
+    </pre>
+  )
+}
+
+function FieldEditor({ item, value, onChange }) {
+  const edit = item.edit
+  const missing = (edit.requires || []).filter((ph) => !String(value ?? '').includes(`{{${ph}}}`))
+  const isDefault = sameValue(value, edit.defaultValue)
+  const inputCls =
+    'w-full rounded-xl border border-brand-700 bg-brand-950/60 px-3 py-2 text-sm text-stone-100 outline-none focus:border-accent-500/60'
+  let control
+  if (edit.type === 'long') {
+    const lines = String(value ?? '').split('\n').length
+    control = (
+      <textarea
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value)}
+        rows={Math.min(22, Math.max(4, lines + 1))}
+        className={`${inputCls} font-mono text-xs leading-5`}
+      />
+    )
+  } else {
+    const numeric = ['hour', 'number', 'int', 'money', 'moneyOrEmpty'].includes(edit.type)
+    control = (
+      <input
+        type="text"
+        inputMode={numeric ? 'decimal' : 'text'}
+        value={value ?? ''}
+        placeholder={edit.type === 'moneyOrEmpty' ? 'vazio = desligado' : ''}
+        onChange={(e) => {
+          const raw = e.target.value
+          if (!numeric) return onChange(raw)
+          if (raw.trim() === '') return onChange(edit.type === 'moneyOrEmpty' ? null : '')
+          const n = Number(raw.replace(',', '.'))
+          return onChange(Number.isFinite(n) ? n : raw)
+        }}
+        className={`${inputCls} ${numeric ? 'max-w-[220px]' : ''}`}
+      />
+    )
+  }
+  return (
+    <div className="space-y-1">
+      {control}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-stone-500">
+        {edit.hint && <span>{edit.hint}</span>}
+        {!isDefault && (
+          <button type="button" className="text-sky-300 hover:underline" onClick={() => onChange(edit.defaultValue)}>
+            voltar ao padrão ({edit.type === 'long' ? 'texto original' : displayValue(edit, edit.defaultValue)})
+          </button>
+        )}
       </div>
-      <ItemValue item={item} />
+      {missing.length > 0 && (
+        <p className="text-xs text-red-300">Falta {missing.map((m) => `{{${m}}}`).join(', ')} — sem isso o SDR perde essa informação.</p>
+      )}
+    </div>
+  )
+}
+
+function PanelItem({ item, stale, editing, draft, onDraft }) {
+  const editable = editing && item.edit
+  const changedHere = item.edit && Object.prototype.hasOwnProperty.call(draft || {}, item.edit.key)
+  return (
+    <div className={`space-y-1.5 border-t border-brand-800/70 py-3 first:border-t-0 first:pt-0 ${changedHere ? 'rounded-lg bg-accent-500/5' : ''}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-medium uppercase tracking-wide text-stone-400">
+          {item.label}
+          {item.edit && !editing && item.changed && <Badge variant="success" className="ml-2 normal-case">alterado no painel</Badge>}
+          {changedHere && <Badge variant="warning" className="ml-2 normal-case">não salvo</Badge>}
+        </p>
+        {item.copy && !editable && <CopyButton text={item.value} />}
+      </div>
+      {editable ? (
+        <FieldEditor
+          item={item}
+          value={changedHere ? draft[item.edit.key] : item.edit.value}
+          onChange={(v) => onDraft(item.edit.key, v)}
+        />
+      ) : (
+        <ItemValue item={item} />
+      )}
       {item.note && <p className="text-xs text-stone-500">{item.note}</p>}
       {item.error && <p className="text-xs text-red-300">Não foi possível ler do banco: {item.error}</p>}
       {stale && (
@@ -328,11 +470,331 @@ function ActivitySection({ activity }) {
   )
 }
 
+function apiMessage(err, fallback) {
+  const d = err?.response?.data
+  if (d?.errors?.length) return d.errors.join(' · ')
+  return d?.message || err?.message || fallback
+}
+
+function fieldIndex(panel) {
+  const map = {}
+  for (const s of panel?.sections || []) for (const it of s.items) if (it.edit) map[it.edit.key] = it
+  return map
+}
+
+function SaveConfirmModal({ open, onClose, changes, fields, onConfirm, saving, error }) {
+  const [note, setNote] = useState('')
+  useEffect(() => {
+    if (open) setNote('')
+  }, [open])
+  const keys = Object.keys(changes || {})
+  return (
+    <Modal
+      isOpen={open}
+      onClose={saving ? () => {} : onClose}
+      title="Salvar nova versão da configuração"
+      size="lg"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose} disabled={saving}>Cancelar</Button>
+          <Button onClick={() => onConfirm(note)} disabled={saving || !keys.length}>
+            {saving ? <Spinner /> : <Save className="h-4 w-4" />} Salvar e aplicar
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-xs text-stone-400">
+          Vale para as próximas respostas e follow-ups do SDR em até 20 segundos. Fica no histórico e pode ser restaurado.
+        </p>
+        {keys.map((k) => (
+          <div key={k} className="space-y-1">
+            <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{fields[k]?.label || k}</p>
+            <DiffView before={fields[k]?.edit?.value} after={changes[k]} edit={fields[k]?.edit} />
+          </div>
+        ))}
+        <label className="block space-y-1">
+          <span className="text-xs text-stone-400">Motivo da alteração (opcional)</span>
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={300}
+            className="w-full rounded-xl border border-brand-700 bg-brand-950/60 px-3 py-2 text-sm text-stone-100 outline-none focus:border-accent-500/60"
+          />
+        </label>
+        {error && <p className="text-sm text-red-300">{error}</p>}
+      </div>
+    </Modal>
+  )
+}
+
+function HistoryModal({ open, onClose, fields, onRestored }) {
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+  const [expanded, setExpanded] = useState({})
+  const [confirm, setConfirm] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const { data: d } = await getSdrConfigVersions()
+      setData(d)
+    } catch (err) {
+      setError(apiMessage(err, 'Não foi possível carregar o histórico.'))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+  useEffect(() => {
+    if (open) load()
+  }, [open, load])
+
+  const doRestore = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await restoreSdrConfig(confirm)
+      setConfirm(null)
+      await load()
+      onRestored?.()
+    } catch (err) {
+      setError(apiMessage(err, 'Não foi possível restaurar.'))
+      setConfirm(null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const versions = data?.versions || []
+  return (
+    <Modal isOpen={open} onClose={onClose} title="Histórico da configuração do SDR" size="lg">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-stone-400">
+            Versão em vigor:{' '}
+            <span className="text-stone-100">{data?.current ? `v${data.current}` : 'padrão do código (nenhuma versão salva)'}</span>
+          </p>
+          {data?.current > 0 && (
+            <Button variant="outline" onClick={() => setConfirm(0)} disabled={busy}>
+              <RotateCcw className="h-4 w-4" /> Voltar ao padrão do código
+            </Button>
+          )}
+        </div>
+        {loading && <Spinner />}
+        {error && <p className="text-sm text-red-300">{error}</p>}
+        {!loading && !versions.length && <p className="text-sm text-stone-500">Nenhuma alteração salva ainda.</p>}
+        {versions.map((v) => (
+          <div key={v.version} className="rounded-xl border border-brand-800 bg-brand-950/40 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-stone-100">
+                <span className="font-medium">v{v.version}</span>
+                {v.version === data?.current && <Badge variant="success" className="ml-2">em vigor</Badge>}
+                <span className="text-stone-400"> · {v.by} · {formatDateTime(v.at)}</span>
+              </p>
+              <div className="flex gap-2">
+                <Button variant="ghost" onClick={() => setExpanded((p) => ({ ...p, [v.version]: !p[v.version] }))}>
+                  {expanded[v.version] ? 'Ocultar' : `Ver ${v.changes.length} alteração(ões)`}
+                </Button>
+                {v.version !== data?.current && (
+                  <Button variant="outline" onClick={() => setConfirm(v.version)} disabled={busy}>
+                    <RotateCcw className="h-4 w-4" /> Restaurar
+                  </Button>
+                )}
+              </div>
+            </div>
+            {v.note && <p className="mt-1 text-xs text-stone-400">“{v.note}”</p>}
+            {expanded[v.version] && (
+              <div className="mt-2 space-y-2">
+                {v.changes.map((c) => (
+                  <div key={c.key} className="space-y-1">
+                    <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{c.label}</p>
+                    <DiffView before={c.before} after={c.after} edit={fields[c.key]?.edit} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      <Modal
+        isOpen={confirm != null}
+        onClose={() => setConfirm(null)}
+        title={confirm === 0 ? 'Voltar ao padrão do código?' : `Restaurar a v${confirm}?`}
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setConfirm(null)} disabled={busy}>Cancelar</Button>
+            <Button onClick={doRestore} disabled={busy}>{busy ? <Spinner /> : 'Restaurar'}</Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-stone-300">
+          Cria uma versão nova com o conteúdo {confirm === 0 ? 'padrão do código' : `da v${confirm}`}. Nada do histórico é apagado.
+        </p>
+      </Modal>
+    </Modal>
+  )
+}
+
+function buildPresets(fields) {
+  const v = (k) => fields[k]?.edit?.value || ''
+  const opening = [
+    { from: 'lead', text: 'Oi! Vi o anúncio de vocês' },
+    { from: 'sdr', text: v('mensagens.msg01') },
+    { from: 'sdr', text: v('mensagens.msg02') },
+    { from: 'lead', text: 'Carla, @carlamodasoficial' },
+    { from: 'sdr', text: v('mensagens.msg03') },
+    { from: 'sdr', text: v('mensagens.pergunta1') },
+    { from: 'lead', text: 'Mais no atacado, temos fábrica própria aqui em Goiânia' },
+    { from: 'sdr', text: 'Show! E hoje, quanto a marca fatura por mês, mais ou menos?' },
+  ]
+  const make = (label, revenueText) => ({ label, messages: [...opening, { from: 'lead', text: revenueText }] })
+  return [
+    make('8 mil', 'Faturamos uns 8 mil por mês'),
+    make('20 mil', 'Faturamos uns 20 mil por mês'),
+    make('60 mil', 'Faturamos uns 60 mil por mês'),
+    make('40 a 60 mil', 'Entre 40 a 60 mil por mês'),
+  ]
+}
+
+const toText = (msgs) => msgs.map((m) => `${m.from === 'sdr' ? 'sdr' : 'lead'}: ${m.text.replace(/\n/g, '\\n')}`).join('\n')
+const fromText = (txt) =>
+  String(txt || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const m = l.match(/^(lead|sdr)\s*:\s*(.*)$/i)
+      return m ? { from: m[1].toLowerCase(), text: m[2].replace(/\\n/g, '\n') } : { from: 'lead', text: l }
+    })
+
+function TestModal({ open, onClose, fields, draft }) {
+  const presets = useMemo(() => buildPresets(fields), [fields])
+  const [conv, setConv] = useState('')
+  const [useDraft, setUseDraft] = useState(true)
+  const [result, setResult] = useState(null)
+  const [running, setRunning] = useState(false)
+  const [error, setError] = useState(null)
+  const hasDraft = Object.keys(draft || {}).length > 0
+  useEffect(() => {
+    if (open && !conv) setConv(toText(presets[1].messages))
+  }, [open, conv, presets])
+
+  const run = async () => {
+    setRunning(true)
+    setError(null)
+    setResult(null)
+    try {
+      const { data } = await testSdrConfig({
+        messages: fromText(conv),
+        changes: hasDraft && useDraft ? draft : null,
+        leadName: 'Carla',
+      })
+      setResult(data)
+    } catch (err) {
+      setError(apiMessage(err, 'A simulação falhou.'))
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  return (
+    <Modal isOpen={open} onClose={onClose} title="Testar o SDR (simulação, nada é enviado)" size="xl">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-stone-400">Lead que fatura:</span>
+          {presets.map((p) => (
+            <Button key={p.label} variant="outline" onClick={() => setConv(toText(p.messages))}>
+              {p.label}
+            </Button>
+          ))}
+        </div>
+        <label className="block space-y-1">
+          <span className="text-xs text-stone-400">
+            Conversa (uma mensagem por linha, começando com “lead:” ou “sdr:”). O SDR responde à última.
+          </span>
+          <textarea
+            value={conv}
+            onChange={(e) => setConv(e.target.value)}
+            rows={10}
+            className="w-full rounded-xl border border-brand-700 bg-brand-950/60 px-3 py-2 font-mono text-xs leading-5 text-stone-100 outline-none focus:border-accent-500/60"
+          />
+        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className={`flex items-center gap-2 text-xs ${hasDraft ? 'text-stone-300' : 'text-stone-600'}`}>
+            <input
+              type="checkbox"
+              checked={hasDraft && useDraft}
+              disabled={!hasDraft}
+              onChange={(e) => setUseDraft(e.target.checked)}
+            />
+            Usar as {Object.keys(draft || {}).length} alteração(ões) ainda não salvas
+          </label>
+          <Button onClick={run} disabled={running}>
+            {running ? <Spinner /> : <FlaskConical className="h-4 w-4" />} {running ? 'Simulando…' : 'Testar'}
+          </Button>
+        </div>
+        {error && <p className="text-sm text-red-300">{error}</p>}
+        {result && (
+          <div className="space-y-3 rounded-xl border border-brand-800 bg-brand-950/40 p-3">
+            <p className="text-xs text-emerald-300">Simulação · nada foi enviado nem gravado.</p>
+            <div className="space-y-2">
+              {(result.balloons || []).length ? (
+                result.balloons.map((b, i) => (
+                  <div
+                    key={i}
+                    className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tr-sm bg-emerald-900/40 px-3 py-2 text-sm text-stone-100"
+                  >
+                    {b}
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-stone-400">Sem mensagem ao lead{result.reason ? ` (${result.reason})` : ''}.</p>
+              )}
+            </div>
+            {result.actions?.length > 0 && (
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wide text-stone-400">O SDR também faria</p>
+                <ul className="list-disc pl-5 text-sm text-stone-200">
+                  {result.actions.map((a, i) => (
+                    <li key={i}>{a.what}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <p className="text-xs text-stone-500">
+              {result.revenue
+                ? `Faturamento lido: R$ ${Number(result.revenue.valor).toLocaleString('pt-BR')}${result.revenue.faixa ? ` (faixa “${result.revenue.faixa}”)` : ''} · `
+                : ''}
+              {result.handoff ? 'passa para humano · ' : ''}
+              {result.openingPhase ? `abertura fixa ${result.openingPhase} · ` : ''}
+              modelo {result.model || '—'}
+              {result.costUsd != null ? ` · US$ ${Number(result.costUsd).toFixed(4)}` : ''}
+              {result.usedDraft ? ' · com alterações não salvas' : ' · com a configuração salva'}
+            </p>
+          </div>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
 export function SdrSystemCard({ enabled }) {
   const [panel, setPanel] = useState(null)
   const [loading, setLoading] = useState(false)
   const [open, setOpen] = useState(false)
   const [openSections, setOpenSections] = useState({})
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState({})
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState(null)
+  const [flash, setFlash] = useState(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [testOpen, setTestOpen] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -351,12 +813,80 @@ export function SdrSystemCard({ enabled }) {
     if (enabled) load()
   }, [enabled, load])
 
+  const fields = useMemo(() => fieldIndex(panel), [panel])
+
   if (!enabled || !panel) return null
 
   const staleIds = new Set((panel.staleSummaries || []).map((s) => s.id))
   const toggle = (id) => setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }))
   const allIds = [...panel.sections.map((s) => s.id), 'atividade']
   const allOpen = allIds.every((id) => openSections[id])
+  const draftCount = Object.keys(draft).length
+
+  const onDraft = (key, value) =>
+    setDraft((prev) => {
+      const next = { ...prev }
+      if (sameValue(value, fields[key]?.edit?.value)) delete next[key]
+      else next[key] = value
+      return next
+    })
+
+  const stopEditing = () => {
+    setEditing(false)
+    setDraft({})
+  }
+
+  const closePanel = () => {
+    if (draftCount && !window.confirm('Descartar as alterações não salvas?')) return
+    stopEditing()
+    setOpen(false)
+  }
+
+  const save = async (note) => {
+    setSaving(true)
+    setSaveError(null)
+    try {
+      const { data } = await saveSdrConfig(draft, note)
+      setConfirmOpen(false)
+      setDraft({})
+      setEditing(false)
+      setFlash(`Versão v${data?.version} salva e em vigor (${data?.changes?.length || 0} alteração(ões)).`)
+      await load()
+    } catch (err) {
+      setSaveError(apiMessage(err, 'Não foi possível salvar.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const footer = editing ? (
+    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+      <p className="text-xs text-stone-400">
+        {draftCount ? `${draftCount} alteração(ões) não salva(s)` : 'Modo edição: altere os campos editáveis.'}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="ghost" onClick={stopEditing} disabled={saving}>
+          <X className="h-4 w-4" /> {draftCount ? 'Descartar' : 'Sair da edição'}
+        </Button>
+        <Button variant="outline" onClick={() => setTestOpen(true)}>
+          <FlaskConical className="h-4 w-4" /> Testar
+        </Button>
+        <Button
+          onClick={() => {
+            setSaveError(null)
+            setConfirmOpen(true)
+          }}
+          disabled={!draftCount || saving}
+        >
+          <Save className="h-4 w-4" /> Salvar…
+        </Button>
+      </div>
+    </div>
+  ) : null
+
+  const configLine = panel.config?.version
+    ? `Configuração v${panel.config.version} (${panel.config.changedFields} campo(s) diferente(s) do padrão)`
+    : 'Configuração padrão do código'
 
   return (
     <>
@@ -368,13 +898,11 @@ export function SdrSystemCard({ enabled }) {
               <span>{panel.name} (sistema)</span>
               <Badge variant={panel.enabled ? 'success' : 'muted'}>{panel.enabled ? 'Ligado' : 'Desligado'}</Badge>
               <Badge>modo {panel.mode}</Badge>
-              <Badge variant="muted">
-                <Lock className="mr-1 h-3 w-3" /> somente leitura
-              </Badge>
+              <Badge variant="muted">{panel.config?.version ? `config v${panel.config.version}` : 'config padrão'}</Badge>
             </p>
             <p className="mt-1 text-xs text-stone-500">
-              Agente implementado no código e configurado por variáveis de ambiente. Aqui você vê tudo o que ele usa hoje.
-              {' '}Última atividade: {formatDateTime(panel.activity?.lastActivityAt)}.
+              Agente implementado no código. Textos, preços, horários e cadência são editáveis aqui; ligar/desligar e
+              draft/auto ficam no Railway. Última atividade: {formatDateTime(panel.activity?.lastActivityAt)}.
             </p>
           </div>
           <Button className="w-full sm:w-auto" onClick={() => setOpen(true)}>
@@ -383,28 +911,57 @@ export function SdrSystemCard({ enabled }) {
         </div>
       </Card>
 
-      <Modal isOpen={open} onClose={() => setOpen(false)} title={`${panel.name} (sistema)`} size="xl">
+      <Modal isOpen={open} onClose={closePanel} title={`${panel.name} (sistema)`} size="xl" footer={footer}>
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-stone-500">
-              Somente leitura. Nada nesta tela altera o SDR. Dados de {formatDateTime(panel.generatedAt)}.
+              {editing
+                ? 'Editando. Nada muda no SDR até você salvar.'
+                : `${configLine}. Dados de ${formatDateTime(panel.generatedAt)}.`}
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {!editing && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setFlash(null)
+                    setEditing(true)
+                  }}
+                >
+                  <Pencil className="h-4 w-4" /> Editar
+                </Button>
+              )}
+              {!editing && (
+                <Button variant="ghost" onClick={() => setTestOpen(true)}>
+                  <FlaskConical className="h-4 w-4" /> Testar
+                </Button>
+              )}
+              <Button variant="ghost" onClick={() => setHistoryOpen(true)}>
+                <History className="h-4 w-4" /> Histórico
+              </Button>
               <Button
                 variant="ghost"
                 onClick={() => setOpenSections(allOpen ? {} : Object.fromEntries(allIds.map((id) => [id, true])))}
               >
                 {allOpen ? 'Recolher tudo' : 'Expandir tudo'}
               </Button>
-              <Button variant="ghost" onClick={load} disabled={loading}>
-                {loading ? <Spinner /> : <RefreshCw className="h-4 w-4" />} Atualizar
-              </Button>
+              {!editing && (
+                <Button variant="ghost" onClick={load} disabled={loading}>
+                  {loading ? <Spinner /> : <RefreshCw className="h-4 w-4" />} Atualizar
+                </Button>
+              )}
             </div>
           </div>
 
+          {flash && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+              {flash}
+            </div>
+          )}
           {panel.staleSummaries?.length > 0 && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-              {panel.staleSummaries.length} resumo(s) desta tela podem estar defasados em relação ao código. Os itens afetados estão marcados.
+              {panel.staleSummaries.length} resumo(s) desta tela podem estar defasados em relação ao código. Os itens
+              afetados estão marcados.
             </div>
           )}
 
@@ -417,7 +974,14 @@ export function SdrSystemCard({ enabled }) {
               onToggle={() => toggle(section.id)}
             >
               {section.items.map((item) => (
-                <PanelItem key={item.label} item={item} stale={item.mirror ? staleIds.has(item.mirror) : false} />
+                <PanelItem
+                  key={item.label}
+                  item={item}
+                  stale={item.mirror ? staleIds.has(item.mirror) : false}
+                  editing={editing}
+                  draft={draft}
+                  onDraft={onDraft}
+                />
               ))}
             </Section>
           ))}
@@ -432,6 +996,18 @@ export function SdrSystemCard({ enabled }) {
           </Section>
         </div>
       </Modal>
+
+      <SaveConfirmModal
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        changes={draft}
+        fields={fields}
+        onConfirm={save}
+        saving={saving}
+        error={saveError}
+      />
+      <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} fields={fields} onRestored={load} />
+      <TestModal open={testOpen} onClose={() => setTestOpen(false)} fields={fields} draft={draft} />
     </>
   )
 }

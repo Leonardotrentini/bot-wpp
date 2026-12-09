@@ -277,10 +277,22 @@ function getSaoPauloWeekday(now = new Date()) {
   }
 }
 
+/** Configuração editável (painel). Carregada sob demanda para evitar ciclo de require. */
+function sdrSettings() {
+  return require("./crmAiSdrSettings").get()
+}
+
+/** Janela proativa / FU (padrão 08–23 America/Sao_Paulo; editável no painel). */
+function proactiveWindow() {
+  const s = sdrSettings()
+  return { start: s["horarios.proativoInicio"], end: s["horarios.proativoFim"] }
+}
+
 /** Janela proativa / FU: 08–23 America/Sao_Paulo. */
 function isWithinSendWindow(now = new Date()) {
   const hour = getSaoPauloHour(now)
-  return hour >= PROACTIVE_WINDOW_START && hour < PROACTIVE_WINDOW_END
+  const win = proactiveWindow()
+  return hour >= win.start && hour < win.end
 }
 
 /** Respostas a lead ativo: 24h (madrugada inclusive). */
@@ -306,18 +318,19 @@ function nextSendWindowAt(now = new Date()) {
   let m = Number(parts.month)
   let d = Number(parts.day)
   const hour = Number(parts.hour)
+  const win = proactiveWindow()
   // Se ainda não abriu hoje (< 08h), hoje 08:00; senão (≥23h ou fora) → amanhã 08:00
-  if (hour >= PROACTIVE_WINDOW_END || hour >= 23) {
+  if (hour >= win.end || hour >= 23) {
     const next = new Date(Date.UTC(y, m - 1, d + 1))
     y = next.getUTCFullYear()
     m = next.getUTCMonth() + 1
     d = next.getUTCDate()
-  } else if (hour >= PROACTIVE_WINDOW_START) {
+  } else if (hour >= win.start) {
     // dentro da janela — não deveria chamar; se chamar, mantém "agora+1min" via clamp
     return new Date(now.getTime() + 60_000)
   }
   // 08:00 SP = 11:00 UTC (BRT)
-  return new Date(Date.UTC(y, m - 1, d, PROACTIVE_WINDOW_START + 3, 0, 0))
+  return new Date(Date.UTC(y, m - 1, d, win.start + 3, 0, 0))
 }
 
 /** Clamp horário proativo: se cair fora 08–23, empurra para 08h do próximo dia útil SP. */
@@ -326,7 +339,8 @@ function clampProactiveAt(date) {
   if (Number.isNaN(d.getTime())) return nextSendWindowAt()
   if (isWithinSendWindow(d)) return d
   const hour = getSaoPauloHour(d)
-  if (hour < PROACTIVE_WINDOW_START) {
+  const win = proactiveWindow()
+  if (hour < win.start) {
     // mesmo dia às 08h
     const fmt = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Sao_Paulo",
@@ -336,7 +350,7 @@ function clampProactiveAt(date) {
     })
     const parts = Object.fromEntries(fmt.formatToParts(d).map((p) => [p.type, p.value]))
     return new Date(
-      Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), PROACTIVE_WINDOW_START + 3, 0, 0),
+      Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), win.start + 3, 0, 0),
     )
   }
   return nextSendWindowAt(d)
@@ -354,9 +368,7 @@ function randomActiveTypingGapMs() {
 }
 
 function randomFu1DelayMs() {
-  const lo = Math.min(FU1_MIN_MS, FU1_MAX_MS)
-  const hi = Math.max(FU1_MIN_MS, FU1_MAX_MS)
-  return lo + Math.floor(Math.random() * (hi - lo + 1))
+  return require("./crmAiSdrSettings").randomFu1DelayMs()
 }
 
 function tagTriggersAutoOff(tagName) {
@@ -438,8 +450,11 @@ function isWithinRaulCallHours(now = new Date()) {
   const hour = getSaoPauloHour(now)
   const wd = getSaoPauloWeekday(now)
   if (wd === "sun") return false
-  if (wd === "sat") return hour >= 9 && hour < 12
-  if (["mon", "tue", "wed", "thu", "fri"].includes(wd)) return hour >= 9 && hour < 19
+  const s = sdrSettings()
+  if (wd === "sat") return hour >= s["horarios.raulSabInicio"] && hour < s["horarios.raulSabFim"]
+  if (["mon", "tue", "wed", "thu", "fri"].includes(wd)) {
+    return hour >= s["horarios.raulSemanaInicio"] && hour < s["horarios.raulSemanaFim"]
+  }
   return false
 }
 

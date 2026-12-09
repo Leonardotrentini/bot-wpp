@@ -1556,6 +1556,24 @@ model CrmAiSdrKbVersion {
   @@index([userId, createdAt])
 }
 
+/// Configuração editável do SDR Vesto v2 (painel). Cada Salvar/Restaurar cria uma versão nova;
+/// a de maior "version" é a ativa. "overrides" guarda só o que difere do padrão do código.
+model CrmAiSdrConfigVersion {
+  id            String   @id @default(cuid())
+  userId        String
+  version       Int
+  overrides     Json
+  changes       Json?
+  note          String?
+  createdById   String?
+  createdByName String?
+  restoredFrom  Int?
+  createdAt     DateTime @default(now())
+
+  @@unique([userId, version])
+  @@index([userId, createdAt])
+}
+
 /// Inbox persistente de webhooks Evolution — ACK HTTP só depois de gravar.
 /// Worker processa com retry/backoff; sobrevive a deploy (SIGTERM drena in-flight).
 model WebhookInbox {
