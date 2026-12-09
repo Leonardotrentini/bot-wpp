@@ -66,7 +66,17 @@ const SCHEDULING_TOOLS = new Set([
   "pedir_agendamento_manual",
 ])
 
+/** Base de conhecimento em vigor (painel do SDR; padrão = config/sdr-vesto.md). */
 function loadKnowledgeText() {
+  try {
+    return require("./crmAiSdrSettings").knowledgeText()
+  } catch (err) {
+    console.warn("[ai-sdr] knowledge settings:", err?.message || err)
+  }
+  return loadKnowledgeFile()
+}
+
+function loadKnowledgeFile() {
   const candidates = [
     path.join(__dirname, "../../config/sdr-vesto.md"),
     path.join(process.cwd(), "config/sdr-vesto.md"),
@@ -859,8 +869,11 @@ async function logFallbackText(prisma, conversation, { kind, balloons, emptyDiag
  * @param {number|null} opts.followUpTouch — toque de FU (sem tools).
  * @param {boolean} opts.dryRun — só gera o texto: sem tools, sem eventos/contadores/notas (usado no dry-run do pipeline).
  */
-async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRun = false } = {}) {
+async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRun = false, simulate = null } = {}) {
   const { prisma } = deps
+  // simulate = "Testar" do painel: prisma em memória, ferramentas simuladas, nada é gravado ou enviado.
+  if (simulate) dryRun = true
+  await require("./crmAiSdrSettings").ensureFresh(prisma)
 
   // Roteiro fixo 01/02/03 (sem LLM) — só em respostas reativas, não em FU
   if (!followUpTouch) {
@@ -873,7 +886,7 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
       latestInboundText: latestInbound?.body || "",
     })
     if (opening) {
-      if (opening.saveInstagram || opening.needsIgEval) {
+      if (!simulate && (opening.saveInstagram || opening.needsIgEval)) {
         const handle = opening.saveInstagram || opening.ig
         if (handle) {
           await saveInstagramOnContact(prisma, conversation.contactId, handle)
@@ -889,7 +902,8 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
             })
             // Msg 03: citar algo real do perfil
             if (opening.openingPhase === "03" && igResult && !igResult.erro) {
-              const { buildMsg03, MSG_03_Q1 } = require("./crmAiSdrOpening")
+              const { buildMsg03 } = require("./crmAiSdrOpening")
+              const MSG_03_Q1 = require("./crmAiSdrSettings").get()["mensagens.pergunta1"]
               const perfil = Array.isArray(igResult.perfis) ? igResult.perfis[0] : igResult.perfil || igResult
               const igHint = {
                 handle,
@@ -908,7 +922,7 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
           }
         }
       }
-      await trackEvent(prisma, {
+      if (!dryRun) await trackEvent(prisma, {
         conversationId: conversation.id,
         contactId: conversation.contactId,
         userId: conversation.userId,
@@ -937,7 +951,7 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
       role: "user",
       content: `[Sistema: lead ainda não respondeu. Escreva o follow-up toque ${followUpTouch}: contexto + dado específico + 1 pergunta fácil. Proibido genérico.]`,
     })
-  } else if (dryRun && history.length && history[history.length - 1]?.role === "user") {
+  } else if (dryRun && !simulate && history.length && history[history.length - 1]?.role === "user") {
     // Dry-run de retomada: a última fala foi do lead e a conversa esfriou.
     history[history.length - 1] = {
       role: "user",
@@ -984,12 +998,8 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
   let revenueLine = ""
   try {
     const { syncRevenueFromLead } = require("./crmAiSdrRevenue")
-    const rev = await syncRevenueFromLead(prisma, conversation, { dryRun })
-    if (rev?.valor_mensal) {
-      revenueLine = `FATURAMENTO INFORMADO PELO LEAD: R$ ${Number(rev.valor_mensal).toLocaleString("pt-BR")}/mês${rev.faixa ? ` (faixa dita: "${rev.faixa}"; decida pelo menor valor)` : ""} — trecho: "${rev.fonte_texto}". Use este valor para decidir (≥ R$15 mil plano; < R$15 mil downsell). Não pergunte faturamento de novo.`
-    } else {
-      revenueLine = `FATURAMENTO: o lead AINDA NÃO disse um número. Nunca trate tráfego, seguidores ou preço de peça como faturamento. Se ele disse peças × preço, você pode citar a conta como ESTIMATIVA explícita ("tô estimando uns R$ X"); sem isso, se precisar decidir plano/downsell, pergunte pelas faixas: "até 10 mil, 10 a 30 mil, 30 a 100 mil ou mais de 100 mil por mês?".`
-    }
+    const rev = await syncRevenueFromLead(prisma, conversation, { dryRun: dryRun && !simulate })
+    revenueLine = require("./crmAiSdrSettings").revenueBlock(rev)
   } catch (err) {
     console.warn("[ai-sdr] revenue line:", err?.message || err)
   }
@@ -1008,34 +1018,24 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, dryRu
     offersBlock = ""
   }
 
-  const fuAngle = followUpTouch ? FU_ANGLES[followUpTouch] || FU_ANGLES.hot : null
+  const fuAngles = require("./crmAiSdrSettings").fuAngles()
+  const fuAngle = followUpTouch ? fuAngles[followUpTouch] || fuAngles.hot : null
   const fuHint = followUpTouch
     ? `\nMODO FOLLOW-UP toque ${followUpTouch}${followUpTouch >= 8 ? " (lead quente — NÃO encerre)" : ""}: contexto + algo NOVO (${fuAngle}) + pergunta fácil. Proibido genérico. Nunca repita ângulo. ${followUpTouch === 7 ? "Se NÃO for lead quente: encerramento educado. Se for quente: continue com ângulo novo." : ""}`
     : ""
 
-  const fixedInstructions = `Você é o Leonardo (SDR da Vesto) no WhatsApp da VESTO OFICIAL.
-Modo: rascunho/auto interno — responda como Leonardo (1ª pessoa).
-Regras inegociáveis da base de conhecimento (v2).
-Ferramentas: horários, tags, etapas, escalar, IG, pacote Raul, aviso Leo, criar_evento_call (Meet automático).
-AGENDA REAL (Google Calendar conectado): nunca invente horário. Se o lead negou a ligação ou quer agendar, chame horarios_livres e ofereça EXATAMENTE os 2 horários retornados (labelSp), ex.: "Consegue segunda às 10h ou terça às 10h?". Quando escolher, chame criar_evento_call (startAt/endAt/holdId do slot) e envie SOMENTE o meetLink retornado por essa chamada — nunca invente nem reutilize link antigo; se já existe eventId e o lead quer outro horário, use remarcar_evento_call. Não avise o Leo nesse caminho.
-Se o lead pedir horário fora da agenda (seg–sex 08–20, sáb 08–12, dom fechado): NÃO confirme; diga "deixa eu confirmar esse horário e já te retorno" e use avisar_leo (fluxo OK/NÃO do Leo).
-Só se horarios_livres voltar manualMode (Google fora do ar): pergunte dia + manhã/tarde e use pedir_agendamento_manual ("Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂").
-Máximo 1–3 balões curtos. Separe balões com linha em branco. Máx. 1 emoji por bloco.
-Nunca use {nome} literal. Provas só: +150 marcas / desde 2021.
-NOME: só use 1º nome se for nome de pessoa. Nunca chame o lead pelo nome da loja, apelido ou emoji do WhatsApp. Sem nome próprio → não use nome.
-Leia TODA a conversa + notas + customFields antes de escrever. Nunca pergunte o que já foi respondido. Nunca cite literalmente msgs curtas (Sim/Ok) — parafraseie.
-Proibido genérico: "Dei um tempo e voltei por aqui", "Passando de leve", "e aí, viu?". Toda mensagem proativa = contexto + dado específico deste lead + 1 pergunta fácil.
-Fora do nicho moda → etapa DESCARTE + MOTIVO: FORA DO PERFIL, sem pitch.
-Faturamento: NÃO confunda investimento em tráfego com faturamento e NÃO invente número (siga a linha FATURAMENTO abaixo). ≥ R$15 mil → plano R$997/mês trimestral + anúncio a partir de R$35/dia. Aceitou → pedir ligação (sem citar Raul) → se confirmou, enviar_pacote_raul.
-Faturamento < R$15 mil ou achou caro → downsell consultoria SEM preço/link; se interessar → interesse_consultoria.
-Se áudio não transcreveu ou pediu Leo / desconto / contrato / reclamação → escalar_humano.
-Tag QUALIFICADO já dispara Meta — não invente evento CAPI.
-Estado: etapa=${stage?.name || "?"} tags=${tags.map((t) => t.tag.name).join(", ") || "—"}
-eventId=${state?.calendarEventId || "nenhum"} meet=${state?.meetLink || "—"}
-${leadSheet}
-${revenueLine}
-${offersBlock}
-Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint}`
+  const fixedInstructions = require("./crmAiSdrSettings").renderInstructions({
+    etapa: stage?.name || "?",
+    tags: tags.map((t) => t.tag.name).join(", ") || "—",
+    eventId: state?.calendarEventId || "nenhum",
+    meet: state?.meetLink || "—",
+    ficha: leadSheet,
+    faturamento: revenueLine,
+    horarios: offersBlock,
+    variante: variant.variant,
+    varianteTexto: variant.text || "padrão da base",
+    followup: fuHint,
+  })
 
   const systemBlocks = [
     { type: "text", text: fixedInstructions, cache_control: { type: "ephemeral" } },
@@ -1043,7 +1043,7 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
   ]
 
   // FU: sem tools (evita thinking-block bind no loop) — só texto
-  const tools = followUpTouch || dryRun ? [] : buildSdrTools()
+  const tools = followUpTouch || (dryRun && !simulate) ? [] : buildSdrTools()
   let result = await callSdrModel({
     systemBlocks,
     messages: history,
@@ -1094,11 +1094,13 @@ Variante A/B (${variant.variant}): ${variant.text || "padrão da base"}.${fuHint
       } catch {
         args = {}
       }
-      const out = await executeSdrTool(deps, {
-        conversation,
-        toolName: call.function.name,
-        args,
-      })
+      const out = simulate
+        ? await simulate.executeTool(call.function.name, args)
+        : await executeSdrTool(deps, {
+            conversation,
+            toolName: call.function.name,
+            args,
+          })
       toolResults.push({ name: call.function.name, out })
       if (out?.leadMessage && !handoffLeadMessage) {
         handoffLeadMessage = out.leadMessage
@@ -1449,7 +1451,8 @@ async function materializeSdrDelivery(deps, delivery) {
           await cancelPendingFollowUps(prisma, conversation.id).catch(() => {})
         }
       } else if (fuTouch) {
-        const angle = delivery.actionPayload?.angle || FU_ANGLES[fuTouch] || FU_ANGLES.hot
+        const curAngles = require("./crmAiSdrSettings").fuAngles()
+        const angle = delivery.actionPayload?.angle || curAngles[fuTouch] || curAngles.hot
         await recordFollowUpTouch(prisma, {
           conversation,
           touch: fuTouch,

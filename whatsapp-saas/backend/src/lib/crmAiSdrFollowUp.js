@@ -9,7 +9,6 @@ const {
   clampProactiveAt,
   randomFu1DelayMs,
   VESTO_USER_ID,
-  DISQUALIFY_REVENUE,
   IG_STRONG_FOLLOWERS,
   conversationCrmUrl,
   LEO_ALERT_PHONE,
@@ -17,8 +16,16 @@ const {
 const { trackEvent } = require("./crmAiSdrLearning")
 const { appendSdrNote } = require("./crmAiSdrNotes")
 
+/** Configuração em vigor (painel do SDR). As constantes *_DEFAULT abaixo são o padrão. */
+const sdrSettings = () => require("./crmAiSdrSettings")
+
+/** Regex de "já viu preço / pedido de ligação", com os preços em vigor. */
+function priceMentionRe(extra) {
+  return new RegExp(`${sdrSettings().pricing().mention}|${extra}`, "i")
+}
+
 /** Delays relativos após última outbound sem reply (ms). */
-const FU_SCHEDULE = [
+const FU_SCHEDULE_DEFAULT = [
   { touch: 1, delayMs: null }, // FU1: random 10–15 min
   { touch: 2, delayMs: 3.5 * 3600_000 },
   { touch: 3, delayMs: 24 * 3600_000 },
@@ -29,12 +36,14 @@ const FU_SCHEDULE = [
 ]
 
 /** Após o 7º: 1 toque a cada ~3.5 dias por 30 dias (~8), depois semanal. */
-const HOT_EXTEND_INTERVAL_MS = 3.5 * 24 * 3600_000
-const HOT_EXTEND_SPAN_MS = 30 * 24 * 3600_000
-const HOT_WEEKLY_MS = 7 * 24 * 3600_000
-const HOT_WEEKLY_COUNT = 8
+const HOT_DEFAULTS = {
+  intervalMs: 3.5 * 24 * 3600_000,
+  spanMs: 30 * 24 * 3600_000,
+  weeklyMs: 7 * 24 * 3600_000,
+  weeklyCount: 8,
+}
 
-const FU_ANGLES = {
+const FU_ANGLES_DEFAULT = {
   1: "reforço leve: nome + @ / retomada do último ponto",
   2: "curiosidade/valor específico deste lead",
   3: "seguidores que não viram cliente / IG",
@@ -67,7 +76,7 @@ async function isHotLead(prisma, conversation) {
   }
   const cf = parseCf(contact?.customFields)
   const rev = Number(cf.faturamento_mensal || cf.revenueMonthly || 0)
-  if (Number.isFinite(rev) && rev >= DISQUALIFY_REVENUE) return { hot: true, reason: "revenue", rev }
+  if (Number.isFinite(rev) && rev >= sdrSettings().get()["preco.corteDownsell"]) return { hot: true, reason: "revenue", rev }
 
   const followers = Number(cf.instagram_followers || cf.ig_followers || cf.seguidores || 0)
   if (Number.isFinite(followers) && followers >= IG_STRONG_FOLLOWERS) {
@@ -76,7 +85,7 @@ async function isHotLead(prisma, conversation) {
 
   const notes = String(contact?.notes || "")
   const blob = notes
-  if (/997|r\$\s*997|plano|ligação|ligacao|5\s*minutos|raul/i.test(blob)) {
+  if (priceMentionRe("plano|ligação|ligacao|5\\s*minutos|raul").test(blob)) {
     return { hot: true, reason: "saw_price_or_call_in_notes" }
   }
 
@@ -88,14 +97,14 @@ async function isHotLead(prisma, conversation) {
     select: { body: true },
   })
   const ourText = outs.map((m) => m.body || "").join("\n")
-  if (/997|r\$\s*997|ligação rápida|ligacao rapida|5\s*minutos|podemos fazer uma ligação/i.test(ourText)) {
-    return { hot: true, reason: "saw_price_or_call", sawPrice: /997|r\$\s*997/i.test(ourText) }
+  if (priceMentionRe("ligação rápida|ligacao rapida|5\\s*minutos|podemos fazer uma ligação").test(ourText)) {
+    return { hot: true, reason: "saw_price_or_call", sawPrice: new RegExp(sdrSettings().pricing().mention, "i").test(ourText) }
   }
   return { hot: false }
 }
 
 function sawPriceOrCallAsk(text) {
-  return /997|r\$\s*997|ligação rápida|ligacao rapida|5\s*minutos|podemos fazer uma ligação|quer.*ligar/i.test(
+  return priceMentionRe("ligação rápida|ligacao rapida|5\\s*minutos|podemos fazer uma ligação|quer.*ligar").test(
     String(text || ""),
   )
 }
@@ -115,6 +124,10 @@ async function cancelPendingFollowUps(prisma, conversationId) {
 
 async function scheduleFollowUpCadence(prisma, { conversationId, userId, remoteJid, fromTouch = 1, conversation = null }) {
   if (String(userId) !== String(VESTO_USER_ID)) return { scheduled: 0 }
+  await sdrSettings().ensureFresh(prisma)
+  const FU_SCHEDULE = sdrSettings().fuSchedule()
+  const FU_ANGLES = sdrSettings().fuAngles()
+  const hotCfg = sdrSettings().hotCadence()
   await cancelPendingFollowUps(prisma, conversationId)
 
   let convo = conversation
@@ -161,8 +174,8 @@ async function scheduleFollowUpCadence(prisma, { conversationId, userId, remoteJ
     const baseTouch = Math.max(fromTouch, 8)
     let t = 0
     let cursor = now + (fromTouch <= 7 ? FU_SCHEDULE[6].delayMs : 0)
-    while (cursor - now < HOT_EXTEND_SPAN_MS) {
-      cursor += HOT_EXTEND_INTERVAL_MS
+    while (cursor - now < hotCfg.spanMs) {
+      cursor += hotCfg.intervalMs
       const touch = baseTouch + t
       rows.push({
         touch,
@@ -172,8 +185,8 @@ async function scheduleFollowUpCadence(prisma, { conversationId, userId, remoteJ
       })
       t += 1
     }
-    for (let w = 0; w < HOT_WEEKLY_COUNT; w++) {
-      cursor += HOT_WEEKLY_MS
+    for (let w = 0; w < hotCfg.weeklyCount; w++) {
+      cursor += hotCfg.weeklyMs
       rows.push({
         touch: baseTouch + t + w,
         at: clampProactiveAt(new Date(cursor)),
@@ -316,8 +329,11 @@ async function resetHotSilentStreak(prisma, contactId) {
 }
 
 module.exports = {
-  FU_SCHEDULE,
-  FU_ANGLES,
+  FU_SCHEDULE: FU_SCHEDULE_DEFAULT,
+  FU_ANGLES: FU_ANGLES_DEFAULT,
+  FU_SCHEDULE_DEFAULT,
+  FU_ANGLES_DEFAULT,
+  HOT_DEFAULTS,
   cancelPendingFollowUps,
   scheduleFollowUpCadence,
   isHotLead,

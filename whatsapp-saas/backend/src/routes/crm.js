@@ -3386,13 +3386,38 @@ function createCrmRouter({ io }) {
   })
 
   // Painel SOMENTE LEITURA do SDR (aba Agentes IA). Só dono/admin da conta VESTO OFICIAL.
-  router.get("/sdr/panel", async (req, res) => {
-    const { isVestoOfficialUser, VESTO_USER_ID, VESTO_ORG_ID } = require("../lib/crmAiSdrConfig")
+  /** Painel do SDR: só o dono da conta VESTO OFICIAL. */
+  function sdrPanelAllowed(req) {
+    const { isVestoOfficialUser, VESTO_ORG_ID } = require("../lib/crmAiSdrConfig")
     const isVesto =
       isVestoOfficialUser(req.user?.sub) || (req.dataScope?.orgId && String(req.dataScope.orgId) === String(VESTO_ORG_ID))
-    if (!req.dataScope?.isOwner || !isVesto) {
-      return res.status(403).json({ error: "FORBIDDEN", message: "Disponível só para o admin da VESTO OFICIAL." })
+    return Boolean(req.dataScope?.isOwner && isVesto)
+  }
+  const SDR_PANEL_FORBIDDEN = { error: "FORBIDDEN", message: "Disponível só para o admin da VESTO OFICIAL." }
+
+  async function sdrActorName(req) {
+    try {
+      const u = await prisma.user.findUnique({ where: { id: req.user.sub }, select: { name: true, email: true } })
+      return u?.name || u?.email || req.user.sub
+    } catch {
+      return req.user?.sub || null
     }
+  }
+
+  function sdrConfigError(res, err) {
+    const code = err?.code
+    if (code === "VALIDATION" || code === "NO_CHANGE") {
+      return res.status(400).json({ error: code, message: err.message, errors: err.errors || [err.message] })
+    }
+    if (code === "NOT_FOUND") return res.status(404).json({ error: code, message: err.message })
+    if (code === "NO_TABLE") return res.status(503).json({ error: code, message: err.message })
+    console.warn("[sdr-config]", err?.message || err)
+    return res.status(500).json({ error: "CONFIG_ERROR", message: "Não foi possível salvar a configuração do SDR." })
+  }
+
+  router.get("/sdr/panel", async (req, res) => {
+    const { VESTO_USER_ID, VESTO_ORG_ID } = require("../lib/crmAiSdrConfig")
+    if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
     try {
       const { buildSdrPanel } = require("../lib/crmAiSdrPanel")
       const panel = await buildSdrPanel(prisma, { userId: VESTO_USER_ID, organizationId: VESTO_ORG_ID })
@@ -3400,6 +3425,79 @@ function createCrmRouter({ io }) {
     } catch (err) {
       console.warn("[sdr-panel]", err?.message || err)
       return res.status(500).json({ error: "PANEL_ERROR", message: "Não foi possível montar o painel do SDR." })
+    }
+  })
+
+  /** Configuração editável do SDR: lista de versões (quem, quando, o que mudou). */
+  router.get("/sdr/config/versions", async (req, res) => {
+    if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
+    try {
+      const settings = require("../lib/crmAiSdrSettings")
+      await settings.refresh(prisma)
+      return res.json({ current: settings.currentVersion(), versions: await settings.listVersions(prisma) })
+    } catch (err) {
+      return sdrConfigError(res, err)
+    }
+  })
+
+  /** Salva nova versão. body.changes = { campo: valor } só com o que mudou; o resto da versão atual é mantido. */
+  router.put("/sdr/config", async (req, res) => {
+    if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
+    const changes = req.body?.changes
+    if (!changes || typeof changes !== "object" || Array.isArray(changes)) {
+      return res.status(400).json({ error: "VALIDATION", message: "Nada para salvar." })
+    }
+    try {
+      const settings = require("../lib/crmAiSdrSettings")
+      await settings.refresh(prisma)
+      const out = await settings.saveVersion(prisma, {
+        overrides: { ...settings.currentOverrides(), ...changes },
+        note: req.body?.note,
+        actorId: req.user.sub,
+        actorName: await sdrActorName(req),
+      })
+      return res.json({ ok: true, ...out })
+    } catch (err) {
+      return sdrConfigError(res, err)
+    }
+  })
+
+  /** Restaura uma versão anterior (0 = padrão do código) criando uma versão nova. */
+  router.post("/sdr/config/restore", async (req, res) => {
+    if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
+    const version = Number(req.body?.version)
+    if (!Number.isInteger(version) || version < 0) return res.status(400).json({ error: "VALIDATION", message: "Versão inválida." })
+    try {
+      const settings = require("../lib/crmAiSdrSettings")
+      await settings.refresh(prisma)
+      const out = await settings.restoreVersion(prisma, { version, actorId: req.user.sub, actorName: await sdrActorName(req) })
+      return res.json({ ok: true, ...out })
+    } catch (err) {
+      return sdrConfigError(res, err)
+    }
+  })
+
+  /** "Testar": simula a resposta do SDR com a configuração (salva ou rascunho). Não envia nada. */
+  router.post("/sdr/config/test", async (req, res) => {
+    if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
+    const messages = Array.isArray(req.body?.messages) ? req.body.messages.slice(0, 40) : []
+    const changes = req.body?.changes && typeof req.body.changes === "object" ? req.body.changes : null
+    try {
+      const settings = require("../lib/crmAiSdrSettings")
+      await settings.ensureFresh(prisma)
+      const { simulateSdrReply } = require("../lib/crmAiSdrSimulate")
+      const out = await simulateSdrReply({
+        messages,
+        overrides: changes ? { ...settings.currentOverrides(), ...changes } : null,
+        leadName: req.body?.leadName,
+        stage: req.body?.stage,
+        tags: Array.isArray(req.body?.tags) ? req.body.tags.slice(0, 10) : [],
+      })
+      return res.json(out)
+    } catch (err) {
+      if (err?.code === "VALIDATION") return res.status(400).json({ error: "VALIDATION", message: err.message })
+      console.warn("[sdr-config-test]", err?.message || err)
+      return res.status(500).json({ error: "TEST_ERROR", message: `Falha na simulação: ${String(err?.message || err).slice(0, 200)}` })
     }
   })
 

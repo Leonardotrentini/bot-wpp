@@ -13,6 +13,11 @@ const {
 const { appendSdrNote } = require("./crmAiSdrNotes")
 const { trackEvent } = require("./crmAiSdrLearning")
 
+/** Número do Raul em vigor (painel do SDR; padrão = env AI_SDR_RAUL_PHONE). */
+function raulPhone() {
+  return String(require("./crmAiSdrSettings").get()["raul.telefone"] || RAUL_PHONE).replace(/\D/g, "")
+}
+
 /**
  * @param {object} opts
  * @param {'confirmado'|'manual_sem_confirmacao'} [opts.mode='confirmado']
@@ -105,6 +110,7 @@ async function sendRaulPackage(deps, { conversation, packageText, tagPassado = t
   if (!conn) return { ok: false, error: "WhatsApp não conectado" }
   if (typeof sendText !== "function") return { ok: false, error: "sendText indisponível" }
 
+  const RAUL_PHONE = raulPhone()
   const to = `${RAUL_PHONE}@s.whatsapp.net`
   await sendText(conn.instanceName, to, packageText)
 
@@ -189,6 +195,7 @@ function isRaulInbound(message, conversation) {
     conversation?.contact?.remoteJid,
     conversation?.contact?.phone,
   ]
+  const RAUL_PHONE = raulPhone()
   for (const raw of candidates) {
     const phone = normalizePhone(raw)
     if (phone && (phone === RAUL_PHONE || phone.endsWith(RAUL_PHONE.slice(-10)) || RAUL_PHONE.endsWith(phone.slice(-10)))) {

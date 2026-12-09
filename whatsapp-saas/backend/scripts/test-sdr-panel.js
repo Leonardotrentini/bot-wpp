@@ -100,7 +100,8 @@ async function main() {
       ["status", "onde_atua", "cerebro", "mensagens", "qualificacao_preco", "raul", "agenda", "follow_up", "fluxos"],
     )
     assert.ok(panel.activity && Array.isArray(panel.activity.events))
-    assert.equal(panel.readOnly, true)
+    assert.equal(panel.readOnly, false)
+    assert.ok(panel.config && typeof panel.config.version === "number")
   })
 
   ok("todo item tem origem", () => {
@@ -109,17 +110,37 @@ async function main() {
     }
   })
 
-  ok("system prompt lido do código, idêntico ao fonte", () => {
-    const src = fs.readFileSync(require.resolve("../src/lib/crmAiSdrVesto.js"), "utf8").replace(/\r\n/g, "\n")
-    const fixed = item("cerebro", "System prompt — bloco 1").value
-    assert.ok(fixed.startsWith("Você é o Leonardo (SDR da Vesto) no WhatsApp da VESTO OFICIAL."))
-    assert.ok(fixed.includes("Variante A/B"))
-    assert.ok(src.includes("const fixedInstructions = `" + fixed + "`"), "bloco 1 difere do fonte")
+  ok("system prompt (bloco 1) = modelo em vigor, editável", () => {
+    const settings = require("../src/lib/crmAiSdrSettings")
+    const it = item("cerebro", "System prompt — bloco 1")
+    assert.ok(it.value.startsWith("Você é o Leonardo (SDR da Vesto) no WhatsApp da VESTO OFICIAL."))
+    assert.equal(it.value, settings.get()["prompt.instrucoes"])
+    assert.equal(it.edit.key, "prompt.instrucoes")
   })
 
-  ok("base de conhecimento idêntica ao arquivo", () => {
-    const kb = fs.readFileSync(require.resolve("../config/sdr-vesto.md"), "utf8").replace(/\r\n/g, "\n")
-    assert.equal(item("cerebro", "System prompt — bloco 2").value, kb)
+  ok("base de conhecimento = arquivo com a tabela de preço como campo", () => {
+    const settings = require("../src/lib/crmAiSdrSettings")
+    const kb = fs.readFileSync(require.resolve("../config/sdr-vesto.md"), "utf8")
+    const v = item("cerebro", "System prompt — bloco 2").value
+    assert.ok(v.includes("{{tabelaPreco}}") && v.includes("{{notaTier2}}"))
+    assert.equal(settings.runWith({ "preco.corteTier2": null }, () => settings.knowledgeText()), kb)
+  })
+
+  ok("todos os campos editáveis aparecem uma vez", () => {
+    const settings = require("../src/lib/crmAiSdrSettings")
+    const keys = panel.sections.flatMap((s) => s.items.filter((i) => i.edit).map((i) => i.edit.key))
+    assert.equal(new Set(keys).size, keys.length, "campo repetido")
+    assert.deepEqual([...keys].sort(), settings.FIELD_DEFS.map((d) => d.key).sort())
+  })
+
+  ok("as duas versões das faixas de faturamento aparecem", () => {
+    assert.ok(/30 a 100 mil/.test(item("cerebro", "Linha de faturamento — quando o lead ainda não informou").value))
+    assert.ok(/10 a 20 mil/.test(item("cerebro", "Faixas da pergunta de faturamento — versão da BASE").value))
+  })
+
+  ok("tier 2 ligado por padrão em R$ 50.000", () => {
+    assert.equal(item("qualificacao_preco", "Corte do tier 2").value, "R$ 50.000")
+    assert.ok(/R\$1\.397\/mês/.test(item("qualificacao_preco", "Regra de proposta em vigor").value))
   })
 
   ok("demais prompts foram lidos", () => {
