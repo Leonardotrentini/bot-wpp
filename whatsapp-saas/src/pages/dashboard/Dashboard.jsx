@@ -77,12 +77,14 @@ export function Dashboard() {
     }
   }, [isOrgOwner])
 
+  // Personalizado ainda sem as duas datas: não busca, mas também não pode prender a tela no skeleton.
+  const awaitingCustomDates =
+    layout.filters.period === 'custom' && (!layout.filters.startDate || !layout.filters.endDate)
+
   useEffect(() => {
-    if (layout.filters.period === 'custom' && (!layout.filters.startDate || !layout.filters.endDate)) {
-      return
-    }
+    if (awaitingCustomDates) return
     load()
-  }, [load])
+  }, [load, awaitingCustomDates])
 
   const handleFiltersChange = useCallback(
     (patch) => {
@@ -122,7 +124,7 @@ export function Dashboard() {
   const hasConnected = groups.some((g) => g.status === 'ativo' && g.monitoringEnabled)
   const existingMetricIds = layout.widgets.map((w) => w.metricId)
   const partialErrors = data?.meta_info?.partialErrors || []
-  const showInitialSkeleton = loading && !data
+  const showInitialSkeleton = loading && !data && !awaitingCustomDates
 
   if (showInitialSkeleton) {
     return (
@@ -178,7 +180,13 @@ export function Dashboard() {
 
       {data?.groups?.meta && <DataBanner meta={data.groups.meta} />}
 
-      {!data && !loading && (
+      {!data && awaitingCustomDates && (
+        <div className="rounded-2xl border border-brand-800/60 bg-brand-900/30 px-6 py-12 text-center">
+          <p className="text-sm text-stone-400">Escolha a data inicial e a final no calendário acima para carregar o painel.</p>
+        </div>
+      )}
+
+      {!data && !loading && !awaitingCustomDates && (
         <div className="rounded-2xl border border-brand-800/60 bg-brand-900/30 px-6 py-12 text-center">
           <p className="text-sm text-stone-400">{error || 'Não foi possível carregar o painel.'}</p>
           <button
