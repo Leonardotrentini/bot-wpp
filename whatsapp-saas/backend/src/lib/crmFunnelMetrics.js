@@ -21,25 +21,57 @@ function parsePayloadAmount(payload) {
 }
 
 /**
- * Conta conversas cuja 1ª inbound cai no período.
- * SQL único (antes: findMany de todas ativas + groupBy) — mesmo resultado, bem mais rápido.
+ * O painel chama a mesma contagem em paralelo (overview + conversões) com os mesmos
+ * argumentos; compartilha a promessa em voo por alguns segundos para rodar 1× só.
  */
-async function buildCrmConversationsStarted(userIds, start, end) {
-  const ids = (Array.isArray(userIds) ? userIds : [userIds]).filter(Boolean)
-  if (!ids.length) return 0
+const CONVERSATIONS_STARTED_DEDUP_MS = 5000
+const conversationsStartedInFlight = new Map()
 
+/**
+ * Conta conversas cuja 1ª inbound cai no período.
+ * "MIN(inbound) ∈ [start, end]" ⇔ "existe inbound em [start, end] E nenhuma inbound antes de start".
+ * Assim só lê mensagens do período + uma sondagem por índice (conversationId, timestamp),
+ * em vez de agrupar o histórico inteiro de mensagens da conta a cada carregamento.
+ */
+function buildCrmConversationsStarted(userIds, start, end) {
+  const ids = (Array.isArray(userIds) ? userIds : [userIds]).filter(Boolean)
+  if (!ids.length) return Promise.resolve(0)
+
+  const key = `${[...ids].sort().join(",")}|${start.getTime()}|${end.getTime()}`
+  const cached = conversationsStartedInFlight.get(key)
+  if (cached && Date.now() - cached.at < CONVERSATIONS_STARTED_DEDUP_MS) return cached.promise
+
+  const promise = computeCrmConversationsStarted(ids, userIds, start, end)
+  conversationsStartedInFlight.set(key, { at: Date.now(), promise })
+  const cleanup = () => {
+    setTimeout(() => {
+      if (conversationsStartedInFlight.get(key)?.promise === promise) conversationsStartedInFlight.delete(key)
+    }, CONVERSATIONS_STARTED_DEDUP_MS).unref?.()
+  }
+  promise.then(cleanup, cleanup)
+  return promise
+}
+
+async function computeCrmConversationsStarted(ids, userIds, start, end) {
   try {
     const rows = await prisma.$queryRaw`
       SELECT COUNT(*)::int AS c
-      FROM (
-        SELECT cv.id
-        FROM "CrmConversation" cv
-        INNER JOIN "CrmContact" c ON c.id = cv."contactId" AND c.archived = false
-        INNER JOIN "CrmMessage" m ON m."conversationId" = cv.id AND m."fromMe" = false
-        WHERE cv."userId" IN (${Prisma.join(ids)})
-        GROUP BY cv.id
-        HAVING MIN(m.timestamp) >= ${start} AND MIN(m.timestamp) <= ${end}
-      ) t
+      FROM "CrmConversation" cv
+      INNER JOIN "CrmContact" c ON c.id = cv."contactId" AND c.archived = false
+      WHERE cv."userId" IN (${Prisma.join(ids)})
+        AND EXISTS (
+          SELECT 1 FROM "CrmMessage" m
+          WHERE m."conversationId" = cv.id
+            AND m."fromMe" = false
+            AND m.timestamp >= ${start}
+            AND m.timestamp <= ${end}
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM "CrmMessage" p
+          WHERE p."conversationId" = cv.id
+            AND p."fromMe" = false
+            AND p.timestamp < ${start}
+        )
     `
     return Number(rows?.[0]?.c || 0)
   } catch (err) {

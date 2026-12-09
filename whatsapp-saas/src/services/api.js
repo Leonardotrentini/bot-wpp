@@ -967,7 +967,8 @@ export async function getReportDashboard({
     if (groupIds?.length) params.groupIds = groupIds.join(',')
     if (sellerUserId) params.sellerUserId = sellerUserId
     if (funnelTagGroups) params.funnelTagGroups = funnelTagGroups
-    return apiClient.get('/reports/dashboard', { params })
+    // Relatório agrega CRM + grupos + Meta Ads: o padrão de 15s abortava o painel inteiro.
+    return apiClient.get('/reports/dashboard', { params, timeout: 60000 })
   }
   await delay()
   return mockResponse(mockDashboardMetrics)
