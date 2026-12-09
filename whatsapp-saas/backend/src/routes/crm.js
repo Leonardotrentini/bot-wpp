@@ -3367,6 +3367,24 @@ function createCrmRouter({ io }) {
     return res.json(metrics)
   })
 
+  // Painel SOMENTE LEITURA do SDR (aba Agentes IA). Só dono/admin da conta VESTO OFICIAL.
+  router.get("/sdr/panel", async (req, res) => {
+    const { isVestoOfficialUser, VESTO_USER_ID, VESTO_ORG_ID } = require("../lib/crmAiSdrConfig")
+    const isVesto =
+      isVestoOfficialUser(req.user?.sub) || (req.dataScope?.orgId && String(req.dataScope.orgId) === String(VESTO_ORG_ID))
+    if (!req.dataScope?.isOwner || !isVesto) {
+      return res.status(403).json({ error: "FORBIDDEN", message: "Disponível só para o admin da VESTO OFICIAL." })
+    }
+    try {
+      const { buildSdrPanel } = require("../lib/crmAiSdrPanel")
+      const panel = await buildSdrPanel(prisma, { userId: VESTO_USER_ID, organizationId: VESTO_ORG_ID })
+      return res.json(panel)
+    } catch (err) {
+      console.warn("[sdr-panel]", err?.message || err)
+      return res.status(500).json({ error: "PANEL_ERROR", message: "Não foi possível montar o painel do SDR." })
+    }
+  })
+
   router.get("/sdr/conversations/:id/state", async (req, res) => {
     const sdr = require("../lib/crmAiSdrVesto")
     const convo = await findScopedConversation(req, req.params.id)

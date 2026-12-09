@@ -1,0 +1,181 @@
+/**
+ * Teste local (sem rede, sem banco) do painel somente leitura do SDR.
+ *   node scripts/test-sdr-panel.js            → roda os asserts
+ *   node scripts/test-sdr-panel.js --json out → grava o payload do painel em `out` (prisma falso, sem atividade)
+ *
+ * Garante: nenhum segredo no payload, prompts lidos do código-fonte, resumos em sincronia
+ * com o código e que o painel não escreve nada no banco.
+ */
+
+const assert = require("assert")
+const fs = require("fs")
+
+const FAKE_SECRETS = {
+  ANTHROPIC_API_KEY: "sk-ant-TESTE-SEGREDO-ANTHROPIC-0001",
+  OPENAI_API_KEY: "sk-TESTE-SEGREDO-OPENAI-0002",
+  GOOGLE_CALENDAR_CLIENT_ID: "TESTE-SEGREDO-GCAL-ID-0003",
+  GOOGLE_CALENDAR_CLIENT_SECRET: "TESTE-SEGREDO-GCAL-SECRET-0004",
+  GOOGLE_CALENDAR_REFRESH_TOKEN: "TESTE-SEGREDO-GCAL-REFRESH-0005",
+  JWT_SECRET: "TESTE-SEGREDO-JWT-0006",
+  AI_CREDENTIALS_SECRET: "TESTE-SEGREDO-CRED-0007",
+  DATABASE_URL: "postgresql://u:TESTE-SEGREDO-DB-0008@localhost:5432/x",
+}
+for (const [k, v] of Object.entries(FAKE_SECRETS)) {
+  if (!process.env[k]) process.env[k] = v
+}
+process.env.AI_SDR_ENABLED = process.env.AI_SDR_ENABLED || "true"
+process.env.AI_SDR_MODE = process.env.AI_SDR_MODE || "auto"
+
+const WRITE_METHODS = ["create", "createMany", "update", "updateMany", "upsert", "delete", "deleteMany"]
+const writes = []
+const reads = []
+
+/** Prisma falso: leituras devolvem vazio; qualquer escrita é registrada e falha o teste. */
+function fakePrisma() {
+  const model = (name) =>
+    new Proxy(
+      {},
+      {
+        get(_t, method) {
+          if (WRITE_METHODS.includes(method)) {
+            return async () => {
+              writes.push(`${name}.${method}`)
+              throw new Error(`escrita proibida: ${name}.${method}`)
+            }
+          }
+          return async () => {
+            reads.push(`${name}.${method}`)
+            if (method === "count") return 0
+            if (method === "findMany") return []
+            return null
+          }
+        },
+      },
+    )
+  return new Proxy({}, { get: (_t, name) => (typeof name === "string" ? model(name) : undefined) })
+}
+
+async function main() {
+  const panelLib = require("../src/lib/crmAiSdrPanel")
+  const panel = await panelLib.buildSdrPanel(fakePrisma())
+  const json = JSON.stringify(panel)
+
+  const outIdx = process.argv.indexOf("--json")
+  if (outIdx > 0 && process.argv[outIdx + 1]) {
+    fs.writeFileSync(process.argv[outIdx + 1], JSON.stringify(panel, null, 2))
+    console.log(`payload gravado em ${process.argv[outIdx + 1]}`)
+  }
+
+  let passed = 0
+  const ok = (name, fn) => {
+    try {
+      fn()
+      passed += 1
+      console.log(`PASS ${name}`)
+    } catch (err) {
+      console.error(`FAIL ${name}:`, err.message)
+      process.exitCode = 1
+    }
+  }
+  const section = (id) => panel.sections.find((s) => s.id === id)
+  const item = (id, label) => section(id)?.items.find((i) => i.label.startsWith(label))
+
+  ok("nenhum segredo no payload", () => {
+    for (const [k, v] of Object.entries(process.env)) {
+      if (!/KEY|SECRET|TOKEN|PASSWORD|DATABASE_URL|CLIENT_ID/.test(k)) continue
+      const val = String(v || "")
+      if (val.length < 12) continue
+      assert.ok(!json.includes(val), `valor de ${k} apareceu no payload`)
+    }
+  })
+
+  ok("painel não escreve no banco", () => {
+    assert.deepEqual(writes, [])
+    assert.ok(reads.length > 0, "esperava leituras")
+  })
+
+  ok("10 blocos: 9 seções + atividade", () => {
+    assert.deepEqual(
+      panel.sections.map((s) => s.id),
+      ["status", "onde_atua", "cerebro", "mensagens", "qualificacao_preco", "raul", "agenda", "follow_up", "fluxos"],
+    )
+    assert.ok(panel.activity && Array.isArray(panel.activity.events))
+    assert.equal(panel.readOnly, true)
+  })
+
+  ok("todo item tem origem", () => {
+    for (const s of panel.sections) {
+      for (const i of s.items) assert.ok(i.origin && i.origin.length > 3, `${s.id} / ${i.label} sem origem`)
+    }
+  })
+
+  ok("system prompt lido do código, idêntico ao fonte", () => {
+    const src = fs.readFileSync(require.resolve("../src/lib/crmAiSdrVesto.js"), "utf8").replace(/\r\n/g, "\n")
+    const fixed = item("cerebro", "System prompt — bloco 1").value
+    assert.ok(fixed.startsWith("Você é o Leonardo (SDR da Vesto) no WhatsApp da VESTO OFICIAL."))
+    assert.ok(fixed.includes("Variante A/B"))
+    assert.ok(src.includes("const fixedInstructions = `" + fixed + "`"), "bloco 1 difere do fonte")
+  })
+
+  ok("base de conhecimento idêntica ao arquivo", () => {
+    const kb = fs.readFileSync(require.resolve("../config/sdr-vesto.md"), "utf8").replace(/\r\n/g, "\n")
+    assert.equal(item("cerebro", "System prompt — bloco 2").value, kb)
+  })
+
+  ok("demais prompts foram lidos", () => {
+    for (const label of [
+      "Linha de faturamento — quando o lead já informou",
+      "Linha de faturamento — quando o lead ainda não informou",
+      "Instrução extra em follow-up",
+      "System prompt — extração de faturamento",
+      "System prompt — pacote manual do Raul",
+    ]) {
+      const v = item("cerebro", label)?.value || ""
+      assert.ok(v.length > 60 && !v.startsWith("Não foi possível"), `${label} não lido`)
+    }
+    assert.ok(item("qualificacao_preco", "Prompt da visão").value.includes("print_ig"))
+    assert.ok(item("mensagens", "Balão extra").value.startsWith("Vi tua mensagem"))
+  })
+
+  ok("mensagens de abertura iguais às constantes", () => {
+    const op = require("../src/lib/crmAiSdrOpening")
+    assert.equal(item("mensagens", "Msg 01").value, op.MSG_01)
+    assert.equal(item("mensagens", "Msg 02").value, op.MSG_02)
+    assert.equal(item("mensagens", "Msg 03").value, op.MSG_03_BASE)
+    assert.equal(item("mensagens", "1ª pergunta").value, op.MSG_03_Q1)
+  })
+
+  ok("resumos em sincronia com o código", () => {
+    assert.deepEqual(panel.staleSummaries, [])
+  })
+
+  ok("telefones mascarados por padrão", () => {
+    const raul = item("raul", "Número do Raul")
+    assert.equal(raul.kind, "phone")
+    assert.ok(/^•+\d{4}$/.test(raul.value))
+  })
+
+  ok("cadência: 7 toques base + extensão de lead quente", () => {
+    const tl = item("follow_up", "Cadência").value
+    assert.equal(tl.filter((t) => !t.hot).length, 7)
+    assert.ok(tl.filter((t) => t.hot).length >= 8)
+    assert.deepEqual(tl.map((t) => t.touch), tl.map((_t, i) => i + 1))
+  })
+
+  ok("extractTemplate lida com ${} e escapes", () => {
+    assert.equal(panelLib.extractTemplate("const a = `x ${b ? `y` : 1} \\` z`", "const a = "), "x ${b ? `y` : 1} \\` z")
+    assert.equal(panelLib.extractTemplate("nada", "const a = "), null)
+  })
+
+  ok("resumo de evento não vaza texto de pacote", () => {
+    const s = panelLib.summarizeEventPayload({ reason: "x", packageText: "SEGREDO", text: "SEGREDO", to: "5511999999999" })
+    assert.equal(s, "reason=x")
+  })
+
+  console.log(`\n${passed} passaram${process.exitCode ? " — HÁ FALHAS" : ""}`)
+}
+
+main().catch((err) => {
+  console.error(err)
+  process.exit(1)
+})

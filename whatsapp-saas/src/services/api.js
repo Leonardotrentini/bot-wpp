@@ -1878,6 +1878,13 @@ export async function stopSdrAutoContinue(conversationId) {
   return { data: { ok: false } }
 }
 
+/** Painel somente leitura do SDR (só admin da VESTO OFICIAL; demais recebem 403). */
+export async function getSdrPanel() {
+  if (resolveUseRealApi()) return apiClient.get('/crm/sdr/panel')
+  // Modo demonstração: sem backend, o card do SDR não aparece.
+  return { data: (typeof window !== 'undefined' && window.__SDR_PANEL_DEMO__) || null }
+}
+
 export async function getSdrMetrics(days = 7) {
   if (resolveUseRealApi()) return apiClient.get('/crm/sdr/metrics', { params: { days } })
   return { data: {} }
