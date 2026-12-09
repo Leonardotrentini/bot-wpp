@@ -1,8 +1,8 @@
 /**
  * Sonda ativa Evo1 vs Evo2 — SOMENTE leitura (sem envio de mensagem).
  *
- * POST /chat/whatsappNumbers/{instance} no PRÓPRIO número da instância
- * (passa pelo socket Baileys; não usa findChats/findMessages do banco local).
+ * POST /chat/whatsappNumbers/{instance} num número EXTERNO inexistente (PROBE_NUMBER).
+ * O próprio número vinha do cache e mascarava socket morto (ver PROBE_NUMBER).
  *
  * Flag futura (desligada): WHATSAPP_PROBE_AS_HARD_PROOF=true
  * → 3 falhas seguidas com state open = prova dura pro watchdog.
@@ -27,6 +27,14 @@ const PROBE_HARD_PROOF_STREAK = Math.max(
   2,
   Math.min(10, Number(process.env.WHATSAPP_PROBE_HARD_PROOF_STREAK || 3)),
 )
+/**
+ * Número consultado na sonda. NÃO pode ser o próprio número da conta: o Evolution
+ * responde o próprio número do cache mesmo com o socket morto (09/12/2026: Baseset
+ * desconectada pelo WhatsApp às 10:19 e a sonda deu "ok" até 11:24, enquanto
+ * qualquer outro número devolvia 428 Connection Closed). Número inexistente (DDD 00)
+ * nunca entra no cache de "está no WhatsApp", então toda sonda passa pelo socket.
+ */
+const PROBE_NUMBER = String(process.env.WHATSAPP_SOCKET_PROBE_NUMBER || "5500000000000").replace(/\D/g, "")
 const PROBE_AS_HARD_PROOF =
   String(process.env.WHATSAPP_PROBE_AS_HARD_PROOF || "false").toLowerCase() === "true"
 
@@ -107,17 +115,16 @@ async function probeOneInstance(prisma, conn) {
   let latencyMs = null
   let meta = {
     method: "whatsappNumbers",
+    probeTarget: "external",
     selfDigitsSuffix: digits ? digits.slice(-4) : null,
     phoneResolvedFromOwnerJid: !hadPhone && Boolean(digits),
   }
 
-  if (!digits) {
-    error = "missing_own_phone"
-  } else {
+  {
     try {
       // Promise.race com timeout 10s — a checkWhatsappNumbers pode usar até 15s; forçamos 10s.
       const result = await Promise.race([
-        checkWhatsappNumbers(instanceName, [digits], { timeoutMs: PROBE_TIMEOUT_MS }).then((rows) => ({
+        checkWhatsappNumbers(instanceName, [PROBE_NUMBER], { timeoutMs: PROBE_TIMEOUT_MS }).then((rows) => ({
           ok: true,
           rows,
         })),
@@ -592,6 +599,7 @@ module.exports = {
   PROBE_GAP_MS,
   PROBE_AS_HARD_PROOF,
   PROBE_HARD_PROOF_STREAK,
+  PROBE_NUMBER,
   probeOneInstance,
   recordStateInventory,
   runWhatsappSocketProbeTick,
