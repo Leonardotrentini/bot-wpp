@@ -24,6 +24,14 @@ function raulPhone() {
  *   confirmado = PASSADO PRO RAUL (lead aceitou)
  *   manual_sem_confirmacao = ENVIAR PRO RAUL (Leo mandou; lead NÃO confirmou)
  */
+/** Tag/etapa bloqueada aplicada pelo fluxo do Raul → cancela FU pendente desta conversa. */
+async function cancelFuIfBlocked(prisma, conversationId) {
+  if (!conversationId) return
+  await require("./crmAiSdrFollowUp")
+    .cancelFollowUpsIfBlocked(prisma, { conversationId })
+    .catch((err) => console.warn("[ai-sdr] cancelar FU (Raul):", err?.message || err))
+}
+
 function formatRaulPackage({
   leadName,
   company,
@@ -123,6 +131,7 @@ async function sendRaulPackage(deps, { conversation, packageText, tagPassado = t
     } catch (err) {
       if (err?.code !== "P2002") throw err
     }
+    await cancelFuIfBlocked(prisma, conversation.id)
     await appendSdrNote(prisma, {
       contactId: conversation.contactId,
       note: `Pacote enviado ao Raul (${RAUL_PHONE}) — lead confirmou (PASSADO PRO RAUL)`,
@@ -416,6 +425,7 @@ async function handleRaulInbound(deps, { conversation, message }) {
       note: `Raul PERDIDO${parsed.reason ? ` — ${parsed.reason}` : ""}`,
     })
   }
+  await cancelFuIfBlocked(prisma, leadConvo.id)
 
   await trackEvent(prisma, {
     conversationId: leadConvo.id,

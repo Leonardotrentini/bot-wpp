@@ -1262,9 +1262,24 @@ async function tagBatch(userId, args, mode) {
             depois: mode === "aplicar" ? { tagId: tag.id, contactIds: alvo } : null,
           })
           return { tag: tag.name, alterados: alvo.length, changeId }
+        }).then(async (r) => {
+          if (mode === "aplicar") await cancelSdrFollowUpsAfterBatch(userId, alvo)
+          return r
         }),
     })
   })
+}
+
+/** SDR Vesto: depois de tag/etapa em lote, cancela FU pendente só dos contatos alterados que ficaram bloqueados. */
+async function cancelSdrFollowUpsAfterBatch(userId, contactIds = []) {
+  const { VESTO_USER_ID } = require("./crmAiSdrConfig")
+  if (String(userId) !== String(VESTO_USER_ID) || !contactIds.length) return
+  const { cancelFollowUpsIfBlocked } = require("./crmAiSdrFollowUp")
+  for (const contactId of contactIds) {
+    await cancelFollowUpsIfBlocked(prisma, { contactId }).catch((err) =>
+      console.warn("[ai-sdr] cancelar FU (lote):", err?.message || err),
+    )
+  }
 }
 
 const aplicarTagEmLote = (userId, args = {}) => tagBatch(userId, args, "aplicar")
@@ -1493,6 +1508,9 @@ async function moverEtapaEmLote(userId, args = {}) {
             depois: { stageId: destino.id, total: alvo.length },
           })
           return { etapa: destino.name, movidos: alvo.length, changeId }
+        }).then(async (r) => {
+          await cancelSdrFollowUpsAfterBatch(userId, alvo.map((c) => c.contactId))
+          return r
         }),
     })
   })

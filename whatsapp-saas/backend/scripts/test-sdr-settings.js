@@ -70,7 +70,11 @@ const samples = [
   { stage: null, tags: [], state: null, leadSheet: "", revenueLine: "", offersBlock: "", variant: { variant: "A", text: "" }, fuHint: "" },
 ]
 for (const [i, v] of samples.entries()) {
-  const expected = oldInstr(v.stage, v.tags, v.state, v.leadSheet, v.revenueLine, v.offersBlock, v.variant, v.fuHint)
+  // Mudança intencional (09/12): proposta termina com o pedido de ligação na mesma resposta.
+  const expected = oldInstr(v.stage, v.tags, v.state, v.leadSheet, v.revenueLine, v.offersBlock, v.variant, v.fuHint).replace(
+    " Aceitou → pedir ligação (sem citar Raul) → se confirmou, enviar_pacote_raul.",
+    ` Sempre que apresentar a proposta, a MESMA resposta termina com o pedido de ligação, neste texto: "${settings.pricing().pedidoLigacao}". Não cite o Raul antes de o lead aceitar a ligação. Lead aceitou a ligação → só então enviar_pacote_raul (antes disso nunca cite o Raul).`,
+  )
   const got = settings.runWith(OFF, () =>
     settings.renderInstructions({
       etapa: v.stage?.name || "?",

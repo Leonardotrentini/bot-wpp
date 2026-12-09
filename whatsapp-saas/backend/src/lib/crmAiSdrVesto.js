@@ -430,6 +430,7 @@ async function holdSdrForConversation(deps, { conversationId, userId, source = "
   }
   const out = await setConversationSdrEnabled(deps, { conversationId, userId, enabled: false })
   await syncConversationAiFlag(deps, { conversationId, userId, enabled: false })
+  await cancelPendingFollowUps(prisma, conversationId, "bloqueado tag:ATENDIMENTO HUMANO").catch(() => {})
   await trackEvent(prisma, { conversationId, userId, type: "sdr_held", payload: { source } }).catch(() => {})
   return { ...out, tagAdded: Boolean(convo?.contactId) }
 }

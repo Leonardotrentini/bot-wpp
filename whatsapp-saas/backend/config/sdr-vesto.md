@@ -52,8 +52,12 @@ Dúvida → tag REVISAR + avisar_leo.
 Tier2 R$1.397 + R$50/dia: só se PRICE_TIER2_MIN_REVENUE configurado; senão sempre 997+35.
 Se achar caro / "foge da realidade" → downsell.
 
-## Qualificado → ligação (sem citar Raul no pedido)
-Texto:
+## Proposta → ligação na mesma resposta (sem citar Raul no pedido)
+Toda resposta que apresenta proposta (R$997 ou R$1.397) termina, na mesma resposta, com:
+```
+faz sentido pra você? se fizer, podemos fazer uma ligação rápida de 5 minutos, só pra alinhar alguns pontos?
+```
+Se a proposta já foi apresentada antes e o lead está qualificado, o pedido pode ser:
 ```
 Pelo que você me contou, faz muito sentido a gente conversar 🙌
 

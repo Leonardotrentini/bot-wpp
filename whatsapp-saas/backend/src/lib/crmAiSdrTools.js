@@ -294,7 +294,19 @@ async function resolveStageBetween(prisma, userId) {
   return agendado
 }
 
-async function executeSdrTool(deps, { conversation, toolName, args, state = {} }) {
+/** Executa a ferramenta e, se ela deixou a conversa com tag/etapa bloqueada, cancela os FU pendentes na hora. */
+async function executeSdrTool(deps, opts) {
+  const out = await executeSdrToolInner(deps, opts)
+  const convId = opts?.conversation?.id
+  if (convId && !deps?.simulated) {
+    await require("./crmAiSdrFollowUp")
+      .cancelFollowUpsIfBlocked(deps.prisma, { conversationId: convId })
+      .catch((err) => console.warn("[ai-sdr] cancelar FU pós-ferramenta:", err?.message || err))
+  }
+  return out
+}
+
+async function executeSdrToolInner(deps, { conversation, toolName, args, state = {} }) {
   const { prisma, io } = deps
   const name = String(toolName || "")
   const contact = conversation.contact || (await prisma.crmContact.findUnique({ where: { id: conversation.contactId } }))
