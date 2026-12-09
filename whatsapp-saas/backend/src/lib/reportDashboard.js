@@ -25,6 +25,27 @@ const {
 } = require("./attributionMetrics")
 const { buildUnifiedLeadsMetrics } = require("./reportLeadsMetrics")
 
+/** Meta Ads é chamada externa: não pode segurar o painel inteiro. */
+const META_DASHBOARD_TIMEOUT_MS = 12000
+/** Acima disso, loga quanto cada parte do painel levou (para achar a parte lenta). */
+const SLOW_REPORT_LOG_MS = 5000
+
+function withTimeout(promise, ms, message) {
+  let timer
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms)
+    timer.unref?.()
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
+function timed(timings, label, promise) {
+  const t0 = Date.now()
+  return promise.finally(() => {
+    timings[label] = Date.now() - t0
+  })
+}
+
 function toSpDateStr(date) {
   return new Date(date).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })
 }
@@ -176,11 +197,15 @@ async function buildReportDashboard(scopeUserIds, options = {}) {
       const base = { __adsFields: adsFields, __metaIntegration: metaIntegration }
       if (metaIntegration && adsFields.adsConnected) {
         try {
-          const dash = await fetchMetaAdsDashboard(prisma, metaUserId, metaIntegration, {
-            period: resolvedMetaPeriod,
-            startDate: metaStartDate,
-            endDate: metaEndDate,
-          })
+          const dash = await withTimeout(
+            fetchMetaAdsDashboard(prisma, metaUserId, metaIntegration, {
+              period: resolvedMetaPeriod,
+              startDate: metaStartDate,
+              endDate: metaEndDate,
+            }),
+            META_DASHBOARD_TIMEOUT_MS,
+            "Meta Ads demorou demais para responder. Tente atualizar em instantes.",
+          )
           return { ...base, dash }
         } catch (err) {
           partialErrors.push({ source: "meta", message: err?.message || "Falha ao carregar Meta Ads." })
@@ -222,14 +247,25 @@ async function buildReportDashboard(scopeUserIds, options = {}) {
     }
   })
 
+  const timings = {}
+  const reportT0 = Date.now()
   const [groupsRaw, crmRaw, metaBundle, attributionRaw, salesByAd, leads] = await Promise.all([
-    groupsPromise,
-    crmPromise,
-    metaPromise,
-    attrPromise,
-    salesByAdPromise,
-    leadsPromise,
+    timed(timings, "groups", groupsPromise),
+    timed(timings, "crm", crmPromise),
+    timed(timings, "meta", metaPromise),
+    timed(timings, "attribution", attrPromise),
+    timed(timings, "salesByAd", salesByAdPromise),
+    timed(timings, "leads", leadsPromise),
   ])
+  const reportMs = Date.now() - reportT0
+  if (reportMs >= SLOW_REPORT_LOG_MS) {
+    console.warn("[reports/dashboard] lento", {
+      totalMs: reportMs,
+      period,
+      users: userIds.length,
+      ...timings,
+    })
+  }
 
   const adsFields = metaBundle?.__adsFields || formatAdsFields(null)
   const metaIntegration = metaBundle?.__metaIntegration || null

@@ -2,6 +2,7 @@
  * Novos leads unificados: CRM (1:1) + grupos, sem duplicar a mesma pessoa.
  */
 
+const { Prisma } = require("@prisma/client")
 const { prisma } = require("./prisma")
 const { phoneDigitsFromJid, phoneDigitsFromValue } = require("./participantIdentity")
 const { readUserFilter } = require("./orgScope")
@@ -110,19 +111,33 @@ async function loadGroupsScope(userIds, groupJids) {
   return connected.filter((g) => set.has(g.groupJid))
 }
 
+/**
+ * Conversas cuja 1ª inbound (das mensagens da conta) cai no período.
+ * "MIN(inbound) ∈ [start, end]" ⇔ "há inbound em [start, end] E nenhuma inbound antes de start".
+ * Lê só as mensagens do período (índice userId+timestamp) e sonda o histórico por
+ * conversationId+timestamp — antes agrupava TODAS as mensagens da conta a cada carregamento.
+ */
 async function collectCrmLeadsInPeriod(userIds, start, end) {
-  const grouped = await prisma.crmMessage.groupBy({
-    by: ["conversationId"],
-    where: { ...uFilter(userIds), fromMe: false },
-    _min: { timestamp: true },
-  })
+  const ids = (Array.isArray(userIds) ? userIds : [userIds]).filter(Boolean)
+  if (!ids.length) return []
 
-  const conversationIds = grouped
-    .filter((row) => {
-      const firstAt = row._min?.timestamp
-      return firstAt && firstAt >= start && firstAt <= end
-    })
-    .map((row) => row.conversationId)
+  const rows = await prisma.$queryRaw`
+    SELECT DISTINCT m."conversationId" AS "conversationId"
+    FROM "CrmMessage" m
+    WHERE m."userId" IN (${Prisma.join(ids)})
+      AND m."fromMe" = false
+      AND m.timestamp >= ${start}
+      AND m.timestamp <= ${end}
+      AND NOT EXISTS (
+        SELECT 1 FROM "CrmMessage" p
+        WHERE p."conversationId" = m."conversationId"
+          AND p."userId" IN (${Prisma.join(ids)})
+          AND p."fromMe" = false
+          AND p.timestamp < ${start}
+      )
+  `
+
+  const conversationIds = rows.map((row) => row.conversationId).filter(Boolean)
 
   if (!conversationIds.length) return []
 
