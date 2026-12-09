@@ -966,6 +966,29 @@ async function fetchChatMessages(
   return fetchGroupMessages(instanceName, remoteJid, { page, pageSize, cutoffMs, alternateJids, probe })
 }
 
+/**
+ * Somente leitura: uma página das mensagens mais recentes da instância numa janela
+ * (todos os chats). Usado pelo modo sombra do detector de zombie.
+ */
+async function findRecentMessages(instanceName, { fromMs, toMs, pageSize = 200 } = {}) {
+  const body = {
+    where: {
+      messageTimestamp: {
+        gte: new Date(Number(fromMs)).toISOString(),
+        lte: new Date(Number(toMs)).toISOString(),
+      },
+    },
+    page: 1,
+    offset: pageSize,
+  }
+  const payload = await requestFindMessages(instanceName, body)
+  return {
+    records: normalizeEvolutionMessages(payload),
+    total: Number(payload?.messages?.total) || 0,
+    pages: Number(payload?.messages?.pages) || 1,
+  }
+}
+
 /** Localiza mensagem enviada pelo ID (independente do JID — mais confiável para ACK). */
 async function findMessageById(instanceName, messageId, { pageSize = 10, jids = [] } = {}) {
   const id = String(messageId || "").trim()
@@ -1388,6 +1411,7 @@ module.exports = {
   findChatsPaginated,
   fetchChatMessages,
   findMessageById,
+  findRecentMessages,
   sendText,
   sendPresence,
   sendMedia,
