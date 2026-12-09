@@ -9,6 +9,8 @@ const assert = require("assert")
 const path = require("path")
 
 process.env.ZOMBIE_SHADOW_TIMEOUT_MS = "300"
+// Este teste cobre a sombra PASSIVA (comportamento legado). O portão é testado em test-zombie-restart-gate.js.
+process.env.ZOMBIE_RESTART_REQUIRE_PROOF = "false"
 
 function pass(name) {
   console.log(`✓ ${name}`)
