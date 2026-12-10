@@ -800,6 +800,7 @@ model CrmMessage {
   @@unique([conversationId, messageId])
   @@index([userId])
   @@index([userId, timestamp])
+  @@index([userId, messageId])
   @@index([conversationId, timestamp])
   @@index([conversationId, createdAt])
   @@index([sentByUserId])

@@ -659,11 +659,41 @@ async function archiveMassGreetingLidGhosts(prisma, { userId, userIds, minCopies
 }
 
 /**
- * Varre @lid da inbox e mescla no contato de telefone quando der para identificar.
+ * Trava por conjunto de contas: a lista de conversas é consultada a cada poucos segundos
+ * por aba aberta e disparava esta varredura em paralelo sem limite — dezenas de buscas
+ * por messageId no histórico inteiro ao mesmo tempo saturavam o Postgres e travavam o CRM.
  */
-async function unifyLidPhoneDuplicates(prisma, { userId, userIds, limit = 40, archiveGhosts = true } = {}) {
-  const ids = (userId ? [userId] : userIds || []).filter(Boolean)
+const unifyInFlight = new Map()
+const unifyLastStartAt = new Map()
+
+/**
+ * Varre @lid da inbox e mescla no contato de telefone quando der para identificar.
+ * Se já há uma varredura em curso para as mesmas contas, não inicia outra.
+ * `minIntervalMs` (opcional) pula se a última varredura dessas contas começou há menos que isso.
+ */
+async function unifyLidPhoneDuplicates(prisma, opts = {}) {
+  const ids = (opts.userId ? [opts.userId] : opts.userIds || []).filter(Boolean)
   if (!ids.length || !prisma) return { merged: 0, archived: 0, results: [] }
+
+  const key = [...new Set(ids)].sort().join(",")
+  if (unifyInFlight.has(key)) return { merged: 0, archived: 0, results: [], skipped: "in_flight" }
+  const minIntervalMs = Number(opts.minIntervalMs) || 0
+  if (minIntervalMs > 0 && Date.now() - (unifyLastStartAt.get(key) || 0) < minIntervalMs) {
+    return { merged: 0, archived: 0, results: [], skipped: "cooldown" }
+  }
+
+  unifyLastStartAt.set(key, Date.now())
+  const run = runUnifyLidPhoneDuplicates(prisma, { ...opts, userId: undefined, userIds: ids })
+  unifyInFlight.set(key, run)
+  try {
+    return await run
+  } finally {
+    unifyInFlight.delete(key)
+  }
+}
+
+async function runUnifyLidPhoneDuplicates(prisma, { userIds, limit = 40, archiveGhosts = true } = {}) {
+  const ids = userIds
 
   // Atalho em lote antes do loop fino.
   let archived = 0

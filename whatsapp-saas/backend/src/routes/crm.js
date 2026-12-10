@@ -426,7 +426,8 @@ function createCrmRouter({ io }) {
         : [userId]
     // Unificação LID em background — await aqui estourava o timeout do poll da inbox
     // (dona com milhares de contatos + download de mídia em paralelo).
-    void unifyLidPhoneDuplicates(prisma, { userIds: unifyIds, limit: 20 })
+    // No máximo 1 varredura a cada 2 min por conta (o poll da inbox chama isto a cada poucos segundos).
+    void unifyLidPhoneDuplicates(prisma, { userIds: unifyIds, limit: 20, minIntervalMs: 2 * 60 * 1000 })
       .then((lidCleanup) => {
         for (const row of lidCleanup?.results || []) {
           emitUnificationEvents(emitCrmEvent, io, row.contact?.userId || userId, row)
