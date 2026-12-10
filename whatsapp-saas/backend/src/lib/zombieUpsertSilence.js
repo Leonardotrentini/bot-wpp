@@ -357,7 +357,8 @@ async function proveStoreCrmGap(deps, row) {
   if (!storeMax) return { zombie: false, reason: "store_empty_or_unknown" }
 
   const lastCrm = await prisma.crmMessage.findFirst({
-    where: { conversation: { userId: row.userId } },
+    // userId direto usa o índice (userId, timestamp); via JOIN em conversa levava 10–16s.
+    where: { userId: row.userId },
     orderBy: { timestamp: "desc" },
     select: { timestamp: true },
   })
