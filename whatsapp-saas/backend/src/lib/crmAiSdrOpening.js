@@ -12,7 +12,7 @@ const MSG_03_BASE = `A Vesto é diferente de qualquer agência convencional que 
 
 A gente não te entrega só mensagens ou seguidores. Nosso ecossistema vai muito além do tráfego e gera VENDAS REAIS, transformando investimento em lucro de verdade 💰
 
-Tudo isso com uma metodologia validada e aplicada em dezenas de empresas de moda.
+Tudo isso com uma metodologia validada e aplicada em +150 marcas de moda.
 
 Mas pra te apresentar a solução certa, preciso entender se de fato faz sentido pra você 👇`
 
@@ -20,6 +20,11 @@ Mas pra te apresentar a solução certa, preciso entender se de fato faz sentido
 const MSG_03 = MSG_03_BASE
 
 const MSG_03_Q1 = `Me conta: vocês vendem mais no atacado ou no varejo?`
+
+/** O lead já respondeu a pergunta 1 (atacado × varejo)? */
+function answeredQ1(theirText) {
+  return /\b(atacado|varejo|atacarejo|os dois|ambos)\b/i.test(String(theirText || ""))
+}
 
 /** Textos em vigor (painel do SDR). As constantes acima são o padrão. */
 function texts() {
@@ -168,7 +173,7 @@ async function detectOpeningPhase(prisma, conversation) {
     }
   }
   if ((hasIg || saidNoIg) && !sent03) {
-    return { phase: "need_03", hasIg, ig: igFromChat || igFromContact, saidNoIg }
+    return { phase: "need_03", hasIg, ig: igFromChat || igFromContact, saidNoIg, q1Answered: answeredQ1(theirText) }
   }
   if (sent03) return { phase: "done", hasIg, ig: igFromChat || igFromContact }
   return { phase: "done", hasIg, ig: igFromChat || igFromContact }
@@ -224,10 +229,12 @@ async function buildOpeningReply(prisma, conversation, { latestInboundText } = {
   if (detected.phase === "need_03") {
     // igHint pode ser preenchido depois (composeSdrReply) com dados reais do perfil
     const msg03 = buildMsg03(detected.igHint || (detected.ig ? { handle: detected.ig } : null))
-    const q1 = texts().q1
+    // Nunca perguntar o que o lead já respondeu: se ele já disse atacado/varejo, a msg 03 sai sem a pergunta 1.
+    const q1 = detected.q1Answered ? null : texts().q1
     return {
-      balloons: [msg03, q1],
-      text: `${msg03}\n\n${q1}`,
+      balloons: q1 ? [msg03, q1] : [msg03],
+      text: q1 ? `${msg03}\n\n${q1}` : msg03,
+      q1Answered: Boolean(detected.q1Answered),
       openingPhase: "03",
       ig: detected.ig || null,
       model: "fixed-opening",
@@ -242,6 +249,7 @@ async function buildOpeningReply(prisma, conversation, { latestInboundText } = {
 }
 
 module.exports = {
+  answeredQ1,
   MSG_01,
   MSG_02,
   MSG_03,

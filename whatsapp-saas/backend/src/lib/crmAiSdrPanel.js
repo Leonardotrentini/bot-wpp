@@ -936,14 +936,15 @@ async function buildActivity(prisma, userId) {
     for (const r of rows) {
       names.set(r.id, r.contact?.name || "Lead")
       const raw = r.contact?.phone || String(r.remoteJid || "").split("@")[0]
-      phones.set(r.id, raw ? maskPhone(String(raw).replace(/D/g, "")) : "—")
+      phones.set(r.id, raw ? maskPhone(String(raw).replace(/\D/g, "")) : "—")
       if (cfg.phoneMatchesBlocked(r.remoteJid) || cfg.phoneMatchesBlocked(r.contact?.phone)) blockedIds.add(r.id)
     }
   }
+  const tasks = []
   const nameOf = (id) => names.get(id) || (id === "system" ? "sistema" : "—")
   const phoneOf = (id) => phones.get(id) || null
 
-  await guard("estado das conversas", async () => {
+  tasks.push(guard("estado das conversas", async () => {
     const globalAuto = cfg.getSdrMode() === "auto"
     const notPaused = { OR: [{ pausedUntil: null }, { pausedUntil: { lte: now } }] }
     // Mesmo critério de resolveEffectiveSdrMode: em auto global só sai quem está em draft explícito.
@@ -982,9 +983,9 @@ async function buildActivity(prisma, userId) {
         updatedAt: r.updatedAt,
       })),
     }
-  })
+  }))
 
-  await guard("follow-ups agendados", async () => {
+  tasks.push(guard("follow-ups agendados", async () => {
     const where = { userId, kind: cfg.KIND_FU, status: "pending" }
     const [pending, next] = await Promise.all([
       prisma.crmDelivery.count({ where }),
@@ -1007,9 +1008,9 @@ async function buildActivity(prisma, userId) {
         hot: Boolean(r.actionPayload?.hot),
       })),
     }
-  })
+  }))
 
-  await guard("eventos", async () => {
+  tasks.push(guard("eventos", async () => {
     const rows = await prisma.crmAiSdrEvent.findMany({
       where: { userId },
       orderBy: { createdAt: "desc" },
@@ -1026,9 +1027,9 @@ async function buildActivity(prisma, userId) {
       model: r.model || null,
       detail: summarizeEventPayload(r.payload),
     }))
-  })
+  }))
 
-  await guard("erros", async () => {
+  tasks.push(guard("erros", async () => {
     const [evs, dels] = await Promise.all([
       prisma.crmAiSdrEvent.findMany({
         where: { userId, type: { in: ["send_blocked", "sdr_fallback_text"] } },
@@ -1066,9 +1067,9 @@ async function buildActivity(prisma, userId) {
     ]
     merged.sort((a, b) => new Date(b.at) - new Date(a.at))
     out.errors = merged.slice(0, 20)
-  })
+  }))
 
-  await guard("variantes A/B", async () => {
+  tasks.push(guard("variantes A/B", async () => {
     const rows = await prisma.crmAiSdrAbStat.findMany({ orderBy: [{ situationKey: "asc" }, { variant: "asc" }] })
     out.abVariants = rows.map((r) => ({
       key: r.situationKey,
@@ -1077,8 +1078,9 @@ async function buildActivity(prisma, userId) {
       shown: r.shown,
       conversions: r.conversions,
     }))
-  })
+  }))
 
+  await Promise.all(tasks)
   return out
 }
 
@@ -1111,7 +1113,9 @@ async function buildSdrPanel(prisma, { userId = cfg.VESTO_USER_ID, organizationI
     google = null
   }
 
-  const activity = await buildActivity(prisma, userId)
+  const activityP = buildActivity(prisma, userId)
+  const flowsP = buildFlowsSection(prisma, userId)
+  const activity = await activityP
   const status = buildStatusSection()
   status.items.splice(4, 0, {
     label: "Última atividade",
@@ -1131,7 +1135,7 @@ async function buildSdrPanel(prisma, { userId = cfg.VESTO_USER_ID, organizationI
     buildAgendaSection(google),
     buildScopeSection(),
     buildBrainSection(knowledge),
-    await buildFlowsSection(prisma, userId),
+    await flowsP,
   ]
 
   const abItem = {

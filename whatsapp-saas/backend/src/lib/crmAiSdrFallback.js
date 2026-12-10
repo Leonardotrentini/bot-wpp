@@ -82,6 +82,10 @@ async function maybeScheduleOpeningFallback(deps, { conversation, message }) {
     const { countMessagesBefore } = require("./crmFlows")
     const prior = await countMessagesBefore(prisma, full.id, message)
     if (prior > 0) return { scheduled: false, reason: "conversa_com_historico" }
+    // @lid que parece ser a mesma pessoa de uma conversa por número: não é conversa nova.
+    const { findProbableTwin } = require("./crmAiSdrIdentity")
+    const twin = await findProbableTwin(prisma, full).catch(() => null)
+    if (twin) return { scheduled: false, reason: "lid_gemeo" }
   }
 
   const existing = await prisma.crmDelivery.findFirst({
@@ -171,6 +175,20 @@ async function runOpeningFallback(deps, row) {
   if (replied > 0) {
     await finish(prisma, row, "cancelled", "respondida")
     return { action: "cancelled", reason: "respondida" }
+  }
+  // Abertura nunca repetida: qualquer mensagem nossa na conversa (em qualquer data) cancela.
+  if (!meta.test) {
+    const ours = await prisma.crmMessage.count({ where: { conversationId: conversation.id, fromMe: true } })
+    if (ours > 0) {
+      await finish(prisma, row, "cancelled", "conversa_com_historico")
+      return { action: "cancelled", reason: "conversa_com_historico" }
+    }
+    const { findProbableTwin } = require("./crmAiSdrIdentity")
+    const twin = await findProbableTwin(prisma, conversation).catch(() => null)
+    if (twin) {
+      await finish(prisma, row, "cancelled", "lid_gemeo")
+      return { action: "cancelled", reason: "lid_gemeo" }
+    }
   }
 
   const c = cfg()
