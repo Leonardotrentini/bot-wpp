@@ -948,15 +948,26 @@ export function SdrSystemCard({ enabled }) {
   const [flash, setFlash] = useState(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [testOpen, setTestOpen] = useState(false)
+  const [loadError, setLoadError] = useState(null)
+  const [forbidden, setForbidden] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
       const { data } = await getSdrPanel()
       setPanel(data && Array.isArray(data.sections) ? data : null)
-    } catch {
-      // 403 (não é o admin da VESTO OFICIAL) ou erro: o card simplesmente não aparece.
-      setPanel(null)
+      setLoadError(null)
+      setForbidden(false)
+    } catch (err) {
+      // 403/404 = não é o admin da VESTO OFICIAL: o card não aparece.
+      // Qualquer outro erro (lentidão, timeout): o card continua na tela com "tentar de novo".
+      const status = err?.response?.status
+      if (status === 403 || status === 404) {
+        setForbidden(true)
+        setPanel(null)
+      } else {
+        setLoadError(err?.code === 'ECONNABORTED' ? 'O painel demorou para responder.' : apiMessage(err, 'Não foi possível carregar o painel.'))
+      }
     } finally {
       setLoading(false)
     }
@@ -968,7 +979,27 @@ export function SdrSystemCard({ enabled }) {
 
   const fields = useMemo(() => fieldIndex(panel), [panel])
 
-  if (!enabled || !panel) return null
+  if (!enabled || forbidden) return null
+  if (!panel) {
+    return (
+      <Card>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-2 font-medium text-stone-100">
+              <Bot className="h-4 w-4 text-accent-400" />
+              <span>SDR Vesto v2 (sistema)</span>
+            </p>
+            <p className="mt-1 text-xs text-stone-500">
+              {loading || !loadError ? 'Carregando o painel do SDR…' : `${loadError} O SDR continua funcionando normalmente.`}
+            </p>
+          </div>
+          <Button className="w-full sm:w-auto" variant="outline" onClick={load} disabled={loading}>
+            {loading ? 'Carregando…' : 'Tentar de novo'}
+          </Button>
+        </div>
+      </Card>
+    )
+  }
 
   const staleIds = new Set((panel.staleSummaries || []).map((s) => s.id))
   const toggle = (id) => setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }))

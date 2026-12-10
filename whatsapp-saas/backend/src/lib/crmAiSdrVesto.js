@@ -55,8 +55,31 @@ const {
 const { isRaulInbound, handleRaulInbound } = require("./crmAiSdrRaul")
 const { isLeoInbound, handleLeoInbound } = require("./crmAiSdrLeo")
 const { appendSdrNote } = require("./crmAiSdrNotes")
+const { resolveSdrConversation, openingGuard, isLidJid } = require("./crmAiSdrIdentity")
 
 const burstTimers = new Map()
+
+/**
+ * Trava por conversa (o backend roda em 1 réplica). Duas travas:
+ *  - "fila": curta, protege criar/reaproveitar a linha da fila (nunca duas linhas reativas pendentes);
+ *  - "execução": só uma geração/envio do SDR por conversa por vez.
+ */
+const queueLocks = new Map()
+function withQueueLock(conversationId, fn) {
+  const prev = queueLocks.get(conversationId) || Promise.resolve()
+  const run = prev.catch(() => {}).then(fn)
+  const tail = run.catch(() => {})
+  queueLocks.set(conversationId, tail)
+  tail.then(() => {
+    if (queueLocks.get(conversationId) === tail) queueLocks.delete(conversationId)
+  })
+  return run
+}
+const runningExec = new Set()
+/** Mensagem do lead @lid que parece ser de uma conversa por número: espera a unificação antes de responder. */
+const LID_TWIN_HOLD_MS = 90_000
+/** Resposta reativa que ficou presa na fila por mais que isso não sai mais (nunca disparar coisa velha). */
+const REACTIVE_MAX_LATE_MS = 30 * 60 * 1000
 /** Máx. nossas seguidas sem lead (abertura 01+02=2; reforço/msg03 em turnos separados). */
 const MAX_OUTBOUND_WITHOUT_REPLY = 5
 const CONTEXT_LIMIT = 40
@@ -547,6 +570,32 @@ async function maybeReplyWithSdr(deps, { conversation, message }) {
     if (leoOut?.handled) return { skipped: true, reason: "leo_inbound", leo: leoOut }
   }
 
+  // Uma pessoa, uma conversa: mensagem que chegou pelo identificador oculto (@lid) é unificada
+  // com a conversa do número antes de qualquer ação (senão o SDR trata como lead novo).
+  let lidTwin = null
+  if (isLidJid(conversation.remoteJid)) {
+    const ident = await resolveSdrConversation(deps, conversation)
+    if (ident.merged && ident.conversation?.id && ident.conversation.id !== conversation.id) {
+      await trackEvent(prisma, {
+        conversationId: ident.conversation.id,
+        contactId: ident.conversation.contactId,
+        userId: ident.conversation.userId,
+        type: "lid_unified",
+        payload: { from: conversation.id },
+      })
+      conversation = ident.conversation
+    } else if (ident.twin) {
+      lidTwin = ident.twin
+      await trackEvent(prisma, {
+        conversationId: conversation.id,
+        contactId: conversation.contactId,
+        userId: conversation.userId,
+        type: "lid_twin_hold",
+        payload: { twin: ident.twin.id },
+      })
+    }
+  }
+
   // Lead respondeu → cancela follow-ups pendentes na hora
   await cancelPendingFollowUps(prisma, conversation.id).catch(() => {})
   await resetHotSilentStreak(prisma, conversation.contactId).catch(() => {})
@@ -608,40 +657,96 @@ async function maybeReplyWithSdr(deps, { conversation, message }) {
     })
   }
 
-  const wait = debounceMs()
-  let scheduledAt = new Date(Date.now() + wait)
-  // Em conversa ativa usa janela 08–22; senão janela proativa.
-  const { isActiveConversation } = require("./mcpScheduledSend")
-  const active = await isActiveConversation(prisma, conversation)
-  if (active) {
-    if (!isWithinActiveSendWindow()) {
-      scheduledAt = nextSendWindowAt()
-    }
-  } else if (!isWithinSendWindow()) {
-    scheduledAt = nextSendWindowAt()
-  }
+  // Resposta a mensagem do lead sai NA HORA, 24h por dia (só o debounce que junta mensagens picadas).
+  // A janela 08–23 vale só para follow-up e mensagem proativa.
+  const wait = lidTwin ? Math.max(debounceMs(), LID_TWIN_HOLD_MS) : debounceMs()
+  const scheduledAt = new Date(Date.now() + wait)
+  const convId = conversation.id
+  const convo = conversation
 
-  const inflight = await prisma.crmDelivery.findFirst({
-    where: {
-      conversationId: conversation.id,
-      kind: KIND,
-      status: { in: ["pending", "sending"] },
-    },
-    orderBy: { createdAt: "desc" },
+  // Fila: no máximo UMA resposta reativa pendente por conversa. Se o SDR está gerando/enviando agora,
+  // esta mensagem fica numa linha pendente que só roda quando a execução atual terminar (com o
+  // histórico atualizado); a execução atual descarta a própria resposta se esta mensagem chegou
+  // depois que ela começou a gerar.
+  await withQueueLock(convId, async () => {
+    const open = await prisma.crmDelivery.findMany({
+      where: { conversationId: convId, kind: KIND, status: { in: ["pending", "sending"] } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, status: true },
+    })
+    const pending = open.find((r) => r.status === "pending")
+    if (pending) {
+      await prisma.crmDelivery.update({
+        where: { id: pending.id },
+        data: { scheduledAt, body: null, error: null, sourceId: SOURCE_ID },
+      })
+    } else {
+      await prisma.crmDelivery.create({
+        data: {
+          userId: convo.userId,
+          conversationId: convId,
+          remoteJid: convo.remoteJid,
+          kind: KIND,
+          sourceId: SOURCE_ID,
+          body: null,
+          scheduledAt,
+        },
+      })
+    }
   })
 
-  if (inflight?.status === "sending") {
-    armBurst(deps, conversation.id, wait)
-    return { queued: true, waiting: true, sdr: true }
+  armBurst(deps, convId, wait)
+  const st = await getSdrState(prisma, convId)
+  return {
+    queued: true,
+    burstMs: wait,
+    mode: resolveEffectiveSdrMode(st),
+    sdr: true,
+    active: true,
+    lidTwin: lidTwin ? lidTwin.id : null,
   }
+}
 
-  if (inflight) {
-    await prisma.crmDelivery.update({
-      where: { id: inflight.id },
-      data: { scheduledAt, body: null, error: null, sourceId: SOURCE_ID },
+/**
+ * Já existe resposta nossa depois da última mensagem do lead? (resposta reativa velha não sai)
+ * Uma resposta do SDR só "cobre" a mensagem se a geração começou depois que ela chegou
+ * (actionPayload.coveredUntil); mensagem que chegou durante o envio dos balões continua pendente.
+ */
+async function lastInboundAlreadyAnswered(prisma, conversationId) {
+  const [lastIn, lastOut] = await Promise.all([
+    prisma.crmMessage.findFirst({
+      where: { conversationId, fromMe: false },
+      orderBy: { timestamp: "desc" },
+      select: { timestamp: true, createdAt: true },
+    }),
+    prisma.crmMessage.findFirst({
+      where: { conversationId, fromMe: true },
+      orderBy: { timestamp: "desc" },
+      select: { timestamp: true },
+    }),
+  ])
+  if (!lastIn?.timestamp) return true
+  if (!(lastOut?.timestamp && new Date(lastOut.timestamp) > new Date(lastIn.timestamp))) return false
+  const inAt = new Date(lastIn.createdAt || lastIn.timestamp)
+  const blind = await prisma.crmDelivery.findFirst({
+    where: { conversationId, kind: KIND, status: "sent", sentAt: { gte: inAt } },
+    orderBy: { sentAt: "desc" },
+    select: { actionPayload: true },
+  })
+  const covered = blind?.actionPayload?.coveredUntil
+  if (covered && new Date(covered) < inAt) return false
+  return true
+}
+
+/** Garante uma linha reativa pendente (para responder mensagem que chegou durante a execução). */
+async function ensurePendingReactive(prisma, conversation, scheduledAt) {
+  return withQueueLock(conversation.id, async () => {
+    const pending = await prisma.crmDelivery.findFirst({
+      where: { conversationId: conversation.id, kind: KIND, status: "pending" },
+      select: { id: true },
     })
-  } else {
-    await prisma.crmDelivery.create({
+    if (pending) return pending.id
+    const row = await prisma.crmDelivery.create({
       data: {
         userId: conversation.userId,
         conversationId: conversation.id,
@@ -652,17 +757,8 @@ async function maybeReplyWithSdr(deps, { conversation, message }) {
         scheduledAt,
       },
     })
-  }
-
-  armBurst(deps, conversation.id, Math.max(0, scheduledAt.getTime() - Date.now()))
-  const st = await getSdrState(prisma, conversation.id)
-  return {
-    queued: true,
-    burstMs: wait,
-    mode: resolveEffectiveSdrMode(st),
-    sdr: true,
-    active,
-  }
+    return row.id
+  })
 }
 
 async function ensureVisionOnRecentImages(deps, conversation) {
@@ -981,8 +1077,8 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
                 lastPost: perfil?.ultimo_post || perfil?.last_post || perfil?.caption || null,
               }
               const msg03 = buildMsg03(igHint)
-              opening.balloons = [msg03, MSG_03_Q1]
-              opening.text = `${msg03}\n\n${MSG_03_Q1}`
+              opening.balloons = opening.q1Answered ? [msg03] : [msg03, MSG_03_Q1]
+              opening.text = opening.q1Answered ? msg03 : `${msg03}\n\n${MSG_03_Q1}`
               opening.igHint = igHint
               opening.toolResults = [...(opening.toolResults || []), { name: "avaliar_instagram", out: igResult }]
             }
@@ -1349,23 +1445,51 @@ async function materializeSdrDelivery(deps, delivery) {
     return null
   }
 
-  const { isActiveConversation } = require("./mcpScheduledSend")
-  const active = isFu ? false : await isActiveConversation(prisma, conversation)
-  // FU / proativo: 08–23. Resposta ativa: 24h.
-  if (isFu || !active) {
-    if (!isWithinSendWindow()) {
-      await prisma.crmDelivery.update({
-        where: { id: delivery.id },
-        data: { status: "pending", scheduledAt: nextSendWindowAt(), error: "outside_window" },
-      })
-      return null
-    }
-  } else if (!isWithinActiveSendWindow()) {
+  // FU / proativo: janela 08–23. Resposta a mensagem do lead: 24h, na hora (nunca espera a janela).
+  if (isFu && !isWithinSendWindow()) {
     await prisma.crmDelivery.update({
       where: { id: delivery.id },
       data: { status: "pending", scheduledAt: nextSendWindowAt(), error: "outside_window" },
     })
     return null
+  }
+
+  if (!isFu) {
+    const cancelReactive = async (reason, payload = {}) => {
+      await prisma.crmDelivery.update({ where: { id: delivery.id }, data: { status: "cancelled", error: reason } })
+      await trackEvent(prisma, {
+        conversationId: conversation.id,
+        contactId: conversation.contactId,
+        userId: conversation.userId,
+        type: "reply_skipped",
+        payload: { reason, ...payload },
+      })
+      return null
+    }
+    // Nunca disparar resposta velha (ex.: linha presa na fila e liberada por um deploy).
+    const lateMs = Date.now() - new Date(delivery.scheduledAt || delivery.createdAt).getTime()
+    if (lateMs > REACTIVE_MAX_LATE_MS) return cancelReactive("vencida", { lateMin: Math.round(lateMs / 60000) })
+    if (await lastInboundAlreadyAnswered(prisma, conversation.id)) return cancelReactive("ja_respondida")
+
+    // Conversa @lid: unifica com a do número antes de responder; se não der e parecer a mesma
+    // pessoa de outra conversa, não responde como lead novo (avisa o Leo).
+    if (isLidJid(conversation.remoteJid)) {
+      const ident = await resolveSdrConversation(deps, conversation)
+      if (ident.merged && ident.conversation?.id && ident.conversation.id !== conversation.id) {
+        // A unificação move a fila junto: a linha roda de novo pela conversa do número.
+        await prisma.crmDelivery
+          .update({ where: { id: delivery.id }, data: { status: "pending", scheduledAt: new Date(), error: null } })
+          .catch(() => {})
+        armBurst(deps, ident.conversation.id, 500)
+        return null
+      }
+      if (ident.twin) {
+        await notifyLidTwin(deps, conversation, ident.twin).catch((e) => console.warn("[ai-sdr] alerta @lid:", e?.message || e))
+        return cancelReactive("lid_gemeo_sem_unificacao", { twin: ident.twin.id })
+      }
+    }
+    // Lead falou: follow-up pendente não pode sair nem segurar a fila (inclusive os que vieram de uma unificação).
+    await cancelPendingFollowUps(prisma, conversation.id).catch(() => {})
   }
 
   const fuTouchPreview = isFu
@@ -1397,6 +1521,17 @@ async function materializeSdrDelivery(deps, delivery) {
     })
   }
 
+  // Só uma execução do SDR por conversa por vez.
+  if (runningExec.has(conversation.id)) {
+    await prisma.crmDelivery.update({
+      where: { id: delivery.id },
+      data: { status: "pending", scheduledAt: new Date(Date.now() + 5000) },
+    })
+    armBurst(deps, conversation.id, 5000)
+    return null
+  }
+  runningExec.add(conversation.id)
+
   await prisma.crmDelivery.update({ where: { id: delivery.id }, data: { status: "sending", error: null } })
 
   try {
@@ -1412,10 +1547,36 @@ async function materializeSdrDelivery(deps, delivery) {
         return null
       }
     }
-    const composed = await composeSdrReply(deps, conversation, {
+    const genStart = new Date()
+    const compose = deps.composeSdrReply || composeSdrReply // deps.composeSdrReply: só em teste local
+    const composed = await compose(deps, conversation, {
       followUpTouch: fuTouch,
       followUp: isFu ? delivery.actionPayload || null : null,
     })
+    // Resposta desatualizada: se o lead mandou mensagem depois que a geração começou, esta resposta
+    // é descartada e o SDR gera de novo com o histórico atual (nunca pergunta o que o lead já respondeu).
+    const newer = await prisma.crmMessage.findFirst({
+      where: { conversationId: conversation.id, fromMe: false, createdAt: { gt: genStart } },
+      select: { id: true },
+    })
+    if (newer) {
+      await prisma.crmDelivery.update({
+        where: { id: delivery.id },
+        data: { status: "cancelled", error: "descartada_msg_nova", body: composed.text || null },
+      })
+      if (!isFu) await ensurePendingReactive(prisma, conversation, new Date(Date.now() + debounceMs()))
+      await trackEvent(prisma, {
+        conversationId: conversation.id,
+        contactId: conversation.contactId,
+        userId: conversation.userId,
+        type: "reply_discarded_stale",
+        payload: { fu: isFu, fuTouch: fuTouch || null },
+        costUsd: composed.costUsd,
+        model: composed.model,
+      })
+      armBurst(deps, conversation.id, debounceMs())
+      return null
+    }
     if (composed.handoff && !composed.text) {
       await prisma.crmDelivery.update({
         where: { id: delivery.id },
@@ -1480,14 +1641,34 @@ async function materializeSdrDelivery(deps, delivery) {
 
     // auto: envia todos os balões juntos (burst atômico).
     const { sendCrmTextBurst } = require("./mcpScheduledSend")
-    const parts =
+    const rawParts =
       Array.isArray(composed.balloons) && composed.balloons.length
         ? composed.balloons
         : splitBalloons(composed.text)
+    // Checagem no código, imediatamente antes do envio: abertura (msg 01/02) nunca em conversa com
+    // histórico (nem em @lid que é a mesma pessoa de outra conversa); reforço do @ no máximo 1 vez.
+    const guarded = await openingGuard(prisma, conversation, rawParts.length ? rawParts : [composed.text])
+    if (guarded.dropped.length) {
+      await trackEvent(prisma, {
+        conversationId: conversation.id,
+        contactId: conversation.contactId,
+        userId: conversation.userId,
+        type: "opening_blocked",
+        payload: { dropped: guarded.dropped },
+      })
+    }
+    if (!guarded.parts.length) {
+      await prisma.crmDelivery.update({
+        where: { id: delivery.id },
+        data: { status: "cancelled", error: "abertura_bloqueada", body: composed.text },
+      })
+      return null
+    }
+    const parts = guarded.parts
     const burst = await sendCrmTextBurst(deps, {
       userId: conversation.userId,
       conversationId: conversation.id,
-      parts: parts.length ? parts : [composed.text],
+      parts,
       source: "sdr",
       modeHint: "auto",
     })
@@ -1596,8 +1777,20 @@ async function materializeSdrDelivery(deps, delivery) {
         status: burst.ok ? "sent" : "failed",
         sentAt: burst.ok ? new Date() : null,
         error: burst.ok ? null : String(burst.error || "burst_failed").slice(0, 500),
+        ...(isFu ? {} : { actionPayload: { coveredUntil: genStart.toISOString() } }),
       },
     })
+    // Lead escreveu enquanto os balões saíam: essa mensagem ganha a própria resposta (com o histórico novo).
+    if (burst.ok) {
+      const lateInbound = await prisma.crmMessage.findFirst({
+        where: { conversationId: conversation.id, fromMe: false, createdAt: { gt: genStart } },
+        select: { id: true },
+      })
+      if (lateInbound) {
+        await ensurePendingReactive(prisma, conversation, new Date(Date.now() + debounceMs()))
+        armBurst(deps, conversation.id, debounceMs())
+      }
+    }
     return null
   } catch (err) {
     console.error("[ai-sdr] compose:", err?.message || err)
@@ -1606,7 +1799,41 @@ async function materializeSdrDelivery(deps, delivery) {
       data: { status: "cancelled", error: "compose_error" },
     })
     return null
+  } finally {
+    runningExec.delete(conversation.id)
   }
+}
+
+/** Mensagem @lid que parece ser de outra conversa (sem unificar): avisa o Leo uma vez por conversa. */
+async function notifyLidTwin(deps, conversation, twin) {
+  const { prisma } = deps
+  if (prisma.crmAiSdrEvent) {
+    const already = await prisma.crmAiSdrEvent.count({ where: { conversationId: conversation.id, type: "lid_twin_alert" } })
+    if (already) return { skipped: true }
+  }
+  const { conversationCrmUrl } = require("./crmAiSdrConfig")
+  const name = conversation.contact?.name || "Lead"
+  const text = [
+    "⚠️ Mensagem de lead chegou por número oculto (@lid) e parece ser de uma conversa que já existe.",
+    `👤 ${name}`,
+    "O SDR não respondeu nessa conversa para não repetir a abertura. Confira e responda pela conversa do número:",
+    conversationCrmUrl(twin.id),
+  ].join("\n")
+  let alert = { ok: false }
+  try {
+    const { sendAlertToLeo } = require("./leadAlert")
+    alert = await sendAlertToLeo(deps, { userId: conversation.userId, text })
+  } catch (err) {
+    alert = { ok: false, error: err?.message || String(err) }
+  }
+  await trackEvent(prisma, {
+    conversationId: conversation.id,
+    contactId: conversation.contactId,
+    userId: conversation.userId,
+    type: "lid_twin_alert",
+    payload: { twin: twin.id, alertOk: Boolean(alert.ok) },
+  })
+  return alert
 }
 
 async function listPendingDrafts(prisma, { userId, conversationId }) {

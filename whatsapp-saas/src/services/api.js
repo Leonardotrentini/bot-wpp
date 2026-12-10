@@ -1881,7 +1881,8 @@ export async function stopSdrAutoContinue(conversationId) {
 
 /** Painel somente leitura do SDR (só admin da VESTO OFICIAL; demais recebem 403). */
 export async function getSdrPanel() {
-  if (resolveUseRealApi()) return apiClient.get('/crm/sdr/panel')
+  // Painel agrega várias consultas: prazo maior que o padrão (15 s) para o card não sumir.
+  if (resolveUseRealApi()) return apiClient.get('/crm/sdr/panel', { timeout: 60000 })
   // Modo demonstração: sem backend, o card do SDR não aparece.
   return { data: (typeof window !== 'undefined' && window.__SDR_PANEL_DEMO__) || null }
 }

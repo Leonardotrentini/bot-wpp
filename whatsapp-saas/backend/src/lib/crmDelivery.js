@@ -570,6 +570,8 @@ async function pickEligibleDeliveries(prisma, limit) {
         conversationId: row.conversationId,
         status: "pending",
         createdAt: { lt: row.createdAt },
+        // Resposta do SDR a mensagem do lead nunca espera follow-up agendado (que é cancelado quando o lead fala).
+        ...(row.kind === "ai_sdr" ? { kind: { not: "ai_sdr_fu" } } : {}),
       },
       select: { id: true },
     })
