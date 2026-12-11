@@ -468,12 +468,30 @@ async function normalizeContactQuoteTags(prisma, userId, contactId) {
   return { normalized: true, contact: updated }
 }
 
-async function saveContactQuote(prisma, io, { userId, contactId, amount, actorUserId, actorName }) {
+/**
+ * Opções extras (usadas pelo marcador do MCP scanner; omitidas = comportamento de sempre):
+ *  - at: data real do orçamento/venda (retroativo). Vira createdAt da atividade e event_time na Meta.
+ *  - skipTracking: true → grava no CRM sem enviar evento à Meta.
+ *  - payloadExtra: campos extras no payload da atividade (ex.: { source: "scanner" }).
+ */
+function resolveAt(at) {
+  if (!at) return null
+  const d = at instanceof Date ? at : new Date(at)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+async function saveContactQuote(
+  prisma,
+  io,
+  { userId, contactId, amount, actorUserId, actorName, at = null, skipTracking = false, payloadExtra = null },
+) {
   const contact = await prisma.crmContact.findFirst({ where: { id: contactId, userId } })
   if (!contact) return { error: "NOT_FOUND" }
 
   const value = Math.round(Number(amount) * 100) / 100
   if (!Number.isFinite(value) || value <= 0) return { error: "INVALID_AMOUNT" }
+
+  const when = resolveAt(at)
 
   await removeContactTagsByPrefix(prisma, contact.id, QUOTE_TAG_NAME)
 
@@ -484,7 +502,7 @@ async function saveContactQuote(prisma, io, { userId, contactId, amount, actorUs
   }
 
   const custom = parseCustomFields(contact.customFields)
-  const savedAt = new Date().toISOString()
+  const savedAt = (when || new Date()).toISOString()
   custom.quote = { amount: value, currency: "BRL", savedAt, tagId: tag.id, tagName: QUOTE_TAG_NAME }
 
   const updated = await prisma.crmContact.update({
@@ -497,39 +515,61 @@ async function saveContactQuote(prisma, io, { userId, contactId, amount, actorUs
     amount: value,
     tagName: QUOTE_TAG_NAME,
     ...(actorUserId ? { actorUserId, actorName: actorName || null } : {}),
+    ...(payloadExtra && typeof payloadExtra === "object" ? payloadExtra : {}),
   }
 
   const existingQuote = await prisma.crmContactActivity.findFirst({
     where: { contactId: contact.id, userId, type: "quote_saved" },
     orderBy: { createdAt: "desc" },
   })
+  let quoteActivity
   if (existingQuote) {
     const prev =
       existingQuote.payload && typeof existingQuote.payload === "object" && !Array.isArray(existingQuote.payload)
         ? existingQuote.payload
         : {}
-    await prisma.crmContactActivity.update({
+    quoteActivity = await prisma.crmContactActivity.update({
       where: { id: existingQuote.id },
-      data: { payload: { ...prev, ...quotePayload } },
+      data: { payload: { ...prev, ...quotePayload }, ...(when ? { createdAt: when } : {}) },
     })
   } else {
-    await logContactActivity(prisma, {
+    quoteActivity = await logContactActivity(prisma, {
       userId,
       contactId: contact.id,
       type: "quote_saved",
       payload: quotePayload,
+      ...(when ? { at: when } : {}),
     })
   }
 
   await emitContactConversation(prisma, io, userId, contact.id)
-  const tracking = await trackCrmQuoteEvent(prisma, { userId, contact: updated, amount: value })
-  return { contact: formatContactRow(updated), tracking }
+  const tracking = skipTracking
+    ? { sent: false, skipped: true, reason: "skip_tracking" }
+    : await trackCrmQuoteEvent(prisma, { userId, contact: updated, amount: value, eventTime: when })
+  return {
+    contact: formatContactRow(updated),
+    tracking,
+    quoteActivityId: quoteActivity?.id || null,
+    quoteTagId: tag.id,
+  }
 }
 
 async function confirmContactPurchase(
   prisma,
   io,
-  { userId, contactId, amount, ticket, customerType, moveToClosed = true, actorUserId, actorName },
+  {
+    userId,
+    contactId,
+    amount,
+    ticket,
+    customerType,
+    moveToClosed = true,
+    actorUserId,
+    actorName,
+    at = null,
+    skipTracking = false,
+    payloadExtra = null,
+  },
 ) {
   const contact = await prisma.crmContact.findFirst({
     where: { id: contactId, userId },
@@ -543,6 +583,8 @@ async function confirmContactPurchase(
   const normalizedCustomerType = normalizeCustomerType(customerType)
   if (!normalizedCustomerType) return { error: "INVALID_CUSTOMER_TYPE" }
 
+  const when = resolveAt(at)
+
   const tag = await ensureTag(prisma, userId, PURCHASE_TAG_NAME, "#34d399")
   const tagLink = await addContactTagLink(prisma, contact.id, tag.id)
   if (tagLink.created) {
@@ -550,25 +592,32 @@ async function confirmContactPurchase(
   }
 
   const custom = parseCustomFields(contact.customFields)
-  const confirmedAt = new Date().toISOString()
+  const confirmedAt = (when || new Date()).toISOString()
   const ticketValue = ticket ? String(ticket).trim() : null
-  custom.purchase = {
-    amount: value,
-    currency: "BRL",
-    ticket: ticketValue,
-    customerType: normalizedCustomerType,
-    confirmedAt,
+  // Venda retroativa mais antiga que a última registrada não sobrescreve o "último pedido" do contato.
+  const prevConfirmed = custom.purchase?.confirmedAt ? new Date(custom.purchase.confirmedAt) : null
+  const isLatest = !when || !prevConfirmed || Number.isNaN(prevConfirmed.getTime()) || when >= prevConfirmed
+  if (isLatest) {
+    custom.purchase = {
+      amount: value,
+      currency: "BRL",
+      ticket: ticketValue,
+      customerType: normalizedCustomerType,
+      confirmedAt,
+    }
+    await prisma.crmContact.update({
+      where: { id: contact.id },
+      data: { customFields: custom },
+    })
   }
 
-  await prisma.crmContact.update({
-    where: { id: contact.id },
-    data: { customFields: custom },
-  })
-
   let conversation = contact.conversation
+  const previousStageId = conversation?.kanbanStageId || null
+  let movedToStageId = null
   if (moveToClosed && conversation) {
     const stage = await findPurchaseStage(prisma, userId)
     if (stage && conversation.kanbanStageId !== stage.id) {
+      movedToStageId = stage.id
       conversation = await prisma.crmConversation.update({
         where: { id: conversation.id },
         data: { kanbanStageId: stage.id },
@@ -589,6 +638,7 @@ async function confirmContactPurchase(
     customerType: normalizedCustomerType,
     actorUserId: actorUserId || userId,
     actorName: actorName || null,
+    ...(payloadExtra && typeof payloadExtra === "object" ? payloadExtra : {}),
   }
 
   // Sempre cria um novo registro de venda (mesmo lead pode ter várias compras).
@@ -597,6 +647,7 @@ async function confirmContactPurchase(
     contactId: contact.id,
     type: "purchase_confirmed",
     payload: purchasePayload,
+    ...(when ? { at: when } : {}),
   })
 
   const updated = await reloadContact(prisma, contact.id)
@@ -606,20 +657,27 @@ async function confirmContactPurchase(
     await emitContactConversation(prisma, io, userId, contact.id)
   }
 
-  // Cada venda → 1 Purchase na Meta (activityId), com event_time = agora.
-  const tracking = await trackCrmPurchaseEvent(prisma, {
-    userId,
-    contact: updated,
-    amount: value,
-    ticket: ticketValue || purchaseActivity.id,
-    activityId: purchaseActivity.id,
-    eventTime: purchaseActivity.createdAt || new Date(),
-  })
+  // Cada venda → 1 Purchase na Meta (activityId), com event_time = data da venda (agora, ou `at` retroativo).
+  const tracking = skipTracking
+    ? { sent: false, skipped: true, reason: "skip_tracking" }
+    : await trackCrmPurchaseEvent(prisma, {
+        userId,
+        contact: updated,
+        amount: value,
+        ticket: ticketValue || purchaseActivity.id,
+        activityId: purchaseActivity.id,
+        eventTime: purchaseActivity.createdAt || new Date(),
+      })
 
   return {
     contact: formatContactRow(updated),
     conversation: conversation ? formatConversationRow(conversation) : null,
     tracking,
+    purchaseActivityId: purchaseActivity.id,
+    purchaseTagId: tag.id,
+    purchaseTagCreated: Boolean(tagLink.created),
+    previousStageId,
+    movedToStageId,
   }
 }
 

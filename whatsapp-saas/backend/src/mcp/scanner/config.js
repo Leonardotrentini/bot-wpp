@@ -100,6 +100,52 @@ function scannerAccountAliases() {
   return map
 }
 
+/**
+ * Marcador (escrita) do scanner. Desligado por padrão: sem SCANNER_WRITE_ENABLED=true as tools
+ * de marcação nem são registradas no MCP. Mesmo ligado, só escreve nas contas de SCANNER_WRITE_CONTAS
+ * (CSV de User.id). "*" libera todas as contas visíveis ao scanner.
+ */
+function isScannerWriteEnabled() {
+  const raw = String(process.env.SCANNER_WRITE_ENABLED ?? "false").toLowerCase().trim()
+  return raw === "1" || raw === "true" || raw === "yes" || raw === "on"
+}
+
+function scannerWriteAccountIds() {
+  const raw = String(process.env.SCANNER_WRITE_CONTAS || "").trim()
+  if (!raw) return new Set()
+  return new Set(
+    raw
+      .split(/[,;\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean),
+  )
+}
+
+function isScannerWriteAccountAllowed(accountId) {
+  const ids = scannerWriteAccountIds()
+  if (ids.has("*")) return true
+  return ids.has(String(accountId || ""))
+}
+
+/**
+ * Critério de "lead qualificado" por conta: mínimo de respostas do lead depois da 1ª resposta nossa.
+ * Padrão 2. SCANNER_QUALIFICADO_MIN_RESPOSTAS="2" (global) ou "padrao=2;cmabc...=3" (por conta).
+ */
+function scannerQualificadoMinRespostas(accountId) {
+  const raw = String(process.env.SCANNER_QUALIFICADO_MIN_RESPOSTAS || "").trim()
+  let fallback = 2
+  if (!raw) return fallback
+  if (/^\d+$/.test(raw)) return Math.max(1, Number(raw))
+  for (const pair of raw.split(";")) {
+    const [k, v] = pair.split("=").map((s) => String(s || "").trim())
+    const n = Number(v)
+    if (!k || !Number.isFinite(n) || n < 1) continue
+    if (k === String(accountId)) return Math.floor(n)
+    if (k === "padrao" || k === "default") fallback = Math.floor(n)
+  }
+  return fallback
+}
+
 const MAX_OUTPUT_CHARS = 25000
 const MAX_MESSAGE_CHARS = 1500
 const TZ = "America/Sao_Paulo"
@@ -115,6 +161,10 @@ module.exports = {
   isAccountBlocked,
   scannerAccountAliases,
   normalizeAlias,
+  isScannerWriteEnabled,
+  scannerWriteAccountIds,
+  isScannerWriteAccountAllowed,
+  scannerQualificadoMinRespostas,
   MAX_OUTPUT_CHARS,
   MAX_MESSAGE_CHARS,
   TZ,

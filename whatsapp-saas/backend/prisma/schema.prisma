@@ -68,6 +68,38 @@ model ScannerAccessLog {
   @@index([createdAt])
 }
 
+/**
+ * Marcações feitas pelo marcador do MCP scanner (qualificado / orçamento / venda) em contas de clientes.
+ * Idempotência por evidência, auditoria e desfazer. Não aparece para o cliente no CRM.
+ */
+model ScannerMarcacao {
+  id                 String    @id @default(cuid())
+  actorEmail         String
+  accountId          String
+  contactId          String
+  conversationId     String?
+  /// qualificado | orcamento | venda
+  tipo               String
+  valor              Float?
+  /// Data/hora real do acontecimento (não a da marcação).
+  eventTime          DateTime
+  evidenciaMessageId String?
+  /// Ids criados no CRM + estado anterior, para desfazer.
+  objetos            Json?
+  metaSolicitado     Boolean   @default(false)
+  metaEnviado        Boolean   @default(false)
+  metaResposta       Json?
+  /// Venda que criou este orçamento automaticamente (orçamento ausente).
+  parentId           String?
+  criadoEm           DateTime  @default(now())
+  desfeitoEm         DateTime?
+
+  @@index([accountId, criadoEm])
+  @@index([accountId, tipo, evidenciaMessageId])
+  @@index([contactId])
+  @@index([parentId])
+}
+
 /** Cliente OAuth registrado via DCR (Claude.ai / Inspector). */
 model McpOAuthClient {
   id                      String   @id @default(cuid())
