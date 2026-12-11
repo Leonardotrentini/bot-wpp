@@ -30,7 +30,8 @@ const {
   AUTHORSHIP_RELIABLE_SINCE_NOTE,
   AUTHOR_DEFINITIONS,
 } = require("./authorship")
-const { scannerAudioDailyLimit, isAccountBlocked } = require("./config")
+const { scannerAudioDailyLimit, isAccountBlocked, scannerContaConfig } = require("./config")
+const { resolveLeadOrigin, loadFirstLeadMessages } = require("./origin")
 const { logScannerAccess } = require("./accessLog")
 
 const DEFAULT_LIMIT = 30
@@ -517,23 +518,23 @@ async function buscarContatos(actor, args = {}) {
       return map
     }
 
+    const contaCfg = scannerContaConfig(accountId)
+    // 1ª msg do lead (timestamp + texto) por conversa; origem = trafego/provavel_trafego/organico/desconhecido.
+    let firstLeadMsgs = new Map()
     const loadFirstLead = async (convoIds) => {
-      if (!convoIds.length) return new Map()
-      const rows = await db().$queryRaw`
-          SELECT DISTINCT ON ("conversationId") "conversationId", "timestamp"
-          FROM "CrmMessage"
-          WHERE "userId" = ${accountId}
-            AND "fromMe" = false
-            AND "conversationId" IN (${Prisma.join(convoIds)})
-          ORDER BY "conversationId", "timestamp" ASC
-        `
-      return new Map(rows.map((r) => [r.conversationId, r.timestamp]))
+      firstLeadMsgs = await loadFirstLeadMessages(db(), accountId, convoIds)
+      return new Map([...firstLeadMsgs.entries()].map(([k, r]) => [k, r.timestamp]))
     }
-
-    const isAdsContact = (contact) => {
-      const cf = contact?.customFields && typeof contact.customFields === "object" ? contact.customFields : {}
-      return Boolean(cf.ctwaClid || cf.ctwa_clid || contact?.conversationStartedEventSentAt)
-    }
+    const originOf = (convoId, contact) => resolveLeadOrigin(contact, firstLeadMsgs.get(convoId) || null, contaCfg)
+    const origemTarget = (() => {
+      const want = String(args.origem || "").toLowerCase()
+      if (!want) return null
+      if (want.includes("provavel")) return "provavel_trafego"
+      if (want.includes("ctwa") || want.includes("anuncio") || want.includes("anúncio") || want.includes("trafego")) return "trafego"
+      if (want.includes("organ")) return "organico"
+      if (want.includes("descon")) return "desconhecido"
+      return null
+    })()
 
     let totalAll
     let pageIds
@@ -548,12 +549,11 @@ async function buscarContatos(actor, args = {}) {
         select: {
           id: true,
           contactId: true,
-          contact: { select: { customFields: true, conversationStartedEventSentAt: true } },
+          contact: { select: { customFields: true } },
         },
       })
       firstByConvo = await loadFirstLead(candidates.map((c) => c.id))
       byContact = await loadMoney(candidates.map((c) => c.contactId).filter(Boolean))
-      const want = String(args.origem || "").toLowerCase()
       const matched = candidates.filter((row) => {
         const first = firstByConvo.get(row.id)
         if (desde && (!first || new Date(first) < desde)) return false
@@ -563,14 +563,7 @@ async function buscarContatos(actor, args = {}) {
         if (args.com_venda === false && money.sale != null) return false
         if (args.com_orcamento === true && money.quote == null) return false
         if (args.com_orcamento === false && money.quote != null) return false
-        if (want) {
-          const isAds = isAdsContact(row.contact)
-          if (want.includes("ctwa") || want.includes("anuncio") || want.includes("anúncio")) {
-            if (!isAds) return false
-          } else if (want.includes("organ")) {
-            if (isAds) return false
-          }
-        }
+        if (origemTarget && originOf(row.id, row.contact).origem !== origemTarget) return false
         return true
       })
       totalAll = matched.length
@@ -608,14 +601,15 @@ async function buscarContatos(actor, args = {}) {
     const contatos = rows.map((row) => {
       const money = byContact.get(row.contactId) || {}
       const first = firstByConvo.get(row.id)
-      const isAds = isAdsContact(row.contact)
+      const origin = originOf(row.id, row.contact)
       return {
         conversation_id: row.id,
+        contato_id: row.contactId,
         nome: displayContactName(row.contact?.name, row.contact?.phone),
         telefone: maskPhone(row.contact?.phone),
         etapa: row.kanbanStage?.name || null,
         tags: (row.contact?.tags || []).map((t) => t.tag?.name).filter(Boolean),
-        origem: isAds ? "anuncio_ctwa" : "organico",
+        ...origin,
         membro_responsavel: scope.account.name,
         primeira_mensagem_lead: formatSp(first),
         ultima_mensagem: {
@@ -826,6 +820,7 @@ async function verConversa(actor, args = {}) {
         ...(author.atalho ? { atalho: author.atalho } : {}),
         ...(author.base ? { base_inferencia: author.base } : {}),
         tipo: mediaKind || m.type || "text",
+        message_id: m.id,
         texto: truncateText(
           m.body && String(m.body).trim()
             ? mascararTexto
@@ -845,7 +840,6 @@ async function verConversa(actor, args = {}) {
         ),
       }
       if (mediaKind === "audio") {
-        entry.message_id = m.id
         entry.duracao_seg = extractAudioDurationSec(m) ?? transcripts.get(m.id)?.durationSec ?? null
         if (transcripts.get(m.id)?.text) {
           entry.transcricao = mascararTexto
@@ -887,9 +881,13 @@ async function verConversa(actor, args = {}) {
     timeline.sort((a, b) => a._ts - b._ts)
     const eventos = timeline.map(({ _ts, ...rest }) => rest)
 
+    const firstLead = (await loadFirstLeadMessages(db(), accountId, [convo.id])).get(convo.id) || null
+    const origin = resolveLeadOrigin(convo.contact, firstLead, scannerContaConfig(accountId))
     return {
       conversation_id: convo.id,
       contato: {
+        id: convo.contactId,
+        ...origin,
         nome: displayContactName(convo.contact?.name, convo.contact?.phone),
         telefone: maskPhone(convo.contact?.phone),
         etapa: convo.kanbanStage?.name || null,
@@ -1672,7 +1670,84 @@ async function saudeEventosMetaScanner(actor, args = {}) {
   })
 }
 
+// ------------------------------------------------------------ marcações / mídia / candidatos
+
+async function runWriteCore(core, payload) {
+  const { ScannerWriteError } = require("./marcacoes")
+  try {
+    return await core(payload)
+  } catch (err) {
+    if (err instanceof ScannerWriteError) return { ok: false, erro: err.message }
+    throw err
+  }
+}
+
+function marcacoesModule() {
+  return require("./marcacoes")
+}
+
+async function marcarQualificado(actor, args = {}) {
+  return withScope(actor, args.conta, "marcar_qualificado", args, (scope) =>
+    runWriteCore(marcacoesModule().marcarQualificadoCore, { actor, accountId: scope.accountId, args }),
+  )
+}
+
+async function registrarOrcamentoScanner(actor, args = {}) {
+  return withScope(actor, args.conta, "registrar_orcamento", args, (scope) =>
+    runWriteCore(marcacoesModule().registrarOrcamentoCore, { actor, accountId: scope.accountId, args }),
+  )
+}
+
+async function registrarVendaScanner(actor, args = {}) {
+  return withScope(actor, args.conta, "registrar_venda", args, (scope) =>
+    runWriteCore(marcacoesModule().registrarVendaCore, { actor, accountId: scope.accountId, args }),
+  )
+}
+
+async function desfazerMarcacao(actor, args = {}) {
+  const id = String(args.marcacao_id || "").trim()
+  const row = id ? await prisma.scannerMarcacao.findFirst({ where: { id }, select: { contaId: true } }) : null
+  if (!row) {
+    await logScannerAccess({
+      actorEmail: actor.email,
+      actorUserId: actor.userId,
+      tool: "desfazer_marcacao",
+      params: args,
+      resultCount: 0,
+    })
+    return { ok: false, erro: "Marcação não encontrada (informe marcacao_id de listar_marcacoes)." }
+  }
+  return withScope(actor, row.contaId, "desfazer_marcacao", args, () =>
+    runWriteCore(marcacoesModule().desfazerMarcacaoCore, { actor, args }),
+  )
+}
+
+async function listarMarcacoes(actor, args = {}) {
+  return withScope(actor, args.conta, "listar_marcacoes", args, (scope) =>
+    runWriteCore(marcacoesModule().listarMarcacoesCore, { accountId: scope.accountId, args }),
+  )
+}
+
+async function verMidia(actor, args = {}) {
+  const { verMidiaCore } = require("./media")
+  return withScope(actor, args.conta, "ver_midia", args, (scope) => verMidiaCore({ accountId: scope.accountId, args }))
+}
+
+async function candidatosMarcacao(actor, args = {}) {
+  const { candidatosMarcacaoCore } = require("./candidatos")
+  return withScope(actor, args.conta, "candidatos_marcacao", args, (scope) =>
+    candidatosMarcacaoCore({ db: db(), accountId: scope.accountId, args, cfg: scannerContaConfig(scope.accountId) }),
+  )
+}
+
 module.exports = {
+  marcarQualificado,
+  registrarOrcamentoScanner,
+  registrarVendaScanner,
+  desfazerMarcacao,
+  listarMarcacoes,
+  verMidia,
+  candidatosMarcacao,
   listarContas,
   resumoConta,
   buscarContatos,

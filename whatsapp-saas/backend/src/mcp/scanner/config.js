@@ -100,6 +100,100 @@ function scannerAccountAliases() {
   return map
 }
 
+// ------------------------------------------------------------ escrita (marcações)
+
+function envFlag(name, fallback = false) {
+  const raw = String(process.env[name] ?? "").trim().toLowerCase()
+  if (!raw) return fallback
+  return raw === "1" || raw === "true" || raw === "yes" || raw === "on"
+}
+
+/** Trava global das ferramentas de escrita (default false). */
+function isScannerWriteEnabled() {
+  return envFlag("SCANNER_WRITE_ENABLED", false)
+}
+
+/** Ids de conta (User.id) liberados para escrita. CSV. Vazio = nenhuma. */
+function scannerWriteContas() {
+  const raw = String(process.env.SCANNER_WRITE_CONTAS || "").trim()
+  if (!raw) return []
+  return raw
+    .split(/[,;\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+
+/**
+ * Verifica a trava de escrita para uma conta.
+ * Retorna { ok: true } ou { ok: false, erro }.
+ */
+function checkScannerWriteAllowed(accountId) {
+  if (!isScannerWriteEnabled()) {
+    return {
+      ok: false,
+      erro: "Escrita do Scanner desligada (SCANNER_WRITE_ENABLED != true). Nada foi feito.",
+    }
+  }
+  const contas = scannerWriteContas()
+  if (!accountId || !contas.includes(String(accountId))) {
+    return {
+      ok: false,
+      erro: `Conta ${accountId || "?"} não está em SCANNER_WRITE_CONTAS — escrita recusada. Nada foi feito.`,
+    }
+  }
+  return { ok: true }
+}
+
+/**
+ * Textos padrão de anúncio de clique para WhatsApp (mensagem pré-preenchida da Meta).
+ * Comparação normalizada (sem acento/pontuação, minúsculas, "começa com").
+ */
+const DEFAULT_TEXTOS_ANUNCIO = [
+  "ola tenho interesse e queria mais informacoes",
+  "ola tenho interesse e gostaria de mais informacoes",
+  "tenho interesse e queria mais informacoes",
+  "ola pode me dar mais informacoes sobre isso",
+  "ola quero saber mais",
+  "ola gostaria de saber mais",
+  "quero mais informacoes",
+  "gostaria de mais informacoes",
+]
+
+const DEFAULT_CONTA_CONFIG = Object.freeze({
+  /** Qualificado: lead respondeu ≥ N vezes depois da 1ª resposta do atendente. */
+  qualificado_min_respostas_lead: 2,
+  /** Textos extras de anúncio (somados aos padrão). */
+  textos_anuncio: [],
+})
+
+/**
+ * Config por conta via SCANNER_CONTA_CONFIG (JSON):
+ *   {"<contaId>": {"qualificado_min_respostas_lead": 3, "textos_anuncio": ["Oi! Vi o anúncio..."]}}
+ */
+function scannerContaConfig(accountId) {
+  let all = {}
+  const raw = String(process.env.SCANNER_CONTA_CONFIG || "").trim()
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) all = parsed
+    } catch (err) {
+      console.warn("[mcp-scanner] SCANNER_CONTA_CONFIG inválido:", err?.message || err)
+    }
+  }
+  const own = all[String(accountId)] && typeof all[String(accountId)] === "object" ? all[String(accountId)] : {}
+  const min = Number(own.qualificado_min_respostas_lead)
+  return {
+    qualificado_min_respostas_lead:
+      Number.isFinite(min) && min >= 1 ? Math.floor(min) : DEFAULT_CONTA_CONFIG.qualificado_min_respostas_lead,
+    textos_anuncio: [
+      ...DEFAULT_TEXTOS_ANUNCIO,
+      ...(Array.isArray(own.textos_anuncio) ? own.textos_anuncio.map(String) : []),
+    ],
+    personalizado: Object.keys(own).length > 0,
+  }
+}
+
 const MAX_OUTPUT_CHARS = 25000
 const MAX_MESSAGE_CHARS = 1500
 const TZ = "America/Sao_Paulo"
@@ -115,6 +209,12 @@ module.exports = {
   isAccountBlocked,
   scannerAccountAliases,
   normalizeAlias,
+  isScannerWriteEnabled,
+  scannerWriteContas,
+  checkScannerWriteAllowed,
+  scannerContaConfig,
+  DEFAULT_TEXTOS_ANUNCIO,
+  DEFAULT_CONTA_CONFIG,
   MAX_OUTPUT_CHARS,
   MAX_MESSAGE_CHARS,
   TZ,

@@ -19,7 +19,10 @@ const { SCANNER_TOOL_NAMES } = require("../src/mcp/scanner/createScannerServer")
 const { isScannerEmailAllowed, isScannerEnabled } = require("../src/mcp/scanner/config")
 const { sanitizeParams } = require("../src/mcp/scanner/accessLog")
 
-const WRITE_TOOLS = [
+const { SCANNER_WRITE_TOOL_NAMES } = require("../src/mcp/scanner/createScannerServer")
+
+// Ferramentas de ação do MCP Vesto que NUNCA podem aparecer no Scanner.
+const FORBIDDEN_TOOLS = [
   "enviar_mensagem",
   "adicionar_tag",
   "remover_tag",
@@ -27,7 +30,6 @@ const WRITE_TOOLS = [
   "anotar_no_contato",
   "criar_fluxo",
   "pausar_fluxo",
-  "registrar_venda",
   "arquivar_contatos",
   "importar_contatos",
 ]
@@ -44,24 +46,35 @@ function fail(name, err) {
 }
 
 function testNoWriteTools() {
-  for (const w of WRITE_TOOLS) {
-    assert.ok(!SCANNER_TOOL_NAMES.includes(w), `tool de escrita vazou: ${w}`)
+  for (const w of FORBIDDEN_TOOLS) {
+    assert.ok(!SCANNER_TOOL_NAMES.includes(w), `tool de ação vazou: ${w}`)
   }
   assert.deepStrictEqual(
     [...SCANNER_TOOL_NAMES].sort(),
     [
       "amostra_conversas",
       "buscar_contatos",
+      "candidatos_marcacao",
+      "desfazer_marcacao",
       "listar_contas",
+      "listar_marcacoes",
+      "marcar_qualificado",
       "metricas_atendimento",
+      "registrar_orcamento",
+      "registrar_venda",
       "resumo_conta",
       "saude_eventos_meta",
       "transcrever_audio",
       "vendas_e_orcamentos",
       "ver_conversa",
+      "ver_midia",
     ].sort(),
   )
-  ok("nenhuma ferramenta de escrita no scanner", `${SCANNER_TOOL_NAMES.length} tools`)
+  assert.deepStrictEqual(
+    [...SCANNER_WRITE_TOOL_NAMES].sort(),
+    ["desfazer_marcacao", "marcar_qualificado", "registrar_orcamento", "registrar_venda"],
+  )
+  ok("só as ferramentas de escrita previstas (marcações)", `${SCANNER_TOOL_NAMES.length} tools`)
 }
 
 function testPhoneMask() {

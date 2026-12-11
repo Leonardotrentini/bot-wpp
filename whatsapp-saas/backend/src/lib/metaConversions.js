@@ -575,7 +575,7 @@ function buildLeadQualifiedEvent({ contact, eventId, userId, integration, mode, 
   })
 }
 
-function buildQuoteEvent({ contact, amount, eventId, userId, integration, mode }) {
+function buildQuoteEvent({ contact, amount, eventId, userId, integration, mode, eventTime }) {
   const stage = getFunnelStage(QUOTE_EVENT)
   const eventSource = eventSourceForMode(mode)
   return buildFunnelEvent({
@@ -585,6 +585,7 @@ function buildQuoteEvent({ contact, amount, eventId, userId, integration, mode }
     userId,
     integration,
     mode,
+    eventTime,
     customData: buildFunnelCustomData({
       contentCategory: stage.contentCategory,
       eventSource,
@@ -2017,7 +2018,8 @@ async function trackLeadQualifiedEvent(prisma, { userId, contact, eventTime = nu
   })
 }
 
-async function trackCrmQuoteEvent(prisma, { userId, contact, amount }) {
+/** eventTime opcional (Scanner/backfill); default = agora. */
+async function trackCrmQuoteEvent(prisma, { userId, contact, amount, eventTime = null }) {
   const { integration, metaUserId, source } = await resolveMetaIntegrationForTracking(prisma, userId)
   if (!integration?.enabled || !integration.sendQuotes) {
     return {
@@ -2053,7 +2055,15 @@ async function trackCrmQuoteEvent(prisma, { userId, contact, amount }) {
     idempotencyField: "quoteEventSentAt",
     amount,
     buildPayload: ({ eventId, mode }) =>
-      buildQuoteEvent({ contact: contactReady, amount, eventId, userId: metaUserId, integration, mode }),
+      buildQuoteEvent({
+        contact: contactReady,
+        amount,
+        eventId,
+        userId: metaUserId,
+        integration,
+        mode,
+        eventTime: eventTime != null ? toEventTimeSec(eventTime) : undefined,
+      }),
     gate: true,
   })
 }
