@@ -68,6 +68,35 @@ model ScannerAccessLog {
   @@index([createdAt])
 }
 
+/// Marcações retroativas feitas pelo Scanner (qualificado | orcamento | venda).
+/// Idempotência, auditoria e desfazer. Não aparece para o cliente no CRM.
+model ScannerMarcacao {
+  id                  String    @id @default(cuid())
+  admin               String
+  adminUserId         String?
+  contaId             String
+  contatoId           String
+  /// qualificado | orcamento | venda
+  tipo                String
+  valor               Decimal?  @db.Decimal(12, 2)
+  eventTime           DateTime
+  evidenciaMessageId  String
+  /// Chave de idempotência só em marcações reais ativas: conta:tipo:evidencia (null em dry_run/desfeitas).
+  chaveIdem           String?   @unique
+  /// Ids e snapshots do que foi criado/alterado no CRM (para desfazer).
+  objetos             Json?
+  metaEnviado         Boolean   @default(false)
+  metaResposta        Json?
+  dryRun              Boolean   @default(true)
+  criadoEm            DateTime  @default(now())
+  desfeitoEm          DateTime?
+
+  @@index([contaId, criadoEm])
+  @@index([contaId, tipo, criadoEm])
+  @@index([contatoId])
+  @@map("scanner_marcacoes")
+}
+
 /** Cliente OAuth registrado via DCR (Claude.ai / Inspector). */
 model McpOAuthClient {
   id                      String   @id @default(cuid())

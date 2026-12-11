@@ -496,7 +496,7 @@ const d = (s) => new Date(s)
     const client = new Client({ name: "t", version: "1" })
     await Promise.all([server.connect(a), client.connect(b)])
     const { tools: list } = await client.listTools()
-    assert.equal(list.length, 9)
+    assert.equal(list.length, 16)
     const lc = list.find((x) => x.name === "listar_contas")
     assert.equal(lc.inputSchema.properties.so_ativas.type, "boolean")
     assert.ok(!(lc.inputSchema.required || []).includes("so_ativas"))
@@ -510,13 +510,23 @@ const d = (s) => new Date(s)
     await client.close()
   })
 
-  await t("servidor MCP registra só as 9 ferramentas de leitura com schemas válidos", () => {
-    const { createScannerMcpServer, SCANNER_TOOL_NAMES } = require("../src/mcp/scanner/createScannerServer")
+  await t("servidor MCP: 12 de leitura + só as 4 de escrita previstas (marcações)", () => {
+    const {
+      createScannerMcpServer,
+      SCANNER_TOOL_NAMES,
+      SCANNER_WRITE_TOOL_NAMES,
+    } = require("../src/mcp/scanner/createScannerServer")
     const server = createScannerMcpServer(actor)
     const names = Object.keys(server._registeredTools || {})
     assert.deepEqual(names.sort(), [...SCANNER_TOOL_NAMES].sort())
-    const forbidden = /enviar|tag|etapa|fluxo|anotar|registrar|arquivar|importar|excluir|editar|mover|criar/
-    assert.ok(names.every((n) => !forbidden.test(n)))
+    const write = new Set(SCANNER_WRITE_TOOL_NAMES)
+    const forbidden = /enviar|tag|etapa|fluxo|anotar|registrar|arquivar|importar|excluir|editar|mover|criar|marcar|desfazer/
+    assert.ok(names.filter((n) => !write.has(n)).every((n) => !forbidden.test(n)))
+    for (const n of write) {
+      const title = server._registeredTools[n].title || ""
+      const desc = server._registeredTools[n].description || ""
+      assert.ok(desc.startsWith("ESCRITA —") && title.startsWith("ESCRITA —"), n)
+    }
   })
 
   console.log(`\n${passed} testes ok${process.exitCode ? " — HÁ FALHAS" : ""}`)

@@ -95,7 +95,7 @@ function pageShell({ title, body }) {
 </head>
 <body>
   <div class="card">
-    <span class="brand">Vesto Scanner (somente leitura)</span>
+    <span class="brand">Vesto Scanner (auditoria admin)</span>
     ${body}
   </div>
 </body>
@@ -196,7 +196,7 @@ function createScannerOAuthUiRouter() {
           <h1>${escapeHtml(clientName)} quer acessar o Scanner</h1>
           <p>
             Conta: <strong style="color:#fafaf9">${escapeHtml(session.name || session.email)}</strong><br/>
-            Permissão: <strong>somente leitura</strong> das contas com scanner autorizado (LGPD).
+            Permissão: <strong>leitura</strong> das contas não bloqueadas; <strong>escrita</strong> (marcações retroativas) só nas contas liberadas em SCANNER_WRITE_CONTAS.
             Não envia mensagem, não aplica tag, não move etapa.
           </p>
           <form method="post" action="${BASE}/consent">

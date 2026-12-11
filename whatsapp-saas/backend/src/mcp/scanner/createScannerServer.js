@@ -10,12 +10,19 @@ const {
   amostraConversas,
   vendasEOrcamentos,
   saudeEventosMetaScanner,
+  marcarQualificado,
+  registrarOrcamentoScanner,
+  registrarVendaScanner,
+  desfazerMarcacao,
+  listarMarcacoes,
+  verMidia,
+  candidatosMarcacao,
 } = require("./tools")
 const { clampOutput } = require("./mask")
 const { MAX_OUTPUT_CHARS } = require("./config")
 
 const SERVER_DESCRIPTION =
-  "Somente leitura. Auditoria de atendimento de qualquer conta do CRM Vesto (acesso admin; contas da blocklist ficam fora). Não executa nenhuma ação nas contas."
+  "Auditoria de atendimento das contas do CRM Vesto. Leitura por padrão; ferramentas marcadas \"ESCRITA —\" fazem marcações retroativas (qualificado/orçamento/venda) só com SCANNER_WRITE_ENABLED e conta em SCANNER_WRITE_CONTAS, dry_run por padrão, sem fluxos nem mensagens."
 
 const AUTOR_DOC =
   "Autores: lead; humano (+ membro); atalho (pessoa usando atalho /); celular (aparelho fora do CRM); fluxo (+ nome); agente_ia (SDR/IA); api (MCP/integração). Histórico sem sentBySource vem com inferido=true e base_inferencia. Telefones no texto saem mascarados (mascarar_texto=false desliga)."
@@ -202,6 +209,135 @@ function createScannerMcpServer(actor) {
     async (args) => textResult(await saudeEventosMetaScanner(actor, args || {})),
   )
 
+  // ---------------------------------------------------------------- leitura: mídia / candidatos
+
+  server.registerTool(
+    "ver_midia",
+    {
+      title: "Ver mídia (imagem/PDF)",
+      description:
+        "Somente leitura. Mostra a imagem ou o PDF (1ª página como imagem + texto extraído) de UMA mensagem — use o message_id da ver_conversa/candidatos_marcacao. Retorna também quem enviou (lead/atendente), horário e legenda. Baixa sob demanda do WhatsApp (precisa da conta conectada).",
+      inputSchema: {
+        conta: contaSchema,
+        message_id: z.string().describe("CrmMessage.id da mensagem com imagem/documento"),
+      },
+    },
+    async (args) => {
+      const res = await verMidia(actor, args || {})
+      if (!res || res.ok === false || !res.meta) return textResult(res)
+      const content = []
+      if (res.image) content.push({ type: "image", data: res.image.data, mimeType: res.image.mimeType })
+      content.push({ type: "text", text: clampOutput(res.meta, MAX_OUTPUT_CHARS).text })
+      return { content }
+    },
+  )
+
+  server.registerTool(
+    "candidatos_marcacao",
+    {
+      title: "Candidatos a marcação",
+      description:
+        "Somente leitura. Lista contatos do período com sinais de venda (lead mandou imagem/PDF, pix/paguei/comprovante/transferi/pago/segue, R$), orçamento (atendente mandou valor) ou qualificado (lead respondeu ≥ N vezes após a 1ª resposta do atendente; N por conta, default 2; só quem ainda não tem a tag). Para cada um: o que já está marcado, evidências (message_id + horário), origem do lead e motivo. Ordenado por prioridade.",
+      inputSchema: {
+        conta: contaSchema,
+        desde: z.string().describe("YYYY-MM-DD"),
+        ate: z.string().describe("YYYY-MM-DD"),
+        tipo: z.enum(["venda", "orcamento", "qualificado"]).optional(),
+        limite: optNum(z.number().int().positive().max(100)).describe("Padrão 30"),
+      },
+    },
+    async (args) => textResult(await candidatosMarcacao(actor, args || {})),
+  )
+
+  server.registerTool(
+    "listar_marcacoes",
+    {
+      title: "Listar marcações do Scanner",
+      description:
+        "Somente leitura. Histórico das marcações feitas pelo Scanner (qualificado/orçamento/venda) com status (ativa/desfeita/dry_run), event_time, evidência, objetos criados e resposta da Meta. desde/ate filtram pelo event_time.",
+      inputSchema: {
+        conta: contaSchema,
+        desde: z.string().optional(),
+        ate: z.string().optional(),
+        tipo: z.enum(["qualificado", "orcamento", "venda"]).optional(),
+        incluir_dry_run: optBool().describe("Padrão false"),
+      },
+    },
+    async (args) => textResult(await listarMarcacoes(actor, args || {})),
+  )
+
+  // ---------------------------------------------------------------- ESCRITA
+
+  const writeCommon = {
+    conta: contaSchema,
+    contato: z.string().describe("Id do contato (contato_id), conversation_id ou telefone"),
+    evidencia_message_id: z
+      .string()
+      .describe("message_id da mensagem que prova o fato (ex.: comprovante). Chave de idempotência."),
+    event_time: z
+      .string()
+      .optional()
+      .describe("Data/hora real do fato (ISO; sem fuso = horário de Brasília). Padrão: horário da mensagem de evidência."),
+    enviar_meta: optBool()
+      .describe("Padrão false. true = envia à API de Conversões com event_time real (não envia se > 7 dias)."),
+    dry_run: optBool().describe("Padrão true: só mostra o que seria feito, não grava nada no CRM."),
+  }
+
+  server.registerTool(
+    "marcar_qualificado",
+    {
+      title: "ESCRITA — marcar qualificado",
+      description:
+        "ESCRITA — Aplica a tag nativa QUALIFICADO no contato com a data real (event_time). Se já tem a tag: ja_marcado. Não dispara fluxos nem mensagens. dry_run=true por padrão; enviar_meta=false por padrão (true = LeadQualified na CAPI). Só em contas de SCANNER_WRITE_CONTAS.",
+      inputSchema: writeCommon,
+    },
+    async (args) => textResult(await marcarQualificado(actor, args || {})),
+  )
+
+  server.registerTool(
+    "registrar_orcamento",
+    {
+      title: "ESCRITA — registrar orçamento",
+      description:
+        "ESCRITA — Registra orçamento nativo (valor + tag Orçamento) com a data real. O CRM guarda 1 orçamento por contato: substitui o atual (desfazer restaura). Idempotente por evidencia_message_id. Sem fluxos/mensagens. dry_run=true e enviar_meta=false por padrão.",
+      inputSchema: {
+        ...writeCommon,
+        valor: z.union([z.number(), z.string()]).describe("Valor em R$ (ex.: 189.90)"),
+      },
+    },
+    async (args) => textResult(await registrarOrcamentoScanner(actor, args || {})),
+  )
+
+  server.registerTool(
+    "registrar_venda",
+    {
+      title: "ESCRITA — registrar venda",
+      description:
+        "ESCRITA — Registra venda nativa (atividade de compra + tag Comprou + move para a etapa de venda, sem disparar fluxo) com a data real. Idempotente por evidencia_message_id; avisa se já há venda do mesmo valor em 3 dias. Sem orçamento e criar_orcamento_se_faltar=true: cria orçamento 1 min antes. dry_run=true e enviar_meta=false por padrão.",
+      inputSchema: {
+        ...writeCommon,
+        valor: z.union([z.number(), z.string()]).describe("Valor em R$ (ex.: 189.90)"),
+        criar_orcamento_se_faltar: optBool().describe("Padrão true"),
+        tipo_cliente: z.enum(["new", "returning"]).optional().describe("Padrão new (cliente novo)"),
+      },
+    },
+    async (args) => textResult(await registrarVendaScanner(actor, args || {})),
+  )
+
+  server.registerTool(
+    "desfazer_marcacao",
+    {
+      title: "ESCRITA — desfazer marcação",
+      description:
+        "ESCRITA — Reverte o que uma marcação do Scanner criou (tag, orçamento, venda, etapa, campos do funil) e marca desfeito_em. Se o evento já foi à Meta, avisa que lá não dá para desfazer. dry_run=true por padrão.",
+      inputSchema: {
+        marcacao_id: z.string().describe("Id de listar_marcacoes"),
+        dry_run: optBool().describe("Padrão true"),
+      },
+    },
+    async (args) => textResult(await desfazerMarcacao(actor, args || {})),
+  )
+
   return server
 }
 
@@ -218,5 +354,13 @@ module.exports = {
     "amostra_conversas",
     "vendas_e_orcamentos",
     "saude_eventos_meta",
+    "ver_midia",
+    "candidatos_marcacao",
+    "listar_marcacoes",
+    "marcar_qualificado",
+    "registrar_orcamento",
+    "registrar_venda",
+    "desfazer_marcacao",
   ],
+  SCANNER_WRITE_TOOL_NAMES: ["marcar_qualificado", "registrar_orcamento", "registrar_venda", "desfazer_marcacao"],
 }
