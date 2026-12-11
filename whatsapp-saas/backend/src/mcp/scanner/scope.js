@@ -2,7 +2,9 @@ const { slugify, maskPhone } = require("./mask")
 const { isAccountBlocked, scannerAccountAliases, normalizeAlias } = require("./config")
 
 /**
- * Resolve conta (User) a partir de id | apelido | telefone conectado (completo ou final) | nome | slug.
+ * Resolve conta (User) a partir de id | apelido | telefone conectado (completo ou final) | nome | slug |
+ * e-mail completo | nome da empresa (Organization.name, igual e depois "contém").
+ * Empresa com várias contas (dono + vendedores) → "conta ambígua" com as opções.
  *
  * Acesso: o actor já passou pela allowlist de e-mails do scanner (admin), então
  * TODAS as contas são legíveis, exceto as da blocklist (SCANNER_BLOCKED_ACCOUNT_IDS).
@@ -99,6 +101,21 @@ async function findAccountCandidates(db, q) {
   )
   if (bySlug.length) return dedupeUsers(bySlug)
 
+  // 6. e-mail completo cadastrado (igual, sem diferenciar maiúsculas)
+  if (q.includes("@")) {
+    const byEmail = await db.user.findMany({
+      where: { email: { equals: q, mode: "insensitive" } },
+      take: 5,
+      select: accountSelect(),
+    })
+    if (byEmail.length) return dedupeUsers(byEmail)
+  }
+
+  // 7. nome da empresa: igual, depois "contém" (sem acento, sem diferenciar maiúsculas).
+  //    Todas as contas da empresa entram; se forem várias, scannerScope devolve "ambígua".
+  const byOrg = await findAccountsByOrganizationName(db, q)
+  if (byOrg.length) return byOrg
+
   // 6. parcial: só vale se houver UM match (senão vira "ambígua")
   const partial = await db.user.findMany({
     where: { name: { contains: q, mode: "insensitive" } },
@@ -106,6 +123,21 @@ async function findAccountCandidates(db, q) {
     select: accountSelect(),
   })
   return dedupeUsers(partial)
+}
+
+async function findAccountsByOrganizationName(db, q) {
+  const needle = normalizeAlias(q)
+  if (!needle || needle.length < 3 || !db.organization?.findMany) return []
+  const orgs = await db.organization.findMany({ select: { id: true, name: true }, take: 5000 })
+  const exact = orgs.filter((o) => normalizeAlias(o.name) === needle)
+  const matched = exact.length ? exact : orgs.filter((o) => normalizeAlias(o.name).includes(needle))
+  if (!matched.length) return []
+  const users = await db.user.findMany({
+    where: { organizationMember: { organizationId: { in: matched.map((o) => o.id) } } },
+    take: 100,
+    select: accountSelect(),
+  })
+  return dedupeUsers(users)
 }
 
 function accountSelect() {

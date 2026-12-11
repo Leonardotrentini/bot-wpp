@@ -53,7 +53,7 @@ function createScannerMcpServer(actor) {
 
   const contaSchema = z
     .string()
-    .describe("Conta: id (preferível), nome, slug, apelido (ex.: \"VESTO OFICIAL\") ou telefone conectado (completo ou 4 últimos dígitos). Se ambíguo, a tool devolve as opções.")
+    .describe("Conta: id (preferível), nome, slug, apelido (ex.: \"VESTO OFICIAL\"), telefone conectado (completo ou 4 últimos dígitos), e-mail cadastrado completo ou nome da empresa. Empresa com várias contas (dono + vendedores) ou qualquer busca ambígua devolve as opções (id, nome, papel, empresa) para você escolher.")
 
   server.registerTool(
     "listar_contas",

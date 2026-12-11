@@ -26,6 +26,10 @@ function matchUserWhere(u, where) {
   if (where.name?.equals) return u.name.toLowerCase() === where.name.equals.toLowerCase()
   if (where.name?.contains) return u.name.toLowerCase().includes(where.name.contains.toLowerCase())
   if (where.email?.startsWith) return u.email.toLowerCase().startsWith(where.email.startsWith.toLowerCase())
+  if (where.email?.equals) return u.email.toLowerCase() === where.email.equals.toLowerCase()
+  if (where.organizationMember?.organizationId?.in) {
+    return Boolean(u.org && where.organizationMember.organizationId.in.includes(u.org.organizationId))
+  }
   if (where.organizationMember) return false
   return true
 }
@@ -36,6 +40,7 @@ function withRelations(u) {
 }
 
 const fakeDb = {
+  organization: { findMany: async () => state.orgs || [] },
   user: {
     findUnique: async ({ where }) => {
       const u = state.users.find((x) => x.id === where.id)
@@ -327,6 +332,70 @@ const d = (s) => new Date(s)
     assert.equal(s.opcoes.length, 2)
     assert.match(s.opcoes[0].telefone_conectado, /\*\*\*\*/)
   })
+  // ---------- busca por e-mail / empresa ----------
+  const orgRef = (organizationId, name, role) => ({ role, organizationId, organization: { id: organizationId, name } })
+  state.orgs = [
+    { id: "org-outlet", name: "Outlet Camisetas" },
+    { id: "org-loja", name: "Loja São João" },
+    { id: "org-bloq", name: "Empresa Bloqueada" },
+  ]
+  state.users.push(
+    { id: "u-out-dono", name: "Carlos", email: "carlos@outlet.com", org: orgRef("org-outlet", "Outlet Camisetas", "OWNER") },
+    { id: "u-out-vend", name: "Juliana", email: "juliana@outlet.com", org: orgRef("org-outlet", "Outlet Camisetas", "SELLER") },
+    { id: "u-loja", name: "Maria", email: "maria@loja.com", org: orgRef("org-loja", "Loja São João", "OWNER") },
+  )
+  await t("e-mail completo resolve a conta (sem diferenciar maiúsculas)", async () => {
+    const s = await scannerScope(fakeDb, "MARIA@Loja.com")
+    assert.equal(s.ok, true)
+    assert.equal(s.accountId, "u-loja")
+  })
+  await t("empresa com 1 conta resolve (contém, sem acento)", async () => {
+    const s = await scannerScope(fakeDb, "loja sao joao")
+    assert.equal(s.ok, true)
+    assert.equal(s.accountId, "u-loja")
+    const s2 = await scannerScope(fakeDb, "sao jo")
+    assert.equal(s2.accountId, "u-loja")
+  })
+  await t("empresa com várias contas → ambígua com id/nome/papel/empresa, sem e-mail", async () => {
+    const s = await scannerScope(fakeDb, "Outlet Camisetas")
+    assert.equal(s.ok, false)
+    assert.match(s.erro, /ambígua/)
+    assert.deepEqual(s.opcoes.map((o) => o.id).sort(), ["u-out-dono", "u-out-vend"])
+    for (const o of s.opcoes) {
+      assert.equal(o.email, undefined)
+      assert.equal(o.empresa, "Outlet Camisetas")
+      assert.ok(["OWNER", "SELLER"].includes(o.papel))
+      assert.ok(!JSON.stringify(o).includes("@"))
+    }
+  })
+  await t("escrita: SCANNER_WRITE_CONTAS=* libera conta comum, nunca a da blocklist", async () => {
+    const { checkScannerWriteAllowed } = require("../src/mcp/scanner/config")
+    const prev = { e: process.env.SCANNER_WRITE_ENABLED, c: process.env.SCANNER_WRITE_CONTAS }
+    try {
+      process.env.SCANNER_WRITE_ENABLED = "true"
+      for (const token of ["*", "todas"]) {
+        process.env.SCANNER_WRITE_CONTAS = token
+        assert.equal(checkScannerWriteAllowed("u-loja").ok, true)
+        const blocked = checkScannerWriteAllowed("cmpwc84tj0009ra0phtrlb00y")
+        assert.equal(blocked.ok, false)
+        assert.match(blocked.erro, /bloqueado/)
+      }
+      process.env.SCANNER_WRITE_CONTAS = "u-loja"
+      assert.equal(checkScannerWriteAllowed("u-loja").ok, true)
+      assert.equal(checkScannerWriteAllowed("u-out-dono").ok, false)
+      process.env.SCANNER_WRITE_CONTAS = "cmpwc84tj0009ra0phtrlb00y"
+      assert.equal(checkScannerWriteAllowed("cmpwc84tj0009ra0phtrlb00y").ok, false)
+      process.env.SCANNER_WRITE_ENABLED = "false"
+      process.env.SCANNER_WRITE_CONTAS = "*"
+      assert.equal(checkScannerWriteAllowed("u-loja").ok, false)
+    } finally {
+      if (prev.e === undefined) delete process.env.SCANNER_WRITE_ENABLED
+      else process.env.SCANNER_WRITE_ENABLED = prev.e
+      if (prev.c === undefined) delete process.env.SCANNER_WRITE_CONTAS
+      else process.env.SCANNER_WRITE_CONTAS = prev.c
+    }
+  })
+
   await t("conta inexistente", async () => {
     const s = await scannerScope(fakeDb, "Fulano de Tal")
     assert.equal(s.ok, false)

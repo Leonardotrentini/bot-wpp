@@ -28,7 +28,7 @@ Auditoria de atendimento de qualquer conta do CRM. Leitura por padrão; as ferra
 | `SCANNER_OPENAI_API_KEY` | não | Chave para transcrição do scanner (cai para `OPENAI_API_KEY`). Nunca usa a chave do cliente |
 | `MCP_SCANNER_TOKEN` / `MCP_SCANNER_USER_ID` | não | Token estático opcional para testes (`MCP_SCANNER_ALLOW_STATIC_TOKEN=true`) |
 | `SCANNER_WRITE_ENABLED` | não (default **false**) | `true` libera as ferramentas de ESCRITA. Desligado = toda escrita (inclusive dry_run) recusa |
-| `SCANNER_WRITE_CONTAS` | não | CSV de ids de conta (User.id) liberadas para escrita. Fora da lista = recusa |
+| `SCANNER_WRITE_CONTAS` | não | CSV de ids de conta (User.id) liberadas para escrita, ou `*` / `todas` = todas as contas legíveis. Blocklist fica sempre fora. Fora da lista = recusa |
 | `SCANNER_CONTA_CONFIG` | não | JSON por conta: `{"<contaId>": {"qualificado_min_respostas_lead": 3, "textos_anuncio": ["Oi! Vi o anúncio..."]}}` |
 
 ## SQL — usuário readonly
@@ -54,7 +54,7 @@ Defina `DATABASE_URL_READONLY` no serviço **backend** com essa URL.
 - Admin (allowlist de e-mail) lê **todas** as contas, sem precisar ligar nada por conta.
 - Blocklist: `SCANNER_BLOCKED_ACCOUNT_IDS`. Conta bloqueada responde `scanner bloqueado para esta conta`, sem id nem nome.
 - O toggle `User.scannerEnabled` (Admin → Usuários) não controla mais o acesso; fica só como registro.
-- Parâmetro `conta`: id (preferível), apelido, nome exato, slug, telefone conectado ou 4 últimos dígitos. Mais de um candidato → `Conta ambígua` com as opções (telefone mascarado, sem e-mail).
+- Parâmetro `conta`: id (preferível), apelido, nome exato, slug, telefone conectado ou 4 últimos dígitos, e-mail cadastrado completo ou nome da empresa (igual, depois "contém", sem acento). Empresa com várias contas → `Conta ambígua`. Mais de um candidato → `Conta ambígua` com as opções (telefone mascarado, sem e-mail).
 - Cada conta é um login (dono ou vendedor). Leads ficam na conta de quem atende; `listar_contas` agrupa as empresas com várias contas.
 
 ## LGPD
@@ -106,7 +106,7 @@ Ferramentas: `marcar_qualificado`, `registrar_orcamento`, `registrar_venda`, `de
 
 Regras:
 
-- **Trava**: `SCANNER_WRITE_ENABLED=true` **e** conta em `SCANNER_WRITE_CONTAS`; senão erro claro e nada é feito.
+- **Trava**: `SCANNER_WRITE_ENABLED=true` **e** conta em `SCANNER_WRITE_CONTAS` (ou `SCANNER_WRITE_CONTAS=*` para todas); conta da blocklist nunca escreve. Senão erro claro e nada é feito.
 - **dry_run = true por padrão**: devolve o plano (objetos, valores, datas, se enviaria à Meta) sem tocar no CRM.
 - **Marcações nativas**: usam os serviços do CRM (tag QUALIFICADO, `saveContactQuote`,
   `confirmContactPurchase`). O cliente vê como se tivesse sido feito no CRM (vendedor = a própria conta).
