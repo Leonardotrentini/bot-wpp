@@ -113,7 +113,10 @@ function isScannerWriteEnabled() {
   return envFlag("SCANNER_WRITE_ENABLED", false)
 }
 
-/** Ids de conta (User.id) liberados para escrita. CSV. Vazio = nenhuma. */
+/** Valores de SCANNER_WRITE_CONTAS que liberam todas as contas legíveis. */
+const WRITE_ALL_TOKENS = new Set(["*", "todas", "todos", "all"])
+
+/** Ids de conta (User.id) liberados para escrita. CSV. Vazio = nenhuma. "*" / "todas" = todas. */
 function scannerWriteContas() {
   const raw = String(process.env.SCANNER_WRITE_CONTAS || "").trim()
   if (!raw) return []
@@ -123,9 +126,15 @@ function scannerWriteContas() {
     .filter(Boolean)
 }
 
+/** true quando SCANNER_WRITE_CONTAS libera todas as contas ("*" ou "todas"). */
+function isScannerWriteAllContas() {
+  return scannerWriteContas().some((s) => WRITE_ALL_TOKENS.has(s.toLowerCase()))
+}
+
 /**
  * Verifica a trava de escrita para uma conta.
  * Retorna { ok: true } ou { ok: false, erro }.
+ * Blocklist (SCANNER_BLOCKED_ACCOUNT_IDS) fica SEMPRE fora, inclusive com "*".
  */
 function checkScannerWriteAllowed(accountId) {
   if (!isScannerWriteEnabled()) {
@@ -134,11 +143,17 @@ function checkScannerWriteAllowed(accountId) {
       erro: "Escrita do Scanner desligada (SCANNER_WRITE_ENABLED != true). Nada foi feito.",
     }
   }
-  const contas = scannerWriteContas()
-  if (!accountId || !contas.includes(String(accountId))) {
+  if (!accountId) {
+    return { ok: false, erro: "Conta não informada — escrita recusada. Nada foi feito." }
+  }
+  if (isAccountBlocked(accountId)) {
+    return { ok: false, erro: "scanner bloqueado para esta conta — escrita recusada. Nada foi feito." }
+  }
+  if (isScannerWriteAllContas()) return { ok: true }
+  if (!scannerWriteContas().includes(String(accountId))) {
     return {
       ok: false,
-      erro: `Conta ${accountId || "?"} não está em SCANNER_WRITE_CONTAS — escrita recusada. Nada foi feito.`,
+      erro: `Conta ${accountId} não está em SCANNER_WRITE_CONTAS — escrita recusada. Nada foi feito.`,
     }
   }
   return { ok: true }
@@ -211,6 +226,7 @@ module.exports = {
   normalizeAlias,
   isScannerWriteEnabled,
   scannerWriteContas,
+  isScannerWriteAllContas,
   checkScannerWriteAllowed,
   scannerContaConfig,
   DEFAULT_TEXTOS_ANUNCIO,
