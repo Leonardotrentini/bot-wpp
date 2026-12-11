@@ -2027,9 +2027,9 @@ export function Chat() {
         onCreated={(data) => {
           const conversation = data?.conversation
           if (data?.created === false) {
-            toast.info(data?.message || 'Este contato já existe no CRM.')
+            toastRef.current.info(data?.message || 'Este contato já existe no CRM.')
           } else {
-            toast.success(data?.message || 'Contato criado.')
+            toastRef.current.success(data?.message || 'Contato criado.')
           }
           if (conversation?.id) {
             setConversations((prev) => {

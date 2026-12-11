@@ -21,6 +21,15 @@ function isValidCrmPhone(input) {
   return true
 }
 
+function formatCrmPhonePreview(input) {
+  const digits = normalizePhoneDigits(input)
+  if (!isValidCrmPhone(input)) return ''
+  const ddd = digits.slice(2, 4)
+  const rest = digits.slice(4)
+  const split = rest.length === 9 ? 5 : 4
+  return `+55 (${ddd}) ${rest.slice(0, split)}-${rest.slice(split)}`
+}
+
 export function AddCrmContactModal({
   isOpen,
   onClose,
@@ -49,6 +58,8 @@ export function AddCrmContactModal({
   }, [isOpen, defaultSellerUserId])
 
   const phoneValid = useMemo(() => isValidCrmPhone(phone), [phone])
+  const phonePreview = useMemo(() => formatCrmPhonePreview(phone), [phone])
+  const phoneDigitsTyped = String(phone || '').replace(/\D/g, '').length
   const phoneInvalidUi =
     errorCode === 'INVALID_WHATSAPP_NUMBER' ||
     errorCode === 'VALIDATION_ERROR' ||
@@ -58,7 +69,7 @@ export function AddCrmContactModal({
     e?.preventDefault?.()
     if (!phoneValid) {
       setErrorCode('VALIDATION_ERROR')
-      setError('Informe um WhatsApp válido com DDD (ex.: 11987654321).')
+      setError('Informe DDD + número, ex.: (45) 99904-9134 ou 45999049134.')
       return
     }
     setSaving(true)
@@ -116,7 +127,8 @@ export function AddCrmContactModal({
                 setErrorCode('')
               }
             }}
-            placeholder="11987654321"
+            placeholder="(45) 99904-9134"
+            inputMode="tel"
             autoFocus
             aria-invalid={phoneInvalidUi}
             className={`w-full rounded-xl border bg-brand-950/60 px-3 py-2.5 text-sm text-stone-100 outline-none ${
@@ -125,7 +137,19 @@ export function AddCrmContactModal({
                 : 'border-brand-700 focus:border-accent-500/50'
             }`}
           />
-          <p className="mt-1 text-[11px] text-stone-500">DDD + número. O +55 entra sozinho se faltar.</p>
+          {phonePreview ? (
+            <p className="mt-1 text-[11px] text-emerald-400">
+              Será adicionado como <span className="font-medium">{phonePreview}</span>
+            </p>
+          ) : phoneDigitsTyped > 0 ? (
+            <p className="mt-1 text-[11px] text-amber-400">
+              Formato: DDD + número com 9 dígitos, ex.: (45) 99904-9134. O +55 entra sozinho.
+            </p>
+          ) : (
+            <p className="mt-1 text-[11px] text-stone-500">
+              Formato: DDD + número, ex.: (45) 99904-9134. Pode colar com ou sem +55, espaços ou traços.
+            </p>
+          )}
         </div>
 
         {error ? (
