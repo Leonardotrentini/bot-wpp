@@ -68,13 +68,25 @@ function testNoWriteTools() {
       "vendas_e_orcamentos",
       "ver_conversa",
       "ver_midia",
+      // agentes IA v2 (só rascunho)
+      "atualizar_rascunho",
+      "criar_agente_rascunho",
+      "diff_rascunho",
+      "listar_agentes",
+      "listar_modelos_agente",
+      "listar_recursos_crm_agente",
+      "listar_templates_agente",
+      "listar_versoes_agente",
+      "testar_agente",
+      "ver_agente",
+      "ver_atividade_agente",
     ].sort(),
   )
   assert.deepStrictEqual(
     [...SCANNER_WRITE_TOOL_NAMES].sort(),
-    ["desfazer_marcacao", "marcar_qualificado", "registrar_orcamento", "registrar_venda"],
+    ["atualizar_rascunho", "criar_agente_rascunho", "desfazer_marcacao", "marcar_qualificado", "registrar_orcamento", "registrar_venda", "testar_agente"],
   )
-  ok("só as ferramentas de escrita previstas (marcações)", `${SCANNER_TOOL_NAMES.length} tools`)
+  ok("só as ferramentas de escrita previstas (marcações + rascunho de agente)", `${SCANNER_TOOL_NAMES.length} tools`)
 }
 
 function testPhoneMask() {

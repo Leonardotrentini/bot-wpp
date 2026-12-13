@@ -93,6 +93,39 @@ async function main() {
   const listB = await h.listar_agentes("dono_b", {})
   check("listar_agentes da B vem vazio", listB.agentes.length === 0)
 
+  // Scanner: admin escolhe a empresa por `conta`; escrita só com a trava SCANNER_WRITE_*
+  {
+    const writeOpen = new Set(["dono_a", "vend_a"])
+    const deps = {
+      scopeDb: () => null,
+      scannerScope: async (_db, conta) => (["dono_a", "vend_a", "dono_b"].includes(conta) ? { ok: true, accountId: conta } : { ok: false, erro: `Conta não encontrada: ${conta}` }),
+      checkScannerWriteAllowed: (acc) => (writeOpen.has(acc) ? { ok: true } : { ok: false, erro: `Conta ${acc} não está em SCANNER_WRITE_CONTAS — escrita recusada. Nada foi feito.` }),
+    }
+    const admin = { userId: "admin_vesto", email: "admin@vesto" }
+    const hs = tools.handlers({ fetchImpl, resolveCtx: tools.scannerResolver(admin, deps), channel: "mcp_scanner" })
+    const la = await hs.listar_agentes(admin, { conta: "vend_a" })
+    check("scanner: conta de vendedor resolve a empresa A", Array.isArray(la.agentes) && la.agentes.some((a) => a.id === id), la)
+    const lb = await hs.listar_agentes(admin, { conta: "dono_b" })
+    check("scanner: conta da B só vê agentes da B", Array.isArray(lb.agentes) && !lb.agentes.some((a) => a.id === id))
+    const nf = await hs.listar_agentes(admin, { conta: "nao_existe" })
+    check("scanner: conta inexistente é recusada", /não encontrada/.test(nf.erro || ""))
+    const cs = await hs.criar_agente_rascunho(admin, { conta: "dono_a", nome: "Criado pelo Scanner" })
+    const created = db.t("crmAiAgent").find((a) => a.id === cs.id)
+    check("scanner: cria rascunho na empresa da conta, desligado", created && created.organizationId === "org_a" && created.status === "desligado", cs)
+    check("scanner: dono do agente é o dono da empresa", created && created.userId === "dono_a")
+    const lockB = await hs.criar_agente_rascunho(admin, { conta: "dono_b", nome: "Não pode" })
+    check("scanner: escrita fora de SCANNER_WRITE_CONTAS é recusada", /SCANNER_WRITE_CONTAS/.test(lockB.erro || "") && !db.t("crmAiAgent").some((a) => a.name === "Não pode"))
+    const lockT = await hs.testar_agente(admin, { conta: "dono_b", agente_id: id, mensagens: [{ de: "lead", texto: "oi" }] })
+    check("scanner: testar (gasta a chave) também respeita a trava", /SCANNER_WRITE_CONTAS/.test(lockT.erro || ""))
+    const blocked = await hs.atualizar_rascunho(admin, { conta: "dono_a", agente_id: id, alteracoes: { escopo: { contas: ["dono_a"] } } })
+    check("scanner: contas/piloto/alertas continuam bloqueados", /Pelo MCP não dá/.test(blocked.erro || ""))
+    const crossB = await hs.ver_agente(admin, { conta: "dono_b", agente_id: id })
+    check("scanner: agente da A não aparece pela conta da B", Boolean(crossB.erro))
+    const sa = db.t("crmAiAgentAudit").filter((a) => a.channel === "mcp_scanner")
+    check("scanner: chamadas auditadas com canal mcp_scanner e ator admin", sa.length >= 8 && sa.every((a) => a.actor === "admin_vesto"), sa.map((a) => [a.action, a.actor]))
+    check("scanner: nenhuma ferramenta de publicar/ligar/enviar", !tools.AGENT_TOOL_NAMES.some((n) => /publicar|ligar|enviar|status/.test(n)))
+  }
+
   // Auditoria: toda chamada, inclusive as recusadas
   const audits = db.t("crmAiAgentAudit").filter((a) => a.channel === "mcp")
   check("auditoria registra chamadas MCP", audits.length >= 10, audits.length)

@@ -565,7 +565,12 @@ const d = (s) => new Date(s)
     const client = new Client({ name: "t", version: "1" })
     await Promise.all([server.connect(a), client.connect(b)])
     const { tools: list } = await client.listTools()
-    assert.equal(list.length, 16)
+    assert.equal(list.length, 27)
+    for (const n of ["listar_agentes", "ver_agente", "criar_agente_rascunho", "atualizar_rascunho", "diff_rascunho", "testar_agente", "ver_atividade_agente", "listar_templates_agente", "listar_modelos_agente", "listar_versoes_agente", "listar_recursos_crm_agente"]) {
+      const tool = list.find((x) => x.name === n)
+      assert.ok(tool, `falta ${n} no tools/list`)
+      assert.ok((tool.inputSchema.required || []).includes("conta"), `${n} sem conta obrigatória`)
+    }
     const lc = list.find((x) => x.name === "listar_contas")
     assert.equal(lc.inputSchema.properties.so_ativas.type, "boolean")
     assert.ok(!(lc.inputSchema.required || []).includes("so_ativas"))
@@ -579,7 +584,7 @@ const d = (s) => new Date(s)
     await client.close()
   })
 
-  await t("servidor MCP: 12 de leitura + só as 4 de escrita previstas (marcações)", () => {
+  await t("servidor MCP: leitura + só as escritas previstas (marcações e rascunho de agente)", () => {
     const {
       createScannerMcpServer,
       SCANNER_TOOL_NAMES,
@@ -589,7 +594,7 @@ const d = (s) => new Date(s)
     const names = Object.keys(server._registeredTools || {})
     assert.deepEqual(names.sort(), [...SCANNER_TOOL_NAMES].sort())
     const write = new Set(SCANNER_WRITE_TOOL_NAMES)
-    const forbidden = /enviar|tag|etapa|fluxo|anotar|registrar|arquivar|importar|excluir|editar|mover|criar|marcar|desfazer/
+    const forbidden = /enviar|tag|etapa|fluxo|anotar|registrar|arquivar|importar|excluir|editar|mover|criar|marcar|desfazer|atualizar|publicar|ligar/
     assert.ok(names.filter((n) => !write.has(n)).every((n) => !forbidden.test(n)))
     for (const n of write) {
       const title = server._registeredTools[n].title || ""
