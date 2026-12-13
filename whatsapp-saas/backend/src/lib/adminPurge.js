@@ -34,6 +34,7 @@ async function deleteUserOwnedRows(tx, userId) {
   await tx.crmContact.deleteMany({ where: { userId } })
   await tx.crmTag.deleteMany({ where: { userId } })
   await tx.crmKanbanStage.deleteMany({ where: { userId } })
+  await tx.crmQuadro.deleteMany({ where: { userId } })
   await tx.crmQuickReply.deleteMany({ where: { userId } })
   await tx.crmAiAgent.deleteMany({ where: { userId } })
   await tx.crmSyncJob.deleteMany({ where: { userId } })

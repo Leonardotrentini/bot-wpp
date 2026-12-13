@@ -1667,9 +1667,37 @@ export async function deleteCrmTag(id) {
   return mockResponse({ ok: true })
 }
 
-export async function getCrmStages() {
-  if (resolveUseRealApi()) return apiClient.get('/crm/stages')
+export async function getCrmStages(params = undefined) {
+  // params.quadroId: 'all' (todas, com quadroId) ou id do quadro. Sem params = igual a antes.
+  if (resolveUseRealApi()) return params ? apiClient.get('/crm/stages', { params }) : apiClient.get('/crm/stages')
   return mockResponse({ stages: mockCrmStages })
+}
+
+// ------------------------- Quadros (vários Kanbans; flag por conta) -------------------------
+
+export async function getCrmQuadros() {
+  if (resolveUseRealApi()) return apiClient.get('/crm/quadros')
+  return mockResponse({ habilitado: false, quadros: [] })
+}
+
+export async function createCrmQuadro(payload) {
+  return apiClient.post('/crm/quadros', payload)
+}
+
+export async function updateCrmQuadro(id, payload) {
+  return apiClient.patch(`/crm/quadros/${encodeURIComponent(id)}`, payload)
+}
+
+export async function reorderCrmQuadros(order) {
+  return apiClient.post('/crm/quadros/reorder', { order })
+}
+
+export async function archiveCrmQuadro(id, payload = {}) {
+  return apiClient.post(`/crm/quadros/${encodeURIComponent(id)}/arquivar`, payload)
+}
+
+export async function unarchiveCrmQuadro(id) {
+  return apiClient.post(`/crm/quadros/${encodeURIComponent(id)}/desarquivar`, {})
 }
 
 export async function createCrmStage(payload) {

@@ -616,10 +616,8 @@ async function ensureContactAndConversation(prisma, userId, remoteJid, { pushNam
     })
   }
   if (!conversation) {
-    const defaultStage = await prisma.crmKanbanStage.findFirst({
-      where: { userId, isDefault: true },
-      orderBy: { sortOrder: "asc" },
-    })
+    // Lead novo entra no quadro de entrada (etapa isDefault dele). Conta com um quadro só = regra de antes.
+    const defaultStage = await require("./crmQuadros").resolveEntryStage(prisma, userId)
     try {
       conversation = await prisma.crmConversation.create({
         data: {

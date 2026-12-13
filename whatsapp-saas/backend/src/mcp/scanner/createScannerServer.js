@@ -17,6 +17,9 @@ const {
   listarMarcacoes,
   verMidia,
   candidatosMarcacao,
+  listarQuadrosScanner,
+  criarQuadroScanner,
+  criarEtapaScanner,
 } = require("./tools")
 const { clampOutput } = require("./mask")
 const { MAX_OUTPUT_CHARS } = require("./config")
@@ -338,6 +341,52 @@ function createScannerMcpServer(actor) {
     async (args) => textResult(await desfazerMarcacao(actor, args || {})),
   )
 
+  // ---------------------------------------------------------------- Quadros (vários Kanbans)
+
+  server.registerTool(
+    "listar_quadros",
+    {
+      title: "Listar quadros",
+      description:
+        "Só leitura. Quadros (Kanbans) da conta, com as etapas de cada um, quantos contatos tem, qual é o padrão e qual recebe leads novos. Conta sem quadros extras devolve só o \"Principal\".",
+      inputSchema: { conta: contaSchema },
+    },
+    async (args) => textResult(await listarQuadrosScanner(actor, args || {})),
+  )
+
+  server.registerTool(
+    "criar_quadro",
+    {
+      title: "ESCRITA — criar quadro",
+      description:
+        "ESCRITA — Cria um quadro (Kanban) novo e vazio na conta. Não move contatos e não muda o quadro de entrada de leads. Exige a flag de quadros ligada na conta, SCANNER_WRITE_ENABLED e a conta em SCANNER_WRITE_CONTAS. dry_run=true por padrão. Não existe ferramenta de apagar quadro.",
+      inputSchema: {
+        conta: contaSchema,
+        nome: z.string().min(1).max(60).describe("Nome do quadro (ex.: Agente IA)"),
+        dry_run: optBool().describe("Padrão true: só mostra o que seria feito."),
+      },
+    },
+    async (args) => textResult(await criarQuadroScanner(actor, args || {})),
+  )
+
+  server.registerTool(
+    "criar_etapa",
+    {
+      title: "ESCRITA — criar etapa",
+      description:
+        "ESCRITA — Cria uma etapa (coluna) num quadro da conta. O nome pode repetir o de outro quadro (ex.: \"Novo\"), não dentro do mesmo. ordem = posição 1-based no quadro (padrão: última). Mesmas travas de criar_quadro. dry_run=true por padrão.",
+      inputSchema: {
+        conta: contaSchema,
+        quadro: z.string().min(1).describe("Quadro (nome ou id, de listar_quadros)"),
+        nome: z.string().min(1).max(40).describe("Nome da etapa"),
+        ordem: optNum(z.number().int().min(1).max(100)).describe("Posição no quadro, começando em 1 (padrão: última)"),
+        cor: z.string().optional().describe("Cor #RRGGBB (padrão cinza)"),
+        dry_run: optBool().describe("Padrão true: só mostra o que seria feito."),
+      },
+    },
+    async (args) => textResult(await criarEtapaScanner(actor, args || {})),
+  )
+
   // Agentes IA v2 (só rascunho): a empresa vem de `conta`; escrita só com SCANNER_WRITE_*.
   require("../agentsTools").registerAgentToolsScanner(server, actor, {
     textResult,
@@ -380,6 +429,10 @@ module.exports = {
     "listar_modelos_agente",
     "listar_versoes_agente",
     "listar_recursos_crm_agente",
+    // quadros
+    "listar_quadros",
+    "criar_quadro",
+    "criar_etapa",
   ],
-  SCANNER_WRITE_TOOL_NAMES: ["marcar_qualificado", "registrar_orcamento", "registrar_venda", "desfazer_marcacao", "criar_agente_rascunho", "atualizar_rascunho", "testar_agente"],
+  SCANNER_WRITE_TOOL_NAMES: ["marcar_qualificado", "registrar_orcamento", "registrar_venda", "desfazer_marcacao", "criar_agente_rascunho", "atualizar_rascunho", "testar_agente", "criar_quadro", "criar_etapa"],
 }

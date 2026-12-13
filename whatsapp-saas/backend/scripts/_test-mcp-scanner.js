@@ -80,13 +80,17 @@ function testNoWriteTools() {
       "testar_agente",
       "ver_agente",
       "ver_atividade_agente",
+      // quadros (vários Kanbans)
+      "listar_quadros",
+      "criar_quadro",
+      "criar_etapa",
     ].sort(),
   )
   assert.deepStrictEqual(
     [...SCANNER_WRITE_TOOL_NAMES].sort(),
-    ["atualizar_rascunho", "criar_agente_rascunho", "desfazer_marcacao", "marcar_qualificado", "registrar_orcamento", "registrar_venda", "testar_agente"],
+    ["atualizar_rascunho", "criar_agente_rascunho", "criar_etapa", "criar_quadro", "desfazer_marcacao", "marcar_qualificado", "registrar_orcamento", "registrar_venda", "testar_agente"],
   )
-  ok("só as ferramentas de escrita previstas (marcações + rascunho de agente)", `${SCANNER_TOOL_NAMES.length} tools`)
+  ok("só as ferramentas de escrita previstas (marcações + rascunho de agente + quadros)", `${SCANNER_TOOL_NAMES.length} tools`)
 }
 
 function testPhoneMask() {

@@ -2,6 +2,7 @@
  * Tools do Agente SDR Vesto (Anthropic/OpenAI function-calling shape).
  */
 
+const { defaultBoardStageWhere } = require("./crmQuadros")
 const { logContactActivity } = require("./crmContactActivity")
 const {
   offerFreeSlots,
@@ -263,11 +264,12 @@ async function ensureTag(prisma, userId, name) {
 }
 
 async function ensureStage(prisma, userId, name) {
+  // Quadros: resolução por nome só no quadro padrão (etapa nova sem quadroId = quadro padrão).
   const existing = await prisma.crmKanbanStage.findFirst({
-    where: { userId, name: { equals: name, mode: "insensitive" } },
+    where: defaultBoardStageWhere(userId, { name: { equals: name, mode: "insensitive" } }),
   })
   if (existing) return existing
-  const max = await prisma.crmKanbanStage.aggregate({ where: { userId }, _max: { sortOrder: true } })
+  const max = await prisma.crmKanbanStage.aggregate({ where: defaultBoardStageWhere(userId), _max: { sortOrder: true } })
   return prisma.crmKanbanStage.create({
     data: { userId, name, sortOrder: (max._max.sortOrder || 0) + 1, color: "#38bdf8" },
   })
@@ -276,7 +278,7 @@ async function ensureStage(prisma, userId, name) {
 async function resolveStageBetween(prisma, userId) {
   // Garante "Agendado" entre Agendando e Reunião realizada.
   const stages = await prisma.crmKanbanStage.findMany({
-    where: { userId },
+    where: defaultBoardStageWhere(userId),
     orderBy: { sortOrder: "asc" },
   })
   let agendado = stages.find((s) => String(s.name).toLowerCase() === "agendado")
@@ -286,7 +288,7 @@ async function resolveStageBetween(prisma, userId) {
     let sortOrder = (agendando?.sortOrder ?? 0) + 1
     if (reuniao && reuniao.sortOrder <= sortOrder) sortOrder = reuniao.sortOrder
     await prisma.crmKanbanStage.updateMany({
-      where: { userId, sortOrder: { gte: sortOrder } },
+      where: defaultBoardStageWhere(userId, { sortOrder: { gte: sortOrder } }),
       data: { sortOrder: { increment: 1 } },
     })
     agendado = await prisma.crmKanbanStage.create({
@@ -615,7 +617,7 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
     }
     await resolveStageBetween(prisma, conversation.userId)
     const stage = await prisma.crmKanbanStage.findFirst({
-      where: { userId: conversation.userId, name: { equals: "Agendado", mode: "insensitive" } },
+      where: defaultBoardStageWhere(conversation.userId, { name: { equals: "Agendado", mode: "insensitive" } }),
     })
     if (stage) {
       await prisma.crmConversation.update({

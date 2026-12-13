@@ -23,6 +23,7 @@ function mapAdminUserRow(u) {
     role: u.role,
     scannerEnabled: Boolean(u.scannerEnabled),
     scannerEnabledAt: u.scannerEnabledAt ? u.scannerEnabledAt.toISOString() : null,
+    ...(u.quadrosHabilitado !== undefined ? { quadrosHabilitado: Boolean(u.quadrosHabilitado) } : {}),
     createdAt: u.createdAt.toISOString(),
     plan: plan ? { id: plan.id, name: plan.name, slug: plan.slug, maxGroups: plan.maxGroups } : null,
     organization: member
@@ -188,6 +189,8 @@ router.patch("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
     email: z.string().trim().email().optional(),
     password: z.string().min(6).max(128).optional(),
     scannerEnabled: z.boolean().optional(),
+    /** Feature flag "Quadros" (vários Kanbans) desta conta. */
+    quadrosHabilitado: z.boolean().optional(),
   })
   const parsed = schema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Dados inválidos." })
@@ -225,6 +228,7 @@ router.patch("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
     data.scannerEnabled = parsed.data.scannerEnabled
     data.scannerEnabledAt = parsed.data.scannerEnabled ? new Date() : null
   }
+  if (parsed.data.quadrosHabilitado !== undefined) data.quadrosHabilitado = parsed.data.quadrosHabilitado
   if (parsed.data.password) {
     data.passwordHash = await bcrypt.hash(parsed.data.password, 10)
   }
@@ -244,6 +248,7 @@ router.patch("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
       role: true,
       scannerEnabled: true,
       scannerEnabledAt: true,
+      quadrosHabilitado: true,
       createdAt: true,
       organizationMember: {
         include: { organization: { select: { id: true, name: true } } },
@@ -256,6 +261,9 @@ router.patch("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
       },
     },
   })
+  if (data.quadrosHabilitado === true) {
+    await require("../lib/crmQuadros").ensureQuadros(prisma, id).catch((err) => console.error("[quadros] ensure:", err?.message || err))
+  }
 
   res.json({ user: mapAdminUserRow(user) })
 })

@@ -10,6 +10,7 @@
  */
 
 const store = require("./store")
+const { agentBoardAllows } = require("../crmQuadros")
 const creds = require("./credentials")
 const ops = require("./crmOps")
 const fu = require("./followup")
@@ -92,6 +93,8 @@ async function gate(deps, { agent, config, conversation, state, kind = "reply", 
   const lead = leadOf(contact, conversation)
   if (isExcludedJid(conversation.remoteJid)) return { ok: false, reason: "grupo_ou_lista" }
   if (!(config.escopo.contas || []).includes(conversation.userId)) return { ok: false, reason: "fora_escopo" }
+  // Quadros: o agente só atua em contatos do quadro do seu funil (conta com 1 quadro = sempre passa).
+  if (!(await agentBoardAllows(deps.prisma, config, conversation))) return { ok: false, reason: "fora_quadro" }
   if (phoneMatch(config.escopo.telefonesBloqueados, lead.telefone)) return { ok: false, reason: "telefone_bloqueado" }
   if (alerts.isAlertRecipient(config, lead.telefone)) return { ok: false, reason: "destinatario_alerta" }
   if (config.escopo.piloto.ativo && !phoneMatch(config.escopo.piloto.telefones, lead.telefone)) return { ok: false, reason: "fora_piloto" }
@@ -135,6 +138,8 @@ async function onInbound(deps, { conversation, message, now = new Date(), rand =
   const { agent, config } = hit
   const conv = conversation.contact?.tags ? conversation : await loadConversation(prisma, conversation.id)
   if (!conv) return true
+  // Quadros: contato de outro quadro → o agente nem cria estado (isolamento). Conta com 1 quadro: sempre passa.
+  if ((config.escopo.contas || []).includes(conv.userId) && !(await agentBoardAllows(prisma, config, conv))) return true
   const state = await ops.loadState(prisma, conv, agent, config)
   if (!state) return true
 
@@ -648,6 +653,7 @@ async function shouldSuppressFlow(prisma, flow, conversation) {
   const lead = digits(conversation.contact?.phone || String(conversation.remoteJid || "").split("@")[0])
   if (alerts.isAlertRecipient(cfg, lead)) return true // conversa com o responsável: nada automático
   if (!(cfg.convivencia.fluxosSuprimidos || []).includes(flow.id)) return false
+  if (!(await agentBoardAllows(prisma, cfg, conversation))) return false // contato fora do quadro do agente: fluxo segue
   if (cfg.escopo.piloto.ativo && !phoneMatch(cfg.escopo.piloto.telefones, lead)) return false
   const st = await prisma.crmAiAgentConvState.findUnique({ where: { conversationId: conversation.id } }).catch(() => null)
   if (st?.humanSince || st?.enabled === false) return false

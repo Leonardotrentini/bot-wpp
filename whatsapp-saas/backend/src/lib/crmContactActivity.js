@@ -2,6 +2,7 @@
  * Timeline de atividades do lead (histórico, orçamento, compra).
  */
 
+const { defaultBoardStageWhere } = require("./crmQuadros")
 const { formatContactRow, formatConversationRow, emitCrmEvent, CONVERSATION_INCLUDE } = require("./crmCore")
 const { trackCrmQuoteEvent, trackCrmPurchaseEvent } = require("./metaConversions")
 
@@ -162,7 +163,8 @@ function fireTagAddedFlows(prisma, io, { userId, contactId, tagId }) {
 }
 
 async function findPurchaseStage(prisma, userId) {
-  const stages = await prisma.crmKanbanStage.findMany({ where: { userId }, orderBy: { sortOrder: "asc" } })
+  // Quadros: etapa de "venda" por nome só no quadro padrão (outros quadros podem repetir o nome).
+  const stages = await prisma.crmKanbanStage.findMany({ where: defaultBoardStageWhere(userId), orderBy: { sortOrder: "asc" } })
   return stages.find((s) => PURCHASE_STAGE_PATTERN.test(s.name)) || null
 }
 

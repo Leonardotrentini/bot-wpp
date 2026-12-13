@@ -95,7 +95,7 @@ function createAgentsV2Router({ io = null } = {}) {
       const ids = members.map((m) => m.userId)
       const [conns, stages, tags, flows, quick, fields] = await Promise.all([
         prisma.whatsAppConnection.findMany({ where: { userId: { in: ids } }, select: { userId: true, phone: true, phoneDigits: true, status: true } }),
-        prisma.crmKanbanStage.findMany({ where: { userId: { in: ids } }, orderBy: { sortOrder: "asc" }, select: { id: true, userId: true, name: true, color: true } }),
+        prisma.crmKanbanStage.findMany({ where: { userId: { in: ids } }, orderBy: { sortOrder: "asc" }, select: { id: true, userId: true, name: true, color: true, quadroId: true } }),
         prisma.crmTag.findMany({ where: { userId: { in: ids } }, orderBy: { name: "asc" }, select: { id: true, userId: true, name: true, color: true } }),
         prisma.crmFlow.findMany({ where: { userId: { in: ids } }, select: { id: true, userId: true, name: true, enabled: true, trigger: true } }),
         prisma.crmQuickReply.findMany({ where: { userId: { in: ids } }, select: { id: true, userId: true, shortcut: true, title: true, mediaType: true } }),
@@ -109,6 +109,14 @@ function createAgentsV2Router({ io = null } = {}) {
         }
       })()
       const connBy = new Map(conns.map((c) => [c.userId, c]))
+      // Quadros (só contas com a flag ligada). Sem flag: lista vazia e etapas como antes.
+      const flagUsers = new Set(
+        (await prisma.user.findMany({ where: { id: { in: ids }, quadrosHabilitado: true }, select: { id: true } })).map((u) => u.id),
+      )
+      const quadros = flagUsers.size
+        ? await prisma.crmQuadro.findMany({ where: { userId: { in: [...flagUsers] }, arquivado: false }, orderBy: [{ ordem: "asc" }, { createdAt: "asc" }] })
+        : []
+      const defaultBoardOf = new Map(quadros.filter((q) => q.padrao).map((q) => [q.userId, q.id]))
       res.json({
         isOwner: req.dataScope.isOwner,
         accounts: members.map((m) => ({
@@ -119,7 +127,10 @@ function createAgentsV2Router({ io = null } = {}) {
           connected: connBy.get(m.userId)?.status === "CONNECTED",
           isSdr: m.userId === sdr,
         })),
-        stages,
+        stages: stages.map(({ quadroId, ...st }) =>
+          flagUsers.has(st.userId) ? { ...st, quadroId: quadroId || defaultBoardOf.get(st.userId) || null } : st,
+        ),
+        quadros: quadros.map((q) => ({ id: q.id, userId: q.userId, nome: q.nome, padrao: q.padrao, entradaDeLeads: q.entradaDeLeads })),
         tags,
         flows: flows.map((f) => ({ id: f.id, userId: f.userId, name: f.name, enabled: f.enabled, trigger: f.trigger?.type || null })),
         quickReplies: quick,
@@ -395,7 +406,13 @@ function createAgentsV2Router({ io = null } = {}) {
       const userId = req.body?.userId || cfg.escopo.contas[0]
       const ctx = await store.validationContext(prisma, req.dataScope.orgId)
       if (!userId || !ctx.memberUserIds.includes(userId)) throw store.httpError(400, "VALIDATION", "Escolha uma conta da empresa.")
-      const existing = await prisma.crmKanbanStage.findMany({ where: { userId }, orderBy: { sortOrder: "asc" } })
+      // Quadros: as etapas vêm do quadro do funil (funil.quadroId) se ele for desta conta; senão do quadro padrão.
+      const quadrosLib = require("../lib/crmQuadros")
+      const qBoard = cfg.funil.quadroId ? await prisma.crmQuadro.findFirst({ where: { id: String(cfg.funil.quadroId), userId, arquivado: false } }) : null
+      const existing = await prisma.crmKanbanStage.findMany({
+        where: qBoard ? quadrosLib.boardStageWhere(qBoard) : quadrosLib.defaultBoardStageWhere(userId),
+        orderBy: { sortOrder: "asc" },
+      })
       const byName = new Map(existing.map((s) => [s.name.trim().toLowerCase(), s]))
       let order = existing.length ? Math.max(...existing.map((s) => s.sortOrder)) + 1 : 0
       const created = []
@@ -404,7 +421,7 @@ function createAgentsV2Router({ io = null } = {}) {
         let row = st.etapaId ? existing.find((s) => s.id === st.etapaId) : null
         if (!row) row = byName.get(wanted.toLowerCase())
         if (!row) {
-          row = await prisma.crmKanbanStage.create({ data: { userId, name: wanted, sortOrder: order++ } })
+          row = await prisma.crmKanbanStage.create({ data: { userId, name: wanted, sortOrder: order++, ...(qBoard ? { quadroId: qBoard.id } : {}) } })
           created.push(row.name)
         }
         st.etapaId = row.id

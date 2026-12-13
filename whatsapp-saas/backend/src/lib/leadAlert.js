@@ -3,6 +3,7 @@
  * Nunca envia nada ao lead. Parser determinístico pós-4Q (sem alucinação LLM).
  */
 
+const { defaultBoardStageWhere } = require("./crmQuadros")
 const crypto = require("crypto")
 const { prisma } = require("./prisma")
 const { assertVestoOrgAllowed, avaliarInstagram, normalizeUsername } = require("./mcpInstagramEval")
@@ -74,7 +75,7 @@ async function isVestoOfficialUser(userId) {
 
 async function resolveQualificandoStageId(userId) {
   const stage = await prisma.crmKanbanStage.findFirst({
-    where: { userId, name: { equals: "Qualificando", mode: "insensitive" } },
+    where: defaultBoardStageWhere(userId, { name: { equals: "Qualificando", mode: "insensitive" } }),
     select: { id: true },
   })
   return stage?.id || null
@@ -986,7 +987,7 @@ async function processOneLeadAlert(deps, alertRow, { now = new Date(), send = tr
     // A/B → Qualificado + QUALIFICADO; C → REVISAR C
     if (built.classe === "A" || built.classe === "B") {
       const qualStage = await prisma.crmKanbanStage.findFirst({
-        where: { userId: alertRow.userId, name: { equals: "Qualificado", mode: "insensitive" } },
+        where: defaultBoardStageWhere(alertRow.userId, { name: { equals: "Qualificado", mode: "insensitive" } }),
       })
       if (qualStage) {
         await prisma.crmConversation.update({

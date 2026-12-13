@@ -565,7 +565,13 @@ const d = (s) => new Date(s)
     const client = new Client({ name: "t", version: "1" })
     await Promise.all([server.connect(a), client.connect(b)])
     const { tools: list } = await client.listTools()
-    assert.equal(list.length, 27)
+    assert.equal(list.length, 30) // 27 + quadros (listar_quadros, criar_quadro, criar_etapa)
+    for (const n of ["listar_quadros", "criar_quadro", "criar_etapa"]) {
+      const tool = list.find((x) => x.name === n)
+      assert.ok(tool, `falta ${n} no tools/list`)
+      assert.ok((tool.inputSchema.required || []).includes("conta"), `${n} sem conta obrigatória`)
+    }
+    assert.deepEqual(list.find((x) => x.name === "criar_etapa").inputSchema.required.sort(), ["conta", "nome", "quadro"])
     for (const n of ["listar_agentes", "ver_agente", "criar_agente_rascunho", "atualizar_rascunho", "diff_rascunho", "testar_agente", "ver_atividade_agente", "listar_templates_agente", "listar_modelos_agente", "listar_versoes_agente", "listar_recursos_crm_agente"]) {
       const tool = list.find((x) => x.name === n)
       assert.ok(tool, `falta ${n} no tools/list`)

@@ -56,6 +56,7 @@ const {
 const { findLabels, bindInstanceHost } = require("./evolution")
 const { resolveMetaIntegrationForTracking } = require("./metaConversions")
 const { createContactReminder } = require("./crmContactReminders")
+const quadrosLib = require("./crmQuadros")
 
 const MAX_BATCH = 500
 const MAX_FLOW_ACTIONS = 10
@@ -113,7 +114,11 @@ async function requireTag(userId, ref, label = "Tag") {
   return tag
 }
 
-async function findStage(userId, { id, nome } = {}) {
+/**
+ * Etapa por id (qualquer quadro da conta) ou por nome. Quadros: nome resolve só no quadro informado
+ * (board) ou, sem quadro, no quadro padrão — dois quadros podem ter uma etapa "Novo".
+ */
+async function findStage(userId, { id, nome } = {}, board = null) {
   const sid = str(id) || str(nome)
   if (sid) {
     const byId = await prisma.crmKanbanStage.findFirst({ where: { id: sid, userId } })
@@ -121,11 +126,25 @@ async function findStage(userId, { id, nome } = {}) {
   }
   const name = str(nome) || sid
   if (!name) return null
-  return prisma.crmKanbanStage.findFirst({ where: { userId, name: { equals: name, mode: "insensitive" } } })
+  const extra = { name: { equals: name, mode: "insensitive" } }
+  return prisma.crmKanbanStage.findFirst({
+    where: board ? quadrosLib.boardStageWhere(board, extra) : quadrosLib.defaultBoardStageWhere(userId, extra),
+  })
 }
 
-async function requireStage(userId, ref, label = "Etapa") {
-  const stage = await findStage(userId, ref)
+/** Argumento opcional `quadro` (nome ou id). Sem quadro → null (= quadro padrão, igual a antes). */
+async function resolveQuadroArg(userId, args = {}) {
+  const ref = str(args.quadro || args.quadro_id)
+  if (!ref) return null
+  const r = await quadrosLib.resolveBoard(prisma, userId, ref)
+  if (r.ok) return r.board
+  const semQuadros = (await prisma.crmQuadro.count({ where: { userId } })) === 0
+  if (semQuadros && /^(principal|padr[aã]o)$/i.test(ref)) return null
+  throw adminError(r.message)
+}
+
+async function requireStage(userId, ref, label = "Etapa", board = null) {
+  const stage = await findStage(userId, ref, board)
   if (!stage) throw adminError(`${label} não encontrada: ${str(ref.id) || str(ref.nome) || "(vazio)"}`)
   return stage
 }
@@ -140,15 +159,21 @@ async function requireConversation(userId, args) {
 }
 
 async function loadNameMaps(userId) {
-  const [tags, stages] = await Promise.all([
+  const [tags, allStages] = await Promise.all([
     prisma.crmTag.findMany({ where: { userId }, select: { id: true, name: true } }),
-    prisma.crmKanbanStage.findMany({ where: { userId }, select: { id: true, name: true, sortOrder: true } }),
+    prisma.crmKanbanStage.findMany({
+      where: { userId },
+      select: { id: true, name: true, sortOrder: true, quadroId: true, quadro: { select: { nome: true, padrao: true } } },
+    }),
   ])
+  // Quadros: nome → id só no quadro padrão; etapas de outros quadros aparecem como "Quadro › Etapa".
+  const extra = (s) => s.quadro && !s.quadro.padrao
+  const stages = allStages.filter((s) => !extra(s)).map(({ quadro, quadroId, ...s }) => s)
   return {
     tags,
     stages,
     tagById: new Map(tags.map((t) => [t.id, t.name])),
-    stageById: new Map(stages.map((s) => [s.id, s.name])),
+    stageById: new Map(allStages.map((s) => [s.id, extra(s) ? `${s.quadro.nome} › ${s.name}` : s.name])),
   }
 }
 
@@ -1182,7 +1207,7 @@ async function resolveBatchTargets(userId, args) {
   if (filtro.etapa) {
     const raw = str(filtro.etapa)
     if (["__none__", "sem etapa"].includes(raw.toLowerCase())) where.kanbanStageId = null
-    else where.kanbanStageId = (await requireStage(userId, { nome: raw }, "Etapa do filtro")).id
+    else where.kanbanStageId = (await requireStage(userId, { nome: raw }, "Etapa do filtro", await resolveQuadroArg(userId, filtro))).id
     criterios += 1
   }
   const depois = parseDateArg(filtro.criado_depois_de)
@@ -1294,6 +1319,8 @@ function stageSnapshot(stage, extra = {}) {
     color: stage.color,
     sortOrder: stage.sortOrder,
     isDefault: stage.isDefault,
+    // Quadros: só grava quando a etapa está num quadro (snapshot de conta sem quadros fica igual a antes).
+    ...(stage.quadroId ? { quadroId: stage.quadroId } : {}),
     ...extra,
   })
 }
@@ -1304,18 +1331,28 @@ async function criarEtapa(userId, args = {}) {
     if (!nome) throw adminError("Informe nome.")
     const cor = args.cor ? str(args.cor) : "#64748b"
     if (!isHexColor(cor)) throw adminError("cor inválida (use #RRGGBB).")
-    const exists = await findStage(userId, { nome })
+    const board = await resolveQuadroArg(userId, args)
+    const exists = await prisma.crmKanbanStage.findFirst({
+      where: board
+        ? quadrosLib.boardStageWhere(board, { name: { equals: nome, mode: "insensitive" } })
+        : quadrosLib.defaultBoardStageWhere(userId, { name: { equals: nome, mode: "insensitive" } }),
+    })
     if (exists) throw adminError(`Já existe a etapa "${exists.name}".`, { etapaId: exists.id })
-    const last = await prisma.crmKanbanStage.findFirst({ where: { userId }, orderBy: { sortOrder: "desc" } })
+    const last = await prisma.crmKanbanStage.findFirst({
+      where: board ? quadrosLib.boardStageWhere(board) : { userId },
+      orderBy: { sortOrder: "desc" },
+    })
     const sortOrder = (last?.sortOrder ?? -1) + 1
     return previewOrApply({
       confirmar: yes(args.confirmar),
       estadoAtual: null,
-      estadoProposto: { name: nome, color: cor, sortOrder, posicao: "última coluna" },
+      estadoProposto: { name: nome, color: cor, sortOrder, posicao: "última coluna", ...(board ? { quadro: board.nome } : {}) },
       impacto: { contatos_afetados: 0, observacao: "Para mudar a posição use reordenar_etapas." },
       apply: async () =>
         prisma.$transaction(async (tx) => {
-          const stage = await tx.crmKanbanStage.create({ data: { userId, name: nome, color: cor, sortOrder } })
+          const stage = await tx.crmKanbanStage.create({
+            data: { userId, name: nome, color: cor, sortOrder, ...(board ? { quadroId: board.id } : {}) },
+          })
           const changeId = await recordChange(tx, {
             orgId,
             entidade: "stage",
@@ -1331,13 +1368,19 @@ async function criarEtapa(userId, args = {}) {
 
 async function renomearEtapa(userId, args = {}) {
   return withAdminGate(userId, async ({ orgId }) => {
-    const stage = await requireStage(userId, { id: args.etapa_id || args.id, nome: args.etapa || args.nome })
+    const board = await resolveQuadroArg(userId, args)
+    const stage = await requireStage(userId, { id: args.etapa_id || args.id, nome: args.etapa || args.nome }, "Etapa", board)
     const novo = str(args.novo_nome).slice(0, 60)
     if (!novo && !args.cor) throw adminError("Informe novo_nome e/ou cor.")
     const cor = args.cor ? str(args.cor) : stage.color
     if (!isHexColor(cor)) throw adminError("cor inválida (use #RRGGBB).")
     if (novo && novo.toLowerCase() !== stage.name.toLowerCase()) {
-      const clash = await findStage(userId, { nome: novo })
+      // Conflito de nome só dentro do mesmo quadro.
+      const own = await quadrosLib.boardOfStage(prisma, stage)
+      const extraName = { name: { equals: novo, mode: "insensitive" }, NOT: { id: stage.id } }
+      const clash = await prisma.crmKanbanStage.findFirst({
+        where: own ? quadrosLib.boardStageWhere(own, extraName) : { userId, ...extraName },
+      })
       if (clash) throw adminError(`Já existe a etapa "${clash.name}".`)
     }
     const [contatos, link] = await Promise.all([
@@ -1378,7 +1421,12 @@ async function reordenarEtapas(userId, args = {}) {
   return withAdminGate(userId, async ({ orgId }) => {
     const ordem = Array.isArray(args.ordem) ? args.ordem.map(str).filter(Boolean) : []
     if (!ordem.length) throw adminError("Informe ordem: lista com TODAS as etapas (ids ou nomes) na nova ordem.")
-    const stages = await prisma.crmKanbanStage.findMany({ where: { userId }, orderBy: { sortOrder: "asc" } })
+    // Quadros: reordena as etapas de UM quadro (sem quadro = quadro padrão; conta com 1 quadro = todas, igual a antes).
+    const board = await resolveQuadroArg(userId, args)
+    const stages = await prisma.crmKanbanStage.findMany({
+      where: board ? quadrosLib.boardStageWhere(board) : quadrosLib.defaultBoardStageWhere(userId),
+      orderBy: { sortOrder: "asc" },
+    })
     const resolved = []
     for (const ref of ordem) {
       const st = stages.find((s) => s.id === ref) || stages.find((s) => s.name.toLowerCase() === ref.toLowerCase())
@@ -1416,9 +1464,14 @@ async function reordenarEtapas(userId, args = {}) {
 
 async function excluirEtapa(userId, args = {}) {
   return withAdminGate(userId, async ({ orgId }) => {
-    const stage = await requireStage(userId, { id: args.etapa_id || args.id, nome: args.etapa || args.nome })
+    const board = await resolveQuadroArg(userId, args)
+    const stage = await requireStage(userId, { id: args.etapa_id || args.id, nome: args.etapa || args.nome }, "Etapa", board)
     if (!str(args.mover_contatos_para)) throw adminError("mover_contatos_para é obrigatório (etapa destino dos contatos).")
-    const destino = await requireStage(userId, { nome: args.mover_contatos_para }, "Etapa destino")
+    // Destino por nome: mesmo quadro da etapa excluída (por id: qualquer quadro da conta).
+    const stageBoard = await quadrosLib.boardOfStage(prisma, stage)
+    const destino = await requireStage(userId, { nome: args.mover_contatos_para }, "Etapa destino", stageBoard)
+    const destinoBoard = await quadrosLib.boardOfStage(prisma, destino)
+    const mesmoQuadro = (stageBoard?.id || null) === (destinoBoard?.id || null)
     if (destino.id === stage.id) throw adminError("Destino deve ser diferente da etapa excluída.")
     const usos = await flowUsages(userId, "stage", stage.id)
     if (usos.some((u) => u.ativo)) throw adminError("Etapa usada em fluxo ATIVO — pause/edite o fluxo antes.", { usos })
@@ -1427,7 +1480,7 @@ async function excluirEtapa(userId, args = {}) {
     const avisos = []
     if (usos.length) avisos.push(`Fluxos pausados ficarão com referência órfã: ${usos.map((u) => u.nome).join(", ")}.`)
     if (link) avisos.push(`Vínculo com etiqueta WA "${link.waLabelName}" será removido.`)
-    if (stage.isDefault) avisos.push(`Etapa padrão — "${destino.name}" passa a ser a padrão.`)
+    if (stage.isDefault && mesmoQuadro) avisos.push(`Etapa padrão — "${destino.name}" passa a ser a padrão.`)
     return previewOrApply({
       confirmar: yes(args.confirmar),
       estadoAtual: stageSnapshot(stage),
@@ -1444,7 +1497,7 @@ async function excluirEtapa(userId, args = {}) {
           if (convs.length) {
             await tx.crmConversation.updateMany({ where: { kanbanStageId: stage.id, userId }, data: { kanbanStageId: destino.id } })
           }
-          if (stage.isDefault) await tx.crmKanbanStage.update({ where: { id: destino.id }, data: { isDefault: true } })
+          if (stage.isDefault && mesmoQuadro) await tx.crmKanbanStage.update({ where: { id: destino.id }, data: { isDefault: true } })
           await tx.crmKanbanStage.delete({ where: { id: stage.id } })
           const changeId = await recordChange(tx, {
             orgId,
@@ -1461,7 +1514,7 @@ async function excluirEtapa(userId, args = {}) {
 
 async function moverEtapaEmLote(userId, args = {}) {
   return withAdminGate(userId, async ({ orgId }) => {
-    const destino = await requireStage(userId, { id: args.etapa_id, nome: args.etapa }, "Etapa destino")
+    const destino = await requireStage(userId, { id: args.etapa_id, nome: args.etapa }, "Etapa destino", await resolveQuadroArg(userId, args))
     const { conversations, naoEncontrados } = await resolveBatchTargets(userId, args)
     const alvo = conversations.filter((c) => (c.kanbanStageId || null) !== destino.id)
     return previewOrApply({

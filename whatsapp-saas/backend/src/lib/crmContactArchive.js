@@ -3,6 +3,7 @@
  * Inbound desarquiva automaticamente (ver crmCore ingest).
  */
 
+const { defaultBoardStageWhere } = require("./crmQuadros")
 const { prisma } = require("./prisma")
 const { addContactTagLink } = require("./crmContactActivity")
 const {
@@ -84,7 +85,7 @@ async function queryContactsByArchiveFilter(userId, filtro = {}, { archived = fa
   let stageId = null
   if (etapaName) {
     const stage = await prisma.crmKanbanStage.findFirst({
-      where: { userId, name: { equals: etapaName, mode: "insensitive" } },
+      where: defaultBoardStageWhere(userId, { name: { equals: etapaName, mode: "insensitive" } }),
     })
     if (!stage) return { ids: [], contacts: [], total: 0 }
     stageId = stage.id

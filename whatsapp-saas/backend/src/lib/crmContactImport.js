@@ -3,6 +3,7 @@
  * Sem envio de mensagem e sem disparo de fluxos (tags silenciosas).
  */
 
+const { defaultBoardStageWhere } = require("./crmQuadros")
 const { prisma } = require("./prisma")
 const {
   canonicalBrazilMobileDigits,
@@ -98,7 +99,7 @@ async function resolveStageByName(userId, name) {
   const n = String(name || "").trim()
   if (!n) return null
   return prisma.crmKanbanStage.findFirst({
-    where: { userId, name: { equals: n, mode: "insensitive" } },
+    where: defaultBoardStageWhere(userId, { name: { equals: n, mode: "insensitive" } }),
   })
 }
 

@@ -5,6 +5,7 @@ const {
   verConversa,
   resumoFunil,
   listarEtapasETags,
+  listarQuadros,
   listarFluxos,
   exportarContatos,
 } = require("./tools")
@@ -53,6 +54,7 @@ const loteFiltroSchema = z
     tag: z.string().optional().describe("Contatos COM esta tag (nome ou id)"),
     sem_tag: z.string().optional().describe("Contatos SEM esta tag (nome ou id)"),
     etapa: z.string().optional().describe('Etapa atual (nome/id; "sem etapa" = sem etapa)'),
+    quadro: z.string().optional().describe("Quadro da etapa do filtro (nome ou id). Sem quadro = quadro padrão."),
     criado_depois_de: z.string().optional().describe("Conversa criada a partir de (YYYY-MM-DD/ISO)"),
     criado_antes_de: z.string().optional().describe("Conversa criada até (YYYY-MM-DD/ISO)"),
     incluir_arquivados: z.boolean().optional(),
@@ -102,6 +104,7 @@ function createCrmMcpServer(userId) {
       inputSchema: {
         tag: z.string().optional().describe("Nome da tag (ex.: Qualificado)"),
         etapa: z.string().optional().describe("Nome da etapa do Kanban"),
+        quadro: z.string().optional().describe("Quadro da etapa (nome ou id). Sem quadro = quadro padrão."),
         respondeu: z
           .boolean()
           .optional()
@@ -210,6 +213,7 @@ function createCrmMcpServer(userId) {
           .positive()
           .optional()
           .describe("Janela em horas para contar leads parados sem resposta (padrão 24)"),
+        quadro: z.string().optional().describe("Quadro (nome ou id). Sem quadro = quadro padrão."),
       },
     },
     async (args) => {
@@ -220,15 +224,28 @@ function createCrmMcpServer(userId) {
   )
 
   server.registerTool(
-    "listar_etapas_e_tags",
+    "listar_quadros",
     {
-      title: "Listar etapas e tags",
-      description: "Lista nomes e ids das etapas do Kanban e das tags do CRM da conta.",
+      title: "Listar quadros",
+      description: "Só leitura. Quadros (Kanbans) da conta com as etapas de cada um, qual é o padrão e qual recebe leads novos.",
       inputSchema: {},
     },
     async (args) => {
+      logToolCall("listar_quadros", args || {}, userId)
+      return textResult(await listarQuadros(userId))
+    },
+  )
+
+  server.registerTool(
+    "listar_etapas_e_tags",
+    {
+      title: "Listar etapas e tags",
+      description: "Lista nomes e ids das etapas do Kanban e das tags do CRM da conta. Com quadros: etapas do quadro informado (padrão se omitido).",
+      inputSchema: { quadro: z.string().optional().describe("Quadro (nome ou id). Sem quadro = quadro padrão.") },
+    },
+    async (args) => {
       logToolCall("listar_etapas_e_tags", args || {}, userId)
-      const data = await listarEtapasETags(userId)
+      const data = await listarEtapasETags(userId, args || {})
       return textResult(data)
     },
   )
@@ -371,6 +388,7 @@ function createCrmMcpServer(userId) {
         conversation_id: z.string().optional(),
         telefone: z.string().optional(),
         etapa: z.string().min(1).describe("Nome da etapa"),
+        quadro: z.string().optional().describe("Quadro (nome ou id). Sem quadro = quadro padrão."),
       },
     },
     async (args) => {
@@ -908,24 +926,29 @@ function registerAdminTools(server, userId) {
   write("criar_etapa", "Criar etapa", "Cria uma etapa (coluna) no fim do Kanban.", {
     nome: z.string().min(1).max(60),
     cor: z.string().optional(),
+    quadro: z.string().optional().describe("Quadro (nome ou id). Sem quadro = quadro padrão."),
   })
   write("renomear_etapa", "Renomear etapa", "Renomeia e/ou muda a cor de uma etapa. Avisa sobre etiquetas WhatsApp vinculadas por nome.", {
     etapa_id: z.string().optional(),
     etapa: z.string().optional().describe("Nome atual"),
     novo_nome: z.string().max(60).optional(),
     cor: z.string().optional(),
+    quadro: z.string().optional().describe("Quadro (nome ou id). Sem quadro = quadro padrão."),
   })
   write("reordenar_etapas", "Reordenar etapas", "Define a ordem das colunas do Kanban (lista com TODAS as etapas).", {
     ordem: z.array(z.string()).min(1).describe("IDs ou nomes na nova ordem"),
+    quadro: z.string().optional().describe("Quadro (nome ou id). Sem quadro = quadro padrão."),
   })
   write("excluir_etapa", "Excluir etapa", "Exclui a etapa movendo os contatos para mover_contatos_para (obrigatório). Bloqueado se usada em fluxo ativo.", {
     etapa_id: z.string().optional(),
     etapa: z.string().optional(),
     mover_contatos_para: z.string().min(1).describe("Etapa destino (nome ou id)"),
+    quadro: z.string().optional().describe("Quadro (nome ou id). Sem quadro = quadro padrão."),
   })
   write("mover_etapa_em_lote", "Mover etapa em lote", `Move até ${MAX_ADMIN_BATCH} contatos (filtro ou telefones[]) para uma etapa. Não dispara fluxos stage_change nem espelha etiqueta WA.`, {
     etapa: z.string().optional().describe("Etapa destino"),
     etapa_id: z.string().optional(),
+    quadro: z.string().optional().describe("Quadro (nome ou id). Sem quadro = quadro padrão."),
     ...loteSchema,
   })
 

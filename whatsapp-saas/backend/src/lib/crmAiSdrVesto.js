@@ -3,6 +3,7 @@
  * Não altera Evolution/webhook/inbox/zombie.
  */
 
+const { defaultBoardStageWhere } = require("./crmQuadros")
 const fs = require("fs")
 const path = require("path")
 const { anthropicConfigured, callSdrModel, PRIMARY_MODEL } = require("./crmAiAnthropic")
@@ -1753,11 +1754,11 @@ async function materializeSdrDelivery(deps, delivery) {
             // Etapa do encerramento (painel: Onde atua). Se não existir no CRM, usa "Não agora".
             const wanted = String(sdrCfg()["onde.etapaEncerramento"] || "Recuperar").trim()
             let recuperar = await prisma.crmKanbanStage.findFirst({
-              where: { userId: conversation.userId, name: { equals: wanted, mode: "insensitive" } },
+              where: defaultBoardStageWhere(conversation.userId, { name: { equals: wanted, mode: "insensitive" } }),
             })
             if (!recuperar) {
               recuperar = await prisma.crmKanbanStage.findFirst({
-                where: { userId: conversation.userId, name: { equals: "Não agora", mode: "insensitive" } },
+                where: defaultBoardStageWhere(conversation.userId, { name: { equals: "Não agora", mode: "insensitive" } }),
               })
             }
             if (recuperar) {

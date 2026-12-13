@@ -131,6 +131,7 @@ const {
   buildViewerStageRemap,
   applyViewerStageRemap,
 } = require("../lib/crmKanbanStages")
+const quadrosLib = require("../lib/crmQuadros")
 
 function isQuoteTagName(name) {
   const n = String(name || "").trim()
@@ -164,14 +165,24 @@ async function ensureDefaultStages(userId) {
   await ensureDefaultTags(userId)
 }
 
-function formatStageRow(stage) {
-  return {
+function formatStageRow(stage, { withBoard = false, boards = null } = {}) {
+  const row = {
     id: stage.id,
     name: stage.name,
     color: stage.color,
     sortOrder: stage.sortOrder,
     isDefault: stage.isDefault,
   }
+  // Campo novo só quando o cliente pede quadros (resposta antiga fica byte a byte igual).
+  if (withBoard) row.quadroId = quadrosLib.effectiveBoardId(stage, boards)
+  return row
+}
+
+/** Flag de quadros desligada → 403 nas rotas novas (a UI nem mostra). */
+async function requireQuadros(req, res) {
+  if (await quadrosLib.isQuadrosEnabled(prisma, req.user.sub)) return true
+  res.status(403).json({ error: "QUADROS_DESABILITADO", message: "Quadros não estão habilitados nesta conta." })
+  return false
 }
 
 function formatTagRow(tag) {
@@ -396,6 +407,13 @@ function createCrmRouter({ io }) {
     where.NOT = { ...(where.NOT || {}), remoteJid: { endsWith: "@g.us" } }
     if (stageId === "none") where.kanbanStageId = null
     else if (stageId) where.kanbanStageId = String(stageId)
+    // Quadros: ?quadroId=<id> filtra os cards daquele quadro (sem o parâmetro = igual a antes).
+    if (req.query.quadroId && String(req.query.quadroId) !== "all") {
+      const rb = await quadrosLib.resolveBoard(prisma, userId, String(req.query.quadroId), { permitirArquivado: true })
+      if (!rb.ok) return res.status(404).json({ error: rb.error, message: rb.message })
+      const clause = quadrosLib.conversationBoardClause(rb.board)
+      if (clause) where.AND = [...(where.AND || []), clause]
+    }
     // Soft-archive do contato: some do Kanban/inbox (exceto se status=archived explícito).
     const contactWhere = { ...(where.contact || {}) }
     if (status !== "archived") contactWhere.archived = false
@@ -2617,18 +2635,53 @@ function createCrmRouter({ io }) {
   router.get("/stages", async (req, res) => {
     const userId = req.user.sub
     await ensureDefaultStages(userId)
-    const stages = await prisma.crmKanbanStage.findMany({ where: { userId }, orderBy: { sortOrder: "asc" } })
-    return res.json({ stages: stages.map(formatStageRow) })
+    const q = req.query.quadroId != null ? String(req.query.quadroId).trim() : ""
+    if (!q) {
+      // Sem quadro: quadro padrão (conta com um quadro só = todas as etapas, igual a antes).
+      const stages = await prisma.crmKanbanStage.findMany({
+        where: quadrosLib.defaultBoardStageWhere(userId),
+        orderBy: { sortOrder: "asc" },
+      })
+      return res.json({ stages: stages.map((st) => formatStageRow(st)) })
+    }
+    const boards = await quadrosLib.listQuadros(prisma, userId, { incluirArquivados: true })
+    if (q === "all") {
+      const stages = await prisma.crmKanbanStage.findMany({ where: { userId }, orderBy: { sortOrder: "asc" } })
+      return res.json({ stages: stages.map((st) => formatStageRow(st, { withBoard: true, boards })) })
+    }
+    const rb = await quadrosLib.resolveBoard(prisma, userId, q, { permitirArquivado: true })
+    if (!rb.ok) return res.status(404).json({ error: rb.error, message: rb.message })
+    const stages = await quadrosLib.listBoardStages(prisma, userId, rb.board)
+    return res.json({ stages: stages.map((st) => formatStageRow(st, { withBoard: true, boards })) })
   })
 
   router.post("/stages", async (req, res) => {
     const schema = z.object({
       name: z.string().min(1).max(40),
       color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      quadroId: z.string().min(1).optional(),
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Nome inválido." })
     const userId = req.user.sub
+    if (parsed.data.quadroId) {
+      // Quadros: etapa nova num quadro específico (ordem dentro do quadro).
+      if (!(await requireQuadros(req, res))) return
+      await quadrosLib.ensureQuadros(prisma, userId)
+      const rb = await quadrosLib.resolveBoard(prisma, userId, parsed.data.quadroId)
+      if (!rb.ok) return res.status(404).json({ error: rb.error, message: rb.message })
+      const stage = await prisma.crmKanbanStage.create({
+        data: {
+          userId,
+          quadroId: rb.board.id,
+          name: parsed.data.name.trim(),
+          color: parsed.data.color || "#64748b",
+          sortOrder: await quadrosLib.nextStageOrder(prisma, userId, rb.board),
+        },
+      })
+      if (rb.board.padrao) syncWhatsappLabelsForUser(prisma, userId, { forceResync: false }).catch(() => {})
+      return res.status(201).json({ stage: formatStageRow(stage, { withBoard: true }) })
+    }
     const max = await prisma.crmKanbanStage.aggregate({ where: { userId }, _max: { sortOrder: true } })
     const stage = await prisma.crmKanbanStage.create({
       data: {
@@ -2654,7 +2707,12 @@ function createCrmRouter({ io }) {
     const stage = await prisma.crmKanbanStage.findFirst({ where: { id: req.params.id, userId } })
     if (!stage) return res.status(404).json({ error: "NOT_FOUND", message: "Estágio não encontrado." })
     if (parsed.data.isDefault === true) {
-      await prisma.crmKanbanStage.updateMany({ where: { userId }, data: { isDefault: false } })
+      // Quadros: "etapa padrão" (entrada) é por quadro. Conta com um quadro só = todas as etapas, igual a antes.
+      const board = await quadrosLib.boardOfStage(prisma, stage)
+      await prisma.crmKanbanStage.updateMany({
+        where: board ? quadrosLib.boardStageWhere(board) : { userId },
+        data: { isDefault: false },
+      })
     }
     const updated = await prisma.crmKanbanStage.update({ where: { id: stage.id }, data: parsed.data })
     if (parsed.data.name != null) {
@@ -2682,12 +2740,104 @@ function createCrmRouter({ io }) {
     const userId = req.user.sub
     const stage = await prisma.crmKanbanStage.findFirst({ where: { id: req.params.id, userId } })
     if (!stage) return res.status(404).json({ error: "NOT_FOUND", message: "Estágio não encontrado." })
-    const total = await prisma.crmKanbanStage.count({ where: { userId } })
+    const board = await quadrosLib.boardOfStage(prisma, stage)
+    const total = await prisma.crmKanbanStage.count({ where: board ? quadrosLib.boardStageWhere(board) : { userId } })
     if (total <= 1) {
       return res.status(400).json({ error: "LAST_STAGE", message: "Mantenha pelo menos um estágio no Kanban." })
     }
     await prisma.crmKanbanStage.delete({ where: { id: stage.id } })
     return res.json({ ok: true })
+  })
+
+  // ------------------------- Quadros (vários Kanbans) -------------------------
+  // Tudo atrás da flag User.quadrosHabilitado. Desligada: GET devolve { habilitado:false } e o resto 403.
+
+  async function quadrosPayload(userId) {
+    const boards = await quadrosLib.listQuadros(prisma, userId, { incluirArquivados: true })
+    const out = []
+    for (const b of boards) {
+      const [etapas, contatos] = await Promise.all([
+        prisma.crmKanbanStage.count({ where: quadrosLib.boardStageWhere(b) }),
+        quadrosLib.countConversationsInBoard(prisma, b),
+      ])
+      out.push(quadrosLib.formatQuadro(b, { etapas, contatos }))
+    }
+    return out
+  }
+
+  router.get("/quadros", async (req, res) => {
+    const userId = req.user.sub
+    if (!(await quadrosLib.isQuadrosEnabled(prisma, userId))) return res.json({ habilitado: false, quadros: [] })
+    await ensureDefaultStages(userId)
+    await quadrosLib.ensureQuadros(prisma, userId)
+    return res.json({ habilitado: true, quadros: await quadrosPayload(userId) })
+  })
+
+  router.post("/quadros", async (req, res) => {
+    if (!(await requireQuadros(req, res))) return
+    const schema = z.object({
+      nome: z.string().trim().min(1).max(60),
+      etapas: z
+        .array(z.union([z.string().trim().min(1).max(40), z.object({ nome: z.string().trim().min(1).max(40), cor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() })]))
+        .max(30)
+        .optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Dados inválidos." })
+    const etapas = parsed.data.etapas?.length ? parsed.data.etapas : [{ nome: "Novo", cor: "#38bdf8" }]
+    const r = await quadrosLib.createQuadro(prisma, req.user.sub, { nome: parsed.data.nome, etapas })
+    if (!r.ok) return res.status(400).json({ error: r.error, message: r.message })
+    return res.status(201).json({ quadro: quadrosLib.formatQuadro(r.board), quadros: await quadrosPayload(req.user.sub) })
+  })
+
+  router.patch("/quadros/:id", async (req, res) => {
+    if (!(await requireQuadros(req, res))) return
+    const schema = z.object({ nome: z.string().trim().min(1).max(60).optional(), entradaDeLeads: z.literal(true).optional() })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Dados inválidos." })
+    const userId = req.user.sub
+    const board = await prisma.crmQuadro.findFirst({ where: { id: req.params.id, userId } })
+    if (!board) return res.status(404).json({ error: "QUADRO_NOT_FOUND", message: "Quadro não encontrado." })
+    if (parsed.data.nome && parsed.data.nome !== board.nome) {
+      const dup = await prisma.crmQuadro.findFirst({
+        where: { userId, arquivado: false, NOT: { id: board.id }, nome: { equals: parsed.data.nome, mode: "insensitive" } },
+      })
+      if (dup) return res.status(400).json({ error: "QUADRO_DUPLICADO", message: `Já existe um quadro "${dup.nome}".` })
+      await prisma.crmQuadro.update({ where: { id: board.id }, data: { nome: parsed.data.nome } })
+    }
+    if (parsed.data.entradaDeLeads) {
+      const r = await quadrosLib.setEntryBoard(prisma, userId, board.id)
+      if (!r.ok) return res.status(400).json({ error: r.error, message: r.message })
+    }
+    return res.json({ quadros: await quadrosPayload(userId) })
+  })
+
+  router.post("/quadros/reorder", async (req, res) => {
+    if (!(await requireQuadros(req, res))) return
+    const parsed = z.object({ order: z.array(z.string()).min(1).max(100) }).safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Ordem inválida." })
+    const userId = req.user.sub
+    const owned = new Set((await quadrosLib.listQuadros(prisma, userId, { incluirArquivados: true })).map((b) => b.id))
+    const ids = parsed.data.order.filter((id) => owned.has(id))
+    await prisma.$transaction(ids.map((id, i) => prisma.crmQuadro.update({ where: { id }, data: { ordem: i } })))
+    return res.json({ quadros: await quadrosPayload(userId) })
+  })
+
+  router.post("/quadros/:id/arquivar", async (req, res) => {
+    if (!(await requireQuadros(req, res))) return
+    const moverParaEtapaId = req.body?.moverParaEtapaId ? String(req.body.moverParaEtapaId) : null
+    const r = await quadrosLib.archiveQuadro(prisma, req.user.sub, req.params.id, { moverParaEtapaId })
+    if (!r.ok) return res.status(r.error === "QUADRO_NOT_FOUND" ? 404 : 409).json({ error: r.error, message: r.message, contatos: r.contatos })
+    return res.json({ ok: true, movidos: r.moved, quadros: await quadrosPayload(req.user.sub) })
+  })
+
+  router.post("/quadros/:id/desarquivar", async (req, res) => {
+    if (!(await requireQuadros(req, res))) return
+    const userId = req.user.sub
+    const board = await prisma.crmQuadro.findFirst({ where: { id: req.params.id, userId } })
+    if (!board) return res.status(404).json({ error: "QUADRO_NOT_FOUND", message: "Quadro não encontrado." })
+    await prisma.crmQuadro.update({ where: { id: board.id }, data: { arquivado: false } })
+    return res.json({ quadros: await quadrosPayload(userId) })
   })
 
   // ------------------------- Etiquetas WhatsApp Business -------------------------

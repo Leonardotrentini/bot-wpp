@@ -1,4 +1,5 @@
 const { Prisma } = require("@prisma/client")
+const quadrosLib = require("../../lib/crmQuadros")
 const { getPrismaReadonly } = require("../../lib/prismaReadonly")
 const { prisma } = require("../../lib/prisma")
 const { noReplyCandidateWhere } = require("../../lib/crmFlows")
@@ -30,7 +31,7 @@ const {
   AUTHORSHIP_RELIABLE_SINCE_NOTE,
   AUTHOR_DEFINITIONS,
 } = require("./authorship")
-const { scannerAudioDailyLimit, isAccountBlocked, scannerContaConfig } = require("./config")
+const { scannerAudioDailyLimit, isAccountBlocked, scannerContaConfig, checkScannerWriteAllowed } = require("./config")
 const { resolveLeadOrigin, loadFirstLeadMessages } = require("./origin")
 const { logScannerAccess } = require("./accessLog")
 
@@ -311,12 +312,22 @@ async function resumoConta(actor, args = {}) {
       }),
     ])
 
+    // Quadros (só conta com a flag ligada): cada etapa ganha o nome do quadro. Sem flag: saída igual a antes.
+    const quadrosOn = await quadrosLib.isQuadrosEnabled(db(), accountId)
+    const quadros = quadrosOn ? await quadrosLib.listQuadros(db(), accountId, { incluirArquivados: true }) : []
+    const quadroNome = new Map(quadros.map((q) => [q.id, q.nome]))
+    const defaultNome = quadros.find((q) => q.padrao)?.nome || null
+    if (quadrosOn) {
+      const ids = await db().crmKanbanStage.findMany({ where: { userId: accountId }, select: { id: true, quadroId: true } })
+      const qOf = new Map(ids.map((r) => [r.id, r.quadroId]))
+      for (const st of stages) st.quadro = quadroNome.get(qOf.get(st.id)) || defaultNome
+    }
     const porEtapa = []
     for (const stage of stages) {
       const quantidade = await db().crmConversation.count({
         where: { ...baseConvoWhere(accountId), kanbanStageId: stage.id },
       })
-      porEtapa.push({ etapa: stage.name, etapaId: stage.id, quantidade })
+      porEtapa.push({ etapa: stage.name, etapaId: stage.id, ...(quadrosOn ? { quadro: stage.quadro } : {}), quantidade })
     }
     const semEtapa = await db().crmConversation.count({
       where: { ...baseConvoWhere(accountId), kanbanStageId: null },
@@ -391,6 +402,9 @@ async function resumoConta(actor, args = {}) {
         nota: "lead_sumiu = nossa mensagem foi a última e o lead não respondeu há mais de X horas (conversas open). lead_esperando_resposta = o lead falou por último e ninguém respondeu há mais de X horas.",
       },
       estrutura: {
+        ...(quadrosOn
+          ? { quadros: quadros.map((q) => ({ id: q.id, nome: q.nome, padrao: q.padrao, entradaDeLeads: q.entradaDeLeads, arquivado: q.arquivado })) }
+          : {}),
         etapas: stages,
         tags,
         fluxos: flows.map((f) => ({
@@ -429,12 +443,17 @@ async function resolveTag(accountId, name) {
   })
 }
 
-async function resolveStage(accountId, name) {
+/** Etapa por nome: no quadro informado ou, sem quadro, no quadro padrão (nomes podem repetir entre quadros). */
+async function resolveStage(accountId, name, quadro = null) {
   if (!name) return null
-  return db().crmKanbanStage.findFirst({
-    where: { userId: accountId, name: { equals: String(name).trim(), mode: "insensitive" } },
-    select: { id: true, name: true },
-  })
+  const extra = { name: { equals: String(name).trim(), mode: "insensitive" } }
+  let where = quadrosLib.defaultBoardStageWhere(accountId, extra)
+  if (quadro != null && String(quadro).trim()) {
+    const rb = await quadrosLib.resolveBoard(db(), accountId, String(quadro), { permitirArquivado: true })
+    if (!rb.ok) return null
+    if (rb.board) where = quadrosLib.boardStageWhere(rb.board, extra)
+  }
+  return db().crmKanbanStage.findFirst({ where, select: { id: true, name: true } })
 }
 
 async function buscarContatos(actor, args = {}) {
@@ -450,7 +469,7 @@ async function buscarContatos(actor, args = {}) {
       where.contact = { ...(where.contact || {}), tags: { some: { tagId: tag.id } }, archived: false }
     }
     if (args.etapa) {
-      const stage = await resolveStage(accountId, args.etapa)
+      const stage = await resolveStage(accountId, args.etapa, args.quadro)
       if (!stage) return { total: 0, contatos: [], aviso: `Etapa não encontrada: ${args.etapa}` }
       where.kanbanStageId = stage.id
     }
@@ -1740,7 +1759,87 @@ async function candidatosMarcacao(actor, args = {}) {
   )
 }
 
+// ---------------------------------------------------------------- Quadros
+
+async function listarQuadrosScanner(actor, args = {}) {
+  return withScope(actor, args.conta, "listar_quadros", args, async (scope) => {
+    const { listarQuadros } = require("../tools")
+    const out = await listarQuadros(scope.accountId)
+    return { conta: scope.accountId, ...out, retornados: out.quadros.length }
+  })
+}
+
+/** Trava comum das escritas de quadro: SCANNER_WRITE_* + flag de quadros ligada na conta. */
+async function quadrosWriteGate(accountId) {
+  const gate = checkScannerWriteAllowed(accountId)
+  if (!gate.ok) return { ok: false, erro: gate.erro }
+  if (!(await quadrosLib.isQuadrosEnabled(db(), accountId))) {
+    return { ok: false, erro: "Quadros não estão habilitados nesta conta (flag quadrosHabilitado desligada). Nada foi feito." }
+  }
+  return { ok: true }
+}
+
+async function criarQuadroScanner(actor, args = {}) {
+  return withScope(actor, args.conta, "criar_quadro", args, async (scope) => {
+    const accountId = scope.accountId
+    const g = await quadrosWriteGate(accountId)
+    if (!g.ok) return { ok: false, erro: g.erro }
+    const nome = String(args.nome || "").trim().slice(0, 60)
+    if (!nome) return { ok: false, erro: "Informe o nome do quadro." }
+    const dryRun = args.dry_run !== false
+    const dup = await prisma.crmQuadro.findFirst({ where: { userId: accountId, arquivado: false, nome: { equals: nome, mode: "insensitive" } } })
+    if (dup) return { ok: false, erro: `Já existe o quadro "${dup.nome}".`, quadro: { id: dup.id, nome: dup.nome } }
+    const plano = { criar_quadro: nome, etapas: "nenhuma (use criar_etapa)", entrada_de_leads: "não (continua no quadro atual)", contatos_afetados: 0 }
+    if (dryRun) return { ok: true, dry_run: true, plano, mensagem: "Simulação: nada foi gravado. Rode com dry_run=false para criar." }
+    const r = await quadrosLib.createQuadro(prisma, accountId, { nome, etapas: [] })
+    if (!r.ok) return { ok: false, erro: r.message }
+    return { ok: true, dry_run: false, quadro: quadrosLib.formatQuadro(r.board), plano }
+  })
+}
+
+async function criarEtapaScanner(actor, args = {}) {
+  return withScope(actor, args.conta, "criar_etapa", args, async (scope) => {
+    const accountId = scope.accountId
+    const g = await quadrosWriteGate(accountId)
+    if (!g.ok) return { ok: false, erro: g.erro }
+    const nome = String(args.nome || "").trim().slice(0, 40)
+    if (!nome) return { ok: false, erro: "Informe o nome da etapa." }
+    const cor = /^#[0-9a-fA-F]{6}$/.test(String(args.cor || "")) ? String(args.cor) : "#64748b"
+    if (args.dry_run === false) await quadrosLib.ensureQuadros(prisma, accountId) // escrita só fora do dry_run (cliente de escrita, nunca o readonly)
+    const rb = await quadrosLib.resolveBoard(prisma, accountId, args.quadro)
+    if (!rb.ok) return { ok: false, erro: rb.message }
+    const board = rb.board
+    const etapas = await quadrosLib.listBoardStages(prisma, accountId, board)
+    const dup = etapas.find((e) => e.name.trim().toLowerCase() === nome.toLowerCase())
+    if (dup) return { ok: false, erro: `O quadro "${board.nome}" já tem a etapa "${dup.name}".`, etapa: { id: dup.id, nome: dup.name } }
+    // ordem: posição 1-based dentro do quadro (padrão: última).
+    const n = etapas.length
+    const pos = args.ordem != null && Number.isFinite(Number(args.ordem)) ? Math.min(Math.max(1, Math.trunc(Number(args.ordem))), n + 1) : n + 1
+    const novaOrdem = [...etapas.map((e) => e.name)]
+    novaOrdem.splice(pos - 1, 0, `${nome} (nova)`)
+    const dryRun = args.dry_run !== false
+    const plano = { quadro: board.nome, criar_etapa: nome, cor, posicao: pos, ordem_resultante: novaOrdem, contatos_afetados: 0 }
+    if (dryRun) return { ok: true, dry_run: true, plano, mensagem: "Simulação: nada foi gravado. Rode com dry_run=false para criar." }
+    const created = await prisma.$transaction(async (tx) => {
+      // Renumera só as etapas deste quadro (outros quadros e ids intactos).
+      let i = 0
+      for (const e of etapas) {
+        const want = i >= pos - 1 ? i + 1 : i
+        if (e.sortOrder !== want) await tx.crmKanbanStage.update({ where: { id: e.id }, data: { sortOrder: want } })
+        i++
+      }
+      return tx.crmKanbanStage.create({
+        data: { userId: accountId, quadroId: board.id, name: nome, color: cor, sortOrder: pos - 1, isDefault: n === 0 },
+      })
+    })
+    return { ok: true, dry_run: false, etapa: { id: created.id, nome: created.name, quadro: board.nome, posicao: pos }, plano }
+  })
+}
+
 module.exports = {
+  listarQuadrosScanner,
+  criarQuadroScanner,
+  criarEtapaScanner,
   marcarQualificado,
   registrarOrcamentoScanner,
   registrarVendaScanner,
