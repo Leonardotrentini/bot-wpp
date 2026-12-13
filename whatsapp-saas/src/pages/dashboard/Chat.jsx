@@ -87,6 +87,7 @@ import {
   addCrmContactTag,
   removeCrmContactTag,
   getCrmStages,
+  getCrmQuadros,
   getCrmQuickReplies,
   getCrmQuickReplyContent,
   getCrmAgents,
@@ -377,6 +378,14 @@ export function Chat() {
 
   const [tags, setTags] = useState([])
   const [stages, setStages] = useState([])
+  // Quadros (flag por conta): com a flag, o Chat lista as etapas de todos os quadros como "Quadro › Etapa".
+  const [chatQuadros, setChatQuadros] = useState(null)
+  const stagesDisplay = useMemo(() => {
+    if (!chatQuadros?.length) return stages
+    const padraoId = chatQuadros.find((q) => q.padrao)?.id
+    const nome = new Map(chatQuadros.map((q) => [q.id, q.nome]))
+    return stages.map((st) => ({ ...st, name: `${nome.get(st.quadroId || padraoId) || ''} › ${st.name}` }))
+  }, [stages, chatQuadros])
   const [agents, setAgents] = useState([])
   const [quickReplies, setQuickReplies] = useState([])
   const [qrOpen, setQrOpen] = useState(false)
@@ -872,6 +881,16 @@ export function Chat() {
           setStages(s.value.data.stages || [])
           next.stages = s.value.data.stages || []
         }
+        getCrmQuadros()
+          .then(async ({ data }) => {
+            if (requestUserId !== userIdRef.current) return
+            if (!data?.habilitado || !(data.quadros || []).some((q) => !q.arquivado)) return
+            const all = await getCrmStages({ quadroId: 'all' })
+            if (requestUserId !== userIdRef.current) return
+            setStages(all.data.stages || [])
+            setChatQuadros(data.quadros)
+          })
+          .catch(() => {})
         if (a.status === 'fulfilled') {
           setAgents(a.value.data.agents || [])
           next.agents = a.value.data.agents || []
@@ -2174,7 +2193,7 @@ export function Chat() {
           members={orgMembers}
           showSellerFilter={isOrgOwner && orgMembers.length > 0}
           tags={tags}
-          stages={stages}
+          stages={stagesDisplay}
           groupsOnly={groupsOnly}
           onToggleGroupsOnly={() => {
             setGroupsOnly((v) => {
@@ -3080,7 +3099,7 @@ export function Chat() {
                 onChange={(e) => updateConversation({ kanbanStageId: e.target.value || null })}
               >
                 <option value="">Sem estágio</option>
-                {stages.map((s) => (
+                {stagesDisplay.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>

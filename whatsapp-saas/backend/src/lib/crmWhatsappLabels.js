@@ -12,6 +12,7 @@
  * - Quote / Purchase NÃO usam etiqueta (só formulário no CRM)
  */
 
+const { defaultBoardStageWhere } = require("./crmQuadros")
 const { labelBridgeEnabled } = require("./whatsappLabelBridge")
 
 const {
@@ -253,8 +254,9 @@ async function syncWhatsappLabelsForUser(prisma, userId, { forceResync = true } 
   }
 
   const waLabels = normalizeWaLabels(rawLabels)
+  // Etiquetas do WhatsApp ↔ etapas por nome: só o quadro padrão (nomes podem repetir em outros quadros).
   const stages = await prisma.crmKanbanStage.findMany({
-    where: { userId },
+    where: defaultBoardStageWhere(userId),
     orderBy: { sortOrder: "asc" },
   })
 
@@ -357,7 +359,7 @@ async function getWhatsappLabelsStatus(prisma, userId) {
   await ensureDefaultTags(userId)
   const connection = await prisma.whatsAppConnection.findUnique({ where: { userId } })
   const stages = await prisma.crmKanbanStage.findMany({
-    where: { userId },
+    where: defaultBoardStageWhere(userId),
     orderBy: { sortOrder: "asc" },
   })
   const links = connection

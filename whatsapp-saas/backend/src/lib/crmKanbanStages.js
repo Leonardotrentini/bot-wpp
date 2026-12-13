@@ -3,6 +3,8 @@
  * colunas do próprio board — precisa mapear estágio por nome entre usuários.
  */
 
+const { defaultBoardStageWhere, defaultBoardStageFilter } = require("./crmQuadros")
+
 function stageNameKey(name) {
   return String(name || "")
     .trim()
@@ -35,16 +37,14 @@ async function resolveStageForConversationUser(prisma, { stageId, targetUserId, 
     return { ok: false, error: "STAGE_NOT_FOUND", message: "Estágio inválido." }
   }
 
+  // Quadros: o mapeamento por nome entre contas só vale no quadro padrão (nomes podem repetir entre quadros).
   const byName = await prisma.crmKanbanStage.findFirst({
-    where: {
-      userId: targetUserId,
-      name: { equals: source.name, mode: "insensitive" },
-    },
+    where: defaultBoardStageWhere(targetUserId, { name: { equals: source.name, mode: "insensitive" } }),
   })
   if (byName) return { ok: true, stageId: byName.id, stage: byName, mappedFrom: source.id }
 
   const max = await prisma.crmKanbanStage.aggregate({
-    where: { userId: targetUserId },
+    where: defaultBoardStageWhere(targetUserId),
     _max: { sortOrder: true },
   })
   const created = await prisma.crmKanbanStage.create({
@@ -67,8 +67,9 @@ async function buildViewerStageRemap(prisma, { viewerUserId, stageIds }) {
   const ids = [...new Set((stageIds || []).filter(Boolean).map(String))]
   if (!ids.length) return new Map()
 
+  // Só etapas do quadro padrão entram no remapeamento por nome (quadros extras nunca são remapeados).
   const viewerStages = await prisma.crmKanbanStage.findMany({
-    where: { userId: viewerUserId },
+    where: defaultBoardStageWhere(viewerUserId),
     select: { id: true, name: true },
   })
   const viewerByName = new Map(viewerStages.map((s) => [stageNameKey(s.name), s.id]))
@@ -78,7 +79,7 @@ async function buildViewerStageRemap(prisma, { viewerUserId, stageIds }) {
   if (!foreignIds.length) return new Map()
 
   const foreignStages = await prisma.crmKanbanStage.findMany({
-    where: { id: { in: foreignIds } },
+    where: { id: { in: foreignIds }, ...defaultBoardStageFilter() },
     select: { id: true, name: true },
   })
 

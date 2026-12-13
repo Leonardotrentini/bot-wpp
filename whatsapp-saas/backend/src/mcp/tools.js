@@ -1,4 +1,5 @@
 const { Prisma } = require("@prisma/client")
+const quadrosLib = require("../lib/crmQuadros")
 const { prisma } = require("../lib/prisma")
 const {
   CONVERSATION_INCLUDE,
@@ -113,15 +114,53 @@ async function resolveTagId(userId, tagName) {
   return tag
 }
 
-async function resolveStageId(userId, stageName) {
+/**
+ * Etapa por nome. Quadros: sem `quadro` resolve no quadro padrão (conta com 1 quadro = igual a antes);
+ * com `quadro` (nome ou id) resolve só nele. Quadro inexistente → null.
+ */
+async function resolveStageId(userId, stageName, quadro = null) {
   if (!stageName) return null
   const name = String(stageName).trim()
   if (!name) return null
+  const extra = { name: { equals: name, mode: "insensitive" } }
+  let where = quadrosLib.defaultBoardStageWhere(userId, extra)
+  if (quadro != null && String(quadro).trim()) {
+    const rb = await quadrosLib.resolveBoard(prisma, userId, String(quadro))
+    if (!rb.ok) return null
+    if (rb.board) where = quadrosLib.boardStageWhere(rb.board, extra)
+  }
   const stage = await prisma.crmKanbanStage.findFirst({
-    where: { userId, name: { equals: name, mode: "insensitive" } },
+    where,
     select: { id: true, name: true },
   })
   return stage
+}
+
+/** Quadros da conta para o MCP (só leitura). Sem quadros cadastrados → um "Principal" implícito. */
+async function listarQuadros(userId) {
+  const habilitado = await quadrosLib.isQuadrosEnabled(prisma, userId)
+  const boards = await quadrosLib.listQuadros(prisma, userId, { incluirArquivados: true })
+  if (!boards.length) {
+    return { habilitado, quadros: [{ id: null, nome: quadrosLib.PRINCIPAL_NOME, padrao: true, entradaDeLeads: true, arquivado: false, implicito: true }] }
+  }
+  const quadros = []
+  for (const b of boards) {
+    const [etapas, contatos] = await Promise.all([
+      prisma.crmKanbanStage.findMany({ where: quadrosLib.boardStageWhere(b), orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
+      quadrosLib.countConversationsInBoard(prisma, b),
+    ])
+    quadros.push({
+      id: b.id,
+      nome: b.nome,
+      ordem: b.ordem,
+      padrao: b.padrao,
+      entradaDeLeads: b.entradaDeLeads,
+      arquivado: b.arquivado,
+      contatos,
+      etapas: etapas.map((e) => ({ id: e.id, nome: e.name })),
+    })
+  }
+  return { habilitado, quadros }
 }
 
 async function buscarContatos(userId, args = {}) {
@@ -135,7 +174,7 @@ async function buscarContatos(userId, args = {}) {
   }
 
   if (args.etapa) {
-    const stage = await resolveStageId(userId, args.etapa)
+    const stage = await resolveStageId(userId, args.etapa, args.quadro)
     if (!stage) return { total: 0, contatos: [], aviso: `Etapa não encontrada: ${args.etapa}` }
     where.kanbanStageId = stage.id
   }
@@ -325,8 +364,17 @@ async function resumoFunil(userId, args = {}) {
   const hours = Number(args.parado_ha_horas != null ? args.parado_ha_horas : 24)
   const threshold = new Date(Date.now() - (Number.isFinite(hours) && hours > 0 ? hours : 24) * 60 * 60 * 1000)
 
+  // Quadros: sem `quadro` → quadro padrão (conta com 1 quadro = todas as etapas, igual a antes).
+  let board = null
+  if (args.quadro != null && String(args.quadro).trim()) {
+    const rb = await quadrosLib.resolveBoard(prisma, userId, String(args.quadro), { permitirArquivado: true })
+    if (!rb.ok) return { erro: rb.message }
+    board = rb.board
+  } else {
+    board = await quadrosLib.getDefaultBoard(prisma, userId)
+  }
   const stages = await prisma.crmKanbanStage.findMany({
-    where: { userId },
+    where: board ? quadrosLib.boardStageWhere(board) : { userId },
     orderBy: { sortOrder: "asc" },
     select: { id: true, name: true },
   })
@@ -342,9 +390,10 @@ async function resumoFunil(userId, args = {}) {
     porEtapa.push({ etapa: stage.name, etapaId: stage.id, quantidade: count })
   }
 
-  const semEtapa = await prisma.crmConversation.count({
-    where: { ...baseConversationWhere(userId), kanbanStageId: null },
-  })
+  // "Sem etapa" pertence ao quadro de entrada.
+  const semEtapa = !board || board.entradaDeLeads
+    ? await prisma.crmConversation.count({ where: { ...baseConversationWhere(userId), kanbanStageId: null } })
+    : 0
   if (semEtapa > 0) porEtapa.push({ etapa: "(sem etapa)", etapaId: null, quantidade: semEtapa })
 
   const tags = await prisma.crmTag.findMany({
@@ -370,7 +419,7 @@ async function resumoFunil(userId, args = {}) {
   }
   const semResposta = await prisma.crmConversation.count({ where: stalledWhere })
 
-  return {
+  const out = {
     porEtapa,
     porTag,
     semRespostaHaHoras: {
@@ -379,12 +428,28 @@ async function resumoFunil(userId, args = {}) {
     },
     totalAbertas: await prisma.crmConversation.count({ where: baseConversationWhere(userId) }),
   }
+  // Campos novos só para conta com quadros ligados (saída antiga fica igual).
+  if (await quadrosLib.isQuadrosEnabled(prisma, userId)) {
+    out.quadro = board ? { id: board.id, nome: board.nome } : null
+    out.quadros = (await quadrosLib.listQuadros(prisma, userId)).map((q) => ({ id: q.id, nome: q.nome, padrao: q.padrao, entradaDeLeads: q.entradaDeLeads }))
+  }
+  return out
 }
 
-async function listarEtapasETags(userId) {
+async function listarEtapasETags(userId, args = {}) {
+  // Quadros: sem `quadro` → quadro padrão (conta com 1 quadro = todas, igual a antes).
+  let stageWhere = quadrosLib.defaultBoardStageWhere(userId)
+  let board = null
+  if (args.quadro != null && String(args.quadro).trim()) {
+    const rb = await quadrosLib.resolveBoard(prisma, userId, String(args.quadro), { permitirArquivado: true })
+    if (!rb.ok) return { erro: rb.message }
+    board = rb.board
+    if (board) stageWhere = quadrosLib.boardStageWhere(board)
+  }
+  const habilitado = await quadrosLib.isQuadrosEnabled(prisma, userId)
   const [etapas, tags] = await Promise.all([
     prisma.crmKanbanStage.findMany({
-      where: { userId },
+      where: stageWhere,
       orderBy: { sortOrder: "asc" },
       select: { id: true, name: true, color: true, sortOrder: true, isDefault: true },
     }),
@@ -394,7 +459,9 @@ async function listarEtapasETags(userId) {
       select: { id: true, name: true, color: true },
     }),
   ])
-  return { etapas, tags }
+  if (!habilitado) return { etapas, tags }
+  const quadros = (await quadrosLib.listQuadros(prisma, userId)).map((q) => ({ id: q.id, nome: q.nome, padrao: q.padrao, entradaDeLeads: q.entradaDeLeads }))
+  return { quadro: board ? { id: board.id, nome: board.nome } : quadros.find((q) => q.padrao) || null, quadros, etapas, tags }
 }
 
 /** SQL: mensagem inbound "real" (texto/áudio), excluindo icebreakers típicos de anúncio. */
@@ -1016,6 +1083,7 @@ module.exports = {
   findConversationByIdOrPhone,
   resolveTagId,
   resolveStageId,
+  listarQuadros,
   contactOrigemMeta,
   conversationInclude,
   messageTextForMcp,

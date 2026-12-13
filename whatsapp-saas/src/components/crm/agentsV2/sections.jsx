@@ -83,10 +83,23 @@ function accountOptions(meta) {
   }))
 }
 
-function stageOptionsFor(meta, contas) {
+/**
+ * Etapas que o agente pode usar. Quadros (só contas com a flag): etapas do quadro do funil (funil.quadroId)
+ * na conta dona dele; nas demais contas, o quadro padrão. Conta sem quadros: todas, igual a antes.
+ */
+function stageOptionsFor(meta, contas, quadroId = null) {
   const names = new Map((meta?.accounts || []).map((a) => [a.userId, a.name]))
+  const quadros = meta?.quadros || []
+  const boardOf = new Map(quadros.map((q) => [q.id, q]))
+  const alvo = quadroId ? boardOf.get(quadroId) : null
+  const padraoOf = new Map(quadros.filter((q) => q.padrao).map((q) => [q.userId, q.id]))
   return (meta?.stages || [])
     .filter((s) => !contas?.length || contas.includes(s.userId))
+    .filter((s) => {
+      if (!s.quadroId) return true
+      const want = alvo && alvo.userId === s.userId ? alvo.id : padraoOf.get(s.userId)
+      return !want || s.quadroId === want
+    })
     .map((s) => ({ value: s.id, label: `${s.name}${contas?.length > 1 ? ` (${names.get(s.userId) || 'conta'})` : ''}` }))
 }
 
@@ -233,7 +246,7 @@ function IdentidadeSection({ cfg, set, errors, onPreviewPrompt }) {
 // ───────────────────────── 4. Funil ─────────────────────────
 function FunilSection({ cfg, set, meta, errors, onCreateMissing }) {
   const estagios = cfg.funil.estagios || []
-  const stageOpts = stageOptionsFor(meta, cfg.escopo.contas)
+  const stageOpts = stageOptionsFor(meta, cfg.escopo.contas, cfg.funil.quadroId)
   const keyOpts = estagios.map((s) => ({ value: s.key, label: s.nome || s.key }))
   const missing = estagios.filter((s) => !s.etapaId).length
   const tags = tagNames(meta, cfg.escopo.contas)
@@ -251,6 +264,18 @@ function FunilSection({ cfg, set, meta, errors, onCreateMissing }) {
         }
       >
         {!cfg.escopo.contas.length && <Callout tone="warn">Escolha as contas na seção 1 para mapear as etapas do Kanban.</Callout>}
+        {(meta?.quadros || []).some((q) => cfg.escopo.contas.includes(q.userId)) ? (
+          <Field label="Quadro do funil">
+            <SelectInput
+              value={cfg.funil.quadroId || ''}
+              onChange={(v) => set('funil.quadroId', v || null)}
+              options={(meta.quadros || [])
+                .filter((q) => cfg.escopo.contas.includes(q.userId))
+                .map((q) => ({ value: q.id, label: `${q.nome}${q.padrao ? ' (padrão)' : ''}${q.entradaDeLeads ? ' · recebe leads' : ''}` }))}
+              placeholder="Quadro padrão"
+            />
+          </Field>
+        ) : null}
         <Field label="Estágio inicial">
           <SelectInput value={cfg.funil.estagioInicial} onChange={(v) => set('funil.estagioInicial', v)} options={keyOpts} />
         </Field>
@@ -601,7 +626,7 @@ function MensagensSection({ cfg, set, errors }) {
 function FollowUpSection({ cfg, set, meta, errors }) {
   const f = cfg.followUp
   const keyOpts = (cfg.funil.estagios || []).map((s) => ({ value: s.key, label: s.nome }))
-  const stageOpts = stageOptionsFor(meta, cfg.escopo.contas)
+  const stageOpts = stageOptionsFor(meta, cfg.escopo.contas, cfg.funil.quadroId)
   const tags = tagNames(meta, cfg.escopo.contas)
   return (
     <div className="space-y-4">
@@ -678,7 +703,7 @@ function HumanoSection({ cfg, set, meta, errors }) {
   const keyOpts = (cfg.funil.estagios || []).map((s) => ({ value: s.key, label: s.nome }))
   const alertOpts = (meta?.alertTypes || []).filter((a) => a.key !== '*').map((a) => ({ value: a.key, label: a.label }))
   const tags = tagNames(meta, cfg.escopo.contas)
-  const stageOpts = stageOptionsFor(meta, cfg.escopo.contas)
+  const stageOpts = stageOptionsFor(meta, cfg.escopo.contas, cfg.funil.quadroId)
   return (
     <SectionCard title="Quando chamar humano" description="O agente decide pelo sentido (descrição), não só pelas palavras. Ao disparar: tags, estágio/etapa, mensagem de passagem e alerta.">
       <ListEditor
@@ -844,7 +869,7 @@ function ConvivenciaSection({ cfg, set, meta }) {
           <ChipsInput value={c.tagsBloqueiamFu} onChange={(v) => set('convivencia.tagsBloqueiamFu', v)} suggestions={tags} />
         </Field>
         <Field label="Etapas do Kanban que bloqueiam o follow-up">
-          <CheckList value={c.etapasBloqueiamFu} onChange={(v) => set('convivencia.etapasBloqueiamFu', v)} options={stageOptionsFor(meta, cfg.escopo.contas)} />
+          <CheckList value={c.etapasBloqueiamFu} onChange={(v) => set('convivencia.etapasBloqueiamFu', v)} options={stageOptionsFor(meta, cfg.escopo.contas, cfg.funil.quadroId)} />
         </Field>
         <Field label="Quando um humano responde pelo celular/painel, o agente pausa por">
           <NumberInput value={c.pausaHumanaHoras} onChange={(v) => set('convivencia.pausaHumanaHoras', v)} min={0} max={720} suffix="horas (0 = não pausa)" />

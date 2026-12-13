@@ -200,19 +200,36 @@ function handlers({ fetchImpl, resolveCtx = (userId) => memberContext(userId), c
       return { versoes: rows }
     }),
 
-    listar_recursos_crm_agente: guarded("listar_recursos_crm_agente", { owner: false }, async (ctx) => {
+    listar_recursos_crm_agente: guarded("listar_recursos_crm_agente", { owner: false }, async (ctx, _u, args = {}) => {
       // Etapas, tags, atalhos e campos das contas da empresa — para mapear o funil sem adivinhar ids.
       const members = await prisma.organizationMember.findMany({ where: { organizationId: ctx.orgId }, select: { userId: true, role: true, user: { select: { name: true, email: true } } } })
       const userIds = members.map((m) => m.userId)
       const [stages, tags, quick, fields] = await Promise.all([
-        prisma.crmKanbanStage.findMany({ where: { userId: { in: userIds } }, select: { id: true, userId: true, name: true, sortOrder: true }, orderBy: { sortOrder: "asc" } }),
+        prisma.crmKanbanStage.findMany({ where: { userId: { in: userIds } }, select: { id: true, userId: true, name: true, sortOrder: true, quadroId: true }, orderBy: { sortOrder: "asc" } }),
         prisma.crmTag.findMany({ where: { userId: { in: userIds } }, select: { id: true, userId: true, name: true } }),
         prisma.crmQuickReply.findMany({ where: { userId: { in: userIds } }, select: { id: true, userId: true, shortcut: true, title: true, mediaType: true } }),
         prisma.crmCustomFieldDef.findMany({ where: { userId: { in: userIds } }, select: { id: true, userId: true, key: true, name: true, tipo: true } }).catch(() => []),
       ])
+      // Quadros: só contas com a flag ligada ganham quadroId/quadros (sem flag: saída igual a antes).
+      const flagUsers = new Set(
+        (await prisma.user.findMany({ where: { id: { in: userIds }, quadrosHabilitado: true }, select: { id: true } })).map((u) => u.id),
+      )
+      const quadros = flagUsers.size
+        ? await prisma.crmQuadro.findMany({ where: { userId: { in: [...flagUsers] }, arquivado: false }, orderBy: [{ ordem: "asc" }, { createdAt: "asc" }] })
+        : []
+      const defaultOf = new Map(quadros.filter((q) => q.padrao).map((q) => [q.userId, q.id]))
+      let etapas = stages.map(({ quadroId, ...st }) => (flagUsers.has(st.userId) ? { ...st, quadroId: quadroId || defaultOf.get(st.userId) || null } : st))
+      const qRef = String(args.quadro || "").trim()
+      if (qRef) {
+        const alvo = quadros.filter((q) => q.id === qRef || q.nome.toLowerCase() === qRef.toLowerCase())
+        if (!alvo.length) return { erro: `Quadro "${qRef}" não encontrado nas contas da empresa (ou quadros desligados).` }
+        const ids = new Set(alvo.map((q) => q.id))
+        etapas = etapas.filter((e) => ids.has(e.quadroId))
+      }
       return {
         contas: members.map((m) => ({ userId: m.userId, nome: m.user?.name || m.user?.email || m.userId, papel: m.role })),
-        etapas: stages,
+        ...(flagUsers.size ? { quadros: quadros.map((q) => ({ id: q.id, userId: q.userId, nome: q.nome, padrao: q.padrao, entradaDeLeads: q.entradaDeLeads })) } : {}),
+        etapas,
         tags,
         atalhos: quick,
         campos: fields,
@@ -267,7 +284,9 @@ function toolSpecs() {
     ["listar_templates_agente", "Templates de agente", "Só leitura. Templates disponíveis para criar agentes.", {}],
     ["listar_modelos_agente", "Modelos de IA", "Só leitura. Modelos aceitos (Claude e OpenAI) com preço por milhão de tokens e níveis de esforço.", {}],
     ["listar_versoes_agente", "Versões do agente", "Só leitura. Histórico de versões publicadas (quem, quando, nota).", { agente_id: agenteId }],
-    ["listar_recursos_crm_agente", "Recursos do CRM para o agente", "Só leitura. Contas da empresa, etapas do Kanban, tags, atalhos e campos personalizados, com ids — para mapear o funil e as ferramentas.", {}],
+    ["listar_recursos_crm_agente", "Recursos do CRM para o agente", "Só leitura. Contas da empresa, quadros (Kanbans), etapas, tags, atalhos e campos personalizados, com ids — para mapear o funil e as ferramentas. quadro (opcional) filtra as etapas de um quadro; o funil do agente usa funil.quadroId.", {
+      quadro: z.string().optional().describe("Quadro (nome ou id) para listar só as etapas dele"),
+    }],
   ]
 }
 

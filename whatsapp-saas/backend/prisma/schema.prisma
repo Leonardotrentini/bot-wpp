@@ -37,6 +37,8 @@ model User {
   /** Opt-in LGPD: conta autorizada a ser auditada pelo MCP crm_vesto_scanner. */
   scannerEnabled     Boolean             @default(false)
   scannerEnabledAt   DateTime?
+  /** Feature flag: vários quadros (Kanbans) nesta conta. Desligada = um Kanban só, igual a antes. */
+  quadrosHabilitado  Boolean             @default(false)
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   subscriptions      Subscription[]
@@ -868,12 +870,33 @@ model CrmKanbanStage {
   color         String            @default("#64748b")
   sortOrder     Int               @default(0)
   isDefault     Boolean           @default(false)
+  /// Quadro (Kanban) da etapa. null = quadro padrão da conta (etapas legadas / criadas por código antigo).
+  quadroId      String?
+  quadro        CrmQuadro?        @relation(fields: [quadroId], references: [id], onDelete: Restrict)
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   conversations CrmConversation[]
   waLabelLinks  CrmWhatsappLabelLink[]
 
   @@index([userId, sortOrder])
+  @@index([quadroId, sortOrder])
+}
+
+/// Quadro (Kanban) da conta: cada quadro tem as suas etapas. Mesmo escopo das etapas (userId).
+/// Regras (garantidas no código): exatamente um padrao=true e um entradaDeLeads=true por conta (podem ser o mesmo).
+model CrmQuadro {
+  id             String           @id @default(cuid())
+  userId         String
+  nome           String
+  ordem          Int              @default(0)
+  padrao         Boolean          @default(false)
+  entradaDeLeads Boolean          @default(false)
+  arquivado      Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  etapas         CrmKanbanStage[]
+
+  @@index([userId, ordem])
 }
 
 /// Mapeia etiquetas do WhatsApp Business ↔ CRM (estágio Kanban ou QUALIFICADO).

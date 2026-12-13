@@ -631,7 +631,11 @@ async function registrarVendaCore({ actor, accountId, args = {}, deps } = {}) {
 }
 
 async function previewPurchaseStage(prisma, accountId, contact) {
-  const stages = await prisma.crmKanbanStage.findMany({ where: { userId: accountId }, orderBy: { sortOrder: "asc" } })
+  // Quadros: a etapa de venda é procurada no quadro padrão (mesma regra de registrar a venda).
+  const stages = await prisma.crmKanbanStage.findMany({
+    where: require("../../lib/crmQuadros").defaultBoardStageWhere(accountId),
+    orderBy: { sortOrder: "asc" },
+  })
   const stage = stages.find((s) => /fechado|ganho|vendido/i.test(s.name)) || null
   if (!stage) return "nenhuma etapa de venda (fechado/ganho/vendido) — não move"
   if (contact.conversation?.kanbanStageId === stage.id) return `já está em "${stage.name}"`

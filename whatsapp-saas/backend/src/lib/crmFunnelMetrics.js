@@ -123,12 +123,26 @@ async function buildCrmOverview(userIds, start, end) {
 
 async function buildCrmFunnelByStage(userIds) {
   const ids = Array.isArray(userIds) ? userIds : [userIds]
-  const stages = await prisma.crmKanbanStage.findMany({
+  const rawStages = await prisma.crmKanbanStage.findMany({
     where: uFilter(userIds),
     orderBy: { sortOrder: "asc" },
-    select: { id: true, name: true, color: true, sortOrder: true },
+    select: { id: true, name: true, color: true, sortOrder: true, quadro: { select: { nome: true, ordem: true, padrao: true } } },
   })
-  if (!stages.length) return []
+  if (!rawStages.length) return []
+  // Quadros: etapas do quadro padrão saem como antes (nome puro, mesma ordem). Etapas de quadros extras
+  // vêm depois, com o rótulo "Quadro › Etapa" (nunca somadas com a etapa homônima do quadro padrão).
+  const extra = (s) => s.quadro && !s.quadro.padrao
+  const stages = [
+    ...rawStages.filter((s) => !extra(s)),
+    ...rawStages
+      .filter(extra)
+      .map((s) => ({ ...s, name: `${s.quadro.nome} › ${s.name}` }))
+      .sort((a, b) => a.quadro.ordem - b.quadro.ordem || a.sortOrder - b.sortOrder),
+  ]
+  const lastDefaultOrder = Math.max(0, ...stages.filter((s) => !extra(s)).map((s) => s.sortOrder))
+  stages.forEach((s, i) => {
+    if (extra(s)) s.sortOrder = lastDefaultOrder + 1 + i
+  })
 
   // _count.id fica ambíguo no Postgres quando o where faz join com contact (ambos têm "id").
   const counts = await prisma.crmConversation.groupBy({

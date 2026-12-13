@@ -3,6 +3,7 @@
  * Referências por key/name — nunca por cuid de outra conta.
  */
 
+const { defaultBoardStageWhere } = require("./crmQuadros")
 const { normalizeTrigger } = require("./crmFlows")
 
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/
@@ -304,7 +305,8 @@ async function importCrmPack(prisma, userId, pack) {
     tagsOut.push({ id: row.id, key: def.key, name: row.name, color: row.color, reused: Boolean(before) })
   }
 
-  const existingStages = await prisma.crmKanbanStage.findMany({ where: { userId }, orderBy: { sortOrder: "asc" } })
+  // Pack resolve etapas por nome: só o quadro padrão (etapas novas sem quadroId = quadro padrão).
+  const existingStages = await prisma.crmKanbanStage.findMany({ where: defaultBoardStageWhere(userId), orderBy: { sortOrder: "asc" } })
   const stageByName = new Map(existingStages.map((s) => [s.name.toLowerCase(), s]))
   const stageByKey = new Map()
   const stagesOut = []
@@ -317,12 +319,12 @@ async function importCrmPack(prisma, userId, pack) {
     if (row) {
       summary.stagesReused += 1
       if (def.isDefault && !row.isDefault) {
-        await prisma.crmKanbanStage.updateMany({ where: { userId }, data: { isDefault: false } })
+        await prisma.crmKanbanStage.updateMany({ where: defaultBoardStageWhere(userId), data: { isDefault: false } })
         row = await prisma.crmKanbanStage.update({ where: { id: row.id }, data: { isDefault: true } })
       }
     } else {
       if (def.isDefault) {
-        await prisma.crmKanbanStage.updateMany({ where: { userId }, data: { isDefault: false } })
+        await prisma.crmKanbanStage.updateMany({ where: defaultBoardStageWhere(userId), data: { isDefault: false } })
       }
       row = await prisma.crmKanbanStage.create({
         data: {

@@ -332,6 +332,8 @@ const UNDO_HANDLERS = {
             color: antes.color || "#64748b",
             sortOrder: Number(antes.sortOrder) || 0,
             isDefault: Boolean(antes.isDefault),
+            // Quadros: volta para o mesmo quadro, se ele ainda existir (senão, quadro padrão).
+            ...(antes.quadroId && (await db.crmQuadro.findFirst({ where: { id: antes.quadroId, userId } })) ? { quadroId: antes.quadroId } : {}),
           },
         })
         const ids = Array.isArray(antes.conversationIds) ? antes.conversationIds : []

@@ -633,6 +633,7 @@ function diffConfigs(a, b) {
 function stripForCopy(cfgIn) {
   const cfg = normalizeConfig(cfgIn)
   cfg.escopo = { contas: [], piloto: { ativo: true, telefones: [] }, cutoverAfter: null, telefonesBloqueados: [] }
+  if (cfg.funil.quadroId !== undefined) cfg.funil.quadroId = null
   for (const s of cfg.funil.estagios) {
     s.etapaId = null
     s.aoSair.etapaId = null

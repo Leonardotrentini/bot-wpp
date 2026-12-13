@@ -43,6 +43,14 @@ import { AgentEditorModal } from '../../components/crm/AgentEditorModal.jsx'
 import { AgentTestBench } from '../../components/crm/AgentPlayground.jsx'
 import { SdrSystemCard } from '../../components/crm/SdrSystemPanel.jsx'
 import { AgentsV2Panel } from '../../components/crm/agentsV2/AgentsV2Panel.jsx'
+import {
+  useQuadros,
+  QuadrosBar,
+  QuadrosManagerModal,
+  BoardStagePicker,
+  stageBoardId,
+  boardStageLabel,
+} from '../../components/crm/Quadros.jsx'
 import { describeAgentAudience } from '../../lib/agentPromptTemplates.js'
 import { buildQuickReplyPayload, QUICK_REPLY_MEDIA_LABELS } from '../../lib/quickReplyMedia.js'
 import { contactTitle, contactSubtitle, resolveContactPhone, formatPhoneBr, mergeIncomingConversation } from '../../lib/contactDisplay.js'
@@ -450,7 +458,7 @@ function KanbanColumn({ stage, stageId, cards, dragId, overStage, columnProps, r
   )
 }
 
-function KanbanQuickEditModal({ conversation, stages, open, onClose, onSaved }) {
+function KanbanQuickEditModal({ conversation, stages, open, onClose, onSaved, quadros = null }) {
   const toast = useToast()
   const [name, setName] = useState('')
   const [notes, setNotes] = useState('')
@@ -519,21 +527,34 @@ function KanbanQuickEditModal({ conversation, stages, open, onClose, onSaved }) 
           <option value="resolved">Resolvida</option>
           <option value="archived">Arquivada</option>
         </Select>
-        <Select
-          label="Estágio"
-          value={stageId}
-          onChange={(e) => {
-            setStageTouched(true)
-            setStageId(e.target.value)
-          }}
-        >
-          <option value="">Sem estágio</option>
-          {stages.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </Select>
+        {quadros ? (
+          // Quadros ligados: "Mover para outro quadro" = escolher quadro + etapa (histórico igual ao de hoje).
+          <BoardStagePicker
+            quadros={quadros}
+            stages={stages}
+            value={stageId}
+            onChange={(v) => {
+              setStageTouched(true)
+              setStageId(v)
+            }}
+          />
+        ) : (
+          <Select
+            label="Estágio"
+            value={stageId}
+            onChange={(e) => {
+              setStageTouched(true)
+              setStageId(e.target.value)
+            }}
+          >
+            <option value="">Sem estágio</option>
+            {stages.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </Select>
+        )}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="ghost" onClick={onClose}>
             Cancelar
@@ -614,6 +635,7 @@ function KanbanBoard({
   selectedContactIds,
   onToggleSelect,
   showReadReceipts = true,
+  hideUnstaged = false,
 }) {
   const [dragId, setDragId] = useState(null)
   const [overStage, setOverStage] = useState(null)
@@ -749,7 +771,7 @@ function KanbanBoard({
           ref={scrollRef}
           className="flex h-[calc(100vh-13rem)] min-h-[420px] gap-3 overflow-x-scroll vg-scrollbar-board pb-1"
         >
-          {byStage.unstaged.length > 0 && (
+          {byStage.unstaged.length > 0 && !hideUnstaged && (
             <KanbanColumn
               stage={{ name: 'Sem estágio', color: '#64748b' }}
               stageId="__none__"
@@ -1369,9 +1391,28 @@ function buildAgentPayload(agent, overrides = {}) {
 
 // ============================================================ CONFIGURAÇÕES
 
-function CrmSettingsPanels({ tags, setTags, stages, setStages, quickReplies, setQuickReplies, openPanel, onClosePanel }) {
+function CrmSettingsPanels({
+  tags,
+  setTags,
+  stages: allStages,
+  setStages,
+  quickReplies,
+  setQuickReplies,
+  openPanel,
+  onClosePanel,
+  quadrosCtx = null,
+}) {
   const toast = useToast()
   const { user } = useAuth()
+  // Quadros ligados: a tela Estágios configura as etapas de UM quadro (escolhido no topo do modal).
+  const [panelBoardId, setPanelBoardId] = useState('')
+  const panelBoard = quadrosCtx
+    ? quadrosCtx.ativos.find((q) => q.id === panelBoardId) || quadrosCtx.selected || quadrosCtx.padrao
+    : null
+  const stages = useMemo(
+    () => (panelBoard ? allStages.filter((st) => stageBoardId(st, quadrosCtx?.padrao?.id) === panelBoard.id) : allStages),
+    [allStages, panelBoard, quadrosCtx?.padrao?.id],
+  )
   const [tagName, setTagName] = useState('')
   const [tagColor, setTagColor] = useState('#22c55e')
   const [stageName, setStageName] = useState('')
@@ -1446,8 +1487,11 @@ function CrmSettingsPanels({ tags, setTags, stages, setStages, quickReplies, set
   const addStage = async () => {
     if (!stageName.trim()) return
     try {
-      const { data } = await createCrmStage({ name: stageName.trim(), color: stageColor })
+      const { data } = await createCrmStage(
+        panelBoard ? { name: stageName.trim(), color: stageColor, quadroId: panelBoard.id } : { name: stageName.trim(), color: stageColor },
+      )
       setStages((prev) => [...prev, data.stage])
+      if (panelBoard) quadrosCtx?.reload?.()
       setStageName('')
       toast.success('Estágio criado.')
     } catch (err) {
@@ -1464,15 +1508,23 @@ function CrmSettingsPanels({ tags, setTags, stages, setStages, quickReplies, set
     const next = [...prev]
     const [item] = next.splice(fromIdx, 1)
     next.splice(toIdx, 0, item)
-    setStages(next)
+    // Com quadros, `stages` é só o quadro do painel: reordena dentro dele e mantém os outros quadros.
+    const merge = (boardList) => {
+      if (!panelBoard) return boardList
+      const ids = new Set(boardList.map((x) => x.id))
+      const byId = new Map(allStages.map((x) => [x.id, x]))
+      return [...allStages.filter((x) => !ids.has(x.id)), ...boardList.map((x, i) => ({ ...byId.get(x.id), ...x, sortOrder: i }))]
+    }
+    const allPrev = allStages
+    setStages(merge(next))
     setReorderingStages(true)
     try {
       const { data } = await reorderCrmStages(next.map((s) => s.id))
-      const ordered = data?.stages || next
+      const ordered = panelBoard ? merge(next) : data?.stages || next
       setStages(ordered)
       setCrmBootstrapCache({ stages: ordered }, user?.id)
     } catch (err) {
-      setStages(prev)
+      setStages(panelBoard ? allPrev : prev)
       toast.error(err?.response?.data?.message || 'Falha ao reordenar estágios.')
     } finally {
       setReorderingStages(false)
@@ -1519,7 +1571,7 @@ function CrmSettingsPanels({ tags, setTags, stages, setStages, quickReplies, set
         name: stageForm.name.trim(),
         color: stageForm.color,
       })
-      setStages((prev) => prev.map((s) => (s.id === stageEditing.id ? data.stage : s)))
+      setStages((prev) => prev.map((s) => (s.id === stageEditing.id ? { ...s, ...data.stage } : s)))
       setStageModal(false)
       toast.success('Estágio atualizado.')
     } catch (err) {
@@ -1629,6 +1681,17 @@ function CrmSettingsPanels({ tags, setTags, stages, setStages, quickReplies, set
       </Modal>
 
       <Modal isOpen={openPanel === 'stages'} onClose={onClosePanel} title="Estágios do Kanban" size="lg">
+        {panelBoard ? (
+          <div className="mb-3">
+            <Select label="Quadro" value={panelBoard.id} onChange={(e) => setPanelBoardId(e.target.value)}>
+              {quadrosCtx.ativos.map((q) => (
+                <option key={q.id} value={q.id}>
+                  {q.nome}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : null}
         <div className="flex gap-2">
           <input
             value={stageName}
@@ -1995,6 +2058,36 @@ export function Crm() {
 
   const [conversations, setConversations] = useState(initial.conversations)
   const [stages, setStages] = useState(initial.stages)
+  // Quadros (flag por conta). Desligada: habilitado=false e tudo abaixo fica igual a antes.
+  const quadrosState = useQuadros(user?.id)
+  const quadrosOn = quadrosState.habilitado && quadrosState.ativos.length > 0
+  const selectedBoard = quadrosOn ? quadrosState.selected : null
+  const [quadrosModal, setQuadrosModal] = useState(false)
+  const padraoBoardId = quadrosState.padrao?.id || null
+  // Colunas do quadro aberto.
+  const boardStages = useMemo(
+    () => (selectedBoard ? stages.filter((st) => stageBoardId(st, padraoBoardId) === selectedBoard.id) : stages),
+    [stages, selectedBoard, padraoBoardId],
+  )
+  // Cards do quadro aberto (o socket pode trazer conversas de outros quadros para a lista).
+  const boardConversations = useMemo(() => {
+    if (!selectedBoard) return conversations
+    const boardIds = new Set(boardStages.map((st) => st.id))
+    const accountIds = new Set(stages.map((st) => st.id))
+    return conversations.filter((c) => {
+      if (!c.kanbanStageId) return Boolean(selectedBoard.entradaDeLeads)
+      if (boardIds.has(c.kanbanStageId)) return true
+      return !accountIds.has(c.kanbanStageId) && Boolean(selectedBoard.padrao) // etapa da equipe (quadro padrão)
+    })
+  }, [conversations, selectedBoard, boardStages, stages])
+  // Fluxos/agentes: "Quadro › Etapa" quando há quadros.
+  const labeledStages = useMemo(
+    () =>
+      quadrosOn
+        ? stages.map((st) => ({ ...st, name: boardStageLabel({ ...st, quadroId: stageBoardId(st, padraoBoardId) }, quadrosState.quadros) }))
+        : stages,
+    [quadrosOn, stages, padraoBoardId, quadrosState.quadros],
+  )
   const [tags, setTags] = useState(initial.tags)
   const [quickReplies, setQuickReplies] = useState(initial.quickReplies)
   const [flows, setFlows] = useState([])
@@ -2048,8 +2141,9 @@ export function Crm() {
   const kanbanListParams = useMemo(() => {
     const params = { ...CRM_CONVERSATIONS_LIST_PARAMS }
     if (isOrgOwner && sellerFilter) params.sellerUserId = sellerFilter
+    if (selectedBoard?.id) params.quadroId = selectedBoard.id
     return params
-  }, [isOrgOwner, sellerFilter])
+  }, [isOrgOwner, sellerFilter, selectedBoard?.id])
 
   const loadKanbanData = useCallback(async () => {
     const seq = ++kanbanLoadSeq.current
@@ -2060,7 +2154,7 @@ export function Crm() {
     try {
       const [convos, st, tg] = await Promise.allSettled([
         getCrmConversations(kanbanListParams),
-        getCrmStages(),
+        getCrmStages(quadrosOn ? { quadroId: 'all' } : undefined),
         getCrmTags(),
       ])
       if (seq !== kanbanLoadSeq.current) return
@@ -2069,8 +2163,8 @@ export function Crm() {
       if (convos.status === 'fulfilled') {
         const rows = convos.value.data.conversations || []
         setConversations(rows)
-        // Só espelha cache global da inbox quando não há filtro de vendedor
-        if (!kanbanListParams.sellerUserId) {
+        // Só espelha cache global da inbox quando não há filtro de vendedor (nem de quadro)
+        if (!kanbanListParams.sellerUserId && !kanbanListParams.quadroId) {
           mirrorConversationsListCache(rows, CRM_CONVERSATIONS_LIST_PARAMS, requestUserId)
         }
       }
@@ -2089,7 +2183,7 @@ export function Crm() {
         setRefreshing(false)
       }
     }
-  }, [kanbanListParams, user?.id])
+  }, [kanbanListParams, user?.id, quadrosOn])
 
   useEffect(() => {
     if (!isOrgOwner) {
@@ -2201,7 +2295,7 @@ export function Crm() {
           `Pack “${s.packName || 'CRM'}”: ${s.flowsCreated || 0} fluxo(s), ${s.tagsCreated || 0} tag(s) nova(s), ${s.stagesCreated || 0} estágio(s) novo(s).`,
         )
         // Atualiza listas locais
-        const [tagsRes, stagesRes] = await Promise.all([getCrmTags(), getCrmStages()])
+        const [tagsRes, stagesRes] = await Promise.all([getCrmTags(), getCrmStages(quadrosOn ? { quadroId: 'all' } : undefined)])
         setTags(tagsRes.data.tags || [])
         setStages(stagesRes.data.stages || [])
         setCrmBootstrapCache(
@@ -2220,7 +2314,7 @@ export function Crm() {
         if (packFileRef.current) packFileRef.current.value = ''
       }
     },
-    [toast, reloadFlowsForce, canImportPack, user?.id],
+    [toast, reloadFlowsForce, canImportPack, user?.id, quadrosOn],
   )
 
   const loadAgents = useCallback(async () => {
@@ -2662,6 +2756,14 @@ export function Crm() {
               </Button>
             </Card>
           )}
+          {quadrosOn ? (
+            <QuadrosBar
+              ativos={quadrosState.ativos}
+              selected={selectedBoard}
+              onSelect={quadrosState.setSelectedId}
+              onManage={() => setQuadrosModal(true)}
+            />
+          ) : null}
           {conversations.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-800/80 bg-brand-950/40 px-3 py-2">
               {selectedContactIds.size > 0 ? (
@@ -2689,8 +2791,9 @@ export function Crm() {
             </div>
           ) : null}
           <KanbanBoard
-            stages={stages}
-            conversations={conversations}
+            stages={boardStages}
+            conversations={boardConversations}
+            hideUnstaged={Boolean(selectedBoard && !selectedBoard.entradaDeLeads)}
             onMove={handleMove}
             onOpenChat={(c) => navigate(`/dashboard/chat?c=${c.id}`)}
             onEdit={setKanbanEdit}
@@ -2704,6 +2807,7 @@ export function Crm() {
           <KanbanQuickEditModal
             conversation={kanbanEdit}
             stages={stages}
+            quadros={quadrosOn ? quadrosState.quadros : null}
             open={Boolean(kanbanEdit)}
             onClose={() => setKanbanEdit(null)}
             onSaved={updateConversation}
@@ -2869,7 +2973,7 @@ export function Crm() {
                       <p className="mt-0.5 text-xs text-stone-500">
                         Quando:{' '}
                         <span className="text-stone-300">
-                          {formatFlowTriggerSummary(flow, tags, stages, { formatNoReplyDelay })}
+                          {formatFlowTriggerSummary(flow, tags, labeledStages, { formatNoReplyDelay })}
                         </span>
                       </p>
                       <p className="mt-0.5 text-xs text-stone-500">
@@ -2905,7 +3009,7 @@ export function Crm() {
                     />
                   </div>
                   <div className="mt-3">
-                    <FlowPreview flow={flow} tags={tags} stages={stages} agents={agents} compact />
+                    <FlowPreview flow={flow} tags={tags} stages={labeledStages} agents={agents} compact />
                   </div>
                   <div className="mt-3 flex items-center gap-2">
                     <Badge variant={flow.enabled ? 'success' : 'muted'}>{flow.enabled ? 'Ativo' : 'Pausado'}</Badge>
@@ -3092,14 +3196,28 @@ export function Crm() {
         setQuickReplies={setQuickReplies}
         openPanel={settingsPanel}
         onClosePanel={() => setSettingsPanel(null)}
+        quadrosCtx={quadrosOn ? quadrosState : null}
       />
+      {quadrosOn ? (
+        <QuadrosManagerModal
+          open={quadrosModal}
+          onClose={() => setQuadrosModal(false)}
+          quadros={quadrosState.quadros}
+          setQuadros={quadrosState.setQuadros}
+          stages={stages}
+          onChanged={() => {
+            void quadrosState.reload()
+            void loadKanbanDataRef.current?.()
+          }}
+        />
+      ) : null}
 
       <FlowModal
         isOpen={flowModal}
         onClose={() => setFlowModal(false)}
         initial={flowEditing}
         tags={tags}
-        stages={stages}
+        stages={labeledStages}
         agents={agents}
         conversations={conversations}
         waConnected={waConnected}
@@ -3111,7 +3229,7 @@ export function Crm() {
         onClose={() => setFlowTestTarget(null)}
         flow={flowTestTarget}
         tags={tags}
-        stages={stages}
+        stages={labeledStages}
         agents={agents}
         conversations={conversations}
         waConnected={waConnected}

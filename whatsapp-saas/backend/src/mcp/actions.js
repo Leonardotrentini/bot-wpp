@@ -375,8 +375,8 @@ async function moverEtapa(userId, args = {}, opts = {}) {
 
   const stage = etapaId
     ? await prisma.crmKanbanStage.findFirst({ where: { id: etapaId, userId }, select: { id: true, name: true } })
-    : await resolveStageId(userId, etapaName)
-  if (!stage) return { erro: `Etapa não encontrada: ${etapaId || etapaName}` }
+    : await resolveStageId(userId, etapaName, args.quadro)
+  if (!stage) return { erro: `Etapa não encontrada: ${etapaId || etapaName}${args.quadro ? ` no quadro ${args.quadro}` : ""}` }
 
   const previousStageId = convo.kanbanStageId || null
   if (previousStageId === stage.id) {
