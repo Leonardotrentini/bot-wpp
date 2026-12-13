@@ -12,9 +12,10 @@ const url = String(process.env.DATABASE_URL || "")
 if (!/@(localhost|127\.0\.0\.1)(:\d+)?\//.test(url)) throw new Error("DATABASE_URL precisa ser local")
 process.env.DATABASE_URL_READONLY = url
 process.env.JWT_SECRET = "compat-local"
-process.env.AI_SDR_USER_ID = "u_vesto_oficial"
+const VESTO = process.env.COMPAT_VESTO_ID || "u_vesto_oficial"
+process.env.AI_SDR_USER_ID = VESTO
 process.env.ANTHROPIC_API_KEY = "sk-ant-fake-local"
-process.env.IG_TOOL_ALLOWED_ORG_ID = "org_a"
+process.env.IG_TOOL_ALLOWED_ORG_ID = process.env.COMPAT_ORG || "org_a"
 const T0 = Date.now()
 
 const anthropicReqs = []
@@ -110,7 +111,6 @@ async function main() {
     }
     const c = {}
     c.rest_stages = await get("/stages")
-    c.rest_conversations = await get("/conversations?limit=500")
     const firstStage = c.rest_stages.body?.stages?.[1]?.name || c.rest_stages.body?.stages?.[0]?.name || "Novo"
     c.funil_metricas = norm(await funnel.buildCrmFunnelByStage([u.id]).catch((e) => ({ erro: e.message })))
 
@@ -127,26 +127,28 @@ async function main() {
     c.mcp_renomear_etapa_previa = await call(crm, "renomear_etapa", { nome: firstStage, novo_nome: `${firstStage} X` })
     await crm.close()
 
-    const sc = await mcpClient(createScannerMcpServer({ email: "compat@local", userId: "u_seed_01" }))
+    const sc = await mcpClient(createScannerMcpServer({ email: "compat@local", userId: process.env.COMPAT_ACTOR || "u_seed_01" }))
     if (!out.ferramentas.scanner) out.ferramentas.scanner = (await sc.listTools()).tools.map((t) => t.name).sort()
     c.scanner_resumo_conta = await call(sc, "resumo_conta", { conta: u.id })
     c.scanner_buscar_contatos = await call(sc, "buscar_contatos", { conta: u.id, etapa: firstStage, limite: 30 })
     await sc.close()
+    // por último: a listagem do CRM pode unificar/arquivar duplicatas (LID) e mudar o banco para as chamadas seguintes
+    c.rest_conversations = await get("/conversations?limit=500")
     out.contas[u.id] = c
   }
 
   // SDR Vesto v2 (conta VESTO OFICIAL)
   const sdrMcp = req("src/lib/crmAiSdrMcp")
-  out.sdr.ver_config_sdr = norm(await sdrMcp.verConfigSdr("u_vesto_oficial", {}).catch((e) => ({ erro: e.message })))
+  out.sdr.ver_config_sdr = norm(await sdrMcp.verConfigSdr(VESTO, {}).catch((e) => ({ erro: e.message })))
   const n0 = anthropicReqs.length
   out.sdr.testar_sdr = norm(
     await sdrMcp
-      .testarSdr("u_vesto_oficial", { mensagens: [{ de: "lead", texto: "Oi, vi o anúncio, quero saber mais" }], nome: "Ana", etapa: "Novo" })
+      .testarSdr(VESTO, { mensagens: [{ de: "lead", texto: "Oi, vi o anúncio, quero saber mais" }], nome: "Ana", etapa: "Novo" })
       .catch((e) => ({ erro: e.message })),
   )
   out.sdr.testar_sdr_conversa = norm(
     await sdrMcp
-      .testarSdr("u_vesto_oficial", {
+      .testarSdr(VESTO, {
         mensagens: [
           { de: "lead", texto: "Oi, vi o anúncio, quero saber mais" },
           { de: "sdr", texto: "Prazer, aqui é o Leonardo, fundador da VESTO. Me fala seu nome e o @ da sua empresa?" },
@@ -162,10 +164,10 @@ async function main() {
   // helpers de etapa do SDR que leem/criam por nome (conta VESTO)
   const sdrTools = req("src/lib/crmAiSdrTools")
   const pick = (s) => (s ? { id: s.id, name: s.name, sortOrder: s.sortOrder, isDefault: s.isDefault } : s)
-  out.sdr.ensureStage_existente = norm(pick(await sdrTools.ensureStage(prisma, "u_vesto_oficial", "Novo")))
-  out.sdr.resolveStageBetween = norm(pick(await sdrTools.resolveStageBetween(prisma, "u_vesto_oficial")))
+  out.sdr.ensureStage_existente = norm(pick(await sdrTools.ensureStage(prisma, VESTO, "Novo")))
+  out.sdr.resolveStageBetween = norm(pick(await sdrTools.resolveStageBetween(prisma, VESTO)))
   out.sdr.stages_depois = norm(
-    await prisma.crmKanbanStage.findMany({ where: { userId: "u_vesto_oficial" }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }], select: { id: true, name: true, sortOrder: true, isDefault: true } }),
+    await prisma.crmKanbanStage.findMany({ where: { userId: VESTO }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }], select: { id: true, name: true, sortOrder: true, isDefault: true } }),
   )
 
   server.close()
