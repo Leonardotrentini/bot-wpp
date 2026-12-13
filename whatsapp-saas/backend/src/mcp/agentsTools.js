@@ -19,6 +19,8 @@ const act = require("../lib/agents/activity")
 const pricing = require("../lib/agents/pricing")
 
 const CHANNEL = "mcp"
+/** Ferramentas que gravam rascunho ou gastam a chave de IA da empresa. */
+const WRITE_TOOLS = ["criar_agente_rascunho", "atualizar_rascunho", "testar_agente"]
 const SUFFIX = " Agentes IA v2. Só rascunho: publicar e ligar o agente é feito por uma pessoa no painel."
 
 async function orgContext(userId) {
@@ -74,18 +76,29 @@ function summaryOf(agent, extra = {}) {
   }
 }
 
-/** Handlers puros (testáveis sem o servidor MCP). Cada um recebe (userId, args). */
-function handlers({ fetchImpl } = {}) {
-  const guarded = (name, { owner = true } = {}, fn) => async (userId, args = {}) => {
+/** Contexto padrão (MCP do CRM): a empresa é a do próprio usuário. */
+async function memberContext(userId) {
+  const m = await orgContext(userId)
+  return { ...m, actorId: userId, ownerUserId: userId, channel: CHANNEL }
+}
+
+/**
+ * Handlers puros (testáveis sem o servidor MCP). Cada um recebe (principal, args).
+ * resolveCtx(principal, args, { name, write }) → { orgId, isOwner, actorId, ownerUserId, channel }.
+ * Padrão: principal = userId do MCP do CRM. O Scanner passa um resolvedor próprio (conta + trava de escrita).
+ */
+function handlers({ fetchImpl, resolveCtx = (userId) => memberContext(userId), channel = CHANNEL } = {}) {
+  const guarded = (name, { owner = true } = {}, fn) => async (principal, args = {}) => {
     let ctx = null
     try {
-      ctx = await orgContext(userId)
+      ctx = await resolveCtx(principal, args, { name, write: WRITE_TOOLS.includes(name) })
       if (owner && !ctx.isOwner) throw store.httpError(403, "FORBIDDEN", "Só o dono da empresa configura agentes.")
-      const out = await fn(ctx, userId, args)
-      await store.audit(prisma, { organizationId: ctx.orgId, agentId: args.agente_id || out?.id || null, actor: userId, channel: CHANNEL, action: name, detail: auditDetail(name, args), ok: true })
+      const out = await fn(ctx, ctx.actorId, args)
+      await store.audit(prisma, { organizationId: ctx.orgId, agentId: args.agente_id || out?.id || null, actor: ctx.actorId, channel: ctx.channel, action: name, detail: auditDetail(name, args), ok: true })
       return out
     } catch (err) {
-      await store.audit(prisma, { organizationId: ctx?.orgId || null, agentId: args.agente_id || null, actor: userId, channel: CHANNEL, action: name, detail: { ...auditDetail(name, args), erro: String(err?.message || err).slice(0, 200) }, ok: false })
+      const actor = ctx?.actorId || (typeof principal === "string" ? principal : principal?.userId) || null
+      await store.audit(prisma, { organizationId: ctx?.orgId || null, agentId: args.agente_id || null, actor, channel: ctx?.channel || channel, action: name, detail: { ...auditDetail(name, args), erro: String(err?.message || err).slice(0, 200) }, ok: false })
       return { erro: err?.message || String(err), codigo: err?.code || null, ...(err?.errors ? { erros: err.errors } : {}), ...(err?.reasons ? { motivos: err.reasons } : {}) }
     }
   }
@@ -117,12 +130,12 @@ function handlers({ fetchImpl } = {}) {
     }),
 
     criar_agente_rascunho: guarded("criar_agente_rascunho", {}, async (ctx, userId, args) => {
-      const agent = await store.createAgent(prisma, { organizationId: ctx.orgId, ownerUserId: userId, name: args.nome, templateKey: args.template || "atacado_moda", actor: userId, channel: CHANNEL })
+      const agent = await store.createAgent(prisma, { organizationId: ctx.orgId, ownerUserId: ctx.ownerUserId, name: args.nome, templateKey: args.template || "atacado_moda", actor: userId, channel: ctx.channel })
       let errors = []
       if (args.alteracoes && Object.keys(args.alteracoes).length) {
         const bad = blockedKeys(args.alteracoes)
         if (bad.length) throw store.httpError(400, "BLOCKED", `Pelo MCP não dá para mudar: ${bad.join(", ")}. Faça isso no painel.`)
-        const r = await store.saveDraft(prisma, { agentId: agent.id, organizationId: ctx.orgId, patch: args.alteracoes, actor: userId, channel: CHANNEL })
+        const r = await store.saveDraft(prisma, { agentId: agent.id, organizationId: ctx.orgId, patch: args.alteracoes, actor: userId, channel: ctx.channel })
         errors = r.errors
       }
       return { ...summaryOf(agent), id: agent.id, criado: true, status: "desligado", erros: errors, proximoPasso: "Revise com ver_agente/diff_rascunho e teste com testar_agente. Publicar e ligar é no painel." }
@@ -131,7 +144,7 @@ function handlers({ fetchImpl } = {}) {
     atualizar_rascunho: guarded("atualizar_rascunho", {}, async (ctx, userId, args) => {
       const bad = blockedKeys(args.alteracoes || {})
       if (bad.length) throw store.httpError(400, "BLOCKED", `Pelo MCP não dá para mudar: ${bad.join(", ")}. Faça isso no painel.`)
-      const r = await store.saveDraft(prisma, { agentId: args.agente_id, organizationId: ctx.orgId, patch: args.alteracoes || {}, name: args.nome || null, actor: userId, channel: CHANNEL })
+      const r = await store.saveDraft(prisma, { agentId: args.agente_id, organizationId: ctx.orgId, patch: args.alteracoes || {}, name: args.nome || null, actor: userId, channel: ctx.channel })
       const diff = await store.draftDiff(prisma, { agentId: args.agente_id, organizationId: ctx.orgId })
       return { ok: true, mudancasNoRascunho: diff.changes.length, erros: r.errors, avisos: r.warnings, lembrete: "Nada mudou no atendimento: o rascunho só vale depois de publicado no painel." }
     }),
@@ -153,14 +166,14 @@ function handlers({ fetchImpl } = {}) {
         const conv = await prisma.crmConversation.findUnique({ where: { id: args.conversa_id }, select: { userId: true } })
         const member = conv ? await prisma.organizationMember.findFirst({ where: { organizationId: ctx.orgId, userId: conv.userId } }) : null
         if (!member) throw store.httpError(404, "NOT_FOUND", "Conversa não encontrada.")
-        return sim.replay(prisma, { agentId: args.agente_id, organizationId: ctx.orgId, conversationId: args.conversa_id, turnos: args.turnos || 1, usarPublicada: args.versao === "publicada", actor: userId, channel: CHANNEL, fetchImpl })
+        return sim.replay(prisma, { agentId: args.agente_id, organizationId: ctx.orgId, conversationId: args.conversa_id, turnos: args.turnos || 1, usarPublicada: args.versao === "publicada", actor: userId, channel: ctx.channel, fetchImpl })
       }
       return sim.simulate(prisma, {
         agentId: args.agente_id,
         organizationId: ctx.orgId,
         body: { mensagens: args.mensagens || [], usarPublicada: args.versao === "publicada", estado: args.estagio ? { stageKey: args.estagio } : undefined, avancarHoras: args.avancar_horas || 0, lead: args.nome ? { nome: args.nome } : undefined },
         actor: userId,
-        channel: CHANNEL,
+        channel: ctx.channel,
         fetchImpl,
       })
     }),
@@ -216,50 +229,102 @@ function auditDetail(name, args) {
 
 const SECOES = ["escopo", "cerebro", "identidade", "funil", "conhecimento", "mensagens", "followUp", "humano", "alertas", "ferramentas", "convivencia", "midia", "seguranca", "equipe", "ficha", "relatorio", "posVenda"]
 
+/** Definição das 11 ferramentas (nome, título, descrição, schema), comum ao MCP do CRM e ao Scanner. */
+function toolSpecs() {
+  const agenteId = z.string().min(1).describe("ID do agente (veja listar_agentes).")
+  return [
+    ["listar_agentes", "Listar agentes IA", "Só leitura. Agentes IA da empresa, com status (desligado/rascunho/auto), versão publicada e se há rascunho.", {}],
+    ["ver_agente", "Ver agente IA", "Só leitura. Configuração do agente (rascunho, ou a publicada), erros/avisos de validação, o que falta para ligar e status das chaves (sem mostrar as chaves). Telefones mascarados.", {
+      agente_id: agenteId,
+      versao: z.enum(["rascunho", "publicada"]).optional(),
+      secao: z.enum(SECOES).optional().describe("Só uma seção."),
+    }],
+    ["criar_agente_rascunho", "Criar agente IA (rascunho)", "Cria um agente NOVO, desligado, a partir de um template (cópia independente). Opcionalmente já aplica alterações no rascunho. Não liga, não publica.", {
+      nome: z.string().min(1).max(80),
+      template: z.string().max(40).optional().describe("Veja listar_templates_agente. Padrão: atacado_moda."),
+      alteracoes: z.record(z.string(), z.any()).optional().describe("Objeto parcial com as mesmas seções de ver_agente (merge profundo; listas são substituídas inteiras)."),
+    }],
+    ["atualizar_rascunho", "Atualizar rascunho do agente", "Altera só o RASCUNHO (merge profundo; listas são substituídas inteiras). Não muda o atendimento até alguém publicar no painel. Contas, piloto, telefones e destinatários de alerta só pelo painel.", {
+      agente_id: agenteId,
+      alteracoes: z.record(z.string(), z.any()).describe("Objeto parcial com as seções a mudar."),
+      nome: z.string().max(80).optional(),
+    }],
+    ["diff_rascunho", "Diferenças do rascunho", "Só leitura. O que mudou no rascunho em relação à versão publicada (campo, antes, depois).", { agente_id: agenteId, secao: z.enum(SECOES).optional() }],
+    ["testar_agente", "Testar agente (simulação)", "Simula o agente (rascunho por padrão) numa conversa inventada OU faz replay de uma conversa real (conversa_id). Não envia nada, não grava nada no CRM; usa a chave de IA da empresa e o custo aparece na Atividade.", {
+      agente_id: agenteId,
+      mensagens: z.array(z.object({ de: z.enum(["lead", "agente"]), texto: z.string().min(1).max(2000) })).max(40).optional(),
+      conversa_id: z.string().optional().describe("Replay de uma conversa real da empresa."),
+      turnos: z.number().int().min(1).max(5).optional().describe("Replay: quantas vezes do lead (máx. 5)."),
+      versao: z.enum(["rascunho", "publicada"]).optional(),
+      estagio: z.string().max(40).optional(),
+      avancar_horas: z.number().min(0).max(24 * 60).optional().describe("Simula o lead sumido por N horas: mostra o toque de follow-up que sairia."),
+      nome: z.string().max(60).optional(),
+    }],
+    ["ver_atividade_agente", "Atividade do agente", "Só leitura. Custo e tokens por dia, respostas, follow-ups, passagens para humano, A/B da abertura, funil e gasto do mês x teto.", {
+      agente_id: agenteId,
+      dias: z.number().int().min(1).max(90).optional(),
+    }],
+    ["listar_templates_agente", "Templates de agente", "Só leitura. Templates disponíveis para criar agentes.", {}],
+    ["listar_modelos_agente", "Modelos de IA", "Só leitura. Modelos aceitos (Claude e OpenAI) com preço por milhão de tokens e níveis de esforço.", {}],
+    ["listar_versoes_agente", "Versões do agente", "Só leitura. Histórico de versões publicadas (quem, quando, nota).", { agente_id: agenteId }],
+    ["listar_recursos_crm_agente", "Recursos do CRM para o agente", "Só leitura. Contas da empresa, etapas do Kanban, tags, atalhos e campos personalizados, com ids — para mapear o funil e as ferramentas.", {}],
+  ]
+}
+
+const AGENT_TOOL_NAMES = toolSpecs().map((t) => t[0])
+
+/** MCP do CRM ("crm vesto"): a empresa é a do usuário logado; só o dono escreve. */
 function registerAgentTools(server, userId, { logToolCall, textResult }) {
   const h = handlers()
-  const reg = (name, title, description, inputSchema) =>
+  for (const [name, title, description, inputSchema] of toolSpecs()) {
     server.registerTool(name, { title, description: description + SUFFIX, inputSchema }, async (args) => {
       logToolCall(name, args || {}, userId)
       return textResult(await h[name](userId, args || {}))
     })
-  const agenteId = z.string().min(1).describe("ID do agente (veja listar_agentes).")
-
-  reg("listar_agentes", "Listar agentes IA", "Só leitura. Agentes IA da sua empresa, com status (desligado/rascunho/auto), versão publicada e se há rascunho.", {})
-  reg("ver_agente", "Ver agente IA", "Só leitura. Configuração do agente (rascunho, ou a publicada), erros/avisos de validação, o que falta para ligar e status das chaves (sem mostrar as chaves). Telefones mascarados.", {
-    agente_id: agenteId,
-    versao: z.enum(["rascunho", "publicada"]).optional(),
-    secao: z.enum(SECOES).optional().describe("Só uma seção."),
-  })
-  reg("criar_agente_rascunho", "Criar agente IA (rascunho)", "Cria um agente NOVO, desligado, a partir de um template (cópia independente). Opcionalmente já aplica alterações no rascunho. Não liga, não publica.", {
-    nome: z.string().min(1).max(80),
-    template: z.string().max(40).optional().describe("Veja listar_templates_agente. Padrão: atacado_moda."),
-    alteracoes: z.record(z.string(), z.any()).optional().describe("Objeto parcial com as mesmas seções de ver_agente (merge profundo; listas são substituídas inteiras)."),
-  })
-  reg("atualizar_rascunho", "Atualizar rascunho do agente", "Altera só o RASCUNHO (merge profundo; listas são substituídas inteiras). Não muda o atendimento até alguém publicar no painel. Contas, piloto, telefones e destinatários de alerta só pelo painel.", {
-    agente_id: agenteId,
-    alteracoes: z.record(z.string(), z.any()).describe("Objeto parcial com as seções a mudar."),
-    nome: z.string().max(80).optional(),
-  })
-  reg("diff_rascunho", "Diferenças do rascunho", "Só leitura. O que mudou no rascunho em relação à versão publicada (campo, antes, depois).", { agente_id: agenteId, secao: z.enum(SECOES).optional() })
-  reg("testar_agente", "Testar agente (simulação)", "Simula o agente (rascunho por padrão) numa conversa inventada OU faz replay de uma conversa real (conversa_id). Não envia nada, não grava nada no CRM; usa a chave de IA da empresa e o custo aparece na Atividade.", {
-    agente_id: agenteId,
-    mensagens: z.array(z.object({ de: z.enum(["lead", "agente"]), texto: z.string().min(1).max(2000) })).max(40).optional(),
-    conversa_id: z.string().optional().describe("Replay de uma conversa real da empresa."),
-    turnos: z.number().int().min(1).max(5).optional().describe("Replay: quantas vezes do lead (máx. 5)."),
-    versao: z.enum(["rascunho", "publicada"]).optional(),
-    estagio: z.string().max(40).optional(),
-    avancar_horas: z.number().min(0).max(24 * 60).optional().describe("Simula o lead sumido por N horas: mostra o toque de follow-up que sairia."),
-    nome: z.string().max(60).optional(),
-  })
-  reg("ver_atividade_agente", "Atividade do agente", "Só leitura. Custo e tokens por dia, respostas, follow-ups, passagens para humano, A/B da abertura, funil e gasto do mês x teto.", {
-    agente_id: agenteId,
-    dias: z.number().int().min(1).max(90).optional(),
-  })
-  reg("listar_templates_agente", "Templates de agente", "Só leitura. Templates disponíveis para criar agentes.", {})
-  reg("listar_modelos_agente", "Modelos de IA", "Só leitura. Modelos aceitos (Claude e OpenAI) com preço por milhão de tokens e níveis de esforço.", {})
-  reg("listar_versoes_agente", "Versões do agente", "Só leitura. Histórico de versões publicadas (quem, quando, nota).", { agente_id: agenteId })
-  reg("listar_recursos_crm_agente", "Recursos do CRM para o agente", "Só leitura. Contas da empresa, etapas do Kanban, tags, atalhos e campos personalizados, com ids — para mapear o funil e as ferramentas.", {})
+  }
 }
 
-module.exports = { registerAgentTools, handlers, BLOCKED_PATCH_PREFIXES, blockedKeys }
+/**
+ * Resolvedor do Scanner: o admin da allowlist escolhe a empresa pelo parâmetro `conta`
+ * (mesma resolução e blocklist das outras ferramentas do Scanner). Ferramentas que gravam
+ * rascunho ou gastam a chave da empresa passam pela trava SCANNER_WRITE_ENABLED/SCANNER_WRITE_CONTAS.
+ */
+function scannerResolver(actor, deps = {}) {
+  const scannerScope = deps.scannerScope || require("./scanner/scope").scannerScope
+  const checkWrite = deps.checkScannerWriteAllowed || require("./scanner/config").checkScannerWriteAllowed
+  const scopeDb = deps.scopeDb || (() => require("../lib/prismaReadonly").getPrismaReadonly())
+  return async (_principal, args = {}, { write } = {}) => {
+    const scope = await scannerScope(scopeDb(), args.conta)
+    if (!scope.ok) {
+      const err = store.httpError(400, "CONTA", scope.erro || "Conta inválida.")
+      if (scope.opcoes) err.reasons = scope.opcoes
+      throw err
+    }
+    if (write) {
+      const gate = checkWrite(scope.accountId)
+      if (!gate.ok) throw store.httpError(403, "WRITE_LOCKED", gate.erro)
+    }
+    const m = await prisma.organizationMember.findUnique({ where: { userId: scope.accountId }, select: { organizationId: true } })
+    if (!m) throw store.httpError(400, "NO_ORG", "Esta conta não está em uma empresa: agentes IA são por empresa.")
+    const owner = await prisma.organizationMember.findFirst({ where: { organizationId: m.organizationId, role: "OWNER" }, select: { userId: true } })
+    return { orgId: m.organizationId, isOwner: true, actorId: actor.userId, ownerUserId: owner?.userId || scope.accountId, channel: "mcp_scanner", accountId: scope.accountId }
+  }
+}
+
+/** Scanner ("Vesto CRM Scanner"): as mesmas 11 ferramentas + `conta`; as que gravam ou gastam são "ESCRITA —". */
+function registerAgentToolsScanner(server, actor, { textResult, contaSchema, logAccess, deps } = {}) {
+  const h = handlers({ resolveCtx: scannerResolver(actor, deps), channel: "mcp_scanner" })
+  for (const [name, title, description, inputSchema] of toolSpecs()) {
+    const write = WRITE_TOOLS.includes(name)
+    const fullTitle = write ? `ESCRITA — ${title}` : title
+    const fullDesc = `${write ? "ESCRITA — " : ""}${description} Empresa escolhida por \`conta\` (qualquer conta dela).${write ? " Respeita SCANNER_WRITE_ENABLED/SCANNER_WRITE_CONTAS." : ""}${SUFFIX}`
+    const conta = contaSchema || z.string().describe("Conta da empresa (id, nome, apelido, telefone ou e-mail).")
+    server.registerTool(name, { title: fullTitle, description: fullDesc, inputSchema: { conta, ...inputSchema } }, async (args) => {
+      const out = await h[name](actor, args || {})
+      if (logAccess) await logAccess({ actorEmail: actor.email, actorUserId: actor.userId, tool: name, accountId: null, params: { conta: args?.conta, agente_id: args?.agente_id }, resultCount: out?.erro ? 0 : 1 })
+      return textResult(out)
+    })
+  }
+}
+
+module.exports = { registerAgentTools, registerAgentToolsScanner, scannerResolver, handlers, toolSpecs, AGENT_TOOL_NAMES, WRITE_TOOLS, BLOCKED_PATCH_PREFIXES, blockedKeys }

@@ -22,7 +22,7 @@ const { clampOutput } = require("./mask")
 const { MAX_OUTPUT_CHARS } = require("./config")
 
 const SERVER_DESCRIPTION =
-  "Auditoria de atendimento das contas do CRM Vesto. Leitura por padrão; ferramentas marcadas \"ESCRITA —\" fazem marcações retroativas (qualificado/orçamento/venda) só com SCANNER_WRITE_ENABLED e conta em SCANNER_WRITE_CONTAS, dry_run por padrão, sem fluxos nem mensagens."
+  "Auditoria de atendimento das contas do CRM Vesto. Leitura por padrão; ferramentas marcadas \"ESCRITA —\" fazem marcações retroativas (qualificado/orçamento/venda) só com SCANNER_WRITE_ENABLED e conta em SCANNER_WRITE_CONTAS, dry_run por padrão, sem fluxos nem mensagens. Agentes IA v2: configurar só em RASCUNHO (criar, editar, diff, testar); publicar e ligar é no painel."
 
 const AUTOR_DOC =
   "Autores: lead; humano (+ membro); atalho (pessoa usando atalho /); celular (aparelho fora do CRM); fluxo (+ nome); agente_ia (SDR/IA); api (MCP/integração). Histórico sem sentBySource vem com inferido=true e base_inferencia. Telefones no texto saem mascarados (mascarar_texto=false desliga)."
@@ -338,6 +338,13 @@ function createScannerMcpServer(actor) {
     async (args) => textResult(await desfazerMarcacao(actor, args || {})),
   )
 
+  // Agentes IA v2 (só rascunho): a empresa vem de `conta`; escrita só com SCANNER_WRITE_*.
+  require("../agentsTools").registerAgentToolsScanner(server, actor, {
+    textResult,
+    contaSchema,
+    logAccess: require("./accessLog").logScannerAccess,
+  })
+
   return server
 }
 
@@ -361,6 +368,18 @@ module.exports = {
     "registrar_orcamento",
     "registrar_venda",
     "desfazer_marcacao",
+    // agentes IA v2 (só rascunho)
+    "listar_agentes",
+    "ver_agente",
+    "criar_agente_rascunho",
+    "atualizar_rascunho",
+    "diff_rascunho",
+    "testar_agente",
+    "ver_atividade_agente",
+    "listar_templates_agente",
+    "listar_modelos_agente",
+    "listar_versoes_agente",
+    "listar_recursos_crm_agente",
   ],
-  SCANNER_WRITE_TOOL_NAMES: ["marcar_qualificado", "registrar_orcamento", "registrar_venda", "desfazer_marcacao"],
+  SCANNER_WRITE_TOOL_NAMES: ["marcar_qualificado", "registrar_orcamento", "registrar_venda", "desfazer_marcacao", "criar_agente_rascunho", "atualizar_rascunho", "testar_agente"],
 }
