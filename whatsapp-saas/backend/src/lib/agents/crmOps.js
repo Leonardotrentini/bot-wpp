@@ -1,0 +1,235 @@
+/**
+ * Ações reais do agente v2 no CRM + estado por conversa + log de eventos.
+ * Reaproveita só funções neutras do CRM (tag/atividade/evento Meta/socket), sem nada da Vesto.
+ */
+
+const { stageByKey } = require("./prompt")
+const alerts = require("./alerts")
+
+function emitConversation(deps, conversationId) {
+  if (!deps?.io || !conversationId) return
+  setImmediate(async () => {
+    try {
+      const { emitCrmEvent, formatConversationRow, CONVERSATION_INCLUDE } = require("../crmCore")
+      const row = await deps.prisma.crmConversation.findUnique({ where: { id: conversationId }, include: CONVERSATION_INCLUDE })
+      if (row) emitCrmEvent(deps.io, row.userId, "crm:conversation", { conversation: formatConversationRow(row) })
+    } catch {
+      /* socket é melhor-esforço */
+    }
+  })
+}
+
+function emitAgentState(deps, userId, payload) {
+  if (!deps?.io) return
+  try {
+    require("../crmCore").emitCrmEvent(deps.io, userId, "crm:agent_v2", payload)
+  } catch {
+    /* ok */
+  }
+}
+
+async function activity(prisma, conv, payload) {
+  try {
+    const { logContactActivity } = require("../crmContactActivity")
+    await logContactActivity(prisma, { userId: conv.userId, contactId: conv.contactId, type: "ai_tool", payload: { ...payload, source: "agente_ia" } })
+  } catch {
+    /* ok */
+  }
+}
+
+async function ensureTag(prisma, userId, name) {
+  const existing = await prisma.crmTag.findFirst({ where: { userId, name: { equals: name, mode: "insensitive" } } })
+  if (existing) return existing
+  return prisma.crmTag.create({ data: { userId, name, color: /humano/i.test(name) ? "#ef4444" : "#22c55e" } })
+}
+
+async function addTag(deps, conv, name, { agentId = null } = {}) {
+  const { prisma } = deps
+  const tag = await ensureTag(prisma, conv.userId, name)
+  let created = true
+  try {
+    await prisma.crmContactTag.create({ data: { contactId: conv.contactId, tagId: tag.id } })
+  } catch (err) {
+    if (err?.code !== "P2002") throw err
+    created = false
+  }
+  if (created) {
+    try {
+      require("../metaConversions").fireMetaForNewContactTag(prisma, { userId: conv.userId, contactId: conv.contactId, tagName: tag.name }).catch(() => {})
+    } catch {
+      /* ok */
+    }
+    await activity(prisma, conv, { action: "add_tag", tagId: tag.id, tagName: tag.name, agentId })
+    emitConversation(deps, conv.id)
+  }
+  return { tag, created }
+}
+
+async function removeTag(deps, conv, name) {
+  const { prisma } = deps
+  const tag = await prisma.crmTag.findFirst({ where: { userId: conv.userId, name: { equals: name, mode: "insensitive" } } })
+  if (!tag) return { removed: false }
+  const r = await prisma.crmContactTag.deleteMany({ where: { contactId: conv.contactId, tagId: tag.id } })
+  if (r.count) {
+    await activity(prisma, conv, { action: "remove_tag", tagId: tag.id, tagName: tag.name })
+    emitConversation(deps, conv.id)
+  }
+  return { removed: r.count > 0 }
+}
+
+async function moveKanban(deps, conv, etapaId, extra = {}) {
+  if (!etapaId) return false
+  const { prisma } = deps
+  const stage = await prisma.crmKanbanStage.findFirst({ where: { id: etapaId, userId: conv.userId } })
+  if (!stage) return false // etapa de outra conta: ignora (isolamento)
+  await prisma.crmConversation.update({ where: { id: conv.id }, data: { kanbanStageId: stage.id } })
+  await activity(prisma, conv, { action: "move_stage", stageId: stage.id, stageName: stage.name, ...extra })
+  emitConversation(deps, conv.id)
+  return true
+}
+
+/** Saída do estágio anterior (tags/etapa) + entrada no novo (etapa do Kanban). */
+async function applyStage(deps, conv, { prev, next, agentId = null, motivo = "" }) {
+  if (prev && prev.key !== next.key) {
+    for (const t of prev.aoSair?.addTags || []) await addTag(deps, conv, t, { agentId })
+    for (const t of prev.aoSair?.removeTags || []) await removeTag(deps, conv, t)
+    if (prev.aoSair?.etapaId && !next.etapaId) await moveKanban(deps, conv, prev.aoSair.etapaId, { agentId })
+  }
+  if (next.etapaId) await moveKanban(deps, conv, next.etapaId, { agentId, estagio: next.key, motivo })
+  const data = { stageKey: next.key, stageEnteredAt: new Date(), fuTouches: 0 }
+  if (next.quemAtua !== "agente") Object.assign(data, { humanSince: new Date(), humanReason: `estagio:${next.key}` })
+  await deps.prisma.crmAiAgentConvState.updateMany({ where: { conversationId: conv.id }, data })
+}
+
+async function lastInboundText(prisma, conversationId) {
+  const m = await prisma.crmMessage.findFirst({ where: { conversationId, fromMe: false }, orderBy: { timestamp: "desc" }, select: { body: true } })
+  return m?.body || ""
+}
+
+async function sendAlert(deps, { conv, agent, config, alert, lead, state }) {
+  const vars = alerts.alertVars(config, { alert, lead, state, conversationId: conv.id, lastInbound: await lastInboundText(deps.prisma, conv.id) })
+  const text = alerts.renderAlert(config, vars)
+  const out = await alerts.sendAlert(deps, { config, tipo: alert.tipo || "humano", text, fallbackUserId: conv.userId })
+  await logEvent(deps.prisma, { agent, conv, type: "alerta", payload: { tipo: alert.tipo, motivo: alert.motivo, enviados: out.sent, falhas: out.failed, semDestinatario: out.skipped > 0 } })
+  return out
+}
+
+async function applyEscalation(deps, { conv, agent, config, gatilho, input, stageKey, lead, state }) {
+  const { prisma } = deps
+  for (const t of gatilho.acao.tags || []) await addTag(deps, conv, t, { agentId: agent?.id })
+  const st = stageKey ? stageByKey(config, stageKey) : null
+  const etapaId = gatilho.acao.etapaId || st?.etapaId || null
+  if (etapaId) await moveKanban(deps, conv, etapaId, { agentId: agent?.id, gatilho: gatilho.key })
+  const now = new Date()
+  const data = { humanSince: now, humanReason: gatilho.key, lastAlertAt: now, slaAlerts: 0 }
+  if (st) Object.assign(data, { stageKey: st.key, stageEnteredAt: now, fuTouches: 0 })
+  if (config.alertas.sla?.ativo) data.slaDueAt = new Date(now.getTime() + Number(config.alertas.sla.minutos || 30) * 60000)
+  await prisma.crmAiAgentConvState.updateMany({ where: { conversationId: conv.id }, data })
+  await cancelPendingAgentDeliveries(prisma, conv.id, "Passado para humano.")
+  await sendAlert(deps, {
+    conv,
+    agent,
+    config,
+    alert: { tipo: gatilho.acao.alertaTipo || "humano", motivo: gatilho.nome, resumo: input.resumo, pedido: input.pedido, cep: input.cep },
+    lead,
+    state: { ...state, stageKey: st?.key || state?.stageKey },
+  })
+  await logEvent(prisma, { agent, conv, type: "escalou", payload: { gatilho: gatilho.key, motivo: input.motivo } })
+  emitAgentState(deps, conv.userId, { conversationId: conv.id, humanSince: now, reason: gatilho.key })
+}
+
+async function annotate(deps, conv, { campo, valor, config }) {
+  const { prisma } = deps
+  if (campo === "nota") {
+    const contact = await prisma.crmContact.findUnique({ where: { id: conv.contactId }, select: { notes: true } })
+    const line = `[Agente IA ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}] ${valor}`
+    await prisma.crmContact.update({ where: { id: conv.contactId }, data: { notes: contact?.notes ? `${contact.notes}\n${line}` : line } })
+    return
+  }
+  const st = await prisma.crmAiAgentConvState.findUnique({ where: { conversationId: conv.id } })
+  const ficha = { ...(st?.ficha || {}), [campo]: valor }
+  await prisma.crmAiAgentConvState.updateMany({ where: { conversationId: conv.id }, data: { ficha } })
+  const map = (config.ficha.campos || []).find((c) => c.key === campo)
+  if (map?.campoKey) {
+    const contact = await prisma.crmContact.findUnique({ where: { id: conv.contactId }, select: { customFields: true } })
+    await prisma.crmContact.update({ where: { id: conv.contactId }, data: { customFields: { ...(contact?.customFields || {}), [map.campoKey]: valor } } })
+  }
+  await activity(prisma, conv, { action: "ficha", campo, valor })
+}
+
+async function cancelPendingAgentDeliveries(prisma, conversationId, reason, kinds = ["agent", "agent_fu"]) {
+  const r = await prisma.crmDelivery.updateMany({
+    where: { conversationId, status: "pending", kind: { in: kinds } },
+    data: { status: "cancelled", error: reason },
+  })
+  return r.count
+}
+
+async function logEvent(prisma, { agent, conv = null, type, payload = null, usage = null, model = null, costUsd = 0 }) {
+  try {
+    await prisma.crmAiAgentEvent.create({
+      data: {
+        agentId: agent?.id || "desconhecido",
+        organizationId: agent?.organizationId || "desconhecido",
+        userId: conv?.userId || null,
+        conversationId: conv?.id || null,
+        contactId: conv?.contactId || null,
+        type,
+        payload: payload ?? undefined,
+        model,
+        inputTokens: usage?.inputTokens || 0,
+        outputTokens: usage?.outputTokens || 0,
+        cacheReadTokens: usage?.cacheReadTokens || 0,
+        cacheWriteTokens: usage?.cacheWriteTokens || 0,
+        costUsd: Number(costUsd) || 0,
+      },
+    })
+  } catch (err) {
+    console.warn("[agents] evento não gravado:", err?.message || err)
+  }
+}
+
+/** Estado da conversa (cria no estágio inicial). Isolado: chave é a conversa, sempre com agentId/organizationId. */
+async function loadState(prisma, conv, agent, config) {
+  let st = await prisma.crmAiAgentConvState.findUnique({ where: { conversationId: conv.id } })
+  if (st && st.agentId !== agent.id) {
+    // Conversa trocou de agente (ex.: outro agente da mesma empresa assumiu a conta): recomeça o estado.
+    if (st.organizationId !== agent.organizationId) return null
+    st = await prisma.crmAiAgentConvState.update({ where: { conversationId: conv.id }, data: { agentId: agent.id, stageKey: config.funil.estagioInicial, fuTouches: 0 } })
+  }
+  if (!st) {
+    try {
+      st = await prisma.crmAiAgentConvState.create({
+        data: {
+          agentId: agent.id,
+          organizationId: agent.organizationId,
+          userId: conv.userId,
+          conversationId: conv.id,
+          contactId: conv.contactId,
+          stageKey: config.funil.estagioInicial,
+          stageEnteredAt: new Date(),
+        },
+      })
+    } catch (err) {
+      if (err?.code !== "P2002") throw err
+      st = await prisma.crmAiAgentConvState.findUnique({ where: { conversationId: conv.id } })
+    }
+  }
+  return st
+}
+
+module.exports = {
+  emitConversation,
+  emitAgentState,
+  addTag,
+  removeTag,
+  moveKanban,
+  applyStage,
+  applyEscalation,
+  sendAlert,
+  annotate,
+  cancelPendingAgentDeliveries,
+  logEvent,
+  loadState,
+  lastInboundText,
+}

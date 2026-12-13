@@ -1047,6 +1047,16 @@ async function runFlow(deps, flow, conversation, reason) {
   } catch {
     /* ok */
   }
+  // Agentes IA v2: fluxos marcados para silenciar na convivência com o agente.
+  try {
+    if (await require("./agents/engine").shouldSuppressFlow(prisma, flow, conversation)) {
+      await recordSkippedFlowRun(prisma, flow, conversation, reason, "agente_ia_suppress")
+      warnSkippedFlow(flow, conversation, reason, "agente_ia_suppress")
+      return false
+    }
+  } catch (err) {
+    console.warn("[agents] suprimir fluxo:", err?.message || err)
+  }
   const blockReason = await getFlowBlockReason(prisma, flow, conversation)
   if (blockReason) {
     await recordSkippedFlowRun(prisma, flow, conversation, reason, blockReason)
@@ -1477,6 +1487,14 @@ async function isDeliveryFlowPaused(prisma, delivery) {
 async function onHumanOutboundMessage(deps, { conversationId, userId = null }) {
   const { prisma } = deps
   if (!conversationId) return { cancelled: 0 }
+  // Agentes IA v2: humano respondeu → pausa o agente nesta conversa (ignora eco dos envios do próprio agente).
+  try {
+    require("./agents/engine")
+      .onHumanOutbound(deps, { conversationId })
+      .catch((err) => console.warn("[agents] pausa humana:", err?.message || err))
+  } catch {
+    /* ok */
+  }
   const cancelled = await cancelPendingFlowDeliveries(prisma, conversationId, {
     onlyCancelIfHumanReplies: true,
     reason: "Humano respondeu antes do envio automático.",
@@ -1598,6 +1616,13 @@ async function cancelFlowsBrokenByStageOrTag(deps, { conversation, previousStage
  */
 async function onStageChange(deps, { conversation, stageId, eventAt = null, previousStageId = undefined, cancelBrokenConditions = false }) {
   const { prisma } = deps
+  try {
+    require("./agents/engine")
+      .onKanbanStageChanged(deps, { conversation, stageId })
+      .catch((err) => console.warn("[agents] etapa:", err?.message || err))
+  } catch {
+    /* ok */
+  }
   if (cancelBrokenConditions) {
     await cancelFlowsBrokenByStageOrTag(deps, {
       conversation: { ...conversation, kanbanStageId: stageId },
@@ -1805,10 +1830,19 @@ async function dispatchCrmMessageFlows(deps, result, { includeAi = false } = {})
           console.error("[ai-sdr] dispatch:", err?.message || err),
         )
       } else {
-        const { maybeReplyWithAi } = require("./crmAiAgent")
-        await maybeReplyWithAi(deps, { conversation, message }).catch((err) =>
-          console.error("[crm-ai] dispatch:", err?.message || err),
-        )
+        // Agentes IA v2 (por empresa): se a conta é atendida por um, o agente antigo não roda.
+        let handledByV2 = false
+        try {
+          handledByV2 = await require("./agents/engine").onInbound(deps, { conversation, message })
+        } catch (err) {
+          console.error("[agents] dispatch:", err?.message || err)
+        }
+        if (!handledByV2) {
+          const { maybeReplyWithAi } = require("./crmAiAgent")
+          await maybeReplyWithAi(deps, { conversation, message }).catch((err) =>
+            console.error("[crm-ai] dispatch:", err?.message || err),
+          )
+        }
       }
     } catch (err) {
       console.error("[crm-ai] dispatch gate:", err?.message || err)

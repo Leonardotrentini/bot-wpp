@@ -352,6 +352,7 @@ app.get("/api/crm/sdr/google/callback", async (req, res) => {
 })
 
 app.use("/api/crm", createCrmRouter({ io }))
+app.use("/api/agents", require("./routes/crmAgentsV2").createAgentsV2Router({ io }))
   app.use("/api/reports", createReportsRouter())
   app.use("/api/integrations", createIntegrationsRouter())
   app.use("/api/push", createPushRouter())

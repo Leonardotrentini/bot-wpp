@@ -1069,9 +1069,188 @@ model CrmAiAgent {
   createdAt                 DateTime @default(now())
   updatedAt                 DateTime @updatedAt
   knowledge                 CrmAiAgentKnowledge[]
+  /// Motor: legacy = agente antigo (1 gatilho, texto livre); v2 = construtor configurável por empresa.
+  engine                    String   @default("legacy")
+  /// v2: desligado | rascunho (gera sugestão, humano aprova) | auto (envia sozinho). Só humano muda no painel.
+  status                    String   @default("desligado")
+  statusChangedAt           DateTime?
+  statusChangedBy           String?
+  /// v2: versão publicada em vigor (CrmAiAgentConfigVersion.version). null = nunca publicado.
+  publishedVersion          Int?
+  /// v2: rascunho da configuração (nada muda no atendimento até publicar).
+  draftConfig               Json?
+  draftUpdatedAt            DateTime?
+  draftUpdatedBy            String?
+  /// v2: contas (userId) em que o agente atua — espelho da versão publicada, para achar o agente rápido.
+  scopeUserIds              String[] @default([])
+  templateKey               String?
+  versions                  CrmAiAgentConfigVersion[]
 
   @@index([userId])
   @@index([organizationId])
+  @@index([engine, status])
+}
+
+/// Versões publicadas da configuração de um agente v2 (histórico imutável; rollback = nova versão copiando uma antiga).
+model CrmAiAgentConfigVersion {
+  id             String     @id @default(cuid())
+  agentId        String
+  agent          CrmAiAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  organizationId String
+  version        Int
+  config         Json
+  note           String?
+  authorId       String?
+  authorName     String?
+  restoredFrom   Int?
+  createdAt      DateTime   @default(now())
+
+  @@unique([agentId, version])
+  @@index([organizationId])
+}
+
+/// Chaves de IA da empresa para os agentes v2 (Anthropic e OpenAI separadas, cifradas). Sem fallback para o ambiente.
+model OrganizationAgentKeys {
+  id                 String    @id @default(cuid())
+  organizationId     String    @unique
+  anthropicKeyEnc    String?
+  anthropicLast4     String?
+  anthropicStatus    String?
+  anthropicCheckedAt DateTime?
+  openaiKeyEnc       String?
+  openaiLast4        String?
+  openaiStatus       String?
+  openaiCheckedAt    DateTime?
+  /// Teto de gasto mensal (US$) somando todos os agentes v2 da empresa. null = sem teto.
+  monthlyBudgetUsd   Float?
+  /// pausar = agente para de responder; so_responder = responde, mas sem follow-up/proativo.
+  budgetAction       String    @default("pausar")
+  budgetAlert80Month String?
+  budgetAlert100Month String?
+  updatedAt          DateTime  @updatedAt
+  updatedBy          String?
+}
+
+/// Estado do agente v2 por conversa (isolado por empresa).
+model CrmAiAgentConvState {
+  id               String    @id @default(cuid())
+  agentId          String
+  organizationId   String
+  userId           String
+  conversationId   String    @unique
+  contactId        String?
+  enabled          Boolean   @default(true)
+  /// null = segue o status do agente; rascunho | auto só nesta conversa.
+  modeOverride     String?
+  pausedUntil      DateTime?
+  pauseReason      String?
+  /// Estágio do funil do agente (key do estágio na config).
+  stageKey         String?
+  stageEnteredAt   DateTime?
+  /// Humano assumiu (gatilho, botão "assumir" ou estágio de humano).
+  humanSince       DateTime?
+  humanReason      String?
+  lastAlertAt      DateTime?
+  slaDueAt         DateTime?
+  slaAlerts        Int       @default(0)
+  abVariant        String?
+  abConverted      Boolean   @default(false)
+  openingSentAt    DateTime?
+  firstReplyAt     DateTime?
+  /// contadores diários { "2026-12-13": { audio: 2, imagem: 1 } }
+  counters         Json?
+  /// Ficha do lead coletada pelo agente { campo: valor }.
+  ficha            Json?
+  /// Marcos combinados com o lead [{ data, at, motivo, deliveryId }].
+  marcos           Json?
+  /// Toques de follow-up já enviados no estágio atual (zera ao mudar de estágio ou o lead responder).
+  fuTouches        Int       @default(0)
+  lastInboundAt    DateTime?
+  lastAgentSendAt  DateTime?
+  /// Hora da última mensagem do lead já coberta por uma resposta do agente (mensagem que chega durante o envio ganha resposta própria).
+  answeredUntil    DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([agentId])
+  @@index([organizationId])
+  @@index([slaDueAt])
+}
+
+/// Eventos do agente v2 (atividade, erros, custo e tokens) — sempre com organizationId.
+model CrmAiAgentEvent {
+  id               String   @id @default(cuid())
+  agentId          String
+  organizationId   String
+  userId           String?
+  conversationId   String?
+  contactId        String?
+  type             String
+  payload          Json?
+  model            String?
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  costUsd          Float    @default(0)
+  createdAt        DateTime @default(now())
+
+  @@index([agentId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([conversationId, createdAt])
+}
+
+/// Sugestões do modo rascunho do agente v2 (humano aprova/edita/descarta).
+model CrmAiAgentDraftReply {
+  id             String    @id @default(cuid())
+  agentId        String
+  organizationId String
+  userId         String
+  conversationId String
+  contactId      String?
+  text           String    @db.Text
+  balloons       Json?
+  actions        Json?
+  status         String    @default("pending")
+  editedText     String?   @db.Text
+  blockReason    String?
+  model          String?
+  costUsd        Float     @default(0)
+  createdAt      DateTime  @default(now())
+  reviewedAt     DateTime?
+  reviewedBy     String?
+
+  @@index([conversationId, status])
+  @@index([agentId, createdAt])
+  @@index([userId, status])
+}
+
+/// Templates de partida por nicho (editáveis pelo admin). Agente nasce como cópia; alterar o template não altera agentes.
+model CrmAiAgentTemplate {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  niche       String?
+  description String?
+  config      Json
+  updatedAt   DateTime @updatedAt
+  updatedBy   String?
+}
+
+/// Auditoria das chamadas de configuração de agentes (painel e API/MCP).
+model CrmAiAgentAudit {
+  id             String   @id @default(cuid())
+  organizationId String?
+  agentId        String?
+  actor          String
+  channel        String   @default("painel")
+  action         String
+  detail         Json?
+  ok             Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([agentId, createdAt])
 }
 
 model CrmAiAgentKnowledge {
