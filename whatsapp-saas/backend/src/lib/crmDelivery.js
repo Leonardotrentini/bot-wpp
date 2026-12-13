@@ -290,6 +290,12 @@ async function processOneDelivery(deps, delivery, options = {}) {
     delivery = ready
   }
 
+  if (delivery.kind === "agent" || delivery.kind === "agent_fu") {
+    // Agentes IA v2: roda em segundo plano (não segura a fila do SDR/fluxos) e finaliza a entrega sozinho.
+    await require("./agents/engine").dispatchDelivery(deps, delivery)
+    return
+  }
+
   if (delivery.kind === "ai_sdr" || delivery.kind === "ai_sdr_fu") {
     const { materializeSdrDelivery } = require("./crmAiSdrVesto")
     const ready = await materializeSdrDelivery(deps, delivery)
@@ -423,7 +429,7 @@ async function processOneDelivery(deps, delivery, options = {}) {
 
     const kind = String(delivery.kind || "flow")
     const isFlow = kind === "flow" || kind === "flow_action"
-    const isAi = kind === "ai" || kind === "ai_sdr" || kind === "sdr"
+    const isAi = kind === "ai" || kind === "ai_sdr" || kind === "sdr" || kind === "agent_media"
     const sentBySource = isFlow ? "fluxo" : isAi ? "agente_ia" : "api"
     const flowId = isFlow ? delivery.sourceId || delivery.flowRunId || null : null
 
@@ -572,6 +578,8 @@ async function pickEligibleDeliveries(prisma, limit) {
         createdAt: { lt: row.createdAt },
         // Resposta do SDR a mensagem do lead nunca espera follow-up agendado (que é cancelado quando o lead fala).
         ...(row.kind === "ai_sdr" ? { kind: { not: "ai_sdr_fu" } } : {}),
+        // Idem para os agentes v2: resposta ao lead não espera toque de follow-up agendado.
+        ...(row.kind === "agent" ? { kind: { not: "agent_fu" } } : {}),
       },
       select: { id: true },
     })
@@ -588,6 +596,11 @@ async function processPendingCrmDeliveries(deps) {
   busy = true
   try {
     await recoverStaleSendingDeliveries(deps.prisma)
+    try {
+      await require("./agents/engine").sweep(deps)
+    } catch (err) {
+      console.warn("[agents] varredura:", err?.message || err)
+    }
     try {
       const { remindStaleSdrDrafts } = require("./crmAiSdrVesto")
       await remindStaleSdrDrafts(deps)

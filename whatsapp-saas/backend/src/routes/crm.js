@@ -3182,7 +3182,7 @@ function createCrmRouter({ io }) {
   }
 
   async function findOrgAgent(req, id) {
-    const agent = await prisma.crmAiAgent.findFirst({ where: { id } })
+    const agent = await prisma.crmAiAgent.findFirst({ where: { id, engine: "legacy" } })
     if (!agent || !agentInOrganization(agent, req.dataScope)) return null
     if (!req.dataScope.isOwner && !agentCoversMember(agent, req.user.sub)) return null
     return agent
@@ -3762,8 +3762,8 @@ function createCrmRouter({ io }) {
     const orgId = req.dataScope.orgId
     const agents = await prisma.crmAiAgent.findMany({
       where: orgId
-        ? { OR: [{ organizationId: orgId }, { organizationId: null, userId: { in: req.dataScope.userIds } }] }
-        : { userId: req.user.sub },
+        ? { engine: "legacy", OR: [{ organizationId: orgId }, { organizationId: null, userId: { in: req.dataScope.userIds } }] }
+        : { engine: "legacy", userId: req.user.sub },
       orderBy: { createdAt: "asc" },
     })
     const row = orgId

@@ -36,6 +36,7 @@ import { Spinner } from '../../components/common/Spinner.jsx'
 import { useToast } from '../../contexts/ToastContext.jsx'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import { onSocketEvent, onSocketReconnect } from '../../services/socket.js'
+import { AgentV2ChatPanel } from '../../components/crm/agentsV2/AgentV2ChatPanel.jsx'
 
 /** Fallback quando o socket falha: lista 1:1 não tem poll nativo. */
 const INBOX_POLL_MS = 20000
@@ -2595,6 +2596,21 @@ export function Chat() {
             </div>
 
             {!activeIsGroup && active?.id ? <SdrAutoContinueBanner conversationId={active.id} /> : null}
+            {!activeIsGroup && active?.id ? (
+              <AgentV2ChatPanel
+                conversationId={active.id}
+                refreshKey={messages.length}
+                onSent={async () => {
+                  scrollToEndRef.current = true
+                  try {
+                    const result = await fetchMessagesPage(active.id, { limit: 50 })
+                    if (activeIdRef.current === active.id && result?.messages) setMessages(result.messages)
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+              />
+            ) : null}
             {!activeIsGroup && active?.id ? (
               <SdrDraftPanel
                 conversationId={active.id}

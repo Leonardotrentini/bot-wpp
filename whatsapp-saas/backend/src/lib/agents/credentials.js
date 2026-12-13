@@ -1,0 +1,161 @@
+/**
+ * Chaves de IA da EMPRESA para os agentes v2.
+ *
+ * Regra inegociável: nunca usa ANTHROPIC_API_KEY / OPENAI_API_KEY do ambiente (são do SDR da Vesto).
+ * Sem chave da empresa → o agente não roda e o painel mostra o motivo.
+ */
+
+const { encryptApiKey, decryptApiKey, last4 } = require("../crmAiCredentials")
+
+const ANTHROPIC_URL = "https://api.anthropic.com/v1"
+const OPENAI_URL = "https://api.openai.com/v1"
+
+function maskedStatus(row) {
+  return {
+    anthropic: {
+      configured: Boolean(row?.anthropicKeyEnc),
+      last4: row?.anthropicLast4 || null,
+      status: row?.anthropicStatus || null,
+      checkedAt: row?.anthropicCheckedAt || null,
+    },
+    openai: {
+      configured: Boolean(row?.openaiKeyEnc),
+      last4: row?.openaiLast4 || null,
+      status: row?.openaiStatus || null,
+      checkedAt: row?.openaiCheckedAt || null,
+    },
+    budget: {
+      monthlyUsd: row?.monthlyBudgetUsd ?? null,
+      action: row?.budgetAction || "pausar",
+    },
+  }
+}
+
+async function getRow(prisma, organizationId) {
+  if (!organizationId || !prisma.organizationAgentKeys) return null
+  return prisma.organizationAgentKeys.findUnique({ where: { organizationId } })
+}
+
+/**
+ * Chaves decifradas da empresa. Devolve { anthropic: string|null, openai: string|null }.
+ * Nunca lê o ambiente.
+ */
+async function resolveOrgKeys(prisma, organizationId) {
+  const row = await getRow(prisma, organizationId)
+  const out = { organizationId, anthropic: null, openai: null }
+  if (!row) return out
+  try {
+    if (row.anthropicKeyEnc) out.anthropic = decryptApiKey(row.anthropicKeyEnc)
+  } catch {
+    out.anthropic = null
+  }
+  try {
+    if (row.openaiKeyEnc) out.openai = decryptApiKey(row.openaiKeyEnc)
+  } catch {
+    out.openai = null
+  }
+  return out
+}
+
+/** Testa a chave chamando a API de listagem de modelos (sem custo de tokens). */
+async function probeKey(provider, apiKey, { fetchImpl = fetch } = {}) {
+  try {
+    const url = provider === "anthropic" ? `${ANTHROPIC_URL}/models?limit=1` : `${OPENAI_URL}/models`
+    const headers =
+      provider === "anthropic"
+        ? { "x-api-key": apiKey, "anthropic-version": "2023-06-01" }
+        : { Authorization: `Bearer ${apiKey}` }
+    const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(15000) })
+    if (res.ok) return { ok: true, status: "ok" }
+    if (res.status === 401 || res.status === 403) return { ok: false, status: "invalida" }
+    return { ok: false, status: `erro_${res.status}` }
+  } catch (err) {
+    return { ok: false, status: "sem_conexao", error: err?.message || String(err) }
+  }
+}
+
+async function saveKey(prisma, organizationId, provider, apiKey, { actor = null, fetchImpl } = {}) {
+  if (!["anthropic", "openai"].includes(provider)) throw Object.assign(new Error("Provedor inválido."), { code: "VALIDATION" })
+  const key = String(apiKey || "").trim()
+  if (key.length < 12) throw Object.assign(new Error("Chave muito curta."), { code: "VALIDATION" })
+  if (provider === "anthropic" && !key.startsWith("sk-ant-")) {
+    throw Object.assign(new Error("A chave Anthropic começa com sk-ant-."), { code: "VALIDATION" })
+  }
+  const probe = await probeKey(provider, key, { fetchImpl })
+  const fields =
+    provider === "anthropic"
+      ? { anthropicKeyEnc: encryptApiKey(key), anthropicLast4: last4(key), anthropicStatus: probe.status, anthropicCheckedAt: new Date() }
+      : { openaiKeyEnc: encryptApiKey(key), openaiLast4: last4(key), openaiStatus: probe.status, openaiCheckedAt: new Date() }
+  const row = await prisma.organizationAgentKeys.upsert({
+    where: { organizationId },
+    create: { organizationId, ...fields, updatedBy: actor },
+    update: { ...fields, updatedBy: actor },
+  })
+  return { ...maskedStatus(row), probe }
+}
+
+async function removeKey(prisma, organizationId, provider, { actor = null } = {}) {
+  const fields =
+    provider === "anthropic"
+      ? { anthropicKeyEnc: null, anthropicLast4: null, anthropicStatus: null, anthropicCheckedAt: null }
+      : { openaiKeyEnc: null, openaiLast4: null, openaiStatus: null, openaiCheckedAt: null }
+  const row = await prisma.organizationAgentKeys.upsert({
+    where: { organizationId },
+    create: { organizationId, updatedBy: actor },
+    update: { ...fields, updatedBy: actor },
+  })
+  return maskedStatus(row)
+}
+
+async function saveBudget(prisma, organizationId, { monthlyUsd, action }, { actor = null } = {}) {
+  const val = monthlyUsd == null || monthlyUsd === "" ? null : Number(monthlyUsd)
+  if (val != null && (!Number.isFinite(val) || val < 0)) throw Object.assign(new Error("Teto inválido."), { code: "VALIDATION" })
+  const act = action === "so_responder" ? "so_responder" : "pausar"
+  const row = await prisma.organizationAgentKeys.upsert({
+    where: { organizationId },
+    create: { organizationId, monthlyBudgetUsd: val, budgetAction: act, updatedBy: actor },
+    update: { monthlyBudgetUsd: val, budgetAction: act, updatedBy: actor },
+  })
+  return maskedStatus(row)
+}
+
+/** Que chaves uma config precisa (principal, reserva, interno, áudio/imagem). */
+function requiredProviders(config) {
+  const { providerOf } = require("./pricing")
+  const need = new Set()
+  const c = config?.cerebro || {}
+  if (c.modelo) need.add(providerOf(c.modelo))
+  if (c.modeloReserva) need.add(providerOf(c.modeloReserva))
+  if (c.modeloInterno) need.add(providerOf(c.modeloInterno))
+  if (config?.midia?.audio?.ativo) need.add("openai")
+  if (config?.midia?.imagem?.ativo && c.modeloImagem) need.add(providerOf(c.modeloImagem))
+  return [...need]
+}
+
+/** Motivos que impedem o agente de rodar por falta de chave (texto do painel). */
+function missingKeyReasons(config, keys) {
+  const out = []
+  const main = config?.cerebro?.modelo
+  const { providerOf } = require("./pricing")
+  if (main && !keys?.[providerOf(main)]) {
+    out.push(`Falta a chave ${providerOf(main) === "anthropic" ? "Anthropic" : "OpenAI"} da empresa (modelo principal ${main}).`)
+  }
+  const interno = config?.cerebro?.modeloInterno
+  if (interno && !keys?.[providerOf(interno)]) {
+    out.push(`Falta a chave ${providerOf(interno) === "anthropic" ? "Anthropic" : "OpenAI"} para o modelo de tarefas internas (${interno}).`)
+  }
+  if (config?.midia?.audio?.ativo && !keys?.openai) out.push("Transcrição de áudio ligada sem chave OpenAI da empresa.")
+  return out
+}
+
+module.exports = {
+  maskedStatus,
+  getRow,
+  resolveOrgKeys,
+  probeKey,
+  saveKey,
+  removeKey,
+  saveBudget,
+  requiredProviders,
+  missingKeyReasons,
+}

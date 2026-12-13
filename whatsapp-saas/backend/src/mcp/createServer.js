@@ -797,6 +797,8 @@ function createCrmMcpServer(userId) {
       },
     )
   }
+  // Agentes IA v2 (seção 17): só rascunho, auditado, nunca publica/liga/envia.
+  require("./agentsTools").registerAgentTools(server, userId, { logToolCall, textResult })
   return server
 }
 

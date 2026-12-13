@@ -1,0 +1,422 @@
+/**
+ * Rotas do construtor de agentes v2 (painel). Montadas em /api/agents.
+ *
+ * - Tudo é por empresa (req.dataScope.orgId). Um agente de outra empresa responde 404.
+ * - Editar/publicar/ligar: só o dono da empresa, logado no painel (JWT). O MCP não passa por aqui.
+ */
+
+const express = require("express")
+const { prisma } = require("../lib/prisma")
+const { authMiddleware } = require("../lib/auth")
+const cfgLib = require("../lib/agents/config")
+const store = require("../lib/agents/store")
+const creds = require("../lib/agents/credentials")
+const pricing = require("../lib/agents/pricing")
+
+function actorOf(req) {
+  return req.user?.sub || "desconhecido"
+}
+
+async function actorName(req) {
+  const u = await prisma.user.findUnique({ where: { id: req.user.sub }, select: { name: true, email: true } }).catch(() => null)
+  return u?.name || u?.email || null
+}
+
+function wrap(fn) {
+  return async (req, res) => {
+    try {
+      await fn(req, res)
+    } catch (err) {
+      const status = err?.status || 500
+      if (status >= 500) console.error("[agentsV2]", req.method, req.path, err)
+      res.status(status).json({
+        error: err?.code || "ERROR",
+        message: status >= 500 ? "Falha no servidor." : err.message,
+        ...(err?.errors ? { errors: err.errors } : {}),
+        ...(err?.warnings ? { warnings: err.warnings } : {}),
+        ...(err?.reasons ? { reasons: err.reasons } : {}),
+      })
+    }
+  }
+}
+
+function requireOrg(req) {
+  if (!req.dataScope?.orgId) throw store.httpError(400, "NO_ORG", "Sua conta não está em uma empresa.")
+  return req.dataScope.orgId
+}
+
+function requireOwner(req) {
+  requireOrg(req)
+  if (!req.dataScope.isOwner) throw store.httpError(403, "FORBIDDEN", "Só o dono da empresa configura agentes.")
+}
+
+async function agentPayload(agent) {
+  const published = await store.publishedConfig(prisma, agent)
+  const draft = agent.draftConfig ? cfgLib.normalizeConfig(agent.draftConfig) : published
+  const ctx = await store.validationContext(prisma, agent.organizationId)
+  const v = draft ? cfgLib.validateConfig(draft, ctx) : { errors: [], warnings: [] }
+  const reasons = await store.readiness(prisma, agent)
+  return {
+    id: agent.id,
+    name: agent.name,
+    engine: agent.engine,
+    status: agent.status,
+    statusChangedAt: agent.statusChangedAt,
+    publishedVersion: agent.publishedVersion,
+    templateKey: agent.templateKey,
+    scopeUserIds: agent.scopeUserIds,
+    draftUpdatedAt: agent.draftUpdatedAt,
+    draft,
+    published,
+    draftChanges: cfgLib.diffConfigs(published, draft).length,
+    errors: v.errors,
+    warnings: v.warnings,
+    readiness: reasons,
+    createdAt: agent.createdAt,
+  }
+}
+
+function createAgentsV2Router({ io = null } = {}) {
+  const router = express.Router()
+  router.use(authMiddleware)
+
+  // Rotas operacionais (simulador, atividade, conversas, catálogo, sugestões, Chat) — antes de "/:id" para não colidir.
+  require("./crmAgentsV2Ops").register(router, { wrap, requireOrg, requireOwner, actorOf, actorName, agentPayload, io })
+
+  // ── Metadados para o editor (seção 17 também usa as listas) ──
+  router.get(
+    "/meta",
+    wrap(async (req, res) => {
+      const orgId = requireOrg(req)
+      const members = await prisma.organizationMember.findMany({
+        where: { organizationId: orgId },
+        select: { userId: true, role: true, user: { select: { name: true, email: true } } },
+      })
+      const ids = members.map((m) => m.userId)
+      const [conns, stages, tags, flows, quick, fields] = await Promise.all([
+        prisma.whatsAppConnection.findMany({ where: { userId: { in: ids } }, select: { userId: true, phone: true, phoneDigits: true, status: true } }),
+        prisma.crmKanbanStage.findMany({ where: { userId: { in: ids } }, orderBy: { sortOrder: "asc" }, select: { id: true, userId: true, name: true, color: true } }),
+        prisma.crmTag.findMany({ where: { userId: { in: ids } }, orderBy: { name: "asc" }, select: { id: true, userId: true, name: true, color: true } }),
+        prisma.crmFlow.findMany({ where: { userId: { in: ids } }, select: { id: true, userId: true, name: true, enabled: true, trigger: true } }),
+        prisma.crmQuickReply.findMany({ where: { userId: { in: ids } }, select: { id: true, userId: true, shortcut: true, title: true, mediaType: true } }),
+        prisma.crmCustomFieldDef.findMany({ where: { userId: { in: ids } }, select: { id: true, userId: true, name: true, key: true } }),
+      ])
+      const sdr = (() => {
+        try {
+          return require("../lib/crmAiSdrConfig").VESTO_USER_ID
+        } catch {
+          return null
+        }
+      })()
+      const connBy = new Map(conns.map((c) => [c.userId, c]))
+      res.json({
+        isOwner: req.dataScope.isOwner,
+        accounts: members.map((m) => ({
+          userId: m.userId,
+          name: m.user?.name || m.user?.email || m.userId,
+          role: m.role,
+          phone: connBy.get(m.userId)?.phoneDigits || connBy.get(m.userId)?.phone || null,
+          connected: connBy.get(m.userId)?.status === "CONNECTED",
+          isSdr: m.userId === sdr,
+        })),
+        stages,
+        tags,
+        flows: flows.map((f) => ({ id: f.id, userId: f.userId, name: f.name, enabled: f.enabled, trigger: f.trigger?.type || null })),
+        quickReplies: quick,
+        customFields: fields,
+        ...pricing.publicModelList(),
+        templates: Object.values(cfgLib.BUILTIN_TEMPLATES).map((t) => ({ key: t.key, name: t.name, niche: t.niche, description: t.description })),
+        tools: cfgLib.TOOL_NAMES,
+        alertTypes: cfgLib.ALERT_TYPES,
+        placeholders: ["nome", "telefone", "motivo", "estagio", "pedido", "cep", "ultimo_trecho", "resumo", "link", "urgencia", "agente", "empresa", "responsavel", "quando"],
+        blank: cfgLib.blankConfig(),
+      })
+    }),
+  )
+
+  // ── Chaves da empresa (Anthropic / OpenAI) e teto de gasto ──
+  router.get(
+    "/keys",
+    wrap(async (req, res) => {
+      const orgId = requireOrg(req)
+      res.json(creds.maskedStatus(await creds.getRow(prisma, orgId)))
+    }),
+  )
+  router.put(
+    "/keys/:provider",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const out = await creds.saveKey(prisma, req.dataScope.orgId, req.params.provider, req.body?.apiKey, { actor: actorOf(req) }).catch((err) => {
+        throw store.httpError(err.code === "VALIDATION" ? 400 : 500, err.code || "ERROR", err.message)
+      })
+      store.invalidate()
+      await store.audit(prisma, { organizationId: req.dataScope.orgId, actor: actorOf(req), action: "salvar_chave", detail: { provider: req.params.provider, status: out.probe.status } })
+      res.json(out)
+    }),
+  )
+  router.delete(
+    "/keys/:provider",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const out = await creds.removeKey(prisma, req.dataScope.orgId, req.params.provider, { actor: actorOf(req) })
+      store.invalidate()
+      await store.audit(prisma, { organizationId: req.dataScope.orgId, actor: actorOf(req), action: "remover_chave", detail: { provider: req.params.provider } })
+      res.json(out)
+    }),
+  )
+  router.put(
+    "/budget",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const out = await creds.saveBudget(prisma, req.dataScope.orgId, req.body || {}, { actor: actorOf(req) }).catch((err) => {
+        throw store.httpError(400, "VALIDATION", err.message)
+      })
+      await store.audit(prisma, { organizationId: req.dataScope.orgId, actor: actorOf(req), action: "teto_gasto", detail: req.body || {} })
+      res.json(out)
+    }),
+  )
+
+  // ── Agentes ──
+  router.get(
+    "/",
+    wrap(async (req, res) => {
+      const orgId = requireOrg(req)
+      const rows = await store.listAgents(prisma, orgId)
+      const out = []
+      for (const a of rows) {
+        if (a.engine === "v2") {
+          out.push({
+            id: a.id,
+            name: a.name,
+            engine: "v2",
+            status: a.status,
+            publishedVersion: a.publishedVersion,
+            scopeUserIds: a.scopeUserIds,
+            readiness: await store.readiness(prisma, a),
+            updatedAt: a.updatedAt,
+          })
+        } else {
+          out.push({ id: a.id, name: a.name, engine: "legacy", status: "desligado", legacyEnabled: a.enabled })
+        }
+      }
+      res.json({ agents: out, keys: creds.maskedStatus(await creds.getRow(prisma, orgId)) })
+    }),
+  )
+
+  router.post(
+    "/",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const agent = await store.createAgent(prisma, {
+        organizationId: req.dataScope.orgId,
+        ownerUserId: req.user.sub,
+        name: req.body?.name,
+        templateKey: req.body?.templateKey || "atacado_moda",
+        actor: actorOf(req),
+      })
+      res.status(201).json(await agentPayload(agent))
+    }),
+  )
+
+  router.post(
+    "/import",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const raw = req.body?.json ?? req.body
+      const parsed = typeof raw === "string" ? JSON.parse(raw) : raw
+      const config = parsed?.config || parsed
+      if (!config || typeof config !== "object") throw store.httpError(400, "VALIDATION", "JSON inválido.")
+      const agent = await store.createAgent(prisma, {
+        organizationId: req.dataScope.orgId,
+        ownerUserId: req.user.sub,
+        name: req.body?.name || parsed?.name || "Agente importado",
+        config,
+        actor: actorOf(req),
+      })
+      res.status(201).json(await agentPayload(agent))
+    }),
+  )
+
+  router.post(
+    "/legacy/:id/migrate",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const agent = await store.migrateLegacy(prisma, { legacyId: req.params.id, organizationId: req.dataScope.orgId, actor: actorOf(req) })
+      res.status(201).json(await agentPayload(agent))
+    }),
+  )
+
+  router.get(
+    "/:id",
+    wrap(async (req, res) => {
+      const agent = await store.getAgentForOrg(prisma, req.params.id, requireOrg(req))
+      res.json(await agentPayload(agent))
+    }),
+  )
+
+  router.put(
+    "/:id/draft",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const out = await store.saveDraft(prisma, {
+        agentId: req.params.id,
+        organizationId: req.dataScope.orgId,
+        config: req.body?.config || null,
+        patch: req.body?.patch || null,
+        name: req.body?.name || null,
+        actor: actorOf(req),
+      })
+      res.json(await agentPayload(out.agent))
+    }),
+  )
+
+  router.post(
+    "/:id/draft/discard",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const agent = await store.getAgentForOrg(prisma, req.params.id, req.dataScope.orgId)
+      const pub = await store.publishedConfig(prisma, agent)
+      const saved = await prisma.crmAiAgent.update({ where: { id: agent.id }, data: { draftConfig: pub || cfgLib.blankConfig(), draftUpdatedAt: new Date() } })
+      await store.audit(prisma, { organizationId: req.dataScope.orgId, agentId: agent.id, actor: actorOf(req), action: "descartar_rascunho" })
+      res.json(await agentPayload(saved))
+    }),
+  )
+
+  router.get(
+    "/:id/diff",
+    wrap(async (req, res) => {
+      res.json(await store.draftDiff(prisma, { agentId: req.params.id, organizationId: requireOrg(req) }))
+    }),
+  )
+
+  router.post(
+    "/:id/publish",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const out = await store.publish(prisma, {
+        agentId: req.params.id,
+        organizationId: req.dataScope.orgId,
+        note: req.body?.note || null,
+        actor: actorOf(req),
+        actorName: await actorName(req),
+      })
+      res.json({ ...(await agentPayload(out.agent)), publishedNow: out.version, changes: out.changes })
+    }),
+  )
+
+  router.get(
+    "/:id/versions",
+    wrap(async (req, res) => {
+      res.json({ versions: await store.listVersions(prisma, { agentId: req.params.id, organizationId: requireOrg(req) }) })
+    }),
+  )
+
+  router.get(
+    "/:id/versions/:version",
+    wrap(async (req, res) => {
+      const orgId = requireOrg(req)
+      const row = await store.getVersion(prisma, { agentId: req.params.id, organizationId: orgId, version: req.params.version })
+      const agent = await store.getAgentForOrg(prisma, req.params.id, orgId)
+      const current = await store.publishedConfig(prisma, agent)
+      res.json({ version: row.version, note: row.note, createdAt: row.createdAt, config: row.config, diffFromCurrent: cfgLib.diffConfigs(row.config, current) })
+    }),
+  )
+
+  router.post(
+    "/:id/restore",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const out = await store.restore(prisma, {
+        agentId: req.params.id,
+        organizationId: req.dataScope.orgId,
+        version: req.body?.version,
+        actor: actorOf(req),
+        actorName: await actorName(req),
+      })
+      res.json({ ...(await agentPayload(out.agent)), publishedNow: out.version })
+    }),
+  )
+
+  router.post(
+    "/:id/status",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const agent = await store.setStatus(prisma, { agentId: req.params.id, organizationId: req.dataScope.orgId, status: req.body?.status, actor: actorOf(req) })
+      res.json(await agentPayload(agent))
+    }),
+  )
+
+  router.get(
+    "/:id/export",
+    wrap(async (req, res) => {
+      const agent = await store.getAgentForOrg(prisma, req.params.id, requireOrg(req))
+      const which = req.query.from === "draft" ? "draft" : "published"
+      const cfg = which === "draft" ? cfgLib.normalizeConfig(agent.draftConfig) : await store.publishedConfig(prisma, agent)
+      res.json({ kind: "vesto-agente", schemaVersion: cfgLib.SCHEMA_VERSION, name: agent.name, from: which, exportedAt: new Date().toISOString(), config: cfgLib.stripForCopy(cfg || agent.draftConfig || {}) })
+    }),
+  )
+
+  router.post(
+    "/:id/duplicate",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const src = await store.getAgentForOrg(prisma, req.params.id, req.dataScope.orgId)
+      const agent = await store.createAgent(prisma, {
+        organizationId: req.dataScope.orgId,
+        ownerUserId: req.user.sub,
+        name: `${src.name} (cópia)`,
+        config: src.draftConfig || (await store.publishedConfig(prisma, src)),
+        actor: actorOf(req),
+      })
+      res.status(201).json(await agentPayload(agent))
+    }),
+  )
+
+  router.delete(
+    "/:id",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const agent = await store.getAgentForOrg(prisma, req.params.id, req.dataScope.orgId)
+      if (agent.status !== "desligado") throw store.httpError(400, "ON", "Desligue o agente antes de excluir.")
+      await prisma.crmAiAgent.delete({ where: { id: agent.id } })
+      store.invalidate(agent.id)
+      await store.audit(prisma, { organizationId: req.dataScope.orgId, agentId: agent.id, actor: actorOf(req), action: "excluir_agente", detail: { name: agent.name } })
+      res.json({ ok: true })
+    }),
+  )
+
+  /** Cria no Kanban de cada conta do escopo as etapas que faltam e mapeia no rascunho. */
+  router.post(
+    "/:id/stages/create-missing",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const agent = await store.getAgentForOrg(prisma, req.params.id, req.dataScope.orgId)
+      const cfg = cfgLib.normalizeConfig(agent.draftConfig)
+      const userId = req.body?.userId || cfg.escopo.contas[0]
+      const ctx = await store.validationContext(prisma, req.dataScope.orgId)
+      if (!userId || !ctx.memberUserIds.includes(userId)) throw store.httpError(400, "VALIDATION", "Escolha uma conta da empresa.")
+      const existing = await prisma.crmKanbanStage.findMany({ where: { userId }, orderBy: { sortOrder: "asc" } })
+      const byName = new Map(existing.map((s) => [s.name.trim().toLowerCase(), s]))
+      let order = existing.length ? Math.max(...existing.map((s) => s.sortOrder)) + 1 : 0
+      const created = []
+      for (const st of cfg.funil.estagios) {
+        const wanted = String(st.etapaNome || st.nome).trim()
+        let row = st.etapaId ? existing.find((s) => s.id === st.etapaId) : null
+        if (!row) row = byName.get(wanted.toLowerCase())
+        if (!row) {
+          row = await prisma.crmKanbanStage.create({ data: { userId, name: wanted, sortOrder: order++ } })
+          created.push(row.name)
+        }
+        st.etapaId = row.id
+        st.etapaNome = row.name
+      }
+      const out = await store.saveDraft(prisma, { agentId: agent.id, organizationId: req.dataScope.orgId, config: cfg, actor: actorOf(req) })
+      await store.audit(prisma, { organizationId: req.dataScope.orgId, agentId: agent.id, actor: actorOf(req), action: "criar_etapas", detail: { userId, created } })
+      res.json({ created, agent: await agentPayload(out.agent) })
+    }),
+  )
+
+  return router
+}
+
+module.exports = { createAgentsV2Router }

@@ -157,8 +157,8 @@ async function maybeReplyWithAi(deps, { conversation, message }) {
   }
 
   let agent = conversation.aiAgentId
-    ? await prisma.crmAiAgent.findFirst({ where: { id: conversation.aiAgentId, userId: conversation.userId } })
-    : await prisma.crmAiAgent.findFirst({ where: { userId: conversation.userId, enabled: true }, orderBy: { createdAt: "asc" } })
+    ? await prisma.crmAiAgent.findFirst({ where: { id: conversation.aiAgentId, userId: conversation.userId, engine: "legacy" } })
+    : await prisma.crmAiAgent.findFirst({ where: { userId: conversation.userId, enabled: true, engine: "legacy" }, orderBy: { createdAt: "asc" } })
 
   if (!agent || !agent.enabled) return { skipped: true, reason: "no_agent" }
   if (!aiConfigured()) return { skipped: true, reason: "ai_not_configured" }

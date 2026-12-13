@@ -42,6 +42,7 @@ import { FlowTester } from '../../components/crm/FlowTester.jsx'
 import { AgentEditorModal } from '../../components/crm/AgentEditorModal.jsx'
 import { AgentTestBench } from '../../components/crm/AgentPlayground.jsx'
 import { SdrSystemCard } from '../../components/crm/SdrSystemPanel.jsx'
+import { AgentsV2Panel } from '../../components/crm/agentsV2/AgentsV2Panel.jsx'
 import { describeAgentAudience } from '../../lib/agentPromptTemplates.js'
 import { buildQuickReplyPayload, QUICK_REPLY_MEDIA_LABELS } from '../../lib/quickReplyMedia.js'
 import { contactTitle, contactSubtitle, resolveContactPhone, formatPhoneBr, mergeIncomingConversation } from '../../lib/contactDisplay.js'
@@ -2948,6 +2949,15 @@ export function Crm() {
 
       {tab === 'agents' && (
         <div className="space-y-3">
+          <AgentsV2Panel
+            isOwner={isOrgOwner}
+            legacyAgents={agents}
+            onLegacyChanged={() => {
+              agentsLoadedRef.current = false
+              loadAgents()
+            }}
+          />
+          <p className="pt-4 text-xs font-medium uppercase tracking-wide text-stone-500">Agentes antigos e SDR Vesto</p>
           {isOrgOwner ? (
             <Card className="space-y-3">
               <p className="text-sm font-medium text-stone-100">API de IA desta empresa</p>
