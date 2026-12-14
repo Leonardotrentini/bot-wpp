@@ -1371,7 +1371,7 @@ async function criarEtapa(userId, args = {}) {
       apply: async () =>
         posQuadroEmpresa(userId, board, "criar", null, await prisma.$transaction(async (tx) => {
           const stage = await tx.crmKanbanStage.create({
-            data: { userId, name: nome, color: cor, sortOrder, ...(board ? { quadroId: board.id } : {}) },
+            data: { userId, name: nome, color: cor, sortOrder, ...(board ? { quadroId: board.id } : await quadrosLib.principalQuadroData(tx, userId)) },
           })
           const changeId = await recordChange(tx, {
             orgId,

@@ -329,6 +329,7 @@ async function importCrmPack(prisma, userId, pack) {
       row = await prisma.crmKanbanStage.create({
         data: {
           userId,
+          ...(await require("./crmQuadros").principalQuadroData(prisma, userId)),
           name: def.name,
           color: def.color,
           isDefault: def.isDefault,

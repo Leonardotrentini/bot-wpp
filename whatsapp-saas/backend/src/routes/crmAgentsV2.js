@@ -421,7 +421,9 @@ function createAgentsV2Router({ io = null } = {}) {
         let row = st.etapaId ? existing.find((s) => s.id === st.etapaId) : null
         if (!row) row = byName.get(wanted.toLowerCase())
         if (!row) {
-          row = await prisma.crmKanbanStage.create({ data: { userId, name: wanted, sortOrder: order++, ...(qBoard ? { quadroId: qBoard.id } : {}) } })
+          row = await prisma.crmKanbanStage.create({
+            data: { userId, name: wanted, sortOrder: order++, ...(qBoard ? { quadroId: qBoard.id } : await quadrosLib.principalQuadroData(prisma, userId)) },
+          })
           created.push(row.name)
         }
         st.etapaId = row.id

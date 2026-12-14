@@ -2607,6 +2607,10 @@ function createCrmRouter({ io }) {
       const tag = await prisma.crmTag.create({
         data: { userId: req.user.sub, name: parsed.data.name.trim(), color: parsed.data.color || "#22c55e" },
       })
+      // Dono com quadros ligados: a tag passa a existir nas contas da empresa (regra em crmDefaults.propagarTagEmpresa).
+      await require("../lib/crmDefaults")
+        .propagarTagEmpresa(prisma, req.user.sub, tag)
+        .catch((err) => console.warn("[crm-tags] propagar empresa:", err?.message || err))
       return res.status(201).json({ tag: formatTagRow(tag) })
     } catch {
       return res.status(409).json({ error: "TAG_EXISTS", message: "Já existe uma tag com esse nome." })
@@ -2649,7 +2653,12 @@ function createCrmRouter({ io }) {
     }
     const boards = await quadrosLib.listQuadros(prisma, userId, { incluirArquivados: true })
     if (q === "all") {
-      const stages = await prisma.crmKanbanStage.findMany({ where: { userId }, orderBy: { sortOrder: "asc" } })
+      // Etapas de quadro da empresa em que a conta está fora da equipe não entram (sem colunas fantasmas).
+      const fora = boards.filter((b) => b.naEquipe === false).map((b) => b.id)
+      const stages = await prisma.crmKanbanStage.findMany({
+        where: fora.length ? { userId, OR: [{ quadroId: null }, { quadroId: { notIn: fora } }] } : { userId },
+        orderBy: { sortOrder: "asc" },
+      })
       return res.json({ stages: stages.map((st) => formatStageRow(st, { withBoard: true, boards })) })
     }
     const rb = await quadrosLib.resolveBoard(prisma, userId, q, { permitirArquivado: true })
@@ -2708,6 +2717,7 @@ function createCrmRouter({ io }) {
     const stage = await prisma.crmKanbanStage.create({
       data: {
         userId,
+        ...(await quadrosLib.principalQuadroData(prisma, userId)),
         name: parsed.data.name.trim(),
         color: parsed.data.color || "#64748b",
         sortOrder: (max._max.sortOrder ?? -1) + 1,

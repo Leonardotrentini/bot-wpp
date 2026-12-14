@@ -69,6 +69,7 @@ async function resolveStageForConversationUser(prisma, { stageId, targetUserId, 
   const created = await prisma.crmKanbanStage.create({
     data: {
       userId: targetUserId,
+      ...(await require("./crmQuadros").principalQuadroData(prisma, targetUserId)),
       name: source.name,
       color: source.color || "#64748b",
       sortOrder: (max._max.sortOrder ?? -1) + 1,

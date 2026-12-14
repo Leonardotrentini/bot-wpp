@@ -2,8 +2,15 @@
  * Quadros da EMPRESA (dono + vendedores).
  *
  *  - Quem cria e gerencia é o dono (ou conta sem empresa). Os quadros do dono valem para a empresa toda.
- *  - Cada vendedor recebe um ESPELHO de cada quadro do dono (CrmQuadro com chave = id do quadro do dono),
- *    com as mesmas etapas (as etapas continuam por conta, como hoje: ids próprios, fluxos por conta).
+ *  - MODELO (decidido na auditoria de 13/12/2026): o quadro é UM SÓ para a empresa (o do dono é a fonte da verdade),
+ *    guardado como CÓPIA (espelho) na conta de cada membro: CrmQuadro com chave = id do quadro do dono.
+ *    Contatos, etapas, fluxos e tags continuam por conta (ids próprios), como sempre foram no CRM.
+ *  - Só quem está NA EQUIPE do quadro ganha etapas nele. Quem está fora tem só uma linha de controle
+ *    (espelho arquivado, naEquipe=false, SEM etapas): não aparece no Kanban, no MCP nem recebe leads.
+ *    As etapas são criadas quando a pessoa entra na equipe.
+ *  - Vendedor que entra na empresa depois NÃO entra sozinho nos quadros: o dono marca na equipe.
+ *    (Chamada antiga sem equipe — API/MCP — continua valendo para todos, como antes.)
+ *  - Documentação: whatsapp-saas/docs/QUADROS.md
  *  - O quadro "Principal" (padrão) de cada conta continua independente, exatamente como antes.
  *  - Nada é apagado aqui; a sincronização só cria espelhos/etapas que faltam e copia nome/ordem/arquivado/entrada.
  *
@@ -108,10 +115,11 @@ async function syncEmpresa(prisma, userId, { novosEspelhos = null } = {}) {
       let mb = mine.find((b) => !b.padrao && b.chave === key)
       if (!mb) {
         // Equipe do quadro: na criação o dono escolhe quem atua (novosEspelhos); depois, vendedor novo entra na equipe.
-        const eq = novosEspelhos?.[key]?.[sid] || { naEquipe: true, permissao: PERM_USAR }
+        const eq = novosEspelhos?.[key]?.[sid] || { naEquipe: false, permissao: PERM_USAR }
         const data = { nome: ob.nome, ordem: ob.ordem, arquivado: ob.arquivado || !eq.naEquipe, naEquipe: eq.naEquipe, permissao: eq.permissao || PERM_USAR }
         mb = await prisma.crmQuadro.create({ data: { userId: sid, chave: key, entradaDeLeads: false, ...data } })
-        for (const st of ownerStages.get(ob.id) || []) {
+        // Fora da equipe: nenhuma etapa na conta (bug do George, 13/12/2026).
+        for (const st of eq.naEquipe ? ownerStages.get(ob.id) || [] : []) {
           await prisma.crmKanbanStage.create({
             data: { userId: sid, quadroId: mb.id, name: st.name, color: st.color, sortOrder: st.sortOrder, isDefault: st.isDefault },
           })
@@ -125,6 +133,7 @@ async function syncEmpresa(prisma, userId, { novosEspelhos = null } = {}) {
         await prisma.crmQuadro.update({ where: { id: mb.id }, data: want })
         Object.assign(mb, want)
       }
+      if (mb.naEquipe === false) continue // fora da equipe: não cria etapas
       const have = new Set((await quadros.listBoardStages(prisma, sid, mb)).map((s) => nameKey(s.name)))
       for (const st of ownerStages.get(ob.id) || []) {
         if (!have.has(nameKey(st.name))) await ensureStageByName(prisma, mb, st)
@@ -157,9 +166,13 @@ async function criarQuadroEmpresa(prisma, userId, { nome, etapas = [], entradaDe
   // entradaDeLeads = do DONO. Sem equipe (chamada antiga), vale para a empresa toda como antes;
   // com equipe, cada vendedor escolhe em equipe[].recebeLeads.
   if (entradaDeLeads) await quadros.setEntryBoard(prisma, info.ownerId, r.board.id)
-  // equipe = vendedores que atuam no quadro ([{ userId, permissao }]). Sem equipe = todos, como antes.
+  // equipe = vendedores que atuam no quadro ([{ userId, permissao }]). Sem equipe (chamada antiga) = todos, como antes.
   let novosEspelhos = null
-  if (Array.isArray(equipe)) {
+  if (!Array.isArray(equipe)) {
+    const todos = {}
+    for (const sid of info.memberIds.filter((id) => id !== info.ownerId)) todos[sid] = { naEquipe: true, permissao: PERM_USAR }
+    novosEspelhos = { [r.board.id]: todos }
+  } else {
     const porVendedor = {}
     const escolhidos = new Map(equipe.map((e) => [String(e.userId), e]))
     for (const sid of info.memberIds.filter((id) => id !== info.ownerId)) {
@@ -206,7 +219,7 @@ async function equipeDoQuadro(prisma, info, board) {
     out.push({
       userId: u.id,
       nome: u.name || u.email,
-      naEquipe: mb ? mb.naEquipe !== false : true,
+      naEquipe: mb ? mb.naEquipe !== false : false,
       permissao: mb?.permissao || PERM_USAR,
       recebeLeads: Boolean(mb && mb.entradaDeLeads && !mb.arquivado),
       contatos: mb ? await quadros.countConversationsInBoard(prisma, mb) : 0,
@@ -236,7 +249,13 @@ async function definirEquipeQuadro(prisma, userId, boardId, { equipe = [], mover
   const board = await ownerBoard(prisma, info, boardId)
   if (!board) return { ok: false, status: 404, error: "QUADRO_NOT_FOUND", message: "Quadro não encontrado." }
   if (board.padrao) return { ok: false, status: 400, error: "QUADRO_PADRAO", message: "O quadro Principal é de cada conta: não tem equipe." }
-  await syncEmpresa(prisma, info.ownerId)
+  // Vendedor sem espelho (entrou na empresa depois) e marcado agora: o espelho nasce já na equipe.
+  const novos = {}
+  for (const e of equipe || []) {
+    if (e?.naEquipe === false) continue
+    novos[String(e?.userId || "")] = { naEquipe: true, permissao: PERMISSOES.includes(e?.permissao) ? e.permissao : PERM_USAR }
+  }
+  await syncEmpresa(prisma, info.ownerId, { novosEspelhos: { [quadros.boardKey(board)]: novos } })
   const sellers = new Set(info.memberIds.filter((id) => id !== info.ownerId))
   const mudancas = []
   for (const e of equipe || []) {
@@ -453,6 +472,7 @@ async function propagarEtapa(prisma, ownerStage, { acao, nomeAntes = null } = {}
   const key = quadros.boardKey(board)
   const mirrors = await prisma.crmQuadro.findMany({ where: { chave: key, padrao: false, userId: { in: info.memberIds }, NOT: { id: board.id } } })
   for (const mb of mirrors) {
+    if (mb.naEquipe === false && acao !== "excluir") continue // fora da equipe: não ganha etapas
     const stages = await quadros.listBoardStages(prisma, mb.userId, mb)
     const ref = nameKey(nomeAntes != null ? nomeAntes : ownerStage.name)
     const hit = stages.find((s) => nameKey(s.name) === ref)

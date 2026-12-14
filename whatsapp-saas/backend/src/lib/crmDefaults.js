@@ -22,6 +22,36 @@ async function ensureDefaultTags(userId) {
   })
 }
 
+/**
+ * REGRA DE TAGS DA EMPRESA (auditoria de 13/12/2026; docs/QUADROS.md):
+ * tag continua sendo por conta (cada conta tem a sua, com id próprio — QUALIFICADO de cada conta segue
+ * disparando LeadQualified como sempre). Quando o DONO de uma empresa com quadros ligados cria uma tag,
+ * a mesma tag (nome e cor) passa a existir em todas as contas da empresa que ainda não têm uma com esse nome.
+ * Nunca renomeia, recolore ou apaga tag de membro. Empresa sem a flag de quadros: nada muda.
+ * Devolve os userIds em que a tag foi criada.
+ */
+async function propagarTagEmpresa(db, ownerUserId, tag) {
+  if (!tag?.name || !ownerUserId) return []
+  const { orgInfo } = require("./crmQuadrosEmpresa")
+  const { isQuadrosEnabled } = require("./crmQuadros")
+  const info = await orgInfo(db, ownerUserId)
+  if (!info.orgId || !info.isOwner) return []
+  if (!(await isQuadrosEnabled(db, ownerUserId))) return []
+  const criadas = []
+  for (const uid of info.memberIds) {
+    if (uid === ownerUserId) continue
+    const existing = await db.crmTag.findFirst({ where: { userId: uid, name: { equals: tag.name, mode: "insensitive" } }, select: { id: true } })
+    if (existing) continue
+    try {
+      await db.crmTag.create({ data: { userId: uid, name: tag.name, color: tag.color || "#22c55e" } })
+      criadas.push(uid)
+    } catch (err) {
+      if (err?.code !== "P2002") throw err
+    }
+  }
+  return criadas
+}
+
 function tagNameKey(name) {
   return String(name || "").trim().toLowerCase()
 }
@@ -65,4 +95,5 @@ module.exports = {
   ensureDefaultTags,
   tagNameKey,
   resolveTagForContactUser,
+  propagarTagEmpresa,
 }

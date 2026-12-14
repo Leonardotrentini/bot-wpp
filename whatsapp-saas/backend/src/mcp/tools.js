@@ -139,7 +139,8 @@ async function resolveStageId(userId, stageName, quadro = null) {
 /** Quadros da conta para o MCP (só leitura). Sem quadros cadastrados → um "Principal" implícito. */
 async function listarQuadros(userId) {
   const habilitado = await quadrosLib.isQuadrosEnabled(prisma, userId)
-  const boards = await quadrosLib.listQuadros(prisma, userId, { incluirArquivados: true })
+  // Quadro da empresa em que a conta está fora da equipe não é dela: não aparece (igual ao Kanban).
+  const boards = (await quadrosLib.listQuadros(prisma, userId, { incluirArquivados: true })).filter((b) => b.naEquipe !== false)
   if (!boards.length) {
     return { habilitado, quadros: [{ id: null, nome: quadrosLib.PRINCIPAL_NOME, padrao: true, entradaDeLeads: true, arquivado: false, implicito: true }] }
   }

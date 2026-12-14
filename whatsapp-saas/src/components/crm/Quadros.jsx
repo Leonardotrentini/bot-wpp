@@ -240,8 +240,8 @@ export function NovoQuadroModal({ open, onClose, existingStages = [], vendedores
 
   useEffect(() => {
     if (!open) return
-    // Equipe: todos os vendedores já marcados como "Apenas mover e adicionar tags" (igual a antes, se ninguém mexer).
-    setEquipe(vendedores.map((v) => ({ userId: v.userId, nome: v.nome, naEquipe: true, permissao: 'usar', recebeLeads: false })))
+    // Equipe: ninguém vem marcado. O dono escolhe quem atua (quem fica desmarcado não ganha nada na conta).
+    setEquipe(vendedores.map((v) => ({ userId: v.userId, nome: v.nome, naEquipe: false, permissao: 'usar', recebeLeads: false })))
     setNome('')
     setEtapas([])
     setNovaEtapa('')
@@ -263,15 +263,17 @@ export function NovoQuadroModal({ open, onClose, existingStages = [], vendedores
   }, [existingStages])
 
   const jaTem = (n) => etapas.some((e) => nomeKey(e.nome) === nomeKey(n))
+  // Chip marcado só quando a etapa foi reaproveitada pelo chip (cópia). Digitar um nome igual cria uma etapa nova.
+  const jaCopiou = (n) => etapas.some((e) => e.copia && nomeKey(e.nome) === nomeKey(n))
 
-  const adicionar = (n, cor) => {
+  const adicionar = (n, cor, copia = false) => {
     const nomeLimpo = String(n || '').trim().slice(0, 40)
     if (!nomeLimpo) return
     if (jaTem(nomeLimpo)) {
       toast.error(`A etapa "${nomeLimpo}" já está na lista.`)
       return
     }
-    setEtapas((prev) => [...prev, { nome: nomeLimpo, cor }])
+    setEtapas((prev) => [...prev, { nome: nomeLimpo, cor, copia }])
   }
 
   const criarNova = () => {
@@ -281,9 +283,10 @@ export function NovoQuadroModal({ open, onClose, existingStages = [], vendedores
     setNovaCor(CORES_NOVAS[(CORES_NOVAS.indexOf(novaCor) + 1) % CORES_NOVAS.length])
   }
 
+  // Reaproveitar = COPIAR nome e cor para o quadro novo. A etapa original fica onde está, com os contatos dela.
   const alternarExistente = (e) => {
-    if (jaTem(e.nome)) setEtapas((prev) => prev.filter((x) => nomeKey(x.nome) !== nomeKey(e.nome)))
-    else adicionar(e.nome, e.cor)
+    if (jaCopiou(e.nome)) setEtapas((prev) => prev.filter((x) => !(x.copia && nomeKey(x.nome) === nomeKey(e.nome))))
+    else adicionar(e.nome, e.cor, true)
   }
 
   const moverPara = (from, to) => {
@@ -352,10 +355,12 @@ export function NovoQuadroModal({ open, onClose, existingStages = [], vendedores
 
           {existentes.length > 0 ? (
             <div className="mt-3">
-              <p className="mb-1.5 text-xs text-stone-500">Ou use etapas que você já tem:</p>
+              <p className="mb-1.5 text-xs text-stone-500">
+                Ou copie etapas que você já tem (só o nome e a cor; a original continua no quadro dela, com os contatos):
+              </p>
               <div className="flex flex-wrap gap-1.5">
                 {existentes.map((e) => {
-                  const on = jaTem(e.nome)
+                  const on = jaCopiou(e.nome)
                   return (
                     <button
                       key={nomeKey(e.nome)}
@@ -366,7 +371,7 @@ export function NovoQuadroModal({ open, onClose, existingStages = [], vendedores
                           ? 'border-accent-500/50 bg-accent-500/15 text-stone-100'
                           : 'border-brand-700 bg-brand-900/60 text-stone-400 hover:border-brand-600 hover:text-stone-200'
                       }`}
-                      title={on ? 'Tirar do quadro' : 'Adicionar ao quadro'}
+                      title={on ? 'Tirar a cópia do quadro novo' : 'Copiar para o quadro novo'}
                     >
                       {on ? <Check className="h-3 w-3 text-accent-300" /> : <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: e.cor }} />}
                       {e.nome}
@@ -435,6 +440,7 @@ export function NovoQuadroModal({ open, onClose, existingStages = [], vendedores
                   />
                 </label>
                 <span className="flex-1 truncate text-sm text-stone-200">{e.nome}</span>
+                {e.copia ? <span className="rounded-full border border-brand-700 px-2 py-0.5 text-xs text-stone-500">cópia</span> : null}
                 {i === 0 ? (
                   <span className="rounded-full border border-brand-600 px-2 py-0.5 text-xs text-stone-400">padrão</span>
                 ) : null}
@@ -554,7 +560,9 @@ export function QuadrosManagerModal({ open, onClose, quadros, setQuadros, applyP
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-stone-500">
-            Os quadros valem para toda a empresa. Arraste para mudar a ordem das abas. Nada é apagado: quadros só são arquivados.
+            Os quadros são da empresa: você cria e gerencia aqui, e cada pessoa marcada na equipe recebe o quadro na conta dela, com
+            as mesmas etapas. Quem não está na equipe não vê o quadro. O Principal é de cada conta. Arraste para mudar a ordem das
+            abas. Nada é apagado: quadros só são arquivados.
           </p>
           <Button size="sm" onClick={onNew}>
             <Plus className="h-4 w-4" /> Novo quadro
