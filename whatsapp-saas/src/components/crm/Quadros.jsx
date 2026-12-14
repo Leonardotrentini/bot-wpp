@@ -4,7 +4,7 @@
  * Quadros são da empresa: só o dono cria/gerencia (podeGerenciar); vendedores usam.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Archive, ArrowDown, ArrowUp, GripVertical, Inbox, Kanban, Loader2, Pencil, Plus, Settings2, Star } from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, Check, GripVertical, Inbox, Kanban, Loader2, Pencil, Plus, Settings2, Star, Trash2 } from 'lucide-react'
 import { Button } from '../common/Button.jsx'
 import { Modal } from '../common/Modal.jsx'
 import { Input } from '../common/Input.jsx'
@@ -141,53 +141,89 @@ export function QuadrosBar({ ativos, selected, onSelect, podeGerenciar = false, 
   )
 }
 
-const MODELOS = [
-  {
-    id: 'agente-ia',
-    label: 'Agente IA (8 etapas)',
-    etapas: ['Novo', 'Qualificação', 'Negociação', 'Orçamento', 'Venda realizada', 'Descarte', 'Não agora', 'Personalizado'],
-  },
-  { id: 'principal', label: 'Copiar etapas do Principal', etapas: null },
-  { id: 'branco', label: 'Em branco (só "Novo")', etapas: ['Novo'] },
-]
+const CORES_NOVAS = ['#38bdf8', '#60a5fa', '#a78bfa', '#f472b6', '#fb923c', '#facc15', '#34d399', '#f87171', '#94a3b8']
+const nomeKey = (n) => String(n || '').trim().toLowerCase()
 
-/** Criar quadro: nome, modelo de etapas (editável, uma por linha) e se recebe os leads novos. */
-export function NovoQuadroModal({ open, onClose, principalStages = [], onCreated }) {
+/**
+ * Criar quadro: nome + etapas no estilo da tela Estágios (criar com cor, ou escolher as que já existem na conta),
+ * arrastar para ordenar; a primeira é a etapa padrão. Opção de receber os leads novos.
+ */
+export function NovoQuadroModal({ open, onClose, existingStages = [], onCreated }) {
   const toast = useToast()
   const [nome, setNome] = useState('')
-  const [modelo, setModelo] = useState('agente-ia')
-  const [texto, setTexto] = useState('')
+  const [etapas, setEtapas] = useState([])
+  const [novaEtapa, setNovaEtapa] = useState('')
+  const [novaCor, setNovaCor] = useState(CORES_NOVAS[0])
   const [entrada, setEntrada] = useState(false)
   const [saving, setSaving] = useState(false)
-
-  const etapasDoModelo = useCallback(
-    (id) => {
-      const m = MODELOS.find((x) => x.id === id)
-      const list = m?.etapas || principalStages.map((s) => s.name)
-      return list.join('\n')
-    },
-    [principalStages],
-  )
+  const [dragIdx, setDragIdx] = useState(null)
+  const [overIdx, setOverIdx] = useState(null)
 
   useEffect(() => {
     if (!open) return
     setNome('')
-    setModelo('agente-ia')
-    setTexto(etapasDoModelo('agente-ia'))
+    setEtapas([])
+    setNovaEtapa('')
+    setNovaCor(CORES_NOVAS[0])
     setEntrada(false)
-  }, [open, etapasDoModelo])
+  }, [open])
 
-  const etapas = texto
-    .split('\n')
-    .map((t) => t.trim())
-    .filter(Boolean)
-    .slice(0, 30)
+  // Etapas que já existem na conta (todos os quadros), sem repetir nome.
+  const existentes = useMemo(() => {
+    const seen = new Set()
+    const out = []
+    for (const s of existingStages) {
+      const k = nomeKey(s.name)
+      if (!k || seen.has(k)) continue
+      seen.add(k)
+      out.push({ nome: s.name, cor: s.color || '#64748b' })
+    }
+    return out
+  }, [existingStages])
+
+  const jaTem = (n) => etapas.some((e) => nomeKey(e.nome) === nomeKey(n))
+
+  const adicionar = (n, cor) => {
+    const nomeLimpo = String(n || '').trim().slice(0, 40)
+    if (!nomeLimpo) return
+    if (jaTem(nomeLimpo)) {
+      toast.error(`A etapa "${nomeLimpo}" já está na lista.`)
+      return
+    }
+    setEtapas((prev) => [...prev, { nome: nomeLimpo, cor }])
+  }
+
+  const criarNova = () => {
+    if (!novaEtapa.trim()) return
+    adicionar(novaEtapa, novaCor)
+    setNovaEtapa('')
+    setNovaCor(CORES_NOVAS[(CORES_NOVAS.indexOf(novaCor) + 1) % CORES_NOVAS.length])
+  }
+
+  const alternarExistente = (e) => {
+    if (jaTem(e.nome)) setEtapas((prev) => prev.filter((x) => nomeKey(x.nome) !== nomeKey(e.nome)))
+    else adicionar(e.nome, e.cor)
+  }
+
+  const moverPara = (from, to) => {
+    if (from == null || from === to) return
+    setEtapas((prev) => {
+      const next = [...prev]
+      const [item] = next.splice(from, 1)
+      next.splice(to, 0, item)
+      return next
+    })
+  }
 
   const salvar = async () => {
     if (!nome.trim() || !etapas.length) return
     setSaving(true)
     try {
-      const { data } = await createCrmQuadro({ nome: nome.trim(), etapas, entradaDeLeads: entrada })
+      const { data } = await createCrmQuadro({
+        nome: nome.trim(),
+        etapas: etapas.map((e) => ({ nome: e.nome, cor: /^#[0-9a-fA-F]{6}$/.test(e.cor) ? e.cor : undefined })),
+        entradaDeLeads: entrada,
+      })
       toast.success(`Quadro "${nome.trim()}" criado para toda a equipe.`)
       onCreated?.(data)
       onClose()
@@ -199,32 +235,138 @@ export function NovoQuadroModal({ open, onClose, principalStages = [], onCreated
   }
 
   return (
-    <Modal isOpen={open} onClose={onClose} title="Novo quadro" size="md">
-      <div className="space-y-4">
+    <Modal isOpen={open} onClose={onClose} title="Novo quadro" size="lg">
+      <div className="space-y-5">
         <Input label="Nome do quadro" placeholder="Ex.: Agente IA" value={nome} onChange={(e) => setNome(e.target.value)} />
-        <Select
-          label="Etapas"
-          value={modelo}
-          onChange={(e) => {
-            setModelo(e.target.value)
-            setTexto(etapasDoModelo(e.target.value))
-          }}
-        >
-          {MODELOS.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label}
-            </option>
-          ))}
-        </Select>
+
         <div>
-          <p className="mb-1 text-xs text-stone-500">Uma etapa por linha, na ordem das colunas. A primeira é a etapa padrão.</p>
-          <textarea
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            rows={8}
-            className="w-full rounded-xl border border-brand-700 bg-brand-900/60 px-3 py-2 text-sm text-stone-100 outline-none focus:border-accent-500/60"
-          />
+          <p className="mb-2 text-sm text-stone-300">Etapas</p>
+          <div className="flex gap-2">
+            <input
+              value={novaEtapa}
+              onChange={(e) => setNovaEtapa(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  criarNova()
+                }
+              }}
+              placeholder="Nova etapa…"
+              className="flex-1 rounded-xl border border-brand-700 bg-brand-900/60 px-3 py-2 text-sm text-stone-100 placeholder:text-stone-500 outline-none focus:border-accent-500/60"
+            />
+            <input
+              type="color"
+              value={novaCor}
+              onChange={(e) => setNovaCor(e.target.value)}
+              className="h-10 w-12 cursor-pointer rounded-lg border border-brand-700 bg-brand-900"
+              title="Cor da etapa"
+            />
+            <Button size="sm" onClick={criarNova} disabled={!novaEtapa.trim()} title="Adicionar etapa">
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
+
+          {existentes.length > 0 ? (
+            <div className="mt-3">
+              <p className="mb-1.5 text-xs text-stone-500">Ou use etapas que você já tem:</p>
+              <div className="flex flex-wrap gap-1.5">
+                {existentes.map((e) => {
+                  const on = jaTem(e.nome)
+                  return (
+                    <button
+                      key={nomeKey(e.nome)}
+                      type="button"
+                      onClick={() => alternarExistente(e)}
+                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${
+                        on
+                          ? 'border-accent-500/50 bg-accent-500/15 text-stone-100'
+                          : 'border-brand-700 bg-brand-900/60 text-stone-400 hover:border-brand-600 hover:text-stone-200'
+                      }`}
+                      title={on ? 'Tirar do quadro' : 'Adicionar ao quadro'}
+                    >
+                      {on ? <Check className="h-3 w-3 text-accent-300" /> : <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: e.cor }} />}
+                      {e.nome}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          <p className="mt-4 text-xs text-stone-500">
+            Arraste pelo ícone <GripVertical className="mx-0.5 inline h-3.5 w-3.5 align-text-bottom" /> para reordenar as colunas. A
+            primeira é a etapa padrão.
+          </p>
+          <div className="mt-2 space-y-2">
+            {etapas.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-brand-700 px-3 py-4 text-center text-sm text-stone-500">
+                Nenhuma etapa ainda: crie acima ou escolha entre as que você já tem.
+              </p>
+            ) : null}
+            {etapas.map((e, i) => (
+              <div
+                key={nomeKey(e.nome)}
+                onDragOver={(ev) => {
+                  ev.preventDefault()
+                  if (dragIdx != null && dragIdx !== i) setOverIdx(i)
+                }}
+                onDrop={(ev) => {
+                  ev.preventDefault()
+                  moverPara(dragIdx, i)
+                  setDragIdx(null)
+                  setOverIdx(null)
+                }}
+                className={`flex items-center gap-2 rounded-xl border bg-brand-900/50 px-3 py-2 transition ${
+                  overIdx === i && dragIdx !== i
+                    ? 'border-accent-500/70 bg-accent-500/10'
+                    : dragIdx === i
+                      ? 'border-brand-600 opacity-50'
+                      : 'border-brand-700/60'
+                }`}
+              >
+                <button
+                  type="button"
+                  draggable
+                  onDragStart={(ev) => {
+                    setDragIdx(i)
+                    ev.dataTransfer.effectAllowed = 'move'
+                    ev.dataTransfer.setData('text/plain', String(i))
+                  }}
+                  onDragEnd={() => {
+                    setDragIdx(null)
+                    setOverIdx(null)
+                  }}
+                  className="cursor-grab touch-none rounded-lg p-1 text-stone-500 transition hover:bg-white/5 hover:text-stone-200 active:cursor-grabbing"
+                  title="Arrastar para reordenar"
+                  aria-label={`Arrastar etapa ${e.nome}`}
+                >
+                  <GripVertical className="h-4 w-4" />
+                </button>
+                <label className="relative h-3 w-3 shrink-0 cursor-pointer rounded-full" style={{ backgroundColor: e.cor }} title="Trocar a cor">
+                  <input
+                    type="color"
+                    value={e.cor}
+                    onChange={(ev) => setEtapas((prev) => prev.map((x, j) => (j === i ? { ...x, cor: ev.target.value } : x)))}
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  />
+                </label>
+                <span className="flex-1 truncate text-sm text-stone-200">{e.nome}</span>
+                {i === 0 ? (
+                  <span className="rounded-full border border-brand-600 px-2 py-0.5 text-xs text-stone-400">padrão</span>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setEtapas((prev) => prev.filter((_, j) => j !== i))}
+                  className="rounded-lg p-1.5 text-stone-500 transition hover:bg-white/5 hover:text-red-400"
+                  title="Tirar etapa"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
+
         <label className="flex items-start gap-2 text-sm text-stone-300">
           <input type="checkbox" className="mt-0.5" checked={entrada} onChange={(e) => setEntrada(e.target.checked)} />
           <span>
