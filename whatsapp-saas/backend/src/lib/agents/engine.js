@@ -68,13 +68,40 @@ async function loadConversation(prisma, conversationId) {
   })
 }
 
+/**
+ * Formas equivalentes de um telefone brasileiro: com/sem 55 e com/sem o 9 extra do celular
+ * (o WhatsApp manda 554599061907@s.whatsapp.net; o contato pode estar salvo como 5545999061907).
+ */
+function phoneVariants(v) {
+  let d = digits(v).replace(/^0+/, "")
+  const out = new Set()
+  if (d.length < 8) return out
+  out.add(d)
+  if ((d.length === 10 || d.length === 11) && !d.startsWith("55")) d = `55${d}`
+  out.add(d)
+  if (d.startsWith("55") && d.length === 12 && /[6-9]/.test(d[4])) out.add(`${d.slice(0, 4)}9${d.slice(4)}`)
+  if (d.startsWith("55") && d.length === 13 && d[4] === "9" && /[6-9]/.test(d[5])) out.add(`${d.slice(0, 4)}${d.slice(5)}`)
+  return out
+}
+
+/** phone pode ser um telefone ou uma lista (ex.: telefone do contato + número do WhatsApp). */
 function phoneMatch(list, phone) {
-  const p = digits(phone)
-  if (p.length < 8) return false
+  const phones = (Array.isArray(phone) ? phone : [phone]).map(digits).filter((p) => p.length >= 8)
+  if (!phones.length) return false
+  const mine = new Set(phones.flatMap((p) => [...phoneVariants(p)]))
   return (list || []).some((x) => {
     const d = digits(x)
-    return d.length >= 8 && (d === p || d.endsWith(p.slice(-10)) || p.endsWith(d.slice(-10)))
+    if (d.length < 8) return false
+    if ([...phoneVariants(d)].some((v) => mine.has(v))) return true
+    return phones.some((p) => d === p || d.endsWith(p.slice(-10)) || p.endsWith(d.slice(-10)))
   })
+}
+
+/** Telefones do lead para comparação: telefone salvo do contato e o número do WhatsApp (remoteJid). */
+function leadPhones(contact, conversation) {
+  const jid = String(conversation?.remoteJid || "")
+  const fromJid = /@s\.whatsapp\.net$/i.test(jid) ? digits(jid.split("@")[0]) : ""
+  return [...new Set([digits(contact?.phone), fromJid].filter((p) => p.length >= 8))]
 }
 
 async function monthSpend(prisma, organizationId, now = new Date()) {
@@ -95,9 +122,10 @@ async function gate(deps, { agent, config, conversation, state, kind = "reply", 
   if (!(config.escopo.contas || []).includes(conversation.userId)) return { ok: false, reason: "fora_escopo" }
   // Quadros: o agente só atua em contatos do quadro do seu funil (conta com 1 quadro = sempre passa).
   if (!(await agentBoardAllows(deps.prisma, config, conversation))) return { ok: false, reason: "fora_quadro" }
-  if (phoneMatch(config.escopo.telefonesBloqueados, lead.telefone)) return { ok: false, reason: "telefone_bloqueado" }
-  if (alerts.isAlertRecipient(config, lead.telefone)) return { ok: false, reason: "destinatario_alerta" }
-  if (config.escopo.piloto.ativo && !phoneMatch(config.escopo.piloto.telefones, lead.telefone)) return { ok: false, reason: "fora_piloto" }
+  const phones = leadPhones(contact, conversation)
+  if (phoneMatch(config.escopo.telefonesBloqueados, phones)) return { ok: false, reason: "telefone_bloqueado" }
+  if (phones.some((p) => alerts.isAlertRecipient(config, p))) return { ok: false, reason: "destinatario_alerta" }
+  if (config.escopo.piloto.ativo && !phoneMatch(config.escopo.piloto.telefones, phones)) return { ok: false, reason: "fora_piloto" }
   if (config.escopo.cutoverAfter && new Date(conversation.createdAt) < new Date(config.escopo.cutoverAfter)) return { ok: false, reason: "antes_cutover" }
   const tags = lead.tags.map((t) => t.toLowerCase())
   if ((config.convivencia.tagsDesligam || []).some((t) => tags.includes(String(t).toLowerCase()))) return { ok: false, reason: "tag_desliga" }
@@ -138,10 +166,16 @@ async function onInbound(deps, { conversation, message, now = new Date(), rand =
   const { agent, config } = hit
   const conv = conversation.contact?.tags ? conversation : await loadConversation(prisma, conversation.id)
   if (!conv) return true
+  // Todo descarte fica registrado em "ignorados" com o motivo (bug de 14/12/2026: descartes silenciosos).
+  const ignorar = async (motivo) => {
+    await ops.logEvent(prisma, { agent, conv, type: "ignorado", payload: { motivo } })
+    console.log(`[agents] ignorado agent=${agent.id} conv=${conv.id} motivo=${motivo}`)
+    return true
+  }
   // Quadros: contato de outro quadro → o agente nem cria estado (isolamento). Conta com 1 quadro: sempre passa.
-  if ((config.escopo.contas || []).includes(conv.userId) && !(await agentBoardAllows(prisma, config, conv))) return true
+  if ((config.escopo.contas || []).includes(conv.userId) && !(await agentBoardAllows(prisma, config, conv))) return ignorar("fora_quadro")
   const state = await ops.loadState(prisma, conv, agent, config)
-  if (!state) return true
+  if (!state) return ignorar("estado_de_outra_empresa")
 
   // O lead falou: cancela toques pendentes (marcos combinados ficam), zera contagem, marca conversão da abertura.
   await fu.cancelTouches(prisma, conv.id, "Lead respondeu.")
@@ -160,12 +194,7 @@ async function onInbound(deps, { conversation, message, now = new Date(), rand =
   }
 
   const g = await gate(deps, { agent, config, conversation: conv, state: { ...state, ...upd }, now })
-  if (!g.ok) {
-    if (!["fora_piloto", "grupo_ou_lista", "destinatario_alerta"].includes(g.reason)) {
-      await ops.logEvent(prisma, { agent, conv, type: "ignorado", payload: { motivo: g.reason } })
-    }
-    return true
-  }
+  if (!g.ok) return ignorar(g.reason)
   const delayMs = Math.round(randBetween(config.identidade.debounceMinSeg, config.identidade.debounceMaxSeg, rand) * 1000)
   const at = new Date(now.getTime() + delayMs)
   const pending = await prisma.crmDelivery.findFirst({ where: { conversationId: conv.id, status: "pending", kind: KIND } })
@@ -306,11 +335,13 @@ async function materializeLocked(deps, { delivery, agent, config, conv, now, ran
   const payload = delivery.actionPayload || {}
   if (!(config.escopo.contas || []).includes(conv.userId)) {
     await finish(prisma, delivery, { status: "cancelled", error: "Conta fora do escopo do agente." })
+    await ops.logEvent(prisma, { agent, conv, type: "ignorado", payload: { motivo: "fora_escopo", fu: isFu } })
     return null
   }
   const state = await ops.loadState(prisma, conv, agent, config)
   if (!state) {
     await finish(prisma, delivery, { status: "cancelled", error: "Conversa de outra empresa." })
+    await ops.logEvent(prisma, { agent, conv, type: "ignorado", payload: { motivo: "estado_de_outra_empresa", fu: isFu } })
     return null
   }
   const keys = await creds.resolveOrgKeys(prisma, agent.organizationId)
@@ -323,6 +354,7 @@ async function materializeLocked(deps, { delivery, agent, config, conv, now, ran
   const g = await gate(deps, { agent, config, conversation: conv, state, kind: isFu ? "fu" : "reply", now, payload })
   if (!g.ok) {
     await finish(prisma, delivery, { status: "cancelled", error: `Bloqueado: ${g.reason}` })
+    await ops.logEvent(prisma, { agent, conv, type: "ignorado", payload: { motivo: g.reason, fu: isFu } })
     return null
   }
   const lastIn = await prisma.crmMessage.findFirst({ where: { conversationId: conv.id, fromMe: false }, orderBy: { timestamp: "desc" }, select: { timestamp: true, body: true } })
@@ -392,6 +424,7 @@ async function materializeLocked(deps, { delivery, agent, config, conv, now, ran
     const fuStreak = await countFuStreak(prisma, conv.id)
     if (fuStreak >= Number(config.followUp.maxSemResposta || 3)) {
       await finish(prisma, delivery, { status: "cancelled", error: "Máximo de follow-ups sem resposta." })
+      await ops.logEvent(prisma, { agent, conv, type: "ignorado", payload: { motivo: "limite_follow_up", fu: true } })
       return null
     }
   }
@@ -483,7 +516,10 @@ async function materializeLocked(deps, { delivery, agent, config, conv, now, ran
   if (!isFu && lastIn && sendRes.ok) stUpd.answeredUntil = lastIn.timestamp
   await prisma.crmAiAgentConvState.update({ where: { conversationId: conv.id }, data: stUpd })
   await finish(prisma, delivery, sendRes.ok ? { status: "sent", sentAt: new Date(), body: res.balloons.join("\n\n") } : { status: "failed", error: sendRes.error })
-  if (!sendRes.ok) return null
+  if (!sendRes.ok) {
+    await ops.logEvent(prisma, { agent, conv, type: "erro", payload: { etapa: "envio_whatsapp", erro: String(sendRes.error || "").slice(0, 300) } })
+    return null
+  }
 
   // Próximo follow-up.
   if (!fx.stop) {
@@ -650,8 +686,8 @@ async function shouldSuppressFlow(prisma, flow, conversation) {
   const hit = await store.findActiveAgentForUser(prisma, conversation.userId)
   if (!hit) return false
   const cfg = hit.config
-  const lead = digits(conversation.contact?.phone || String(conversation.remoteJid || "").split("@")[0])
-  if (alerts.isAlertRecipient(cfg, lead)) return true // conversa com o responsável: nada automático
+  const lead = leadPhones(conversation.contact, conversation)
+  if (lead.some((p) => alerts.isAlertRecipient(cfg, p))) return true // conversa com o responsável: nada automático
   if (!(cfg.convivencia.fluxosSuprimidos || []).includes(flow.id)) return false
   if (!(await agentBoardAllows(prisma, cfg, conversation))) return false // contato fora do quadro do agente: fluxo segue
   if (cfg.escopo.piloto.ativo && !phoneMatch(cfg.escopo.piloto.telefones, lead)) return false
@@ -838,6 +874,7 @@ module.exports = {
   isExcludedJid,
   leadOf,
   _recentSends: recentSends,
+  _test: { phoneMatch, phoneVariants, leadPhones },
   _resetSweep: () => {
     lastSweep = 0
     monthSpendCache.clear()

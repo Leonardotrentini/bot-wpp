@@ -94,7 +94,7 @@ function createAgentsV2Router({ io = null } = {}) {
       })
       const ids = members.map((m) => m.userId)
       const [conns, stages, tags, flows, quick, fields] = await Promise.all([
-        prisma.whatsAppConnection.findMany({ where: { userId: { in: ids } }, select: { userId: true, phone: true, phoneDigits: true, status: true } }),
+        prisma.whatsAppConnection.findMany({ where: { userId: { in: ids } }, select: { userId: true, phone: true, phoneDigits: true, status: true, connected: true } }),
         prisma.crmKanbanStage.findMany({ where: { userId: { in: ids } }, orderBy: { sortOrder: "asc" }, select: { id: true, userId: true, name: true, color: true, quadroId: true } }),
         prisma.crmTag.findMany({ where: { userId: { in: ids } }, orderBy: { name: "asc" }, select: { id: true, userId: true, name: true, color: true } }),
         prisma.crmFlow.findMany({ where: { userId: { in: ids } }, select: { id: true, userId: true, name: true, enabled: true, trigger: true } }),
@@ -124,7 +124,8 @@ function createAgentsV2Router({ io = null } = {}) {
           name: m.user?.name || m.user?.email || m.userId,
           role: m.role,
           phone: connBy.get(m.userId)?.phoneDigits || connBy.get(m.userId)?.phone || null,
-          connected: connBy.get(m.userId)?.status === "CONNECTED",
+          // Mesmo critério do envio (ensureWhatsAppConnected): campo connected. O status vem da Evolution ("OPEN"/"open").
+          connected: connBy.get(m.userId)?.connected === true || ["CONNECTED", "OPEN"].includes(String(connBy.get(m.userId)?.status || "").toUpperCase()),
           isSdr: m.userId === sdr,
         })),
         stages: stages.map(({ quadroId, ...st }) =>
