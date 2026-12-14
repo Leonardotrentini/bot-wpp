@@ -18,7 +18,6 @@ import {
   Upload,
   X,
   Zap,
-  Smartphone,
   CheckCircle2,
   AlertCircle,
   RefreshCw,
@@ -261,13 +260,6 @@ function CrmTabHeader({
             <LayoutGrid className="h-4 w-4" />
           </CrmSettingsToolBtn>
         ) : null}
-        <CrmSettingsToolBtn
-          title="Etiquetas do WhatsApp Business (celular)"
-          label="Etiquetas WhatsApp"
-          onClick={() => onOpenSettings('whatsappLabels')}
-        >
-          <Smartphone className="h-4 w-4" />
-        </CrmSettingsToolBtn>
         <CrmSettingsToolBtn
           title="Gerenciar atalhos de mensagem"
           label="Atalhos"
