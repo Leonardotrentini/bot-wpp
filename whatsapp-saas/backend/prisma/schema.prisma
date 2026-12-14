@@ -892,11 +892,14 @@ model CrmQuadro {
   padrao         Boolean          @default(false)
   entradaDeLeads Boolean          @default(false)
   arquivado      Boolean          @default(false)
+  /// Quadro da empresa: id do quadro do dono. Nos quadros do dono = o próprio id; nos espelhos dos vendedores = id do quadro do dono. Principal (padrao) = null.
+  chave          String?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   etapas         CrmKanbanStage[]
 
   @@index([userId, ordem])
+  @@index([chave])
 }
 
 /// Mapeia etiquetas do WhatsApp Business ↔ CRM (estágio Kanban ou QUALIFICADO).

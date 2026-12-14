@@ -115,6 +115,7 @@ router.get("/users", authMiddleware, requireAdmin, async (req, res) => {
         role: true,
         scannerEnabled: true,
         scannerEnabledAt: true,
+        quadrosHabilitado: true,
         createdAt: true,
         organizationMember: {
           include: { organization: { select: { id: true, name: true } } },
@@ -262,7 +263,8 @@ router.patch("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
     },
   })
   if (data.quadrosHabilitado === true) {
-    await require("../lib/crmQuadros").ensureQuadros(prisma, id).catch((err) => console.error("[quadros] ensure:", err?.message || err))
+    // Flag por empresa: ligar no dono cria o Principal de todos os membros (e os espelhos dos quadros, se houver).
+    await require("../lib/crmQuadrosEmpresa").syncEmpresa(prisma, id).catch((err) => console.error("[quadros] sync:", err?.message || err))
   }
 
   res.json({ user: mapAdminUserRow(user) })

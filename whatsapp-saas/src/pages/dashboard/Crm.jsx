@@ -23,6 +23,7 @@ import {
   AlertCircle,
   RefreshCw,
   CalendarClock,
+  LayoutGrid,
 } from 'lucide-react'
 import { MessageDeliveryIcon } from '../../components/crm/MessageDeliveryIcon.jsx'
 import { Button } from '../../components/common/Button.jsx'
@@ -47,6 +48,7 @@ import {
   useQuadros,
   QuadrosBar,
   QuadrosManagerModal,
+  NovoQuadroModal,
   BoardStagePicker,
   stageBoardId,
   boardStageLabel,
@@ -187,6 +189,7 @@ function CrmTabHeader({
   sellerFilter,
   onSellerFilterChange,
   members,
+  onOpenQuadros = null,
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-800 pb-2">
@@ -253,6 +256,11 @@ function CrmTabHeader({
         >
           <Kanban className="h-4 w-4" />
         </CrmSettingsToolBtn>
+        {onOpenQuadros ? (
+          <CrmSettingsToolBtn title="Criar e gerenciar os quadros (Kanbans) da empresa" label="Quadros" onClick={onOpenQuadros}>
+            <LayoutGrid className="h-4 w-4" />
+          </CrmSettingsToolBtn>
+        ) : null}
         <CrmSettingsToolBtn
           title="Etiquetas do WhatsApp Business (celular)"
           label="Etiquetas WhatsApp"
@@ -1406,9 +1414,15 @@ function CrmSettingsPanels({
   const { user } = useAuth()
   // Quadros ligados: a tela Estágios configura as etapas de UM quadro (escolhido no topo do modal).
   const [panelBoardId, setPanelBoardId] = useState('')
+  // Ao abrir Estágios, começa no quadro aberto no Kanban.
+  useEffect(() => {
+    if (openPanel === 'stages') setPanelBoardId('')
+  }, [openPanel])
   const panelBoard = quadrosCtx
     ? quadrosCtx.ativos.find((q) => q.id === panelBoardId) || quadrosCtx.selected || quadrosCtx.padrao
     : null
+  // Vendedor num quadro da empresa: etapas definidas pelo dono (só leitura aqui).
+  const stagesReadOnly = Boolean(panelBoard && !panelBoard.padrao && panelBoard.daEmpresa && !quadrosCtx?.podeGerenciar)
   const stages = useMemo(
     () => (panelBoard ? allStages.filter((st) => stageBoardId(st, quadrosCtx?.padrao?.id) === panelBoard.id) : allStages),
     [allStages, panelBoard, quadrosCtx?.padrao?.id],
@@ -1692,7 +1706,12 @@ function CrmSettingsPanels({
             </Select>
           </div>
         ) : null}
-        <div className="flex gap-2">
+        {stagesReadOnly ? (
+          <p className="mb-2 rounded-xl border border-brand-700 bg-brand-900/50 px-3 py-2 text-xs text-stone-400">
+            Este quadro é da empresa: as etapas são definidas pelo dono. Você pode mover os seus contatos entre elas no Kanban.
+          </p>
+        ) : null}
+        <div className={`flex gap-2 ${stagesReadOnly ? 'hidden' : ''}`}>
           <input
             value={stageName}
             onChange={(e) => setStageName(e.target.value)}
@@ -1743,7 +1762,8 @@ function CrmSettingsPanels({
               >
                 <button
                   type="button"
-                  draggable={!reorderingStages}
+                  draggable={!reorderingStages && !stagesReadOnly}
+                  disabled={stagesReadOnly}
                   onDragStart={(e) => {
                     setDragStageId(s.id)
                     e.dataTransfer.effectAllowed = 'move'
@@ -1762,6 +1782,8 @@ function CrmSettingsPanels({
                 <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
                 <span className="flex-1 truncate text-sm text-stone-200">{s.name}</span>
                 {s.isDefault && <Badge variant="muted">padrão</Badge>}
+                {stagesReadOnly ? null : (
+                <>
                 <button
                   type="button"
                   onClick={() => openEditStage(s)}
@@ -1778,6 +1800,8 @@ function CrmSettingsPanels({
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
+                </>
+                )}
               </div>
             )
           })}
@@ -2063,6 +2087,8 @@ export function Crm() {
   const quadrosOn = quadrosState.habilitado && quadrosState.ativos.length > 0
   const selectedBoard = quadrosOn ? quadrosState.selected : null
   const [quadrosModal, setQuadrosModal] = useState(false)
+  const [novoQuadroModal, setNovoQuadroModal] = useState(false)
+  const podeGerenciarQuadros = quadrosOn && quadrosState.podeGerenciar
   const padraoBoardId = quadrosState.padrao?.id || null
   // Colunas do quadro aberto.
   const boardStages = useMemo(
@@ -2716,6 +2742,7 @@ export function Crm() {
         sellerFilter={sellerFilter}
         onSellerFilterChange={setSellerFilter}
         members={orgMembers}
+        onOpenQuadros={podeGerenciarQuadros ? () => setQuadrosModal(true) : null}
       />
 
       {tab === 'kanban' && (
@@ -2761,6 +2788,8 @@ export function Crm() {
               ativos={quadrosState.ativos}
               selected={selectedBoard}
               onSelect={quadrosState.setSelectedId}
+              podeGerenciar={podeGerenciarQuadros}
+              onNew={() => setNovoQuadroModal(true)}
               onManage={() => setQuadrosModal(true)}
             />
           ) : null}
@@ -3204,8 +3233,28 @@ export function Crm() {
           onClose={() => setQuadrosModal(false)}
           quadros={quadrosState.quadros}
           setQuadros={quadrosState.setQuadros}
+          applyPayload={quadrosState.applyPayload}
           stages={stages}
           onChanged={() => {
+            void quadrosState.reload()
+            void loadKanbanDataRef.current?.()
+          }}
+          onNew={() => setNovoQuadroModal(true)}
+          onEditStages={(qid) => {
+            setQuadrosModal(false)
+            quadrosState.setSelectedId(qid)
+            setSettingsPanel('stages')
+          }}
+        />
+      ) : null}
+      {podeGerenciarQuadros ? (
+        <NovoQuadroModal
+          open={novoQuadroModal}
+          onClose={() => setNovoQuadroModal(false)}
+          principalStages={stages.filter((st) => stageBoardId(st, padraoBoardId) === padraoBoardId)}
+          onCreated={(data) => {
+            quadrosState.applyPayload(data)
+            if (data?.quadro?.id) quadrosState.setSelectedId(data.quadro.id)
             void quadrosState.reload()
             void loadKanbanDataRef.current?.()
           }}

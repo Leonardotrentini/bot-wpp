@@ -19,6 +19,7 @@
     "test:crm": "node scripts/test-crm.js",
     "test:crm:ai": "node scripts/test-crm-ai.js",
     "test:quadros": "node scripts/_test-quadros.js",
+    "test:quadros:empresa": "node scripts/_test-quadros-empresa.js",
     "retry:flows": "node scripts/retry-flows-via-api.js",
     "audit:crm:prod": "node scripts/audit-crm-prod.js",
     "test:audio": "node scripts/test-whatsapp-audio.js",

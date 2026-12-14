@@ -1787,11 +1787,15 @@ async function criarQuadroScanner(actor, args = {}) {
     const nome = String(args.nome || "").trim().slice(0, 60)
     if (!nome) return { ok: false, erro: "Informe o nome do quadro." }
     const dryRun = args.dry_run !== false
+    const info = await require("../../lib/crmQuadrosEmpresa").orgInfo(prisma, accountId)
+    if (!info.isOwner) return { ok: false, erro: `Quadros são da empresa: crie na conta dona (${info.ownerId}). Os vendedores recebem o quadro automaticamente.` }
     const dup = await prisma.crmQuadro.findFirst({ where: { userId: accountId, arquivado: false, nome: { equals: nome, mode: "insensitive" } } })
     if (dup) return { ok: false, erro: `Já existe o quadro "${dup.nome}".`, quadro: { id: dup.id, nome: dup.nome } }
     const plano = { criar_quadro: nome, etapas: "nenhuma (use criar_etapa)", entrada_de_leads: "não (continua no quadro atual)", contatos_afetados: 0 }
     if (dryRun) return { ok: true, dry_run: true, plano, mensagem: "Simulação: nada foi gravado. Rode com dry_run=false para criar." }
-    const r = await quadrosLib.createQuadro(prisma, accountId, { nome, etapas: [] })
+    // Quadros são da empresa: só a conta dona cria (os vendedores recebem o espelho).
+    const empresa = require("../../lib/crmQuadrosEmpresa")
+    const r = await empresa.criarQuadroEmpresa(prisma, accountId, { nome, etapas: [] })
     if (!r.ok) return { ok: false, erro: r.message }
     return { ok: true, dry_run: false, quadro: quadrosLib.formatQuadro(r.board), plano }
   })
@@ -1809,6 +1813,7 @@ async function criarEtapaScanner(actor, args = {}) {
     const rb = await quadrosLib.resolveBoard(prisma, accountId, args.quadro)
     if (!rb.ok) return { ok: false, erro: rb.message }
     const board = rb.board
+    if (quadrosLib.isMirrorBoard(board)) return { ok: false, erro: "Este quadro é da empresa: as etapas são definidas na conta dona." }
     const etapas = await quadrosLib.listBoardStages(prisma, accountId, board)
     const dup = etapas.find((e) => e.name.trim().toLowerCase() === nome.toLowerCase())
     if (dup) return { ok: false, erro: `O quadro "${board.nome}" já tem a etapa "${dup.name}".`, etapa: { id: dup.id, nome: dup.name } }
@@ -1832,6 +1837,11 @@ async function criarEtapaScanner(actor, args = {}) {
         data: { userId: accountId, quadroId: board.id, name: nome, color: cor, sortOrder: pos - 1, isDefault: n === 0 },
       })
     })
+    if (!board.padrao) {
+      const empresa = require("../../lib/crmQuadrosEmpresa")
+      await empresa.propagarEtapa(prisma, created, { acao: "criar" })
+      await empresa.propagarOrdem(prisma, accountId)
+    }
     return { ok: true, dry_run: false, etapa: { id: created.id, nome: created.name, quadro: board.nome, posicao: pos }, plano }
   })
 }
