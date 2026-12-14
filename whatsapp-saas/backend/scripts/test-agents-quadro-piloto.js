@@ -135,7 +135,7 @@ async function main() {
 
   const principal = await quadrosLib.getDefaultBoard(prisma, ALE)
   const stPr = (await quadrosLib.listBoardStages(prisma, ALE, principal))[0]
-  const c3 = await novaConversa("5545999049134@s.whatsapp.net", "5545999049134")
+  const c3 = await novaConversa("5545911112222@s.whatsapp.net", "5545911112222")
   await prisma.crmConversation.update({ where: { id: c3.id }, data: { kanbanStageId: stPr.id } })
   const c3b = await prisma.crmConversation.findUnique({ where: { id: c3.id } })
   await engine.onInbound(deps, { conversation: c3b, message: await inbound(c3b, "oi") })
@@ -159,6 +159,36 @@ async function main() {
   check("funil no Principal: contato do Principal passa", allowPr === true)
   check("funil no Principal: contato do Agente IA não passa (como antes)", allowIa === false)
   check("sem nenhuma etapa mapeada: Principal (como antes)", (await quadrosLib.agentBoardAllows(prisma, { funil: {} }, c3b)) === true)
+
+  console.log("\n[5] Lead novo no número interno de alerta (5545999049134) que está no piloto → responde a 1ª mensagem")
+  const { isInternalNotifyPhone } = require("../src/lib/internalNotify")
+  check("5545999049134 é número interno (fluxos/IA antiga não rodam pra ele)", isInternalNotifyPhone("5545999049134"))
+  const c5 = await novaConversa("554599049134@s.whatsapp.net", "5545999049134")
+  const st5 = await prisma.crmKanbanStage.findUnique({ where: { id: c5.kanbanStageId } })
+  check("contato novo entra em 'Lead novo' do quadro do agente", st5?.quadroId === espelho.id && st5?.name === "Lead novo", st5)
+  const m5 = await inbound(c5, "Olá, vim pelo site queria conhecer a baseset")
+  check("onInbound (interno) trata a conta", (await engine.onInbound(deps, { conversation: c5, message: m5, internalNumber: true, rand: () => 0.5 })) === true)
+  const p5 = await prisma.crmDelivery.findMany({ where: { conversationId: c5.id, status: "pending", kind: "agent" } })
+  check("arma a resposta da 1ª mensagem", p5.length === 1, (await eventos(agent.id, c5.id)).map((e) => [e.type, e.payload]))
+  if (p5[0]) await engine.materializeDelivery(deps, { ...p5[0], status: "processing" }, { now: new Date(new Date(p5[0].scheduledAt).getTime() + 1000), rand: () => 0.5 })
+  check("agente respondeu a 1ª mensagem", sent.some((s) => s.conversationId === c5.id))
+
+  // Mesmo número interno, mas fora do piloto → não responde e registra o motivo.
+  const cfgSem = cfgLib.normalizeConfig((await store.loadPublished(prisma, agent.id)).config)
+  cfgSem.escopo.piloto.telefones = [PILOTO_SALVO]
+  await store.saveDraft(prisma, { agentId: agent.id, organizationId: ORG, config: cfgSem, actor: DONO })
+  await store.publish(prisma, { agentId: agent.id, organizationId: ORG, actor: DONO })
+  store.invalidate()
+  const c6 = await novaConversa("554599049134@s.whatsapp.net", "5545999049134")
+  await prisma.crmDelivery.updateMany({ where: { conversationId: c6.id, status: "pending" }, data: { status: "cancelled" } })
+  await engine.onInbound(deps, { conversation: c6, message: await inbound(c6, "oi de novo"), internalNumber: true })
+  const e6 = await eventos(agent.id, c6.id)
+  check("número interno fora do piloto → ignorado/numero_interno", e6.some((e) => e.type === "ignorado" && e.payload?.motivo === "numero_interno"), e6.map((e) => e.payload))
+  check("…e não arma resposta", (await prisma.crmDelivery.count({ where: { conversationId: c6.id, status: "pending", kind: "agent" } })) === 0)
+
+  // O webhook chama o agente (e só ele) para número interno.
+  const srv = require("fs").readFileSync(require("path").join(__dirname, "../src/server.js"), "utf8")
+  check("webhook: número interno chama o agente v2 com internalNumber", /else if \(shouldDispatchFlows\) \{[\s\S]{0,400}onInbound\([\s\S]{0,200}internalNumber: true/.test(srv))
 
   await prisma.crmAiAgent.update({ where: { id: agent.id }, data: { status: "desligado" } })
   store.invalidate()
