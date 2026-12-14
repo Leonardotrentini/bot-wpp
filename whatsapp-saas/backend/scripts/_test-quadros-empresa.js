@@ -217,6 +217,73 @@ async function main() {
     JSON.stringify(outroConvsAntes.conversations.map((c) => c.id + c.kanbanStageId)) === JSON.stringify(outroConvsDepois.conversations.map((c) => c.id + c.kanbanStageId)),
   )
 
+  console.log("\n[equipe e permissões por quadro]")
+  const pay0 = (await api(DONO, "GET", "/quadros")).body
+  check("payload do dono lista os vendedores", (pay0?.vendedores || []).some((v) => v.userId === VEND), pay0?.vendedores)
+  const cE = await api(DONO, "POST", "/quadros", { nome: "Só equipe", etapas: ["Fila", "Em contato", "Ganho"], equipe: [] })
+  check("dono cria quadro sem vendedores na equipe (201)", cE.status === 201, cE.body)
+  const qE = cE.body?.quadro
+  const eqDono = (cE.body?.quadros || []).find((q) => q.id === qE.id)?.equipe || []
+  check("equipe do quadro mostra o vendedor fora", eqDono.some((e) => e.userId === VEND && e.naEquipe === false), eqDono)
+  let qvE = (await api(VEND, "GET", "/quadros")).body?.quadros || []
+  check("vendedor fora da equipe não vê o quadro", !qvE.some((q) => q.nome === "Só equipe"), qvE.map((q) => q.nome))
+  const ePv = await api(VEND, "PUT", `/quadros/${qE.id}/equipe`, { equipe: [{ userId: VEND, naEquipe: true }] })
+  check("vendedor não mexe na equipe (403)", ePv.status === 403, ePv.body)
+  const eIn = await api(DONO, "PUT", `/quadros/${qE.id}/equipe`, { equipe: [{ userId: VEND, naEquipe: true, permissao: "editar_etapas" }] })
+  check("dono coloca o vendedor com 'Usa e edita etapas'", eIn.status === 200, eIn.body)
+  qvE = (await api(VEND, "GET", "/quadros")).body?.quadros || []
+  const mE = qvE.find((q) => q.nome === "Só equipe")
+  check("vendedor passa a ver o quadro com a permissão", mE && mE.permissao === "editar_etapas" && !mE.arquivado, mE)
+
+  const nsV = await api(VEND, "POST", "/stages", { name: "Follow-up", quadroId: mE.id })
+  const stOwnerE = () => api(DONO, "GET", `/stages?quadroId=${qE.id}`).then((r) => r.body.stages)
+  check("vendedor com permissão cria etapa (vai para o quadro do dono)", nsV.status === 201 && names(await stOwnerE()).includes("Follow-up"), nsV.body)
+  let svE = (await api(VEND, "GET", `/stages?quadroId=${mE.id}`)).body.stages
+  const fuV = svE.find((x) => x.name === "Follow-up")
+  const rnV = await api(VEND, "PATCH", `/stages/${fuV.id}`, { name: "Retorno" })
+  check("vendedor com permissão renomeia (dono acompanha)", rnV.status === 200 && names(await stOwnerE()).includes("Retorno"), rnV.body)
+  svE = (await api(VEND, "GET", `/stages?quadroId=${mE.id}`)).body.stages
+  const todasV = (await api(VEND, "GET", "/stages?quadroId=all")).body.stages
+  const outrasV = todasV.filter((x) => x.quadroId !== mE.id).map((x) => x.id)
+  const rv = await api(VEND, "POST", "/stages/reorder", { order: [...outrasV, ...[...svE].reverse().map((x) => x.id)] })
+  check("vendedor com permissão reordena (ordem vale no dono)", rv.status === 200 && JSON.stringify(names(await stOwnerE())) === JSON.stringify([...svE].reverse().map((x) => x.name)), names(await stOwnerE()))
+  svE = (await api(VEND, "GET", `/stages?quadroId=${mE.id}`)).body.stages
+  const delV = await api(VEND, "DELETE", `/stages/${svE.find((x) => x.name === "Retorno").id}`)
+  check("vendedor com permissão exclui (some no dono)", delV.status === 200 && !names(await stOwnerE()).includes("Retorno"), delV.body)
+
+  await api(DONO, "PUT", `/quadros/${qE.id}/equipe`, { equipe: [{ userId: VEND, naEquipe: true, permissao: "usar" }] })
+  svE = (await api(VEND, "GET", `/stages?quadroId=${mE.id}`)).body.stages
+  const rn2 = await api(VEND, "PATCH", `/stages/${svE[0].id}`, { name: "Hack" })
+  check("com 'Usa o quadro' o vendedor volta a não editar (403)", rn2.status === 403, rn2.body)
+
+  const convV2 = await prisma.crmConversation.findFirst({ where: { userId: VEND, kanbanStage: { quadroId: principalV.id } } })
+  const filaV = svE.find((x) => x.name === "Fila")
+  await api(VEND, "PATCH", `/conversations/${convV2.id}`, { kanbanStageId: filaV.id })
+  const out1 = await api(DONO, "PUT", `/quadros/${qE.id}/equipe`, { equipe: [{ userId: VEND, naEquipe: false }] })
+  check("tirar vendedor com contatos no quadro é bloqueado (409)", out1.status === 409 && out1.body?.error === "QUADRO_COM_CONTATOS", out1.body)
+  check("…nada mudou (vendedor ainda vê o quadro)", ((await api(VEND, "GET", "/quadros")).body?.quadros || []).some((q) => q.nome === "Só equipe"))
+  const destE = await prisma.crmKanbanStage.findFirst({ where: { userId: DONO, quadroId: principalD.id }, orderBy: { sortOrder: "asc" } })
+  const out2 = await api(DONO, "PUT", `/quadros/${qE.id}/equipe`, { equipe: [{ userId: VEND, naEquipe: false }], moverParaEtapaId: destE.id })
+  check("tirar movendo os contatos funciona", out2.status === 200 && out2.body?.movidos >= 1, out2.body)
+  const cv3 = await prisma.crmConversation.findUnique({ where: { id: convV2.id }, include: { kanbanStage: true } })
+  check("contato do vendedor foi para a etapa de mesmo nome no Principal dele", cv3.kanbanStage?.quadroId === principalV.id && cv3.kanbanStage?.name === destE.name, cv3.kanbanStage)
+  check("vendedor fora deixa de ver o quadro", !((await api(VEND, "GET", "/quadros")).body?.quadros || []).some((q) => q.nome === "Só equipe"))
+  check("espelho e etapas preservados (nada apagado)", (await prisma.crmKanbanStage.count({ where: { quadroId: mE.id } })) === 3)
+  const stE = await stOwnerE()
+  const mvFora = await api(DONO, "PATCH", `/conversations/${convV2.id}`, { kanbanStageId: stE[0].id })
+  check("dono não põe card de vendedor fora da equipe no quadro (400)", mvFora.status === 400 && mvFora.body?.error === "FORA_DA_EQUIPE", mvFora.body)
+
+  await api(DONO, "PATCH", `/quadros/${qE.id}`, { entradaDeLeads: true })
+  const entV = await prisma.crmQuadro.findFirst({ where: { userId: VEND, entradaDeLeads: true } })
+  check("quadro de entrada sem o vendedor: leads dele seguem no Principal", entV?.id === principalV.id, entV)
+  const lead2 = await ensureContactAndConversation(prisma, VEND, `55118${String(Date.now()).slice(-8)}@s.whatsapp.net`, { pushName: "Lead Fora" })
+  const lst = lead2.conversation?.kanbanStageId ? await prisma.crmKanbanStage.findUnique({ where: { id: lead2.conversation.kanbanStageId } }) : null
+  check("lead novo do vendedor fora cai no Principal dele", !lst || lst.quadroId === principalV.id, lst)
+  const back = await api(DONO, "PUT", `/quadros/${qE.id}/equipe`, { equipe: [{ userId: VEND, naEquipe: true }] })
+  const entV2 = await prisma.crmQuadro.findFirst({ where: { userId: VEND, entradaDeLeads: true } })
+  check("vendedor volta para a equipe: recebe o espelho de volta e a entrada", back.status === 200 && entV2?.id === mE.id, entV2)
+  await api(DONO, "PATCH", `/quadros/${principalD.id}`, { entradaDeLeads: true })
+
   server.close()
   console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`)
   await prisma.$disconnect()
