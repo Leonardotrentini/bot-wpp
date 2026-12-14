@@ -40,6 +40,15 @@ function defaultBoardStageWhere(userId, extra = {}) {
   return { userId, ...extra, ...defaultBoardStageFilter() }
 }
 
+/**
+ * Dados para criar uma etapa "no quadro padrão": { quadroId } do Principal se a conta já tem quadros,
+ * senão {} (conta sem quadros: etapa sem quadroId, exatamente como antes). Evita etapa solta sem quadro.
+ */
+async function principalQuadroData(prisma, userId) {
+  const def = await prisma.crmQuadro.findFirst({ where: { userId, padrao: true }, select: { id: true }, orderBy: { createdAt: "asc" } })
+  return def ? { quadroId: def.id } : {}
+}
+
 /** where de CrmKanbanStage para as etapas de um quadro (objeto CrmQuadro). */
 function boardStageWhere(board, extra = {}) {
   if (!board) return { ...extra }
@@ -376,6 +385,7 @@ module.exports = {
   defaultBoardStageFilter,
   defaultBoardId,
   defaultBoardStageWhere,
+  principalQuadroData,
   boardStageWhere,
   isQuadrosEnabled,
   boardKey,
