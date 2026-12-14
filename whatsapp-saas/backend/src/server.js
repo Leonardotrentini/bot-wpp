@@ -4564,6 +4564,12 @@ async function handleCrmIncomingRecord(userId, record, instanceName = null, opti
           if (shouldDispatchFlows) {
             await dispatchCrmMessageFlows(getCrmDeps(), flowResult, { includeAi: true })
           }
+        } else if (shouldDispatchFlows) {
+          // Número interno (alerta do dono): sem fluxos, Meta, SDR nem IA antiga. Só o agente v2, e só se o
+          // número estiver no piloto dele (o motor registra "ignorado/numero_interno" nos demais casos).
+          await require("./lib/agents/engine")
+            .onInbound(getCrmDeps(), { conversation: flowResult.conversation, message: flowResult.message, internalNumber: true })
+            .catch((err) => console.error("[agents] dispatch interno:", err?.message || err))
         }
         await onLeadInboundForAlert(getCrmDeps(), {
           userId,

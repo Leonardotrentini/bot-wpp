@@ -158,7 +158,7 @@ async function gate(deps, { agent, config, conversation, state, kind = "reply", 
 /**
  * Chamado para TODA mensagem recebida. Devolve true se a conta é atendida por um agente v2 (o agente antigo não roda).
  */
-async function onInbound(deps, { conversation, message, now = new Date(), rand = Math.random }) {
+async function onInbound(deps, { conversation, message, now = new Date(), rand = Math.random, internalNumber = false }) {
   const { prisma } = deps
   if (!conversation?.id || !message || message.fromMe) return false
   const hit = await store.findActiveAgentForUser(prisma, conversation.userId)
@@ -171,6 +171,12 @@ async function onInbound(deps, { conversation, message, now = new Date(), rand =
     await ops.logEvent(prisma, { agent, conv, type: "ignorado", payload: { motivo } })
     console.log(`[agents] ignorado agent=${agent.id} conv=${conv.id} motivo=${motivo}`)
     return true
+  }
+  // Número interno de alerta do dono (internalNotify): fluxos/Meta/SDR não rodam; o agente v2 só atende
+  // se o número estiver no piloto dele (bug de 14/12/2026: o piloto 5545999049134 nunca chegava ao agente).
+  if (internalNumber) {
+    const pil = config.escopo.piloto || {}
+    if (!(pil.ativo && phoneMatch(pil.telefones || [], leadPhones(conv.contact, conv)))) return ignorar("numero_interno")
   }
   // Quadros: contato de outro quadro → o agente nem cria estado (isolamento). Conta com 1 quadro: sempre passa.
   if ((config.escopo.contas || []).includes(conv.userId) && !(await agentBoardAllows(prisma, config, conv))) return ignorar("fora_quadro")
