@@ -130,7 +130,7 @@ async function gate(deps, { agent, config, conversation, state, kind = "reply", 
   const tags = lead.tags.map((t) => t.toLowerCase())
   if ((config.convivencia.tagsDesligam || []).some((t) => tags.includes(String(t).toLowerCase()))) return { ok: false, reason: "tag_desliga" }
   if (state) {
-    if (state.enabled === false) return { ok: false, reason: "desligado_na_conversa" }
+    if (state.enabled === false) return { ok: false, reason: "ia_desligada_no_contato" }
     const posVenda = Boolean(payload?.posVenda)
     if (state.humanSince && !posVenda) return { ok: false, reason: "humano_atendendo" }
     if (state.pausedUntil && new Date(state.pausedUntil) > now) return { ok: false, reason: "pausa_humana" }
@@ -201,6 +201,9 @@ async function onInbound(deps, { conversation, message, now = new Date(), rand =
 
   const g = await gate(deps, { agent, config, conversation: conv, state: { ...state, ...upd }, now })
   if (!g.ok) return ignorar(g.reason)
+  // Conversa atendida pelo agente: o interruptor "Atendimento por IA" do contato fica ligado (lead novo nasce
+  // com ele desligado por padrão). Quem desliga no Chat grava enabled=false no estado e cai no "ignorado" acima.
+  if (conv.aiEnabled !== true) await setConversationAi(deps, conv, true)
   const delayMs = Math.round(randBetween(config.identidade.debounceMinSeg, config.identidade.debounceMaxSeg, rand) * 1000)
   const at = new Date(now.getTime() + delayMs)
   const pending = await prisma.crmDelivery.findFirst({ where: { conversationId: conv.id, status: "pending", kind: KIND } })
@@ -715,12 +718,16 @@ async function controlConversation(deps, { conversationId, organizationId, actio
   else if (action === "assumir") Object.assign(data, { humanSince: now, humanReason: "assumiu_no_chat", slaDueAt: null })
   else if (action === "devolver") Object.assign(data, { humanSince: null, humanReason: null, pausedUntil: null, pauseReason: null, enabled: true, slaDueAt: null })
   else if (action === "desligar") Object.assign(data, { enabled: false })
+  else if (action === "ligar") Object.assign(data, { enabled: true })
   else if (action === "modo") {
     if (![null, "rascunho", "auto"].includes(mode)) throw store.httpError(400, "VALIDATION", "Modo inválido.")
     data.modeOverride = mode
   } else throw store.httpError(400, "VALIDATION", "Ação inválida.")
   await prisma.crmAiAgentConvState.update({ where: { conversationId }, data })
   if (["pausar", "assumir", "desligar"].includes(action)) await ops.cancelPendingAgentDeliveries(prisma, conversationId, `Chat: ${action}.`)
+  // Interruptor "Atendimento por IA" do contato acompanha o liga/desliga do agente na conversa.
+  if (action === "desligar") await setConversationAi(deps, { id: conversationId, userId: st.userId }, false)
+  if (action === "ligar" || action === "devolver") await setConversationAi(deps, { id: conversationId, userId: st.userId }, true)
   if (action === "devolver" && hit) {
     const conv = await loadConversation(prisma, conversationId)
     if (conv) {
@@ -731,6 +738,47 @@ async function controlConversation(deps, { conversationId, organizationId, actio
   }
   if (hit) await ops.logEvent(prisma, { agent: hit.agent, conv: { id: conversationId, userId: st.userId, contactId: st.contactId }, type: "controle_chat", payload: { action, mode, hours, actor } })
   return prisma.crmAiAgentConvState.findUnique({ where: { conversationId } })
+}
+
+/** Liga/desliga o interruptor "Atendimento por IA" da conversa e avisa o Chat em tempo real. */
+async function setConversationAi(deps, conv, on) {
+  try {
+    const core = require("../crmCore")
+    const updated = await deps.prisma.crmConversation.update({
+      where: { id: conv.id },
+      data: { aiEnabled: Boolean(on), assignedTo: on ? "ai" : "human" },
+      include: core.CONVERSATION_INCLUDE,
+    })
+    if (deps.io) {
+      core.emitCrmEvent(deps.io, conv.userId, "crm:conversation", { conversation: core.formatConversationRow(updated) })
+      core.emitCrmEvent(deps.io, conv.userId, "crm:agent_v2", { conversationId: conv.id, aiEnabled: updated.aiEnabled })
+    }
+  } catch (err) {
+    console.warn("[agents] interruptor IA:", err?.message || err)
+  }
+}
+
+/**
+ * Interruptor "Atendimento por IA" mudado à mão no Chat: vale para o agente v2 da conta.
+ * Desligar → o agente para nessa conversa (ignorado "ia_desligada_no_contato"); ligar → volta.
+ * Conta sem agente v2: não faz nada (fica só o comportamento de antes).
+ */
+async function onConversationAiToggled(deps, { conversation, aiEnabled, actor = null }) {
+  const { prisma } = deps
+  if (typeof aiEnabled !== "boolean" || !conversation?.id) return null
+  const hit = await store.findActiveAgentForUser(prisma, conversation.userId)
+  if (!hit) return null
+  const { agent, config } = hit
+  if (!(config.escopo.contas || []).includes(conversation.userId)) return null
+  const conv = await loadConversation(prisma, conversation.id)
+  if (!conv || isExcludedJid(conv.remoteJid)) return null
+  if (!(await agentBoardAllows(prisma, config, conv))) return null
+  const st = await ops.loadState(prisma, conv, agent, config)
+  if (!st) return null
+  await prisma.crmAiAgentConvState.update({ where: { conversationId: conv.id }, data: { enabled: aiEnabled } })
+  if (!aiEnabled) await ops.cancelPendingAgentDeliveries(prisma, conv.id, "IA desligada no contato.")
+  await ops.logEvent(prisma, { agent, conv, type: "controle_chat", payload: { action: aiEnabled ? "ligar" : "desligar", origem: "interruptor_contato", actor } })
+  return { agentId: agent.id, enabled: aiEnabled }
 }
 
 /** Painel do Chat: agente, estágio, próximos follow-ups, sugestão pendente, últimas ações. */
@@ -873,6 +921,7 @@ module.exports = {
   onKanbanStageChanged,
   shouldSuppressFlow,
   controlConversation,
+  onConversationAiToggled,
   conversationPanel,
   sweep,
   dailyStats,

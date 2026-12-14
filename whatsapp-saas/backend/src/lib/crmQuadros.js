@@ -286,13 +286,19 @@ async function agentBoardAllows(prisma, config, conversation) {
   if (!userId || !prisma.crmQuadro) return true
   const n = await prisma.crmQuadro.count({ where: { userId } })
   if (n <= 1) return true
+  const board = await agentBoardFor(prisma, config, userId)
+  return conversationInBoard(prisma, { conversation, board })
+}
+
+/** Quadro do funil do agente numa conta (quadroId, ou o das etapas mapeadas, ou o padrão). */
+async function agentBoardFor(prisma, config, userId) {
   const qid = config?.funil?.quadroId || (await inferAgentBoardId(prisma, config))
   // Quadro da empresa: na conta do dono é o próprio quadro; na do vendedor, o espelho (mesma chave).
   let board = qid
     ? await prisma.crmQuadro.findFirst({ where: { userId, OR: [{ id: String(qid) }, { chave: String(qid) }] }, orderBy: { createdAt: "asc" } })
     : null
   if (!board) board = await getDefaultBoard(prisma, userId)
-  return conversationInBoard(prisma, { conversation, board })
+  return board
 }
 
 /** Próxima ordem de etapa dentro do quadro. */
@@ -402,6 +408,7 @@ async function archiveQuadro(prisma, userId, boardId, { moverParaEtapaId = null 
 }
 
 module.exports = {
+  agentBoardFor,
   PRINCIPAL_NOME,
   defaultBoardStageFilter,
   defaultBoardId,

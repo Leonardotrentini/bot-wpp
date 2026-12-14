@@ -1263,6 +1263,13 @@ function createCrmRouter({ io }) {
       emitCrmEvent(io, req.user.sub, "crm:conversation", { conversation: emitted })
     }
 
+    // Interruptor "Atendimento por IA" na conta de um agente v2: liga/desliga o agente nessa conversa.
+    if (typeof parsed.data.aiEnabled === "boolean") {
+      await require("../lib/agents/engine")
+        .onConversationAiToggled({ prisma, io }, { conversation: updated, aiEnabled: parsed.data.aiEnabled, actor: req.user.sub })
+        .catch((err) => console.warn("[agents] interruptor IA:", err?.message || err))
+    }
+
     const stagePatched = Object.prototype.hasOwnProperty.call(parsed.data, "kanbanStageId")
     const nextStageId = stagePatched ? data.kanbanStageId || null : undefined
     const stageChanged =

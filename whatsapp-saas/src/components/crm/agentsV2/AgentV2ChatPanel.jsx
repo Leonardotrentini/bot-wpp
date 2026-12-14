@@ -64,7 +64,7 @@ export function AgentV2ChatPanel({ conversationId, refreshKey, onSent }) {
   const now = loadedAt
   const paused = st.pausedUntil && new Date(st.pausedUntil).getTime() > now
   const human = Boolean(st.humanSince)
-  const situation = st.enabled === false ? 'desligado nesta conversa' : human ? `humano atendendo${st.humanReason ? ` (${st.humanReason.replace(/_/g, ' ')})` : ''}` : paused ? `pausado até ${fmt(st.pausedUntil)}` : data.stage?.quemAtua !== 'agente' ? 'estágio de humano' : 'agente atendendo'
+  const situation = st.enabled === false ? 'IA desligada no contato' : human ? `humano atendendo${st.humanReason ? ` (${st.humanReason.replace(/_/g, ' ')})` : ''}` : paused ? `pausado até ${fmt(st.pausedUntil)}` : data.stage?.quemAtua !== 'agente' ? 'estágio de humano' : 'agente atendendo'
   const mode = st.modeOverride || data.agent?.status
 
   const control = async (action, extra = {}) => {
