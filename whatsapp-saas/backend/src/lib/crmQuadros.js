@@ -47,10 +47,34 @@ function boardStageWhere(board, extra = {}) {
   return { userId: board.userId, ...extra, AND: [...(extra.AND || []), own] }
 }
 
+/**
+ * Flag por empresa: vale a da própria conta OU a do dono da empresa (ligar no dono liga para os vendedores).
+ * Conta sem empresa / dono: só a própria flag (igual a antes).
+ */
 async function isQuadrosEnabled(prisma, userId) {
   if (!userId) return false
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { quadrosHabilitado: true } }).catch(() => null)
-  return Boolean(u?.quadrosHabilitado)
+  if (u?.quadrosHabilitado) return true
+  if (!prisma.organizationMember) return false
+  const m = await prisma.organizationMember
+    .findUnique({ where: { userId }, select: { organizationId: true, role: true } })
+    .catch(() => null)
+  if (!m || m.role === "OWNER") return false
+  const owner = await prisma.organizationMember
+    .findFirst({ where: { organizationId: m.organizationId, role: "OWNER" }, select: { user: { select: { quadrosHabilitado: true } } } })
+    .catch(() => null)
+  return Boolean(owner?.user?.quadrosHabilitado)
+}
+
+/** Chave do quadro na empresa: Principal = null; quadro do dono = o próprio id; espelho = id do quadro do dono. */
+function boardKey(board) {
+  if (!board || board.padrao) return null
+  return board.chave || board.id
+}
+
+/** Espelho de vendedor (quadro da empresa que pertence ao dono)? Vendedor não altera o quadro nem as etapas dele. */
+function isMirrorBoard(board) {
+  return Boolean(board && !board.padrao && board.chave && board.chave !== board.id)
 }
 
 function formatQuadro(q, extra = {}) {
@@ -183,7 +207,12 @@ function conversationBoardClause(board) {
       ],
     }
   }
-  return { OR: [...semEstagio, { kanbanStage: { is: { quadroId: board.id } } }] }
+  // Quadro da empresa: o quadro do dono e os espelhos dos vendedores têm a mesma chave (Kanban do dono soma a equipe).
+  const key = boardKey(board)
+  const doQuadro = key && key !== board.id
+    ? { kanbanStage: { is: { OR: [{ quadroId: board.id }, { quadro: { is: { chave: key } } }] } } }
+    : { kanbanStage: { is: { OR: [{ quadroId: board.id }, { quadro: { is: { chave: board.id } } }] } } }
+  return { OR: [...semEstagio, doQuadro] }
 }
 
 /**
@@ -209,6 +238,10 @@ async function conversationInBoard(prisma, { conversation, board }) {
   const stage = await prisma.crmKanbanStage.findUnique({ where: { id: stageId }, select: { id: true, userId: true, quadroId: true } })
   if (!stage) return Boolean(board.entradaDeLeads)
   if (stage.userId !== board.userId) return Boolean(board.padrao) // etapa da equipe (remapeada por nome no quadro padrão)
+  if (stage.quadroId && stage.quadroId !== board.id && boardKey(board)) {
+    const sb = await prisma.crmQuadro.findUnique({ where: { id: stage.quadroId }, select: { id: true, chave: true, padrao: true } })
+    if (sb && !sb.padrao && boardKey(sb) === boardKey(board)) return true
+  }
   if (stage.quadroId) return stage.quadroId === board.id
   return Boolean(board.padrao)
 }
@@ -224,7 +257,10 @@ async function agentBoardAllows(prisma, config, conversation) {
   const n = await prisma.crmQuadro.count({ where: { userId } })
   if (n <= 1) return true
   const qid = config?.funil?.quadroId || null
-  let board = qid ? await prisma.crmQuadro.findFirst({ where: { id: String(qid), userId } }) : null
+  // Quadro da empresa: na conta do dono é o próprio quadro; na do vendedor, o espelho (mesma chave).
+  let board = qid
+    ? await prisma.crmQuadro.findFirst({ where: { userId, OR: [{ id: String(qid) }, { chave: String(qid) }] }, orderBy: { createdAt: "asc" } })
+    : null
   if (!board) board = await getDefaultBoard(prisma, userId)
   return conversationInBoard(prisma, { conversation, board })
 }
@@ -247,7 +283,9 @@ async function createQuadro(prisma, userId, { nome, etapas = [] } = {}) {
   if (dup) return { ok: false, error: "QUADRO_DUPLICADO", message: `Já existe um quadro "${dup.nome}".` }
   const max = await prisma.crmQuadro.aggregate({ where: { userId }, _max: { ordem: true } })
   const board = await prisma.$transaction(async (tx) => {
-    const q = await tx.crmQuadro.create({ data: { userId, nome: n, ordem: (max._max.ordem ?? 0) + 1 } })
+    const created = await tx.crmQuadro.create({ data: { userId, nome: n, ordem: (max._max.ordem ?? 0) + 1 } })
+    // chave = o próprio id: é o identificador do quadro na empresa (os espelhos dos vendedores apontam para ele).
+    const q = await tx.crmQuadro.update({ where: { id: created.id }, data: { chave: created.id } })
     let i = 0
     for (const e of etapas) {
       const nm = String(e?.nome || e?.name || e || "").trim().slice(0, 40)
@@ -340,6 +378,8 @@ module.exports = {
   defaultBoardStageWhere,
   boardStageWhere,
   isQuadrosEnabled,
+  boardKey,
+  isMirrorBoard,
   formatQuadro,
   ensureQuadros,
   listQuadros,

@@ -237,6 +237,25 @@ export function Admin() {
     }
   }
 
+  async function onQuadrosToggle(u) {
+    setSavingId(u.id)
+    try {
+      await patchAdminUser(u.id, { quadrosHabilitado: !u.quadrosHabilitado })
+      toast.success(
+        !u.quadrosHabilitado
+          ? u.organization?.role === 'OWNER'
+            ? 'Quadros ligados para a empresa (dono e vendedores).'
+            : 'Quadros ligados nesta conta.'
+          : 'Quadros desligados nesta conta.',
+      )
+      await load()
+    } catch (e) {
+      toast.error(e.response?.data?.message || 'Erro ao alterar Quadros.')
+    } finally {
+      setSavingId(null)
+    }
+  }
+
   async function onPlanChange(userId, planId) {
     if (!planId) return
     setSavingId(userId)
@@ -572,6 +591,9 @@ export function Admin() {
                   <th className="px-4 py-3 font-medium">Plano</th>
                   <th className="px-4 py-3 font-medium">Função</th>
                   <th className="px-4 py-3 font-medium" title="Opt-in LGPD para MCP Scanner">Scanner</th>
+                  <th className="px-4 py-3 font-medium" title="Vários Kanbans por empresa (ligue no dono: vale para os vendedores)">
+                    Quadros (beta)
+                  </th>
                   <th className="px-4 py-3 font-medium">Registo</th>
                   <th className="px-4 py-3 font-medium text-right">Ações</th>
                 </tr>
@@ -629,6 +651,25 @@ export function Admin() {
                         title="Liga/desliga auditoria MCP Scanner (só allowlist)"
                       >
                         {u.scannerEnabled ? 'ON' : 'OFF'}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        disabled={savingId === u.id}
+                        onClick={() => onQuadrosToggle(u)}
+                        className={`rounded-lg px-2 py-1 text-xs font-medium border transition ${
+                          u.quadrosHabilitado
+                            ? 'border-emerald-600/50 bg-emerald-500/15 text-emerald-300'
+                            : 'border-brand-700 bg-brand-950 text-stone-400'
+                        }`}
+                        title={
+                          u.organization?.role === 'SELLER'
+                            ? 'Vendedor: os quadros vêm do dono da empresa. Ligue no dono.'
+                            : 'Liga/desliga os Quadros (vários Kanbans) para esta conta e a equipe dela'
+                        }
+                      >
+                        {u.quadrosHabilitado ? 'ON' : 'OFF'}
                       </button>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-stone-500">

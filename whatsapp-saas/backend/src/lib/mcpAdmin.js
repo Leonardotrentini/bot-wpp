@@ -133,6 +133,25 @@ async function findStage(userId, { id, nome } = {}, board = null) {
 }
 
 /** Argumento opcional `quadro` (nome ou id). Sem quadro → null (= quadro padrão, igual a antes). */
+/** Quadros da empresa: depois de aplicar, repete a mudança de etapa nos espelhos dos vendedores. */
+async function posQuadroEmpresa(userId, board, acao, stageAntes, out) {
+  try {
+    const alvo = board || (stageAntes ? await quadrosLib.boardOfStage(prisma, stageAntes) : null)
+    if (!alvo || alvo.padrao) return out
+    const empresa = require("./crmQuadrosEmpresa")
+    if (acao === "ordem") await empresa.propagarOrdem(prisma, userId)
+    else if (acao === "excluir") await empresa.propagarEtapa(prisma, stageAntes, { acao: "excluir" })
+    else {
+      const id = acao === "criar" ? out?.etapaId : stageAntes?.id
+      const st = id ? await prisma.crmKanbanStage.findUnique({ where: { id } }) : null
+      if (st) await empresa.propagarEtapa(prisma, st, { acao, nomeAntes: acao === "editar" ? stageAntes.name : null })
+    }
+  } catch (err) {
+    console.error("[mcp-admin] quadro da empresa:", err?.message || err)
+  }
+  return out
+}
+
 async function resolveQuadroArg(userId, args = {}) {
   const ref = str(args.quadro || args.quadro_id)
   if (!ref) return null
@@ -1332,6 +1351,7 @@ async function criarEtapa(userId, args = {}) {
     const cor = args.cor ? str(args.cor) : "#64748b"
     if (!isHexColor(cor)) throw adminError("cor inválida (use #RRGGBB).")
     const board = await resolveQuadroArg(userId, args)
+    if (quadrosLib.isMirrorBoard(board)) throw adminError("Quadro da empresa: as etapas são definidas na conta dona.")
     const exists = await prisma.crmKanbanStage.findFirst({
       where: board
         ? quadrosLib.boardStageWhere(board, { name: { equals: nome, mode: "insensitive" } })
@@ -1349,7 +1369,7 @@ async function criarEtapa(userId, args = {}) {
       estadoProposto: { name: nome, color: cor, sortOrder, posicao: "última coluna", ...(board ? { quadro: board.nome } : {}) },
       impacto: { contatos_afetados: 0, observacao: "Para mudar a posição use reordenar_etapas." },
       apply: async () =>
-        prisma.$transaction(async (tx) => {
+        posQuadroEmpresa(userId, board, "criar", null, await prisma.$transaction(async (tx) => {
           const stage = await tx.crmKanbanStage.create({
             data: { userId, name: nome, color: cor, sortOrder, ...(board ? { quadroId: board.id } : {}) },
           })
@@ -1361,7 +1381,7 @@ async function criarEtapa(userId, args = {}) {
             depois: stageSnapshot(stage),
           })
           return { etapaId: stage.id, nome: stage.name, changeId }
-        }),
+        })),
     })
   })
 }
@@ -1369,7 +1389,9 @@ async function criarEtapa(userId, args = {}) {
 async function renomearEtapa(userId, args = {}) {
   return withAdminGate(userId, async ({ orgId }) => {
     const board = await resolveQuadroArg(userId, args)
+    if (quadrosLib.isMirrorBoard(board)) throw adminError("Quadro da empresa: as etapas são definidas na conta dona.")
     const stage = await requireStage(userId, { id: args.etapa_id || args.id, nome: args.etapa || args.nome }, "Etapa", board)
+    if (quadrosLib.isMirrorBoard(await quadrosLib.boardOfStage(prisma, stage))) throw adminError("Quadro da empresa: as etapas são definidas na conta dona.")
     const novo = str(args.novo_nome).slice(0, 60)
     if (!novo && !args.cor) throw adminError("Informe novo_nome e/ou cor.")
     const cor = args.cor ? str(args.cor) : stage.color
@@ -1401,7 +1423,7 @@ async function renomearEtapa(userId, args = {}) {
       impacto: { contatos_na_etapa: contatos },
       avisos,
       apply: async () =>
-        prisma.$transaction(async (tx) => {
+        posQuadroEmpresa(userId, board, "editar", stage, await prisma.$transaction(async (tx) => {
           const updated = await tx.crmKanbanStage.update({ where: { id: stage.id }, data: { name: novo || stage.name, color: cor } })
           const changeId = await recordChange(tx, {
             orgId,
@@ -1412,7 +1434,7 @@ async function renomearEtapa(userId, args = {}) {
             depois: stageSnapshot(updated),
           })
           return { etapaId: stage.id, nome: updated.name, changeId }
-        }),
+        })),
     })
   })
 }
@@ -1423,6 +1445,7 @@ async function reordenarEtapas(userId, args = {}) {
     if (!ordem.length) throw adminError("Informe ordem: lista com TODAS as etapas (ids ou nomes) na nova ordem.")
     // Quadros: reordena as etapas de UM quadro (sem quadro = quadro padrão; conta com 1 quadro = todas, igual a antes).
     const board = await resolveQuadroArg(userId, args)
+    if (quadrosLib.isMirrorBoard(board)) throw adminError("Quadro da empresa: as etapas são definidas na conta dona.")
     const stages = await prisma.crmKanbanStage.findMany({
       where: board ? quadrosLib.boardStageWhere(board) : quadrosLib.defaultBoardStageWhere(userId),
       orderBy: { sortOrder: "asc" },
@@ -1444,7 +1467,7 @@ async function reordenarEtapas(userId, args = {}) {
       estadoProposto: depois.map((s) => s.nome),
       impacto: { contatos_afetados: 0 },
       apply: async () =>
-        prisma.$transaction(async (tx) => {
+        posQuadroEmpresa(userId, board, "ordem", null, await prisma.$transaction(async (tx) => {
           for (const row of depois) {
             await tx.crmKanbanStage.update({ where: { id: row.id }, data: { sortOrder: row.sortOrder } })
           }
@@ -1457,7 +1480,7 @@ async function reordenarEtapas(userId, args = {}) {
             depois: { ordem: depois },
           })
           return { ordem: depois.map((s) => s.nome), changeId }
-        }),
+        })),
     })
   })
 }
@@ -1465,7 +1488,9 @@ async function reordenarEtapas(userId, args = {}) {
 async function excluirEtapa(userId, args = {}) {
   return withAdminGate(userId, async ({ orgId }) => {
     const board = await resolveQuadroArg(userId, args)
+    if (quadrosLib.isMirrorBoard(board)) throw adminError("Quadro da empresa: as etapas são definidas na conta dona.")
     const stage = await requireStage(userId, { id: args.etapa_id || args.id, nome: args.etapa || args.nome }, "Etapa", board)
+    if (quadrosLib.isMirrorBoard(await quadrosLib.boardOfStage(prisma, stage))) throw adminError("Quadro da empresa: as etapas são definidas na conta dona.")
     if (!str(args.mover_contatos_para)) throw adminError("mover_contatos_para é obrigatório (etapa destino dos contatos).")
     // Destino por nome: mesmo quadro da etapa excluída (por id: qualquer quadro da conta).
     const stageBoard = await quadrosLib.boardOfStage(prisma, stage)
@@ -1493,7 +1518,7 @@ async function excluirEtapa(userId, args = {}) {
       },
       avisos,
       apply: async () =>
-        prisma.$transaction(async (tx) => {
+        posQuadroEmpresa(userId, board, "excluir", stage, await prisma.$transaction(async (tx) => {
           if (convs.length) {
             await tx.crmConversation.updateMany({ where: { kanbanStageId: stage.id, userId }, data: { kanbanStageId: destino.id } })
           }
@@ -1507,7 +1532,7 @@ async function excluirEtapa(userId, args = {}) {
             antes: stageSnapshot(stage, { conversationIds: convs.map((c) => c.id), movidosPara: destino.id }),
           })
           return { excluida: stage.name, contatos_movidos: convs.length, para: destino.name, changeId }
-        }),
+        })),
     })
   })
 }
