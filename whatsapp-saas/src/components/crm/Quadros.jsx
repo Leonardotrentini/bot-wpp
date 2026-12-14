@@ -150,18 +150,47 @@ const PERMISSOES = [
   { id: 'editar_etapas', label: 'Usa e edita etapas' },
 ]
 
-/** Lista de vendedores com "atua neste quadro" + permissão. itens = [{ userId, nome, naEquipe, permissao, contatos? }]. */
-export function EquipeLista({ itens, onChange, disabled = false }) {
+function LeadsCheck({ checked, disabled, onChange }) {
+  return (
+    <label
+      className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs transition ${
+        checked && !disabled ? 'border-accent-500/50 bg-accent-500/15 text-accent-100' : 'border-brand-700 text-stone-400'
+      } ${disabled ? 'opacity-40' : 'cursor-pointer'}`}
+      title="Os leads novos desta pessoa entram na primeira etapa deste quadro"
+    >
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <Inbox className="h-3.5 w-3.5" /> Recebe leads novos
+    </label>
+  )
+}
+
+/**
+ * Equipe do quadro: quem atua, a permissão e quem recebe os leads novos aqui (por pessoa).
+ * itens = [{ userId, nome, naEquipe, permissao, recebeLeads, contatos? }]. Linha do dono opcional (sempre atua).
+ */
+export function EquipeLista({ itens, onChange, disabled = false, donoRecebeLeads, onDonoRecebeLeads }) {
   const set = (userId, patch) => onChange(itens.map((it) => (it.userId === userId ? { ...it, ...patch } : it)))
-  if (!itens.length) {
-    return <p className="text-xs text-stone-500">Nenhum vendedor na empresa ainda: só você usa este quadro.</p>
-  }
   return (
     <div className="space-y-2">
+      {onDonoRecebeLeads ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-700/60 bg-brand-900/50 px-3 py-2">
+          <span className="flex min-w-0 flex-1 items-center gap-2 text-sm text-stone-200">
+            <input type="checkbox" checked disabled />
+            <span className="truncate">Você (dono)</span>
+            <span className="text-xs text-stone-500">· atua em todos</span>
+          </span>
+          <LeadsCheck checked={Boolean(donoRecebeLeads)} disabled={disabled} onChange={onDonoRecebeLeads} />
+        </div>
+      ) : null}
       {itens.map((it) => (
         <div key={it.userId} className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-700/60 bg-brand-900/50 px-3 py-2">
           <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm text-stone-200">
-            <input type="checkbox" checked={it.naEquipe} disabled={disabled} onChange={(e) => set(it.userId, { naEquipe: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={it.naEquipe}
+              disabled={disabled}
+              onChange={(e) => set(it.userId, { naEquipe: e.target.checked, ...(e.target.checked ? {} : { recebeLeads: false }) })}
+            />
             <span className="truncate">{it.nome}</span>
             {it.contatos ? <span className="text-xs text-stone-500">· {it.contatos} contato(s) aqui</span> : null}
           </label>
@@ -178,8 +207,13 @@ export function EquipeLista({ itens, onChange, disabled = false }) {
               </option>
             ))}
           </select>
+          <LeadsCheck checked={Boolean(it.recebeLeads)} disabled={disabled || !it.naEquipe} onChange={(v) => set(it.userId, { recebeLeads: v })} />
         </div>
       ))}
+      <p className="text-xs text-stone-500">
+        "Recebe leads novos": os leads que chegarem para essa pessoa entram na primeira etapa deste quadro. Quem não marcar continua recebendo onde
+        está hoje (normalmente o Principal). Contatos que já existem não mudam.
+      </p>
     </div>
   )
 }
@@ -206,7 +240,7 @@ export function NovoQuadroModal({ open, onClose, existingStages = [], vendedores
   useEffect(() => {
     if (!open) return
     // Equipe: todos os vendedores já marcados como "Usa o quadro" (igual a antes, se ninguém mexer).
-    setEquipe(vendedores.map((v) => ({ userId: v.userId, nome: v.nome, naEquipe: true, permissao: 'usar' })))
+    setEquipe(vendedores.map((v) => ({ userId: v.userId, nome: v.nome, naEquipe: true, permissao: 'usar', recebeLeads: false })))
     setNome('')
     setEtapas([])
     setNovaEtapa('')
@@ -270,7 +304,7 @@ export function NovoQuadroModal({ open, onClose, existingStages = [], vendedores
         etapas: etapas.map((e) => ({ nome: e.nome, cor: /^#[0-9a-fA-F]{6}$/.test(e.cor) ? e.cor : undefined })),
         entradaDeLeads: entrada,
         ...(vendedores.length
-          ? { equipe: equipe.filter((e) => e.naEquipe).map((e) => ({ userId: e.userId, permissao: e.permissao })) }
+          ? { equipe: equipe.filter((e) => e.naEquipe).map((e) => ({ userId: e.userId, permissao: e.permissao, recebeLeads: Boolean(e.recebeLeads) })) }
           : {}),
       })
       toast.success(`Quadro "${nome.trim()}" criado.`)
@@ -424,19 +458,17 @@ export function NovoQuadroModal({ open, onClose, existingStages = [], vendedores
             <p className="mb-2 text-xs text-stone-500">
               Quem fica marcado vê o quadro e move os próprios contatos. "Usa e edita etapas" também mexe nas etapas. Você sempre atua em todos.
             </p>
-            <EquipeLista itens={equipe} onChange={setEquipe} />
+            <EquipeLista itens={equipe} onChange={setEquipe} donoRecebeLeads={entrada} onDonoRecebeLeads={setEntrada} />
           </div>
-        ) : null}
-
-        <label className="flex items-start gap-2 text-sm text-stone-300">
-          <input type="checkbox" className="mt-0.5" checked={entrada} onChange={(e) => setEntrada(e.target.checked)} />
-          <span>
-            Receber os leads novos neste quadro
-            <span className="block text-xs text-stone-500">
-              Os leads que chegarem entram na primeira etapa dele (de quem atua no quadro; os demais continuam no Principal).
+        ) : (
+          <label className="flex items-start gap-2 text-sm text-stone-300">
+            <input type="checkbox" className="mt-0.5" checked={entrada} onChange={(e) => setEntrada(e.target.checked)} />
+            <span>
+              Receber os leads novos neste quadro
+              <span className="block text-xs text-stone-500">Os leads que chegarem entram na primeira etapa dele.</span>
             </span>
-          </span>
-        </label>
+          </label>
+        )}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
             Cancelar
@@ -464,6 +496,7 @@ export function QuadrosManagerModal({ open, onClose, quadros, setQuadros, applyP
   const [equipeDraft, setEquipeDraft] = useState([])
   const [equipeMover, setEquipeMover] = useState('')
   const [equipePendente, setEquipePendente] = useState(null)
+  const [donoLeads, setDonoLeads] = useState(false)
 
   const ativos = quadros.filter((q) => !q.arquivado)
   const arquivados = quadros.filter((q) => q.arquivado)
@@ -616,6 +649,7 @@ export function QuadrosManagerModal({ open, onClose, quadros, setQuadros, applyP
                       variant="ghost"
                       onClick={() => void run(`entrada-${q.id}`, () => updateCrmQuadro(q.id, { entradaDeLeads: true }), `Leads novos agora entram em "${q.nome}".`)}
                       disabled={Boolean(busy)}
+                      title="Leads novos de você e de todos que atuam neste quadro passam a entrar aqui (para escolher por pessoa, use Equipe)"
                     >
                       <Star className="h-3.5 w-3.5" /> Receber leads
                     </Button>
@@ -628,6 +662,7 @@ export function QuadrosManagerModal({ open, onClose, quadros, setQuadros, applyP
                       onClick={() => {
                         setEquipeDe(q)
                         setEquipeDraft(q.equipe.map((e) => ({ ...e })))
+                        setDonoLeads(Boolean(q.entradaDeLeads))
                         setEquipeMover('')
                         setEquipePendente(null)
                       }}
@@ -688,7 +723,13 @@ export function QuadrosManagerModal({ open, onClose, quadros, setQuadros, applyP
             <p className="flex items-center gap-1.5">
               <Users className="h-4 w-4" /> Equipe de <strong>{equipeDe.nome}</strong>
             </p>
-            <EquipeLista itens={equipeDraft} onChange={setEquipeDraft} disabled={busy === 'equipe'} />
+            <EquipeLista
+              itens={equipeDraft}
+              onChange={setEquipeDraft}
+              disabled={busy === 'equipe'}
+              donoRecebeLeads={donoLeads}
+              onDonoRecebeLeads={setDonoLeads}
+            />
             {equipePendente ? (
               <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-amber-100">
                 <p>{equipePendente.message} Nada é apagado.</p>
@@ -718,7 +759,13 @@ export function QuadrosManagerModal({ open, onClose, quadros, setQuadros, applyP
                   setBusy('equipe')
                   try {
                     const { data } = await setCrmQuadroEquipe(equipeDe.id, {
-                      equipe: equipeDraft.map((e) => ({ userId: e.userId, naEquipe: e.naEquipe, permissao: e.permissao })),
+                      equipe: equipeDraft.map((e) => ({
+                        userId: e.userId,
+                        naEquipe: e.naEquipe,
+                        permissao: e.permissao,
+                        recebeLeads: Boolean(e.naEquipe && e.recebeLeads),
+                      })),
+                      donoRecebeLeads: donoLeads,
                       ...(equipeMover ? { moverParaEtapaId: equipeMover } : {}),
                     })
                     if (applyPayload) applyPayload(data)

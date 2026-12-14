@@ -2863,7 +2863,10 @@ function createCrmRouter({ io }) {
         .optional(),
       entradaDeLeads: z.boolean().optional(),
       // Vendedores que atuam no quadro. Omitido = todos (como antes).
-      equipe: z.array(z.object({ userId: z.string().min(1), permissao: z.enum(["usar", "editar_etapas"]).optional() })).max(200).optional(),
+      equipe: z
+        .array(z.object({ userId: z.string().min(1), permissao: z.enum(["usar", "editar_etapas"]).optional(), recebeLeads: z.boolean().optional() }))
+        .max(200)
+        .optional(),
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Dados inválidos." })
@@ -2892,9 +2895,17 @@ function createCrmRouter({ io }) {
     if (!(await requireQuadros(req, res))) return
     const schema = z.object({
       equipe: z
-        .array(z.object({ userId: z.string().min(1), naEquipe: z.boolean(), permissao: z.enum(["usar", "editar_etapas"]).optional() }))
+        .array(
+          z.object({
+            userId: z.string().min(1),
+            naEquipe: z.boolean(),
+            permissao: z.enum(["usar", "editar_etapas"]).optional(),
+            recebeLeads: z.boolean().optional(),
+          }),
+        )
         .max(200),
       moverParaEtapaId: z.string().min(1).optional(),
+      donoRecebeLeads: z.boolean().optional(),
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Dados inválidos." })

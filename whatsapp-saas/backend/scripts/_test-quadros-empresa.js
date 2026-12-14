@@ -279,10 +279,46 @@ async function main() {
   const lead2 = await ensureContactAndConversation(prisma, VEND, `55118${String(Date.now()).slice(-8)}@s.whatsapp.net`, { pushName: "Lead Fora" })
   const lst = lead2.conversation?.kanbanStageId ? await prisma.crmKanbanStage.findUnique({ where: { id: lead2.conversation.kanbanStageId } }) : null
   check("lead novo do vendedor fora cai no Principal dele", !lst || lst.quadroId === principalV.id, lst)
-  const back = await api(DONO, "PUT", `/quadros/${qE.id}/equipe`, { equipe: [{ userId: VEND, naEquipe: true }] })
+  const back = await api(DONO, "PUT", `/quadros/${qE.id}/equipe`, { equipe: [{ userId: VEND, naEquipe: true, recebeLeads: true }] })
   const entV2 = await prisma.crmQuadro.findFirst({ where: { userId: VEND, entradaDeLeads: true } })
   check("vendedor volta para a equipe: recebe o espelho de volta e a entrada", back.status === 200 && entV2?.id === mE.id, entV2)
   await api(DONO, "PATCH", `/quadros/${principalD.id}`, { entradaDeLeads: true })
+
+  console.log("\n[entrada de leads por pessoa]")
+  const cP = await api(DONO, "POST", "/quadros", {
+    nome: "Só da vendedora",
+    etapas: ["Entrada", "Atendendo"],
+    entradaDeLeads: false,
+    equipe: [{ userId: VEND, permissao: "usar", recebeLeads: true }],
+  })
+  check("cria quadro com só o vendedor recebendo leads (201)", cP.status === 201, cP.body)
+  const qP = cP.body?.quadro
+  const mP = await prisma.crmQuadro.findFirst({ where: { userId: VEND, chave: qP.id } })
+  const entVend = await prisma.crmQuadro.findFirst({ where: { userId: VEND, entradaDeLeads: true } })
+  const entDono = await prisma.crmQuadro.findFirst({ where: { userId: DONO, entradaDeLeads: true } })
+  check("entrada do vendedor = o quadro novo", entVend?.id === mP?.id, entVend)
+  check("entrada do dono continua no Principal", entDono?.id === principalD.id, entDono)
+  const lv = await ensureContactAndConversation(prisma, VEND, `55119${String(Date.now()).slice(-8)}@s.whatsapp.net`, { pushName: "Lead Vend" })
+  const lvSt = lv.conversation?.kanbanStageId ? await prisma.crmKanbanStage.findUnique({ where: { id: lv.conversation.kanbanStageId } }) : null
+  check("lead novo do vendedor cai em 'Só da vendedora › Entrada'", lvSt?.quadroId === mP.id && lvSt?.name === "Entrada", lvSt)
+  const ld = await ensureContactAndConversation(prisma, DONO, `55120${String(Date.now()).slice(-8)}@s.whatsapp.net`, { pushName: "Lead Dono" })
+  const ldSt = ld.conversation?.kanbanStageId ? await prisma.crmKanbanStage.findUnique({ where: { id: ld.conversation.kanbanStageId } }) : null
+  check("lead novo do dono NÃO vai para o quadro novo", !ldSt || ldSt.quadroId !== qP.id, ldSt)
+  await api(DONO, "GET", "/quadros")
+  check("sync não sobrescreve a escolha por pessoa", (await prisma.crmQuadro.findFirst({ where: { userId: VEND, entradaDeLeads: true } }))?.id === mP.id)
+  const eqP = ((await api(DONO, "GET", "/quadros")).body?.quadros || []).find((q) => q.id === qP.id)?.equipe || []
+  check("payload da equipe mostra quem recebe leads", eqP.some((e) => e.userId === VEND && e.recebeLeads === true), eqP)
+  const pDono = await api(DONO, "PUT", `/quadros/${qP.id}/equipe`, { equipe: [{ userId: VEND, naEquipe: true, recebeLeads: false }], donoRecebeLeads: true })
+  check("troca: dono passa a receber, vendedor deixa", pDono.status === 200, pDono.body)
+  check("…vendedor volta para o Principal", (await prisma.crmQuadro.findFirst({ where: { userId: VEND, entradaDeLeads: true } }))?.id === principalV.id)
+  check("…dono recebe no quadro", (await prisma.crmQuadro.findFirst({ where: { userId: DONO, entradaDeLeads: true } }))?.id === qP.id)
+  await api(DONO, "PUT", `/quadros/${qP.id}/equipe`, { equipe: [], donoRecebeLeads: false })
+  check("dono desmarca: volta para o Principal", (await prisma.crmQuadro.findFirst({ where: { userId: DONO, entradaDeLeads: true } }))?.id === principalD.id)
+  const oldApi = await api(DONO, "POST", "/quadros", { nome: "Chamada antiga", etapas: ["A"], entradaDeLeads: true })
+  const mOld = await prisma.crmQuadro.findFirst({ where: { userId: VEND, chave: oldApi.body?.quadro?.id } })
+  check("chamada antiga (sem equipe) com entrada: vale para a empresa toda como antes", (await prisma.crmQuadro.findFirst({ where: { userId: VEND, entradaDeLeads: true } }))?.id === mOld?.id)
+  await api(DONO, "PATCH", `/quadros/${principalD.id}`, { entradaDeLeads: true })
+  check("'Receber leads' no Principal volta todo mundo", (await prisma.crmQuadro.findFirst({ where: { userId: VEND, entradaDeLeads: true } }))?.id === principalV.id)
 
   server.close()
   console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`)
