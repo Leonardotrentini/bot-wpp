@@ -146,8 +146,9 @@ export function QuadrosBar({ ativos, selected, onSelect, podeGerenciar = false, 
 }
 
 const PERMISSOES = [
-  { id: 'usar', label: 'Usa o quadro' },
-  { id: 'editar_etapas', label: 'Usa e edita etapas' },
+  // usar: só usa o que já existe (move os próprios contatos, tags, conversas). editar_etapas: também mexe nas etapas.
+  { id: 'usar', label: 'Apenas mover e adicionar tags' },
+  { id: 'editar_etapas', label: 'Controle total' },
 ]
 
 function LeadsCheck({ checked, disabled, onChange }) {
@@ -239,7 +240,7 @@ export function NovoQuadroModal({ open, onClose, existingStages = [], vendedores
 
   useEffect(() => {
     if (!open) return
-    // Equipe: todos os vendedores já marcados como "Usa o quadro" (igual a antes, se ninguém mexer).
+    // Equipe: todos os vendedores já marcados como "Apenas mover e adicionar tags" (igual a antes, se ninguém mexer).
     setEquipe(vendedores.map((v) => ({ userId: v.userId, nome: v.nome, naEquipe: true, permissao: 'usar', recebeLeads: false })))
     setNome('')
     setEtapas([])
@@ -456,7 +457,9 @@ export function NovoQuadroModal({ open, onClose, existingStages = [], vendedores
               <Users className="h-4 w-4" /> Equipe do quadro
             </p>
             <p className="mb-2 text-xs text-stone-500">
-              Quem fica marcado vê o quadro e move os próprios contatos. "Usa e edita etapas" também mexe nas etapas. Você sempre atua em todos.
+              Quem fica marcado vê o quadro. <strong className="text-stone-400">Apenas mover e adicionar tags</strong>: usa o que já foi
+              criado (move os próprios contatos, põe tags, atende). <strong className="text-stone-400">Controle total</strong>: também cria,
+              renomeia, reordena e exclui as etapas do quadro, para toda a equipe. Criar quadros e mexer na equipe continua só com você.
             </p>
             <EquipeLista itens={equipe} onChange={setEquipe} donoRecebeLeads={entrada} onDonoRecebeLeads={setEntrada} />
           </div>
