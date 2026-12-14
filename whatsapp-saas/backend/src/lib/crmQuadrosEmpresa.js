@@ -93,7 +93,6 @@ async function syncEmpresa(prisma, userId, { novosEspelhos = null } = {}) {
   }
   const ownerPrincipal = ownerBoards.find((b) => b.padrao) || null
   const companyBoards = ownerBoards.filter((b) => !b.padrao)
-  const ownerEntry = ownerBoards.find((b) => b.entradaDeLeads && !b.arquivado) || ownerPrincipal
   const ownerStages = new Map()
   for (const ob of companyBoards) ownerStages.set(ob.id, await quadros.listBoardStages(prisma, info.ownerId, ob))
 
@@ -131,14 +130,10 @@ async function syncEmpresa(prisma, userId, { novosEspelhos = null } = {}) {
         if (!have.has(nameKey(st.name))) await ensureStageByName(prisma, mb, st)
       }
     }
-    // Entrada de leads: o mesmo quadro da empresa que o dono marcou (só mexe se estiver diferente).
-    const entryMirror = ownerEntry && !ownerEntry.padrao ? mine.find((b) => !b.padrao && b.chave === (ownerEntry.chave || ownerEntry.id)) : null
-    // Vendedor fora da equipe do quadro de entrada: os leads dele continuam no Principal.
-    const wantEntry = entryMirror && !entryMirror.arquivado ? entryMirror : principal
+    // Entrada de leads é por pessoa (definida em criar/equipe/"Receber leads"). Aqui só garante que exista uma
+    // ativa: se o quadro de entrada do vendedor foi arquivado ou ele saiu da equipe, volta para o Principal.
     const curEntry = mine.find((b) => b.entradaDeLeads && !b.arquivado) || null
-    if (wantEntry && !wantEntry.arquivado && curEntry?.id !== wantEntry.id) {
-      await quadros.setEntryBoard(prisma, sid, wantEntry.id)
-    }
+    if (!curEntry && principal) await quadros.setEntryBoard(prisma, sid, principal.id)
   }
   return info
 }
@@ -159,6 +154,8 @@ async function criarQuadroEmpresa(prisma, userId, { nome, etapas = [], entradaDe
   if (deny) return deny
   const r = await quadros.createQuadro(prisma, info.ownerId, { nome, etapas })
   if (!r.ok) return r
+  // entradaDeLeads = do DONO. Sem equipe (chamada antiga), vale para a empresa toda como antes;
+  // com equipe, cada vendedor escolhe em equipe[].recebeLeads.
   if (entradaDeLeads) await quadros.setEntryBoard(prisma, info.ownerId, r.board.id)
   // equipe = vendedores que atuam no quadro ([{ userId, permissao }]). Sem equipe = todos, como antes.
   let novosEspelhos = null
@@ -172,7 +169,30 @@ async function criarQuadroEmpresa(prisma, userId, { nome, etapas = [], entradaDe
     novosEspelhos = { [r.board.id]: porVendedor }
   }
   await syncEmpresa(prisma, info.ownerId, { novosEspelhos })
+  const sellers = info.memberIds.filter((id) => id !== info.ownerId)
+  if (Array.isArray(equipe)) {
+    for (const e of equipe) {
+      if (e.recebeLeads && sellers.includes(String(e.userId))) await definirEntradaPessoa(prisma, String(e.userId), r.board, true)
+    }
+  } else if (entradaDeLeads) {
+    for (const sid of sellers) await definirEntradaPessoa(prisma, sid, r.board, true)
+  }
   return { ok: true, board: r.board }
+}
+
+/**
+ * Entrada de leads de UMA pessoa: recebe=true → este quadro (o equivalente dela, se estiver ativo);
+ * recebe=false → se este quadro era a entrada dela, volta para o Principal.
+ */
+async function definirEntradaPessoa(prisma, uid, board, recebe) {
+  const b = await boardInAccount(prisma, uid, board)
+  if (!b) return
+  if (recebe) {
+    if (!b.arquivado && !b.entradaDeLeads) await quadros.setEntryBoard(prisma, uid, b.id)
+  } else if (b.entradaDeLeads) {
+    const principal = await quadros.getDefaultBoard(prisma, uid)
+    if (principal && principal.id !== b.id) await quadros.setEntryBoard(prisma, uid, principal.id)
+  }
 }
 
 /** Vendedores da empresa e a situação de cada um num quadro do dono (para a tela de equipe). */
@@ -188,6 +208,7 @@ async function equipeDoQuadro(prisma, info, board) {
       nome: u.name || u.email,
       naEquipe: mb ? mb.naEquipe !== false : true,
       permissao: mb?.permissao || PERM_USAR,
+      recebeLeads: Boolean(mb && mb.entradaDeLeads && !mb.arquivado),
       contatos: mb ? await quadros.countConversationsInBoard(prisma, mb) : 0,
     })
   }
@@ -208,7 +229,7 @@ async function vendedoresDaEmpresa(prisma, info) {
  * (etapa do dono em OUTRO quadro ativo; cada vendedor recebe na etapa de mesmo nome do quadro equivalente dele).
  * Nada é apagado: o espelho de quem sai fica arquivado e volta se o vendedor entrar de novo.
  */
-async function definirEquipeQuadro(prisma, userId, boardId, { equipe = [], moverParaEtapaId = null } = {}) {
+async function definirEquipeQuadro(prisma, userId, boardId, { equipe = [], moverParaEtapaId = null, donoRecebeLeads } = {}) {
   const info = await orgInfo(prisma, userId)
   const deny = soDono(info)
   if (deny) return deny
@@ -225,7 +246,7 @@ async function definirEquipeQuadro(prisma, userId, boardId, { equipe = [], mover
     if (!mb) continue
     const naEquipe = e.naEquipe !== false
     const permissao = PERMISSOES.includes(e.permissao) ? e.permissao : mb.permissao || PERM_USAR
-    mudancas.push({ sid, mb, naEquipe, permissao, sai: mb.naEquipe !== false && !naEquipe })
+    mudancas.push({ sid, mb, naEquipe, permissao, sai: mb.naEquipe !== false && !naEquipe, recebeLeads: e.recebeLeads })
   }
   // 1) Valida quem sai com contatos antes de mudar qualquer coisa.
   const comContatos = []
@@ -280,6 +301,11 @@ async function definirEquipeQuadro(prisma, userId, boardId, { equipe = [], mover
     await prisma.crmQuadro.update({ where: { id: m.mb.id }, data })
   }
   await syncEmpresa(prisma, info.ownerId)
+  // 3) Entrada de leads por pessoa (depois do sync: espelhos já reativados/arquivados).
+  for (const m of mudancas) {
+    if (typeof m.recebeLeads === "boolean") await definirEntradaPessoa(prisma, m.sid, board, m.naEquipe && m.recebeLeads)
+  }
+  if (typeof donoRecebeLeads === "boolean") await definirEntradaPessoa(prisma, info.ownerId, board, donoRecebeLeads)
   return { ok: true, moved }
 }
 
@@ -320,6 +346,10 @@ async function atualizarQuadroEmpresa(prisma, userId, boardId, { nome, entradaDe
     if (!r.ok) return { ...r, status: 400 }
   }
   await syncEmpresa(prisma, info.ownerId)
+  // "Receber leads" no Gerenciar: vale para o dono e para todos que atuam no quadro (quem está fora não muda).
+  if (entradaDeLeads) {
+    for (const sid of info.memberIds.filter((id) => id !== info.ownerId)) await definirEntradaPessoa(prisma, sid, board, true)
+  }
   return { ok: true }
 }
 
