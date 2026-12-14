@@ -3243,7 +3243,7 @@ export function Crm() {
         <NovoQuadroModal
           open={novoQuadroModal}
           onClose={() => setNovoQuadroModal(false)}
-          principalStages={stages.filter((st) => stageBoardId(st, padraoBoardId) === padraoBoardId)}
+          existingStages={stages}
           onCreated={(data) => {
             quadrosState.applyPayload(data)
             if (data?.quadro?.id) quadrosState.setSelectedId(data.quadro.id)
