@@ -260,12 +260,33 @@ async function conversationInBoard(prisma, { conversation, board }) {
  *  - config.funil.quadroId (opcional) vale para a conta dona daquele quadro; demais contas → quadro padrão.
  *  - Conta com 0 ou 1 quadro → sempre true (comportamento de antes, sem consulta extra além da contagem).
  */
+/**
+ * Quadro do funil quando funil.quadroId não foi preenchido (ex.: agente montado pelo MCP, só com etapaId):
+ * o quadro das etapas mapeadas, se TODAS estão num mesmo quadro que não é o Principal. Senão null (= padrão, como antes).
+ * Bug de 14/12/2026 (Baseset): etapas no quadro "Agente IA" e quadroId vazio → o agente comparava com o Principal
+ * e descartava toda mensagem em silêncio.
+ */
+async function inferAgentBoardId(prisma, config) {
+  const f = config?.funil || {}
+  const ids = new Set()
+  for (const s of f.estagios || []) {
+    if (s?.etapaId) ids.add(String(s.etapaId))
+  }
+  if (!ids.size) return null
+  const stages = await prisma.crmKanbanStage.findMany({ where: { id: { in: [...ids] } }, select: { quadroId: true } })
+  const qids = [...new Set(stages.map((s) => s.quadroId).filter(Boolean))]
+  if (qids.length !== 1 || stages.some((s) => !s.quadroId)) return null
+  const board = await prisma.crmQuadro.findUnique({ where: { id: qids[0] }, select: { id: true, padrao: true, chave: true } })
+  if (!board || board.padrao) return null
+  return board.chave || board.id
+}
+
 async function agentBoardAllows(prisma, config, conversation) {
   const userId = conversation?.userId
   if (!userId || !prisma.crmQuadro) return true
   const n = await prisma.crmQuadro.count({ where: { userId } })
   if (n <= 1) return true
-  const qid = config?.funil?.quadroId || null
+  const qid = config?.funil?.quadroId || (await inferAgentBoardId(prisma, config))
   // Quadro da empresa: na conta do dono é o próprio quadro; na do vendedor, o espelho (mesma chave).
   let board = qid
     ? await prisma.crmQuadro.findFirst({ where: { userId, OR: [{ id: String(qid) }, { chave: String(qid) }] }, orderBy: { createdAt: "asc" } })
@@ -403,6 +424,7 @@ module.exports = {
   resolveEntryStage,
   conversationInBoard,
   agentBoardAllows,
+  inferAgentBoardId,
   nextStageOrder,
   createQuadro,
   setEntryBoard,
