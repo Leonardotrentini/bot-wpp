@@ -2673,7 +2673,24 @@ function createCrmRouter({ io }) {
       await quadrosLib.ensureQuadros(prisma, userId)
       const rb = await quadrosLib.resolveBoard(prisma, userId, parsed.data.quadroId)
       if (!rb.ok) return res.status(404).json({ error: rb.error, message: rb.message })
-      if (quadrosLib.isMirrorBoard(rb.board)) return res.status(403).json(SO_DONO_ETAPAS)
+      if (quadrosLib.isMirrorBoard(rb.board)) {
+        // Vendedor com permissão de editar etapas: cria no quadro do dono e propaga para a equipe.
+        if (!quadrosEmpresa.podeEditarEspelho(rb.board)) return res.status(403).json(SO_DONO_ETAPAS)
+        const ob = await quadrosEmpresa.quadroDoDono(prisma, rb.board)
+        if (!ob) return res.status(404).json({ error: "QUADRO_NOT_FOUND", message: "Quadro da empresa não encontrado." })
+        const ownerStage = await prisma.crmKanbanStage.create({
+          data: {
+            userId: ob.userId,
+            quadroId: ob.id,
+            name: parsed.data.name.trim(),
+            color: parsed.data.color || "#64748b",
+            sortOrder: await quadrosLib.nextStageOrder(prisma, ob.userId, ob),
+          },
+        })
+        await quadrosEmpresa.propagarEtapa(prisma, ownerStage, { acao: "criar" })
+        const mine = await quadrosEmpresa.ensureStageByName(prisma, rb.board, ownerStage)
+        return res.status(201).json({ stage: formatStageRow(mine, { withBoard: true }) })
+      }
       const stage = await prisma.crmKanbanStage.create({
         data: {
           userId,
@@ -2712,7 +2729,19 @@ function createCrmRouter({ io }) {
     const stage = await prisma.crmKanbanStage.findFirst({ where: { id: req.params.id, userId } })
     if (!stage) return res.status(404).json({ error: "NOT_FOUND", message: "Estágio não encontrado." })
     const stageBoard = stage.quadroId ? await quadrosLib.boardOfStage(prisma, stage) : null
-    if (quadrosLib.isMirrorBoard(stageBoard)) return res.status(403).json(SO_DONO_ETAPAS)
+    if (quadrosLib.isMirrorBoard(stageBoard)) {
+      // Vendedor com permissão de editar etapas: a mudança vai para a etapa do dono e é propagada.
+      if (!quadrosEmpresa.podeEditarEspelho(stageBoard)) return res.status(403).json(SO_DONO_ETAPAS)
+      const eq = await quadrosEmpresa.etapaDoDonoEquivalente(prisma, stage)
+      if (!eq?.stage) return res.status(409).json({ error: "ETAPA_DESSINCRONIZADA", message: "Etapa não encontrada no quadro da empresa. Recarregue a página." })
+      if (parsed.data.isDefault === true) {
+        await prisma.crmKanbanStage.updateMany({ where: quadrosLib.boardStageWhere(eq.ownerBoard), data: { isDefault: false } })
+      }
+      const ownerUpdated = await prisma.crmKanbanStage.update({ where: { id: eq.stage.id }, data: parsed.data })
+      await quadrosEmpresa.propagarEtapa(prisma, ownerUpdated, { acao: "editar", nomeAntes: eq.stage.name })
+      const mine = await prisma.crmKanbanStage.findUnique({ where: { id: stage.id } })
+      return res.json({ stage: formatStageRow(mine || stage) })
+    }
     if (parsed.data.isDefault === true) {
       // Quadros: "etapa padrão" (entrada) é por quadro. Conta com um quadro só = todas as etapas, igual a antes.
       const board = await quadrosLib.boardOfStage(prisma, stage)
@@ -2736,11 +2765,24 @@ function createCrmRouter({ io }) {
     const userId = req.user.sub
     const stages = await prisma.crmKanbanStage.findMany({ where: { userId } })
     // Quadros da empresa: etapas de espelho (vendedor) não são reordenadas por ele; o dono propaga a ordem.
-    const mirrorIds = new Set(
-      (await prisma.crmQuadro.findMany({ where: { userId, padrao: false, chave: { not: null } }, select: { id: true, chave: true } }))
-        .filter((b) => b.chave !== b.id)
-        .map((b) => b.id),
-    )
+    const mirrors = (await prisma.crmQuadro.findMany({ where: { userId, padrao: false, chave: { not: null } } })).filter((b) => b.chave !== b.id)
+    const mirrorIds = new Set(mirrors.map((b) => b.id))
+    // Espelho com permissão de editar etapas: aplica a nova ordem (por nome) no quadro do dono e propaga.
+    for (const mb of mirrors.filter((b) => quadrosEmpresa.podeEditarEspelho(b))) {
+      const byId = new Map(stages.filter((st) => st.quadroId === mb.id).map((st) => [st.id, st]))
+      const nomes = parsed.data.order.filter((id) => byId.has(id)).map((id) => byId.get(id).name.trim().toLowerCase())
+      if (!nomes.length) continue
+      const ob = await quadrosEmpresa.quadroDoDono(prisma, mb)
+      if (!ob) continue
+      const ownerStages = await quadrosLib.listBoardStages(prisma, ob.userId, ob)
+      const pos = (st) => {
+        const i = nomes.indexOf(st.name.trim().toLowerCase())
+        return i < 0 ? 1e6 + st.sortOrder : i
+      }
+      const sorted = [...ownerStages].sort((a, b) => pos(a) - pos(b))
+      await prisma.$transaction(sorted.map((st, i) => prisma.crmKanbanStage.update({ where: { id: st.id }, data: { sortOrder: i } })))
+      await quadrosEmpresa.propagarOrdem(prisma, ob.userId)
+    }
     const owned = new Set(stages.filter((s) => !s.quadroId || !mirrorIds.has(s.quadroId)).map((s) => s.id))
     const updates = parsed.data.order
       .filter((id) => owned.has(id))
@@ -2756,7 +2798,15 @@ function createCrmRouter({ io }) {
     const stage = await prisma.crmKanbanStage.findFirst({ where: { id: req.params.id, userId } })
     if (!stage) return res.status(404).json({ error: "NOT_FOUND", message: "Estágio não encontrado." })
     const board = await quadrosLib.boardOfStage(prisma, stage)
-    if (quadrosLib.isMirrorBoard(board)) return res.status(403).json(SO_DONO_ETAPAS)
+    if (quadrosLib.isMirrorBoard(board)) {
+      if (!quadrosEmpresa.podeEditarEspelho(board)) return res.status(403).json(SO_DONO_ETAPAS)
+      const eq = await quadrosEmpresa.etapaDoDonoEquivalente(prisma, stage)
+      if (!eq?.stage) return res.status(409).json({ error: "ETAPA_DESSINCRONIZADA", message: "Etapa não encontrada no quadro da empresa. Recarregue a página." })
+      if (eq.stages.length <= 1) return res.status(400).json({ error: "LAST_STAGE", message: "Mantenha pelo menos um estágio no Kanban." })
+      await prisma.crmKanbanStage.delete({ where: { id: eq.stage.id } })
+      await quadrosEmpresa.propagarEtapa(prisma, eq.stage, { acao: "excluir" })
+      return res.json({ ok: true })
+    }
     const total = await prisma.crmKanbanStage.count({ where: board ? quadrosLib.boardStageWhere(board) : { userId } })
     if (total <= 1) {
       return res.status(400).json({ error: "LAST_STAGE", message: "Mantenha pelo menos um estágio no Kanban." })
@@ -2772,7 +2822,9 @@ function createCrmRouter({ io }) {
 
   async function quadrosPayload(userId) {
     const info = await quadrosEmpresa.orgInfo(prisma, userId)
-    const boards = await quadrosLib.listQuadros(prisma, userId, { incluirArquivados: true })
+    const todos = await quadrosLib.listQuadros(prisma, userId, { incluirArquivados: true })
+    // Vendedor: quadro da empresa em que ele não atua não aparece.
+    const boards = todos.filter((b) => !(quadrosLib.isMirrorBoard(b) && b.naEquipe === false))
     const out = []
     for (const b of boards) {
       const etapas = await prisma.crmKanbanStage.count({ where: quadrosLib.boardStageWhere(b) })
@@ -2780,13 +2832,17 @@ function createCrmRouter({ io }) {
       const contatos = info.isOwner && info.memberIds.length > 1
         ? await quadrosEmpresa.contarContatosEmpresa(prisma, info, b)
         : await quadrosLib.countConversationsInBoard(prisma, b)
-      out.push(quadrosLib.formatQuadro(b, { etapas, contatos, daEmpresa: !b.padrao && info.memberIds.length > 1 }))
+      const extra = { etapas, contatos, daEmpresa: !b.padrao && info.memberIds.length > 1 }
+      if (quadrosLib.isMirrorBoard(b)) extra.permissao = b.permissao || quadrosEmpresa.PERM_USAR
+      if (info.isOwner && !b.padrao && info.memberIds.length > 1) extra.equipe = await quadrosEmpresa.equipeDoQuadro(prisma, info, b)
+      out.push(quadrosLib.formatQuadro(b, extra))
     }
-    return { quadros: out, podeGerenciar: info.isOwner }
+    const vendedores = info.isOwner ? await quadrosEmpresa.vendedoresDaEmpresa(prisma, info) : []
+    return { quadros: out, podeGerenciar: info.isOwner, vendedores }
   }
 
   function sendQuadrosError(res, r) {
-    return res.status(r.status || 400).json({ error: r.error, message: r.message, contatos: r.contatos })
+    return res.status(r.status || 400).json({ error: r.error, message: r.message, contatos: r.contatos, vendedores: r.vendedores })
   }
 
   router.get("/quadros", async (req, res) => {
@@ -2806,6 +2862,8 @@ function createCrmRouter({ io }) {
         .max(30)
         .optional(),
       entradaDeLeads: z.boolean().optional(),
+      // Vendedores que atuam no quadro. Omitido = todos (como antes).
+      equipe: z.array(z.object({ userId: z.string().min(1), permissao: z.enum(["usar", "editar_etapas"]).optional() })).max(200).optional(),
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Dados inválidos." })
@@ -2814,6 +2872,7 @@ function createCrmRouter({ io }) {
       nome: parsed.data.nome,
       etapas,
       entradaDeLeads: Boolean(parsed.data.entradaDeLeads),
+      equipe: parsed.data.equipe ?? null,
     })
     if (!r.ok) return sendQuadrosError(res, r)
     return res.status(201).json({ quadro: quadrosLib.formatQuadro(r.board), ...(await quadrosPayload(req.user.sub)) })
@@ -2827,6 +2886,21 @@ function createCrmRouter({ io }) {
     const r = await quadrosEmpresa.atualizarQuadroEmpresa(prisma, req.user.sub, req.params.id, parsed.data)
     if (!r.ok) return sendQuadrosError(res, r)
     return res.json(await quadrosPayload(req.user.sub))
+  })
+
+  router.put("/quadros/:id/equipe", async (req, res) => {
+    if (!(await requireQuadros(req, res))) return
+    const schema = z.object({
+      equipe: z
+        .array(z.object({ userId: z.string().min(1), naEquipe: z.boolean(), permissao: z.enum(["usar", "editar_etapas"]).optional() }))
+        .max(200),
+      moverParaEtapaId: z.string().min(1).optional(),
+    })
+    const parsed = schema.safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Dados inválidos." })
+    const r = await quadrosEmpresa.definirEquipeQuadro(prisma, req.user.sub, req.params.id, parsed.data)
+    if (!r.ok) return sendQuadrosError(res, r)
+    return res.json({ ok: true, movidos: r.moved, ...(await quadrosPayload(req.user.sub)) })
   })
 
   router.post("/quadros/reorder", async (req, res) => {

@@ -48,6 +48,9 @@ async function resolveStageForConversationUser(prisma, { stageId, targetUserId, 
         target = await empresa.boardInAccount(prisma, targetUserId, srcBoard)
       }
       if (!target) return { ok: false, error: "STAGE_NOT_FOUND", message: "Este quadro não existe para a conta do contato." }
+      if (target.naEquipe === false) {
+        return { ok: false, error: "FORA_DA_EQUIPE", message: "O vendedor deste contato não atua neste quadro." }
+      }
       const st = await empresa.ensureStageByName(prisma, target, source)
       return { ok: true, stageId: st.id, stage: st, mappedFrom: source.id }
     }

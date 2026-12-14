@@ -1414,7 +1414,9 @@ function CrmSettingsPanels({
     ? quadrosCtx.ativos.find((q) => q.id === panelBoardId) || quadrosCtx.selected || quadrosCtx.padrao
     : null
   // Vendedor num quadro da empresa: etapas definidas pelo dono (só leitura aqui).
-  const stagesReadOnly = Boolean(panelBoard && !panelBoard.padrao && panelBoard.daEmpresa && !quadrosCtx?.podeGerenciar)
+  const stagesReadOnly = Boolean(
+    panelBoard && !panelBoard.padrao && panelBoard.daEmpresa && !quadrosCtx?.podeGerenciar && panelBoard.permissao !== 'editar_etapas',
+  )
   const stages = useMemo(
     () => (panelBoard ? allStages.filter((st) => stageBoardId(st, quadrosCtx?.padrao?.id) === panelBoard.id) : allStages),
     [allStages, panelBoard, quadrosCtx?.padrao?.id],
@@ -3244,6 +3246,7 @@ export function Crm() {
           open={novoQuadroModal}
           onClose={() => setNovoQuadroModal(false)}
           existingStages={stages}
+          vendedores={quadrosState.vendedores}
           onCreated={(data) => {
             quadrosState.applyPayload(data)
             if (data?.quadro?.id) quadrosState.setSelectedId(data.quadro.id)

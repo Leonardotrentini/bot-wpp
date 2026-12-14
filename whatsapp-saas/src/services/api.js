@@ -1696,6 +1696,11 @@ export async function archiveCrmQuadro(id, payload = {}) {
   return apiClient.post(`/crm/quadros/${encodeURIComponent(id)}/arquivar`, payload)
 }
 
+/** Equipe do quadro: [{ userId, naEquipe, permissao: 'usar'|'editar_etapas' }] (+ moverParaEtapaId ao tirar quem tem contatos). */
+export async function setCrmQuadroEquipe(id, payload) {
+  return apiClient.put(`/crm/quadros/${encodeURIComponent(id)}/equipe`, payload)
+}
+
 export async function unarchiveCrmQuadro(id) {
   return apiClient.post(`/crm/quadros/${encodeURIComponent(id)}/desarquivar`, {})
 }

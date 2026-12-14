@@ -12,6 +12,15 @@
 
 const quadros = require("./crmQuadros")
 
+const PERM_USAR = "usar"
+const PERM_EDITAR = "editar_etapas"
+const PERMISSOES = [PERM_USAR, PERM_EDITAR]
+
+/** Espelho em que o vendedor pode editar as etapas (a edição é feita no quadro do dono e propagada). */
+function podeEditarEspelho(board) {
+  return quadros.isMirrorBoard(board) && board.naEquipe !== false && board.permissao === PERM_EDITAR
+}
+
 function nameKey(name) {
   return String(name || "")
     .trim()
@@ -68,7 +77,7 @@ async function ensureStageByName(prisma, board, source) {
  *  - cria nos espelhos as etapas que faltam (por nome) — nunca apaga nem renomeia aqui;
  *  - quadro de entrada dos vendedores = o mesmo quadro da empresa que o dono marcou.
  */
-async function syncEmpresa(prisma, userId) {
+async function syncEmpresa(prisma, userId, { novosEspelhos = null } = {}) {
   const info = await orgInfo(prisma, userId)
   for (const id of info.memberIds) await quadros.ensureQuadros(prisma, id)
   const ownerBoards = await prisma.crmQuadro.findMany({
@@ -98,9 +107,11 @@ async function syncEmpresa(prisma, userId) {
     for (const ob of companyBoards) {
       const key = ob.chave || ob.id
       let mb = mine.find((b) => !b.padrao && b.chave === key)
-      const want = { nome: ob.nome, ordem: ob.ordem, arquivado: ob.arquivado }
       if (!mb) {
-        mb = await prisma.crmQuadro.create({ data: { userId: sid, chave: key, entradaDeLeads: false, ...want } })
+        // Equipe do quadro: na criação o dono escolhe quem atua (novosEspelhos); depois, vendedor novo entra na equipe.
+        const eq = novosEspelhos?.[key]?.[sid] || { naEquipe: true, permissao: PERM_USAR }
+        const data = { nome: ob.nome, ordem: ob.ordem, arquivado: ob.arquivado || !eq.naEquipe, naEquipe: eq.naEquipe, permissao: eq.permissao || PERM_USAR }
+        mb = await prisma.crmQuadro.create({ data: { userId: sid, chave: key, entradaDeLeads: false, ...data } })
         for (const st of ownerStages.get(ob.id) || []) {
           await prisma.crmKanbanStage.create({
             data: { userId: sid, quadroId: mb.id, name: st.name, color: st.color, sortOrder: st.sortOrder, isDefault: st.isDefault },
@@ -109,8 +120,11 @@ async function syncEmpresa(prisma, userId) {
         mine.push(mb)
         continue
       }
+      // Fora da equipe = espelho arquivado (some das abas do vendedor e não recebe leads).
+      const want = { nome: ob.nome, ordem: ob.ordem, arquivado: ob.arquivado || mb.naEquipe === false }
       if (mb.nome !== want.nome || mb.ordem !== want.ordem || mb.arquivado !== want.arquivado) {
         await prisma.crmQuadro.update({ where: { id: mb.id }, data: want })
+        Object.assign(mb, want)
       }
       const have = new Set((await quadros.listBoardStages(prisma, sid, mb)).map((s) => nameKey(s.name)))
       for (const st of ownerStages.get(ob.id) || []) {
@@ -118,7 +132,9 @@ async function syncEmpresa(prisma, userId) {
       }
     }
     // Entrada de leads: o mesmo quadro da empresa que o dono marcou (só mexe se estiver diferente).
-    const wantEntry = ownerEntry && !ownerEntry.padrao ? mine.find((b) => !b.padrao && b.chave === (ownerEntry.chave || ownerEntry.id)) : principal
+    const entryMirror = ownerEntry && !ownerEntry.padrao ? mine.find((b) => !b.padrao && b.chave === (ownerEntry.chave || ownerEntry.id)) : null
+    // Vendedor fora da equipe do quadro de entrada: os leads dele continuam no Principal.
+    const wantEntry = entryMirror && !entryMirror.arquivado ? entryMirror : principal
     const curEntry = mine.find((b) => b.entradaDeLeads && !b.arquivado) || null
     if (wantEntry && !wantEntry.arquivado && curEntry?.id !== wantEntry.id) {
       await quadros.setEntryBoard(prisma, sid, wantEntry.id)
@@ -137,15 +153,153 @@ async function ownerBoard(prisma, info, boardId) {
   return prisma.crmQuadro.findFirst({ where: { id: String(boardId || ""), userId: info.ownerId } })
 }
 
-async function criarQuadroEmpresa(prisma, userId, { nome, etapas = [], entradaDeLeads = false } = {}) {
+async function criarQuadroEmpresa(prisma, userId, { nome, etapas = [], entradaDeLeads = false, equipe = null } = {}) {
   const info = await orgInfo(prisma, userId)
   const deny = soDono(info)
   if (deny) return deny
   const r = await quadros.createQuadro(prisma, info.ownerId, { nome, etapas })
   if (!r.ok) return r
   if (entradaDeLeads) await quadros.setEntryBoard(prisma, info.ownerId, r.board.id)
-  await syncEmpresa(prisma, info.ownerId)
+  // equipe = vendedores que atuam no quadro ([{ userId, permissao }]). Sem equipe = todos, como antes.
+  let novosEspelhos = null
+  if (Array.isArray(equipe)) {
+    const porVendedor = {}
+    const escolhidos = new Map(equipe.map((e) => [String(e.userId), e]))
+    for (const sid of info.memberIds.filter((id) => id !== info.ownerId)) {
+      const e = escolhidos.get(sid)
+      porVendedor[sid] = e ? { naEquipe: true, permissao: PERMISSOES.includes(e.permissao) ? e.permissao : PERM_USAR } : { naEquipe: false }
+    }
+    novosEspelhos = { [r.board.id]: porVendedor }
+  }
+  await syncEmpresa(prisma, info.ownerId, { novosEspelhos })
   return { ok: true, board: r.board }
+}
+
+/** Vendedores da empresa e a situação de cada um num quadro do dono (para a tela de equipe). */
+async function equipeDoQuadro(prisma, info, board) {
+  const sellers = info.memberIds.filter((id) => id !== info.ownerId)
+  if (!sellers.length || !board || board.padrao) return []
+  const users = await prisma.user.findMany({ where: { id: { in: sellers } }, select: { id: true, name: true, email: true } })
+  const out = []
+  for (const u of users) {
+    const mb = await boardInAccount(prisma, u.id, board)
+    out.push({
+      userId: u.id,
+      nome: u.name || u.email,
+      naEquipe: mb ? mb.naEquipe !== false : true,
+      permissao: mb?.permissao || PERM_USAR,
+      contatos: mb ? await quadros.countConversationsInBoard(prisma, mb) : 0,
+    })
+  }
+  return out.sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"))
+}
+
+/** Vendedores da empresa (para montar a equipe ao criar um quadro). */
+async function vendedoresDaEmpresa(prisma, info) {
+  const sellers = info.memberIds.filter((id) => id !== info.ownerId)
+  if (!sellers.length) return []
+  const users = await prisma.user.findMany({ where: { id: { in: sellers } }, select: { id: true, name: true, email: true } })
+  return users.map((u) => ({ userId: u.id, nome: u.name || u.email })).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"))
+}
+
+/**
+ * Define quem atua num quadro da empresa e a permissão de cada vendedor.
+ * equipe = [{ userId, naEquipe, permissao }]. Tirar um vendedor que tem contatos no quadro exige moverParaEtapaId
+ * (etapa do dono em OUTRO quadro ativo; cada vendedor recebe na etapa de mesmo nome do quadro equivalente dele).
+ * Nada é apagado: o espelho de quem sai fica arquivado e volta se o vendedor entrar de novo.
+ */
+async function definirEquipeQuadro(prisma, userId, boardId, { equipe = [], moverParaEtapaId = null } = {}) {
+  const info = await orgInfo(prisma, userId)
+  const deny = soDono(info)
+  if (deny) return deny
+  const board = await ownerBoard(prisma, info, boardId)
+  if (!board) return { ok: false, status: 404, error: "QUADRO_NOT_FOUND", message: "Quadro não encontrado." }
+  if (board.padrao) return { ok: false, status: 400, error: "QUADRO_PADRAO", message: "O quadro Principal é de cada conta: não tem equipe." }
+  await syncEmpresa(prisma, info.ownerId)
+  const sellers = new Set(info.memberIds.filter((id) => id !== info.ownerId))
+  const mudancas = []
+  for (const e of equipe || []) {
+    const sid = String(e?.userId || "")
+    if (!sellers.has(sid)) continue
+    const mb = await boardInAccount(prisma, sid, board)
+    if (!mb) continue
+    const naEquipe = e.naEquipe !== false
+    const permissao = PERMISSOES.includes(e.permissao) ? e.permissao : mb.permissao || PERM_USAR
+    mudancas.push({ sid, mb, naEquipe, permissao, sai: mb.naEquipe !== false && !naEquipe })
+  }
+  // 1) Valida quem sai com contatos antes de mudar qualquer coisa.
+  const comContatos = []
+  for (const m of mudancas.filter((x) => x.sai)) {
+    const n = await quadros.countConversationsInBoard(prisma, m.mb)
+    if (n > 0) comContatos.push({ userId: m.sid, contatos: n })
+  }
+  let dest = null
+  let destBoard = null
+  if (comContatos.length) {
+    const total = comContatos.reduce((a, c) => a + c.contatos, 0)
+    if (!moverParaEtapaId) {
+      return {
+        ok: false,
+        status: 409,
+        error: "QUADRO_COM_CONTATOS",
+        message: `Quem sai do quadro tem ${total} contato(s) nele. Escolha para onde movê-los.`,
+        contatos: total,
+        vendedores: comContatos,
+      }
+    }
+    dest = await prisma.crmKanbanStage.findFirst({ where: { id: String(moverParaEtapaId), userId: info.ownerId } })
+    destBoard = dest ? await quadros.boardOfStage(prisma, dest) : null
+    if (!dest || !destBoard || destBoard.id === board.id || destBoard.arquivado) {
+      return { ok: false, status: 409, error: "ETAPA_DESTINO_INVALIDA", message: "Escolha uma etapa de outro quadro ativo para receber os contatos." }
+    }
+    for (const c of comContatos) {
+      const db = await boardInAccount(prisma, c.userId, destBoard)
+      if (!db || db.arquivado) {
+        return { ok: false, status: 409, error: "ETAPA_DESTINO_INVALIDA", message: "O quadro de destino não está ativo para um dos vendedores." }
+      }
+    }
+  }
+  // 2) Aplica.
+  let moved = 0
+  for (const m of mudancas) {
+    if (m.sai) {
+      if (m.mb.entradaDeLeads) {
+        const principal = await quadros.getDefaultBoard(prisma, m.sid)
+        if (principal) await quadros.setEntryBoard(prisma, m.sid, principal.id)
+      }
+      let destId = null
+      if (dest && comContatos.some((c) => c.userId === m.sid)) {
+        destId = (await ensureStageByName(prisma, await boardInAccount(prisma, m.sid, destBoard), dest)).id
+      }
+      const r = await quadros.archiveQuadro(prisma, m.sid, m.mb.id, { moverParaEtapaId: destId })
+      if (!r.ok) return { ...r, status: 409 }
+      moved += r.moved || 0
+    }
+    const data = { naEquipe: m.naEquipe, permissao: m.permissao }
+    if (!m.sai && m.naEquipe && m.mb.naEquipe === false) data.arquivado = board.arquivado
+    await prisma.crmQuadro.update({ where: { id: m.mb.id }, data })
+  }
+  await syncEmpresa(prisma, info.ownerId)
+  return { ok: true, moved }
+}
+
+/**
+ * Vendedor com permissão "editar_etapas" num espelho: a edição vai para o quadro do dono (fonte da verdade)
+ * e é propagada para todos os espelhos. Devolve a etapa do dono equivalente (mesmo nome) ou null.
+ */
+async function etapaDoDonoEquivalente(prisma, mirrorStage) {
+  const mb = mirrorStage?.quadroId ? await prisma.crmQuadro.findUnique({ where: { id: mirrorStage.quadroId } }) : null
+  if (!quadros.isMirrorBoard(mb)) return null
+  const ob = await prisma.crmQuadro.findUnique({ where: { id: mb.chave } })
+  if (!ob) return null
+  const stages = await quadros.listBoardStages(prisma, ob.userId, ob)
+  return { ownerBoard: ob, stage: stages.find((s) => nameKey(s.name) === nameKey(mirrorStage.name)) || null, stages }
+}
+
+/** Quadro do dono de um espelho. */
+async function quadroDoDono(prisma, mirrorBoard) {
+  if (!quadros.isMirrorBoard(mirrorBoard)) return null
+  return prisma.crmQuadro.findUnique({ where: { id: mirrorBoard.chave } })
 }
 
 async function atualizarQuadroEmpresa(prisma, userId, boardId, { nome, entradaDeLeads } = {}) {
@@ -316,6 +470,14 @@ async function propagarOrdem(prisma, ownerId) {
 }
 
 module.exports = {
+  PERM_USAR,
+  PERM_EDITAR,
+  podeEditarEspelho,
+  equipeDoQuadro,
+  vendedoresDaEmpresa,
+  definirEquipeQuadro,
+  etapaDoDonoEquivalente,
+  quadroDoDono,
   orgInfo,
   boardInAccount,
   ensureStageByName,

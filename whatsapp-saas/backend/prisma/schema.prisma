@@ -894,6 +894,10 @@ model CrmQuadro {
   arquivado      Boolean          @default(false)
   /// Quadro da empresa: id do quadro do dono. Nos quadros do dono = o próprio id; nos espelhos dos vendedores = id do quadro do dono. Principal (padrao) = null.
   chave          String?
+  /// Espelho do vendedor: ele atua neste quadro da empresa (false = fora da equipe; o espelho fica arquivado).
+  naEquipe       Boolean          @default(true)
+  /// Espelho do vendedor: "usar" (move os próprios contatos) | "editar_etapas" (também edita as etapas do quadro).
+  permissao      String           @default("usar")
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   etapas         CrmKanbanStage[]
