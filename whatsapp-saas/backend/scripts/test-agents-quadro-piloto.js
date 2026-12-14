@@ -190,6 +190,56 @@ async function main() {
   const srv = require("fs").readFileSync(require("path").join(__dirname, "../src/server.js"), "utf8")
   check("webhook: número interno chama o agente v2 com internalNumber", /else if \(shouldDispatchFlows\) \{[\s\S]{0,400}onInbound\([\s\S]{0,200}internalNumber: true/.test(srv))
 
+  console.log("\n[6] Interruptor 'Atendimento por IA' do contato")
+  // Volta o piloto com os dois números.
+  const cfgT = cfgLib.normalizeConfig((await store.loadPublished(prisma, agent.id)).config)
+  cfgT.escopo.piloto.telefones = ["5545999049134", PILOTO_SALVO]
+  await store.saveDraft(prisma, { agentId: agent.id, organizationId: ORG, config: cfgT, actor: DONO })
+  await store.publish(prisma, { agentId: agent.id, organizationId: ORG, actor: DONO })
+  store.invalidate()
+  const c7 = await novaConversa("5545977776666@s.whatsapp.net", "5545977776666")
+  check("lead novo nasce com o interruptor desligado (padrão do CRM)", c7.aiEnabled === false)
+  // lead novo de número do piloto (formato salvo no piloto) → para isso usa o 2º número do piloto numa conta limpa
+  await prisma.crmAiAgentConvState.deleteMany({ where: { conversationId: c1.id } })
+  await prisma.crmConversation.update({ where: { id: c1.id }, data: { aiEnabled: false } })
+  await prisma.crmMessage.deleteMany({ where: { conversationId: c1.id } })
+  const c1b = await prisma.crmConversation.findUnique({ where: { id: c1.id } })
+  const m7 = await inbound(c1b, "oi, quero conhecer")
+  await engine.onInbound(deps, { conversation: c1b, message: m7, rand: () => 0.5 })
+  check("agente atende → interruptor do contato fica LIGADO", (await prisma.crmConversation.findUnique({ where: { id: c1.id } })).aiEnabled === true)
+  check("…e arma a resposta da 1ª mensagem", (await prisma.crmDelivery.count({ where: { conversationId: c1.id, status: "pending", kind: "agent" } })) === 1)
+
+  // Vendedor desliga no Chat → o agente para nessa conversa e registra o motivo certo.
+  await engine.onConversationAiToggled(deps, { conversation: c1b, aiEnabled: false, actor: ALE })
+  check("desligar no contato: estado do agente enabled=false", (await prisma.crmAiAgentConvState.findUnique({ where: { conversationId: c1.id } })).enabled === false)
+  check("…cancela a resposta pendente", (await prisma.crmDelivery.count({ where: { conversationId: c1.id, status: "pending", kind: "agent" } })) === 0)
+  await prisma.crmConversation.update({ where: { id: c1.id }, data: { aiEnabled: false } })
+  await engine.onInbound(deps, { conversation: await prisma.crmConversation.findUnique({ where: { id: c1.id } }), message: await inbound(c1b, "alô?") })
+  const e7 = await eventos(agent.id, c1.id)
+  check("mensagem com IA desligada → ignorado/ia_desligada_no_contato (não fora_quadro)", e7.at(-1)?.type === "ignorado" && e7.at(-1)?.payload?.motivo === "ia_desligada_no_contato", e7.at(-1)?.payload)
+  check("…e o interruptor continua desligado", (await prisma.crmConversation.findUnique({ where: { id: c1.id } })).aiEnabled === false)
+  const act = require("../src/lib/agents/activity")
+  const a7 = await act.activity(prisma, { agentId: agent.id, organizationId: ORG })
+  check("painel: contador 'IA desligada no contato' = 1", a7.iaDesligada === 1, a7.iaDesligada)
+  check("painel: ignorados contam ia_desligada_no_contato", (a7.ignorados?.ia_desligada_no_contato || 0) >= 1, a7.ignorados)
+
+  // Liga de novo → volta a responder.
+  await engine.onConversationAiToggled(deps, { conversation: c1b, aiEnabled: true, actor: ALE })
+  await prisma.crmConversation.update({ where: { id: c1.id }, data: { aiEnabled: true } })
+  await engine.onInbound(deps, { conversation: await prisma.crmConversation.findUnique({ where: { id: c1.id } }), message: await inbound(c1b, "e aí?"), rand: () => 0.5 })
+  check("religar no contato → agente volta a armar resposta", (await prisma.crmDelivery.count({ where: { conversationId: c1.id, status: "pending", kind: "agent" } })) === 1)
+
+  // Desligar antes de o agente conhecer a conversa também vale.
+  await engine.onConversationAiToggled(deps, { conversation: c7, aiEnabled: false, actor: ALE })
+  check("desligar contato novo (sem estado) já cria o estado desligado", (await prisma.crmAiAgentConvState.findUnique({ where: { conversationId: c7.id } }))?.enabled === false)
+
+  // Conta sem agente v2: interruptor não mexe em nada do agente.
+  const semAgente = await prisma.crmConversation.findFirst({ where: { userId: "u_seed_05" } })
+  if (semAgente) {
+    const r = await engine.onConversationAiToggled(deps, { conversation: semAgente, aiEnabled: false })
+    check("conta sem agente v2: interruptor segue como antes (sem estado do agente)", r === null && !(await prisma.crmAiAgentConvState.findUnique({ where: { conversationId: semAgente.id } })))
+  }
+
   await prisma.crmAiAgent.update({ where: { id: agent.id }, data: { status: "desligado" } })
   store.invalidate()
   console.log(`\nResultado: ${ok} ok, ${fail} falha(s)`)

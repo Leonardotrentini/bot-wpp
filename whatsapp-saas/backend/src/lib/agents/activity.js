@@ -86,10 +86,12 @@ async function activity(prisma, { agentId, organizationId, dias = 14, now = new 
   for (const v of Object.values(ab)) v.taxa = v.aberturas ? v.conversoes / v.aberturas : 0
 
   // Funil atual (conversas por estágio).
-  const all = await prisma.crmAiAgentConvState.findMany({ where: { agentId, organizationId }, select: { stageKey: true, humanSince: true, pausedUntil: true } })
+  const all = await prisma.crmAiAgentConvState.findMany({ where: { agentId, organizationId }, select: { stageKey: true, humanSince: true, pausedUntil: true, enabled: true } })
   const funil = config.funil.estagios.map((s) => ({ key: s.key, nome: s.nome, quemAtua: s.quemAtua, conversas: all.filter((x) => x.stageKey === s.key).length }))
   const comHumano = all.filter((x) => x.humanSince).length
   const pausadas = all.filter((x) => x.pausedUntil && new Date(x.pausedUntil) > now).length
+  // Conversas do quadro com o interruptor "Atendimento por IA" desligado (o agente não responde nelas).
+  const iaDesligada = all.filter((x) => x.enabled === false).length
 
   // Gasto do mês da EMPRESA (todos os agentes) x teto.
   const keysRow = await prisma.organizationAgentKeys.findUnique({ where: { organizationId } })
@@ -107,6 +109,7 @@ async function activity(prisma, { agentId, organizationId, dias = 14, now = new 
     funil,
     comHumano,
     pausadas,
+    iaDesligada,
     ignorados: ignoredReasons,
     mes: { gastoUsd: gastoMes, tetoUsd: keysRow?.monthlyBudgetUsd ?? null, acaoNoTeto: keysRow?.budgetAction || "pausar", pct: keysRow?.monthlyBudgetUsd ? gastoMes / keysRow.monthlyBudgetUsd : null },
   }

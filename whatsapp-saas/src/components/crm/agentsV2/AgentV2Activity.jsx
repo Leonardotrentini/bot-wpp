@@ -110,7 +110,7 @@ export function AgentV2Activity({ agent }) {
             </div>
           ))}
           <p className="text-xs text-stone-500">
-            Com humano: {data.comHumano} · Pausadas: {data.pausadas}
+            Com humano: {data.comHumano} · Pausadas: {data.pausadas} · IA desligada no contato: {data.iaDesligada ?? 0}
           </p>
         </SectionCard>
         <SectionCard title="Abertura A/B">
