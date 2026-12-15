@@ -350,6 +350,9 @@ async function resumoConta(actor, args = {}) {
       NOT: { remoteJid: { endsWith: "@g.us" } },
       status: { not: "archived" },
     }
+    // Um agente prometeu retorno de uma pessoa: quem deve resposta somos nós, o lead não sumiu.
+    const esperandoIds = await require("../../lib/humanPending").openConversationIds(prisma, accountId)
+    if (esperandoIds.length) stalledWhere.id = { notIn: esperandoIds }
     // noReplyCandidateWhere = NÓS falamos por último e o lead não respondeu (lead sumiu)
     const semResposta = await db().crmConversation.count({ where: stalledWhere })
     const leadEsperando = await db().crmConversation.count({
@@ -399,7 +402,8 @@ async function resumoConta(actor, args = {}) {
         horas: Number.isFinite(hours) && hours > 0 ? hours : 24,
         lead_sumiu: semResposta,
         lead_esperando_resposta: leadEsperando,
-        nota: "lead_sumiu = nossa mensagem foi a última e o lead não respondeu há mais de X horas (conversas open). lead_esperando_resposta = o lead falou por último e ninguém respondeu há mais de X horas.",
+        esperando_a_gente: esperandoIds.length,
+        nota: "lead_sumiu = nossa mensagem foi a última e o lead não respondeu há mais de X horas (conversas open). lead_esperando_resposta = o lead falou por último e ninguém respondeu há mais de X horas. esperando_a_gente = um agente prometeu retorno de uma pessoa e ninguém respondeu ainda (foto de agora, qualquer tempo; não entra em lead_sumiu).",
       },
       estrutura: {
         ...(quadrosOn
@@ -1278,10 +1282,12 @@ async function metricasAtendimento(actor, args = {}) {
 
     // Situação atual (agora) — dos leads do período e da conta inteira
     const now = Date.now()
+    const esperando = new Set(await require("../../lib/humanPending").openConversationIds(prisma, accountId))
     const situacao = (ids) => {
       const out = {
         base: ids.length,
         lead_esperando_resposta: { ">1h": 0, ">24h": 0, ">72h": 0 },
+        esperando_a_gente: ids.filter((id) => esperando.has(id)).length,
         pararam_de_responder: { total: 0, por_etapa: {} },
       }
       for (const id of ids) {
@@ -1292,7 +1298,7 @@ async function metricasAtendimento(actor, args = {}) {
           if (ageH > 1) out.lead_esperando_resposta[">1h"] += 1
           if (ageH > 24) out.lead_esperando_resposta[">24h"] += 1
           if (ageH > 72) out.lead_esperando_resposta[">72h"] += 1
-        } else if (ageH > 24) {
+        } else if (ageH > 24 && !esperando.has(id)) {
           out.pararam_de_responder.total += 1
           const etapa = c.kanbanStage?.name || "(sem etapa)"
           out.pararam_de_responder.por_etapa[etapa] = (out.pararam_de_responder.por_etapa[etapa] || 0) + 1
@@ -1305,7 +1311,7 @@ async function metricasAtendimento(actor, args = {}) {
     // quantos toques demos depois da última fala do lead
     const stalledIds = newLeadIds.filter((id) => {
       const c = convoById.get(id)
-      return c?.lastMessageFromMe && c.lastMessageAt && (now - new Date(c.lastMessageAt).getTime()) / 3600000 > 24
+      return !esperando.has(id) && c?.lastMessageFromMe && c.lastMessageAt && (now - new Date(c.lastMessageAt).getTime()) / 3600000 > 24
     })
     let followupComToque = 0
     let toquesSum = 0
@@ -1375,7 +1381,7 @@ async function metricasAtendimento(actor, args = {}) {
           "1ª mensagem de pessoa: autor humano, atalho ou celular. Não contam fluxo, agente_ia (SDR), api nem automacao_aparelho (texto repetido enviado em segundos pelo aparelho).",
         resposta_qualquer: "1ª mensagem enviada por qualquer autor, inclusive automação.",
         horario_comercial: "recorte dos leads que CHEGARAM em horário comercial; distribuição do tempo até a 1ª resposta humana deles.",
-        situacao_agora: "foto do momento da consulta (não do período). leads_do_periodo = só os leads novos do período; conta_inteira = todas as conversas.",
+        situacao_agora: "foto do momento da consulta (não do período). leads_do_periodo = só os leads novos do período; conta_inteira = todas as conversas. esperando_a_gente = um agente prometeu retorno de uma pessoa e ninguém respondeu ainda; não conta em pararam_de_responder nem em follow_up.",
         follow_up: "leads do período parados (última msg nossa há >24h). Toque = bloco de envios separado por >=1h, depois da 1ª resposta à última fala do lead.",
       },
       leads_novos: newLeadIds.length,
@@ -1508,13 +1514,14 @@ async function amostraConversas(actor, args = {}) {
     }
 
     const now = Date.now()
+    const esperando = new Set(await require("../../lib/humanPending").openConversationIds(prisma, accountId))
     const cats = { convertidas: [], orcamento_sem_venda: [], pararam_no_meio: [], nunca_ou_lentas: [], recentes: [] }
     for (const l of leads) {
       if (sold.has(l.contactId)) cats.convertidas.push(l.id)
       else if (quoted.has(l.contactId)) cats.orcamento_sem_venda.push(l.id)
       const delay = humanDelay.get(l.id)
       if (delay == null || delay > 24 * 3600) cats.nunca_ou_lentas.push(l.id)
-      else if (l.lastMessageFromMe && l.lastMessageAt && (now - new Date(l.lastMessageAt).getTime()) / 3600000 > 24) {
+      else if (!esperando.has(l.id) && l.lastMessageFromMe && l.lastMessageAt && (now - new Date(l.lastMessageAt).getTime()) / 3600000 > 24) {
         cats.pararam_no_meio.push(l.id)
       }
     }

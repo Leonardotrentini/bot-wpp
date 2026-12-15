@@ -87,9 +87,9 @@ async function requestOutOfHoursConfirm(deps, { conversation, requestedWhen, sta
   const leadName = conversation.contact?.name || "Lead"
   const text = `🗓️ ${leadName} pediu call ${requestedWhen || startAt || ""}, fora da agenda. Responde *OK* ou *NÃO*`
   try {
-    const { sendAlertToLeo } = require("./leadAlert")
-    await sendAlertToLeo(deps, {
-      userId: conversation.userId,
+    await require("./alertRetry").alertLeo(deps, {
+      conversation,
+      kind: "fora_da_agenda",
       text: `${text}\n${conversationCrmUrl(conversation.id)}`,
     })
   } catch (err) {
@@ -194,6 +194,9 @@ async function handleLeoInbound(deps, { conversation, message }) {
       where: { id: leadConvo.id },
       data: { kanbanStageId: stage.id },
     })
+    const humanPending = require("./humanPending")
+    let enviado = false
+    let leadMessage = null
     if (typeof sendText === "function" && leadConvo.remoteJid) {
       try {
         const { ensureWhatsAppConnected } = require("./whatsappConnection")
@@ -202,7 +205,12 @@ async function handleLeoInbound(deps, { conversation, message }) {
         const msg = meetLink
           ? `Fechado! Ficou agendado${when ? ` pra ${when}` : ""}. Link do Meet: ${meetLink}`
           : `Fechado! Ficou agendado${when ? ` pra ${when}` : ""}. Te mando o link do Meet em seguida 🙂`
-        if (conn) await sendText(conn.instanceName, leadConvo.remoteJid, msg)
+        leadMessage = msg
+        await humanPending.noteAutoMessage(prisma, { conversationId: leadConvo.id, text: msg })
+        if (conn) {
+          await sendText(conn.instanceName, leadConvo.remoteJid, msg)
+          enviado = true
+        }
       } catch (err) {
         console.warn("[ai-sdr] leo OK notify:", err?.message || err)
       }
@@ -212,11 +220,13 @@ async function handleLeoInbound(deps, { conversation, message }) {
       note: `Leo OK horário fora da agenda${meetLink ? ` — ${meetLink}` : ""}`,
     })
     await markPendingResolved(prisma, pending.id, "OK")
+    await humanPending.afterCallConfirmed(prisma, { conversation: leadConvo, meetLink, enviado, leadMessage, only: ["agenda", "fora_da_agenda"], reason: "leo_respondeu" })
     return { handled: true, action: "OK", leadConversationId: leadConvo.id, meetLink }
   }
 
   // NÃO → oferecer 2 horários livres mais próximos
   let labels = []
+  let enviado = false
   const calOk = await calendarConfigured()
   if (calOk) {
     try {
@@ -236,7 +246,11 @@ async function handleLeoInbound(deps, { conversation, message }) {
           : calOk
             ? `Nesse horário não rolou 🙂 Me fala outro horário dentro da agenda (seg–sex 08–20 / sáb 08–12)?`
             : `Nesse horário não rolou 🙂 Me fala outra opção que eu confirmo contigo.`
-      if (conn) await sendText(conn.instanceName, leadConvo.remoteJid, msg)
+      await require("./humanPending").noteAutoMessage(prisma, { conversationId: leadConvo.id, text: msg })
+      if (conn) {
+        await sendText(conn.instanceName, leadConvo.remoteJid, msg)
+        enviado = true
+      }
     } catch (err) {
       console.warn("[ai-sdr] leo NAO notify:", err?.message || err)
     }
@@ -246,6 +260,7 @@ async function handleLeoInbound(deps, { conversation, message }) {
     note: "Leo NÃO no horário fora da agenda — oferecidos horários livres",
   })
   await markPendingResolved(prisma, pending.id, "NAO")
+  if (enviado) await require("./humanPending").closeForConversation(prisma, leadConvo.id, "leo_respondeu", { only: ["agenda", "fora_da_agenda"] })
   return { handled: true, action: "NAO", leadConversationId: leadConvo.id, slots: labels }
 }
 

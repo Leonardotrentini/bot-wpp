@@ -186,6 +186,7 @@ async function processFlowActionDelivery(deps, delivery, conversation) {
           aiAgentId: action?.agentId ? String(action.agentId) : undefined,
         },
       })
+      await require("./humanPending").closeIfAgentBack(prisma, conversation.id)
     } else if (type === "set_status" && action?.value) {
       await prisma.crmConversation.update({
         where: { id: conversation.id },
@@ -622,6 +623,11 @@ async function processPendingCrmDeliveries(deps) {
       await require("./handoffRuns").runDueReminders(deps)
     } catch (err) {
       console.warn("[crm-delivery] lembretes das regras:", err?.message || err)
+    }
+    try {
+      await require("./humanPending").runDue(deps)
+    } catch (err) {
+      console.warn("[crm-delivery] esperando a gente:", err?.message || err)
     }
     const pending = await pickEligibleDeliveries(deps.prisma, CRM_DELIVERY_BATCH)
     for (let i = 0; i < pending.length; i += 1) {

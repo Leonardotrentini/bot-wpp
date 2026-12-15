@@ -250,6 +250,13 @@ const FIELD_DEFS = [
   // ── Regras de passagem (Fase 3). Vazio = só as passagens de sempre. ──
   { key: "regras.passagem", section: "regras", label: "Regras de passagem", type: "rules" },
 
+  // ── Proteção contra vácuo (Fase 5). Lembrar desligado = só aparece em "Esperando a gente". ──
+  { key: "pendencia.prazoMin", section: "regras", label: "Esperando a gente: prazo para uma pessoa responder (minutos)", type: "int", min: 5, max: 1440 },
+  { key: "pendencia.lembrar", section: "regras", label: "Esperando a gente: lembrar o responsável quando o prazo vence", type: "bool" },
+  { key: "pendencia.maxLembretes", section: "regras", label: "Esperando a gente: quantos lembretes, um a cada prazo", type: "int", min: 1, max: 10 },
+  { key: "pendencia.janelaInicio", section: "regras", label: "Esperando a gente: lembretes a partir das (hora)", type: "hour" },
+  { key: "pendencia.janelaFim", section: "regras", label: "Esperando a gente: lembretes até as (hora)", type: "hour" },
+
   // ── Ofertas com roteiro (Fase 4). Vazio = vale o texto de downsell de sempre. ──
   { key: "ofertas.lista", section: "ofertas", label: "Ofertas com roteiro", type: "offers" },
 
@@ -518,6 +525,11 @@ function buildDefaults() {
     ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((t) => [`cadencia.toque${t}Ativo`, true])),
 
     "regras.passagem": [],
+    "pendencia.prazoMin": 30,
+    "pendencia.lembrar": false,
+    "pendencia.maxLembretes": 2,
+    "pendencia.janelaInicio": 8,
+    "pendencia.janelaFim": 23,
     "ofertas.lista": [],
 
     "mensagens.pedidoLigacao": PEDIDO_LIGACAO,
@@ -756,6 +768,7 @@ function validateOverrides(input) {
     if (!(eff[a] < eff[b])) errors.push(msg)
   }
   pair("horarios.proativoInicio", "horarios.proativoFim", "Janela proativa: o início precisa ser antes do fim")
+  pair("pendencia.janelaInicio", "pendencia.janelaFim", "Esperando a gente: o início dos lembretes precisa ser antes do fim")
   pair("horarios.agendaSemanaAbre", "horarios.agendaSemanaFecha", "Agenda seg a sex: abre precisa ser antes de fecha")
   pair("horarios.agendaSabAbre", "horarios.agendaSabFecha", "Agenda sábado: abre precisa ser antes de fecha")
   pair("horarios.agendaSemanaPrefAbre", "horarios.agendaSemanaPrefFecha", "Preferência seg a sex: de precisa ser antes de até")
@@ -1123,6 +1136,16 @@ function warnings(s = get()) {
     if (!r.substitui.includes("interesse_consultoria") || r.condicao.tipo !== "texto_enviado") continue
     if (s["downsell.modo"] === "sdr" || offersLib.ativas(s["ofertas.lista"]).some(noLugarDoDownsell)) continue
     out.push(`Regra "${r.nome}": ela tira a passagem fixa da consultoria, mas só vale depois de enviar "${r.condicao.valores.join('" ou "')}", e no modo Manual o SDR não fala preço. Um lead interessado ficaria sem ninguém avisado. Ligue a regra a uma oferta no lugar da consultoria.`)
+  }
+  if (!s["pendencia.lembrar"]) {
+    const { temLembretes, prometeRetorno } = require("./handoffRules")
+    const semLembrete = regras.filter((r) => r.ativo && r.acao.parar && !temLembretes(r)).map((r) => `"${r.nome}"`)
+    if (semLembrete.length) {
+      out.push(`${semLembrete.join(", ")}: a regra para o SDR, bloqueia o follow-up e não tem lembrete. Se ninguém responder, o lead fica no vácuo. Ligue os lembretes da regra ou o lembrete de "Esperando a gente".`)
+    }
+    for (const r of regras.filter((x) => x.ativo && !x.acao.parar && !temLembretes(x) && prometeRetorno(x))) {
+      out.push(`Regra "${r.nome}": a mensagem promete retorno de uma pessoa, mas o SDR continua atendendo e ninguém é lembrado.`)
+    }
   }
   return out
 }

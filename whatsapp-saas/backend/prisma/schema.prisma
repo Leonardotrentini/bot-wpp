@@ -1873,6 +1873,41 @@ model CrmHandoffRun {
   @@index([status, nextReminderAt])
 }
 
+/// "Esperando a gente": um agente prometeu retorno de uma pessoa e parou (ou passou a conversa).
+/// Uma aberta por conversa. Fecha quando uma PESSOA escreve ao lead ou alguém encerra; não vence sozinha.
+model CrmHumanPending {
+  id             String    @id @default(cuid())
+  system         String // sdr | agente | legado
+  agentId        String?
+  userId         String
+  conversationId String
+  contactId      String?
+  reasonKey      String
+  reason         String
+  /// Texto automático que vai ao lead neste momento: o eco dele não conta como resposta de uma pessoa.
+  leadMessage    String?
+  /// sem_destinatario | sem_aviso = ninguém recebeu aviso no WhatsApp
+  alertIssue     String?
+  status         String    @default("open") // open | closed
+  /// = conversationId enquanto aberta: garante uma só por conversa.
+  openKey        String?   @unique
+  dueAt          DateTime?
+  /// { minutos, inicio, fim } quando o lembrete geral está ligado; null = não lembra.
+  reminders      Json?
+  remindersSent  Int       @default(0)
+  nextReminderAt DateTime?
+  lastReminderAt DateTime?
+  closedAt       DateTime?
+  closedReason   String?
+  closedBy       String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([userId, status, createdAt])
+  @@index([conversationId, status])
+  @@index([status, nextReminderAt])
+}
+
 /// Inbox persistente de webhooks Evolution — ACK HTTP só depois de gravar.
 /// Worker processa com retry/backoff; sobrevive a deploy (SIGTERM drena in-flight).
 model WebhookInbox {

@@ -42,6 +42,7 @@ import { FlowTester } from '../../components/crm/FlowTester.jsx'
 import { AgentEditorModal } from '../../components/crm/AgentEditorModal.jsx'
 import { AgentTestBench } from '../../components/crm/AgentPlayground.jsx'
 import { SdrSystemCard } from '../../components/crm/SdrSystemPanel.jsx'
+import { WaitingCard } from '../../components/crm/WaitingCard.jsx'
 import { AgentsV2Panel } from '../../components/crm/agentsV2/AgentsV2Panel.jsx'
 import {
   useQuadros,
@@ -3076,6 +3077,7 @@ export function Crm() {
 
       {tab === 'agents' && (
         <div className="space-y-3">
+          <WaitingCard isOwner={isOrgOwner} />
           <AgentsV2Panel
             isOwner={isOrgOwner}
             legacyAgents={agents}

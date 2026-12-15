@@ -1446,6 +1446,13 @@ export function SdrSystemCard({ enabled }) {
           )}
           {!editing && savedCount > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-500/30 bg-accent-500/10 px-3 py-2 text-xs text-stone-200">
+              {panel.draft.warnings?.length > 0 && (
+                <ul className="w-full space-y-1 text-amber-200">
+                  {panel.draft.warnings.map((w) => (
+                    <li key={w}>Atenção: {w}</li>
+                  ))}
+                </ul>
+              )}
               <p>
                 <strong>Rascunho com {savedCount} alteração(ões)</strong>, por {panel.draft.updatedBy}
                 {panel.draft.channel === 'mcp' ? ' (via conector MCP)' : ''} em {formatDateTime(panel.draft.updatedAt)}. Ainda não vale no

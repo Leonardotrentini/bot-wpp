@@ -64,6 +64,7 @@ function createDb() {
         e.code = "P2002"
         throw e
       }
+      if (data.openKey && t(m).some((r) => r.openKey === data.openKey)) throw Object.assign(new Error("unique openKey"), { code: "P2002" })
       const defaults = m === "crmDelivery" ? { status: "pending", mediaType: "none" } : {}
       const row = { id: `${m}_${++seq}`, createdAt: new Date(), ...defaults, ...data }
       t(m).push(row)

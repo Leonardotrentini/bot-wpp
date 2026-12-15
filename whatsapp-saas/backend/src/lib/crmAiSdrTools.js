@@ -334,14 +334,48 @@ async function resolveStageBetween(prisma, userId) {
   return agendado
 }
 
+/** Registra a pendência e guarda um aviso ao Leo na fila de reenvio (1 por conversa). Nunca lança. */
+async function raulNotReached(deps, { conversation, args }, error) {
+  try {
+    await require("./humanPending").afterSdrTool(deps.prisma, { conversation, toolName: "enviar_pacote_raul", args, out: { ok: false, withinRaulHours: null } })
+    const { KIND_ALERT, STATUS, queueFailedAlert } = require("./alertRetry")
+    const ja = await deps.prisma.crmDelivery.findFirst({ where: { conversationId: conversation.id, kind: KIND_ALERT, status: STATUS.wait } })
+    if (ja) return
+    const nome = conversation.contact?.name || "Lead"
+    await queueFailedAlert(deps.prisma, {
+      system: "sdr",
+      conversation,
+      tipo: "raul_nao_recebeu",
+      error,
+      text: `⚠️ ${nome} confirmou a ligação, mas o pacote não chegou ao Raul.\n${conversationCrmUrl(conversation.id)}`,
+    })
+  } catch (err) {
+    console.warn("[ai-sdr] pacote do Raul não enviado:", err?.message || err)
+  }
+}
+
 /** Executa a ferramenta e, se ela deixou a conversa com tag/etapa bloqueada, cancela os FU pendentes na hora. */
 async function executeSdrTool(deps, opts) {
-  const out = await executeSdrToolInner(deps, opts)
+  let out
+  try {
+    out = await executeSdrToolInner(deps, opts)
+  } catch (err) {
+    // O pacote do Raul não saiu: o lead já confirmou a ligação e não pode sumir. O erro segue como antes.
+    if (opts?.toolName === "enviar_pacote_raul" && !deps?.simulated) await raulNotReached(deps, opts, err?.message || String(err))
+    throw err
+  }
+  if (opts?.toolName === "enviar_pacote_raul" && out && !out.ok && "withinRaulHours" in out && !deps?.simulated) {
+    await raulNotReached(deps, opts, out.error)
+  }
   const convId = opts?.conversation?.id
   if (convId && !deps?.simulated) {
     await require("./crmAiSdrFollowUp")
       .cancelFollowUpsIfBlocked(deps.prisma, { conversationId: convId })
       .catch((err) => console.warn("[ai-sdr] cancelar FU pós-ferramenta:", err?.message || err))
+    // Prometeu retorno de uma pessoa: o lead entra em "Esperando a gente".
+    await require("./humanPending")
+      .afterSdrTool(deps.prisma, { ...opts, out })
+      .catch((err) => console.warn("[ai-sdr] pendência:", err?.message || err))
   }
   return out
 }
@@ -571,9 +605,9 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
   if (name === "criar_evento_call") {
     if (!(await calendarConfigured())) {
       try {
-        const { sendAlertToLeo } = require("./leadAlert")
-        await sendAlertToLeo(deps, {
-          userId: conversation.userId,
+        await alertLeo(deps, {
+          conversation,
+          kind: "sem_calendario",
           text: `⚠️ Tentativa de criar call sem Google Calendar conectado (${contact?.name || "lead"}).\n${conversationCrmUrl(conversation.id)}`,
         })
       } catch {

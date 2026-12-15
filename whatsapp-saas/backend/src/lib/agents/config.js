@@ -667,6 +667,18 @@ function validateConfig(cfgIn, ctx = {}) {
     if (g.acao?.estagio && !keys.has(g.acao.estagio)) err(`humano.gatilhos.${i}.acao.estagio`, `Estágio "${g.acao.estagio}" não existe.`)
   }
 
+  // 8a. Combinações que deixam o lead no vácuo
+  if (!cfg.alertas.sla?.ativo) {
+    for (const [i, g] of cfg.humano.gatilhos.entries()) {
+      if (!g.ativo || rules.temLembretes(g)) continue
+      if (gatilhoPara(cfg, g)) {
+        warn(`humano.gatilhos.${i}.acao.lembretes.ativo`, `Regra "${g.nome || g.key}": para o agente, bloqueia o follow-up e não tem lembrete. Se ninguém responder, o lead fica no vácuo. Ligue os lembretes da regra ou o re-alerta de SLA.`)
+      } else if (rules.prometeRetorno(g)) {
+        warn(`humano.gatilhos.${i}.acao.mensagem`, `Regra "${g.nome || g.key}": a mensagem promete retorno de uma pessoa, mas o agente continua atendendo e ninguém é lembrado.`)
+      }
+    }
+  }
+
   // 8b. Ofertas com roteiro
   const ofs = cfg.conhecimento.ofertasRoteiro
   for (const e of offers.validarLista(ofs, { regras: cfg.humano.gatilhos })) err(`conhecimento.ofertasRoteiro${e.path ? `.${e.path}` : ""}`, e.msg)

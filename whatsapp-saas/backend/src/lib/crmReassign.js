@@ -122,6 +122,7 @@ async function reassignContactToSeller(prisma, { contactId, toUserId }) {
 
     return { merged: false, contactId: source.id, conversationId }
   })
+  await require("./humanPending").moveConversation(prisma, result.removedConversationId, result.conversationId)
 
   return {
     ...result,

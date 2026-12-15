@@ -783,6 +783,7 @@ async function executeActions(deps, flow, conversation, options = {}) {
           where: { id: conversation.id },
           data: { aiEnabled: true, assignedTo: "ai", aiAgentId: action.agentId ? String(action.agentId) : undefined },
         })
+        await require("./humanPending").closeIfAgentBack(prisma, conversation.id)
         detail.push("assign_ai")
       } else if (type === "set_status" && action.value) {
         await prisma.crmConversation.update({
@@ -1246,13 +1247,13 @@ async function onCrmMessage(deps, { conversation, message, isNewConversation, di
         // Alerta leve ao Leo (1x) — nunca envia nada ao lead.
         if (!alreadyTagged && deps?.sendText) {
           try {
-            const { sendAlertToLeo, formatAlertMessage, VESTO_USER_ID: VU } = require("./leadAlert")
+            const { formatAlertMessage, VESTO_USER_ID: VU } = require("./leadAlert")
             if (String(conversation.userId) === String(VU)) {
               const text = formatAlertMessage({
                 kind: "broadcast",
                 contact: conversation.contact,
               })
-              sendAlertToLeo(deps, { userId: conversation.userId, text }).catch((err) =>
+              require("./alertRetry").alertLeo(deps, { conversation, text, kind: "broadcast" }).catch((err) =>
                 console.warn("[crm-flow] broadcast alert:", err?.message || err),
               )
             }
@@ -1487,6 +1488,7 @@ async function isDeliveryFlowPaused(prisma, delivery) {
 async function onHumanOutboundMessage(deps, { conversationId, userId = null }) {
   const { prisma } = deps
   if (!conversationId) return { cancelled: 0 }
+  require("./humanPending").onHumanOutbound(prisma, conversationId)
   // Agentes IA v2: humano respondeu → pausa o agente nesta conversa (ignora eco dos envios do próprio agente).
   try {
     require("./agents/engine")

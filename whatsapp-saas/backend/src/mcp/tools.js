@@ -418,6 +418,9 @@ async function resumoFunil(userId, args = {}) {
     NOT: { remoteJid: { endsWith: "@g.us" } },
     status: { not: "archived" },
   }
+  // Quem espera uma pessoa nossa não "parou de responder".
+  const esperandoIds = await require("../lib/humanPending").openConversationIds(prisma, userId)
+  if (esperandoIds.length) stalledWhere.id = { notIn: esperandoIds }
   const semResposta = await prisma.crmConversation.count({ where: stalledWhere })
 
   const out = {
@@ -427,6 +430,7 @@ async function resumoFunil(userId, args = {}) {
       horas: Number.isFinite(hours) && hours > 0 ? hours : 24,
       quantidade: semResposta,
     },
+    esperandoAGente: esperandoIds.length,
     totalAbertas: await prisma.crmConversation.count({ where: baseConversationWhere(userId) }),
   }
   // Campos novos só para conta com quadros ligados (saída antiga fica igual).

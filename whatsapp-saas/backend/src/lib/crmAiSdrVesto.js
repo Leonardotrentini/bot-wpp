@@ -428,6 +428,7 @@ async function releaseSdrForConversation(deps, { conversationId, userId, source 
   await upsertSdrState(prisma, conversationId, userId, data)
   await syncConversationAiFlag(deps, { conversationId, userId, enabled: true })
   await require("./handoffRuns").closeForConversation(prisma, conversationId, "devolvida_ao_sdr").catch(() => {})
+  await require("./humanPending").closeForConversation(prisma, conversationId, "devolvida_ao_agente")
   const st = await getSdrState(prisma, conversationId)
   emitSdrStateSocket(io, userId, {
     conversationId,

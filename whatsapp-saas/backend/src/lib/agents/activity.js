@@ -138,7 +138,7 @@ async function conversations(prisma, { agentId, organizationId, filtro = "todas"
   const ids = rows.map((r) => r.conversationId)
   const [pend, convs] = await Promise.all([
     prisma.crmDelivery.findMany({ where: { conversationId: { in: ids }, status: "pending", kind: { in: ["agent", "agent_fu"] } }, orderBy: { scheduledAt: "asc" }, select: { conversationId: true, scheduledAt: true, kind: true, actionPayload: true } }),
-    prisma.crmConversation.findMany({ where: { id: { in: ids } }, select: { id: true, contact: { select: { name: true, pushName: true, savedName: true, phone: true } } } }),
+    prisma.crmConversation.findMany({ where: { id: { in: ids } }, select: { id: true, contact: { select: { name: true, pushName: true, phone: true } } } }),
   ])
   const nextBy = new Map()
   for (const p of pend) if (!nextBy.has(p.conversationId)) nextBy.set(p.conversationId, p)
@@ -148,7 +148,7 @@ async function conversations(prisma, { agentId, organizationId, filtro = "todas"
     const n = nextBy.get(r.conversationId)
     return {
       conversationId: r.conversationId,
-      nome: c?.contact?.savedName || c?.contact?.name || c?.contact?.pushName || "",
+      nome: c?.contact?.name || c?.contact?.pushName || "",
       telefone: c?.contact?.phone || "",
       estagio: r.stageKey,
       humano: Boolean(r.humanSince),

@@ -615,7 +615,14 @@ function buildRulesSection(stages) {
     note: "O aviso vai para os mesmos telefones dos outros avisos do SDR. Um aviso por evento: a mesma regra só avisa de novo depois que uma pessoa responde, a conversa volta para o SDR ou passam 24 h.",
   })
   item.edit.stages = stages
-  return { id: "regras", title: "Quando chamar uma pessoa", items: [item] }
+  return { id: "regras", title: "Quando chamar uma pessoa", items: [
+    item,
+    fieldItem("pendencia.prazoMin", { note: "Vale para toda passagem do SDR (regras, escalar, consultoria, Raul, pedido de call). Depois do prazo o lead aparece como atrasado em “Esperando a gente”, no topo da aba Agentes IA." }),
+    fieldItem("pendencia.lembrar", { note: "Desligado = o lead só aparece na lista. Ligado = vai um aviso para os mesmos telefones dos outros avisos do SDR, até uma pessoa responder. Regra com lembretes próprios usa os dela." }),
+    fieldItem("pendencia.maxLembretes", { note: "Só vale com o lembrete acima ligado." }),
+    fieldItem("pendencia.janelaInicio", { note: "Fora desta janela, o prazo e o lembrete ficam para a abertura dela." }),
+    fieldItem("pendencia.janelaFim"),
+  ] }
 }
 
 function buildRaulSection() {

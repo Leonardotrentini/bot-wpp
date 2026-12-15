@@ -476,6 +476,7 @@ async function promoteLidContactToPhoneJid(prisma, contact, { phoneJid, phone })
             }),
           { timeout: 60000, maxWait: 15000 },
         )
+        await require("./humanPending").moveConversation(prisma, result.removedConversationId, result.conversationId)
         const kept = await prisma.crmContact.findUnique({ where: { id: result.contactId } })
         if (kept) return kept
       }
