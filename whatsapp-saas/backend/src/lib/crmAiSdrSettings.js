@@ -863,7 +863,7 @@ function diffKeys(a, b) {
 /**
  * Salva uma nova versão. `overrides` é o conjunto COMPLETO de campos alterados em relação ao padrão.
  */
-async function saveVersion(prisma, { overrides, note, actorId, actorName, restoredFrom = null }) {
+async function saveVersion(prisma, { overrides, note, actorId, actorName, restoredFrom = null, expectedVersion = null }) {
   const cfg = require("./crmAiSdrConfig")
   const table = tableOf(prisma)
   if (!table) {
@@ -879,6 +879,8 @@ async function saveVersion(prisma, { overrides, note, actorId, actorName, restor
     throw err
   }
   const last = await table.findFirst({ where: { userId: cfg.VESTO_USER_ID }, orderBy: { version: "desc" } })
+  const conflict = () => Object.assign(new Error("Outra versão foi publicada agora há pouco. Confira a comparação de novo."), { code: "CONFLICT" })
+  if (expectedVersion != null && (last?.version || 0) !== expectedVersion) throw conflict()
   const prev = last?.overrides && typeof last.overrides === "object" ? last.overrides : {}
   const changes = diffKeys(prev, checked.overrides)
   if (!changes.length) {
@@ -897,6 +899,8 @@ async function saveVersion(prisma, { overrides, note, actorId, actorName, restor
       createdByName: actorName ? String(actorName).slice(0, 120) : null,
       restoredFrom,
     },
+  }).catch((err) => {
+    throw err?.code === "P2002" ? conflict() : err
   })
   await refresh(prisma)
   return { version: row.version, changes }
@@ -922,6 +926,19 @@ async function listVersions(prisma, { take = 30 } = {}) {
   }))
 }
 
+/** Campos alterados de uma versão salva (0 = padrão do código). */
+async function versionOverrides(prisma, version) {
+  if (!(Number(version) > 0)) return {}
+  const cfg = require("./crmAiSdrConfig")
+  const row = await tableOf(prisma)?.findFirst({ where: { userId: cfg.VESTO_USER_ID, version: Number(version) } })
+  if (!row) {
+    const err = new Error("Versão não encontrada.")
+    err.code = "NOT_FOUND"
+    throw err
+  }
+  return row.overrides && typeof row.overrides === "object" ? row.overrides : {}
+}
+
 /** Restaura: cria uma NOVA versão com o conteúdo de uma anterior (0 = padrão do código). */
 async function restoreVersion(prisma, { version, actorId, actorName }) {
   const cfg = require("./crmAiSdrConfig")
@@ -931,16 +948,7 @@ async function restoreVersion(prisma, { version, actorId, actorName }) {
     err.code = "NO_TABLE"
     throw err
   }
-  let overrides = {}
-  if (Number(version) > 0) {
-    const row = await table.findFirst({ where: { userId: cfg.VESTO_USER_ID, version: Number(version) } })
-    if (!row) {
-      const err = new Error("Versão não encontrada.")
-      err.code = "NOT_FOUND"
-      throw err
-    }
-    overrides = row.overrides && typeof row.overrides === "object" ? row.overrides : {}
-  }
+  const overrides = await versionOverrides(prisma, version)
   return saveVersion(prisma, {
     overrides,
     note: Number(version) > 0 ? `Restaurada a versão ${version}` : "Restaurado o padrão do código",
@@ -1283,6 +1291,7 @@ module.exports = {
   saveVersion,
   listVersions,
   restoreVersion,
+  versionOverrides,
   diffKeys,
   render,
   moneyShort,

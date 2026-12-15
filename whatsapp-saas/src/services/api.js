@@ -1920,10 +1920,33 @@ export async function getSdrPanel() {
   return { data: (typeof window !== 'undefined' && window.__SDR_PANEL_DEMO__) || null }
 }
 
-/** Configuração editável do SDR (painel). Sem backend (demonstração) não salva nada. */
-export async function saveSdrConfig(changes, note) {
-  if (resolveUseRealApi()) return apiClient.put('/crm/sdr/config', { changes, note })
-  return { data: { ok: true, version: 1, changes: Object.keys(changes || {}).map((key) => ({ key, label: key })) } }
+/** Rascunho da configuração do SDR: nada muda no atendimento até publicar. Sem backend (demonstração) não salva nada. */
+export async function getSdrConfigDraft() {
+  if (resolveUseRealApi()) return apiClient.get('/crm/sdr/config/draft')
+  return { data: { exists: false, currentVersion: 0 } }
+}
+
+/** changes = campos alterados; remove = campos que saem do rascunho. */
+export async function saveSdrConfigDraft(changes, remove) {
+  if (resolveUseRealApi()) return apiClient.put('/crm/sdr/config/draft', { changes, remove })
+  return { data: { exists: false, currentVersion: 0 } }
+}
+
+export async function discardSdrConfigDraft() {
+  if (resolveUseRealApi()) return apiClient.delete('/crm/sdr/config/draft')
+  return { data: { ok: true } }
+}
+
+/** rev e expectedVersion = o que a pessoa viu na comparação. */
+export async function publishSdrConfigDraft({ rev, expectedVersion, acceptStale, note }) {
+  if (resolveUseRealApi()) return apiClient.post('/crm/sdr/config/publish', { rev, expectedVersion, acceptStale, note })
+  return { data: { ok: true, version: 1, changes: [] } }
+}
+
+/** Pausa de emergência do SDR. */
+export async function setSdrPaused(paused, reason) {
+  if (resolveUseRealApi()) return apiClient.post('/crm/sdr/pause', { paused, reason })
+  return { data: { ok: true, paused } }
 }
 
 export async function getSdrConfigVersions() {

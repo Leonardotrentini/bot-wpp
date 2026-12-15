@@ -76,6 +76,8 @@ async function maybeScheduleOpeningFallback(deps, { conversation, message }) {
   })
   const excl = exclusionReason(full)
   if (excl) return { scheduled: false, reason: excl }
+  const pause = require("./crmAiSdrPause")
+  if (await pause.isPaused(prisma)) return { scheduled: false, reason: pause.REASON }
 
   const test = isTestPhone(full.remoteJid) || isTestPhone(full.contact?.phone)
   if (!test) {
@@ -166,6 +168,11 @@ async function runOpeningFallback(deps, row) {
   if (excl) {
     await finish(prisma, row, "cancelled", excl)
     return { action: "cancelled", reason: excl }
+  }
+  const pause = require("./crmAiSdrPause")
+  if (await pause.isPaused(prisma)) {
+    await finish(prisma, row, "cancelled", pause.REASON)
+    return { action: "cancelled", reason: pause.REASON }
   }
 
   const anchor = meta.at ? new Date(meta.at) : row.createdAt

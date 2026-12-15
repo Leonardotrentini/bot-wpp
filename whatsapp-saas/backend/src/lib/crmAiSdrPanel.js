@@ -1118,7 +1118,21 @@ async function buildSdrPanel(prisma, { userId = cfg.VESTO_USER_ID, organizationI
   const activityP = buildActivity(prisma, userId)
   const flowsP = buildFlowsSection(prisma, userId)
   const activity = await activityP
+  const pauseLib = require("./crmAiSdrPause")
+  const pause = await pauseLib.getPause(prisma)
+  const warn = (what) => (err) => {
+    console.warn(`[sdr-panel] ${what}:`, err?.message || err)
+    return null
+  }
+  const waiting = await pauseLib.waitingConversations(prisma, pause).catch(warn("conversas da pausa"))
+  const draft = await require("./crmAiSdrConfigDraft").describeDraft(prisma).catch(warn("rascunho"))
   const status = buildStatusSection()
+  status.items.splice(1, 0, {
+    label: "Pausa de emergência",
+    value: pause.paused ? "Pausado: nada automático do SDR sai" : "Sem pausa",
+    badge: pause.paused ? "warning" : "muted",
+    origin: "banco (CrmAiSdrControl)",
+  })
   status.items.splice(4, 0, {
     label: "Última atividade",
     kind: "datetime",
@@ -1159,11 +1173,15 @@ async function buildSdrPanel(prisma, { userId = cfg.VESTO_USER_ID, organizationI
     config: {
       version: settingsMod.currentVersion(),
       changedFields: Object.keys(settingsMod.currentOverrides()).length,
-      killSwitch: "AI_SDR_ENABLED e AI_SDR_MODE continuam só no Railway.",
+      killSwitch: "AI_SDR_ENABLED e AI_SDR_MODE continuam só no Railway; a pausa de emergência fica no painel.",
     },
     generatedAt: new Date().toISOString(),
     enabled: cfg.isSdrGloballyEnabled(),
     mode: cfg.getSdrMode(),
+    /** waiting = escreveram durante a pausa e seguem sem resposta (null = não deu para ler). */
+    pause: { ...pause, waiting },
+    /** null = não deu para ler o rascunho. */
+    draft,
     staleSummaries: checkMirrors(),
     sections,
     activity: {
