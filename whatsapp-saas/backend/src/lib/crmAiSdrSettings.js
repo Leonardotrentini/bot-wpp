@@ -12,6 +12,7 @@
 
 const { AsyncLocalStorage } = require("async_hooks")
 
+const offersLib = require("./offers")
 const als = new AsyncLocalStorage()
 const TTL_MS = 20_000
 
@@ -249,6 +250,9 @@ const FIELD_DEFS = [
   // ── Regras de passagem (Fase 3). Vazio = só as passagens de sempre. ──
   { key: "regras.passagem", section: "regras", label: "Regras de passagem", type: "rules" },
 
+  // ── Ofertas com roteiro (Fase 4). Vazio = vale o texto de downsell de sempre. ──
+  { key: "ofertas.lista", section: "ofertas", label: "Ofertas com roteiro", type: "offers" },
+
   // ── Mensagens (textos fixos) ──
   { key: "mensagens.pedidoLigacao", section: "mensagens", label: "Pedido de ligação (fecha toda resposta com proposta)", type: "long", max: 600 },
   {
@@ -341,6 +345,7 @@ const FIELD_DEFS = [
   { key: "onde.tagsDesligam", section: "onde_atua", label: "Tags que desligam o SDR na conversa", type: "list", max: 50, hint: "=nome: nome exato · ^nome: começa com · nome: contém" },
   { key: "onde.tagsBloqueiamFu", section: "onde_atua", label: "Tags que bloqueiam follow-up / proativo", type: "list", max: 50, hint: "=nome: nome exato · ^nome: começa com · nome: contém" },
   { key: "onde.etapasBloqueiamFu", section: "onde_atua", label: "Etapas que bloqueiam follow-up / proativo", type: "list", max: 50, hint: "=nome: nome exato · ^nome: começa com · nome: contém" },
+  { key: "onde.etapasNaoResponde", section: "onde_atua", label: "Etapas em que o SDR não responde nem quando o lead escreve", type: "list", max: 50, optional: true, hint: "=nome: nome exato · ^nome: começa com · nome: contém · vazio = responde em todas" },
   { key: "onde.telefonesBloqueados", section: "onde_atua", label: "Telefones bloqueados (somados aos do env AI_SDR_BLOCKED_PHONES)", type: "phones", max: 200 },
   { key: "onde.diasSemMensagem", section: "onde_atua", label: "Para o follow-up se o lead não fala há (dias)", type: "number", min: 1, max: 365 },
   { key: "onde.etapaEncerramento", section: "onde_atua", label: "Etapa do encerramento (último toque sem resposta; se não existir, usa \"Não agora\")", type: "text", max: 80 },
@@ -513,6 +518,7 @@ function buildDefaults() {
     ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((t) => [`cadencia.toque${t}Ativo`, true])),
 
     "regras.passagem": [],
+    "ofertas.lista": [],
 
     "mensagens.pedidoLigacao": PEDIDO_LIGACAO,
     "mensagens.confirmacaoLigacao": "Perfeito! O Raul, do nosso time, já vai entrar em contato com você 📞",
@@ -599,6 +605,7 @@ function buildDefaults() {
       "=reunião realizada",
       "=reuniao realizada",
     ],
+    "onde.etapasNaoResponde": [],
     "onde.telefonesBloqueados": [],
     "onde.diasSemMensagem": cfg.PROACTIVE_MAX_LEAD_SILENCE_MS / (24 * HOUR),
     "onde.etapaEncerramento": "Recuperar",
@@ -658,7 +665,7 @@ function normalizeValue(def, raw) {
       }
       return { value: [...new Set(out)] }
     }
-    if (!items.length) return fail("a lista não pode ficar vazia")
+    if (!items.length && !def.optional) return fail("a lista não pode ficar vazia")
     for (const it of items) if (it.length > 300) return fail("item passou de 300 caracteres")
     return { value: items }
   }
@@ -682,6 +689,11 @@ function normalizeValue(def, raw) {
   if (def.type === "rules") {
     const out = require("./crmAiSdrRules").normalizeRules(raw)
     return out.error ? fail(out.error) : out
+  }
+  if (def.type === "offers") {
+    const value = Array.isArray(raw) ? raw.map(offersLib.completar) : raw
+    const errs = offersLib.validarLista(value, { substituiveis: ["downsell"] })
+    return errs.length ? fail(errs.map((e) => e.msg).join(" ")) : { value }
   }
   if (def.type === "text" || def.type === "long") {
     if (typeof raw !== "string") return fail("precisa ser texto")
@@ -761,6 +773,12 @@ function validateOverrides(input) {
   if (eff["cerebro.modelo"] === eff["cerebro.modeloReserva"]) errors.push("Cérebro: o modelo reserva precisa ser diferente do principal")
   if (eff["downsell.modo"] === "sdr" && String(eff["downsell.faq"]).includes(FAQ_TODO)) {
     errors.push("Downsell: para o SDR apresentar a consultoria, responda todas as perguntas do FAQ")
+  }
+  for (const e of offersLib.validarLista(eff["ofertas.lista"], { substituiveis: ["downsell"], regras: eff["regras.passagem"] })) {
+    if (/\.regra$/.test(e.path)) errors.push(e.msg)
+  }
+  if (offersLib.ativas(eff["ofertas.lista"], { teste: true }).filter(noLugarDoDownsell).length > 1) {
+    errors.push("Ofertas: só uma pode entrar no lugar do downsell fixo da consultoria")
   }
   if (eff["preco.corteTier2"] != null && !(eff["preco.corteTier2"] > eff["preco.corteDownsell"])) {
     errors.push("Preço: o corte do tier 2 precisa ser maior que o corte do downsell")
@@ -987,6 +1005,75 @@ const PEDIDO_LIGACAO = "faz sentido pra você? se fizer, podemos fazer uma liga�
 const regraPedidoLigacao = (pedido) =>
   `Sempre que apresentar a proposta, a MESMA resposta termina com o pedido de ligação, neste texto: "${pedido}". Não cite o Raul antes de o lead aceitar a ligação.`
 
+// ───────────────────────── ofertas com roteiro ─────────────────────────
+
+const noLugarDoDownsell = (o) => (o.substitui || []).includes("downsell")
+
+/** Oferta que hoje entra no lugar do texto fixo da consultoria, ou null. `downsell.modo` continua como está. */
+function downsellOffer(s = get()) {
+  return offersLib.ativas(s["ofertas.lista"], { teste: isSimulation() }).find(noLugarDoDownsell) || null
+}
+
+/** Regras ligadas que valem agora (a da oferta só vale com a oferta no ar e depois do preço). */
+function liveRules(s = get()) {
+  return offersLib.regrasComOfertas((s["regras.passagem"] || []).filter((r) => r.ativo), s["ofertas.lista"], {
+    teste: isSimulation(),
+    substituiPor: (o) => (noLugarDoDownsell(o) ? ["interesse_consultoria"] : []),
+  })
+}
+
+/** Bloco das ofertas no ar. Vazio sem oferta. comFerramentas = false no follow-up (não dá para acionar regra). */
+function offersPrompt({ comFerramentas = true } = {}, s = get()) {
+  return offersLib.promptOfertas(s["ofertas.lista"], {
+    teste: isSimulation(),
+    acao: comFerramentas ? (regra) => `chame acionar_regra com regra="${regra}"` : null,
+  })
+}
+
+/** A consultoria de hoje (campos downsell.*) no formato de oferta, desligada. Ponto de partida para o painel. */
+function offerFromDownsell(s = get()) {
+  const faq = String(s["downsell.faq"] || "")
+    .split(/\r?\n/)
+    .filter((l) => l.trim())
+    .map((l) => {
+      const [pergunta, ...resto] = l.split("→")
+      const resposta = resto.join("→").trim()
+      return { pergunta: pergunta.trim(), resposta: resposta === FAQ_TODO ? "" : resposta }
+    })
+  return offersLib.completar({
+    key: "consultoria",
+    nome: "Consultoria",
+    paraQuem: `Faturamento abaixo de ${moneyShort(s["preco.corteDownsell"])} por mês, ou achou o plano caro.`,
+    preco: s["downsell.preco"],
+    parcelas: s["downsell.parcelas"],
+    inclui: (s["downsell.calls"] || []).map((c, i) => `Call ${i + 1}: ${c}`),
+    etapas: [
+      { nome: "Porquê", objetivo: "Explicar que a agência ainda não é o ideal para o momento dele e que existe o caminho da consultoria.", pergunta: "Quer que eu te explique como funciona?", avancar: "O lead disser que quer saber mais." },
+      { nome: "Como", objetivo: "Explicar o que é a consultoria e o que tem em cada call.", texto: s["downsell.explicacao"], pergunta: "Faz sentido pra você?", avancar: "O lead entender como funciona ou perguntar o preço." },
+      { nome: "Preço", objetivo: "Dizer o preço e chamar para fechar.", texto: "Fica {{preco}} em até {{parcelas}}x.", pergunta: "Quer que eu gere teu link?" },
+    ],
+    precoAntes: "Explique em poucas linhas como funciona e já diga o preço na mesma resposta.",
+    faq,
+    substitui: ["downsell"],
+  })
+}
+
+/** Avisos que não impedem de salvar. */
+function warnings(s = get()) {
+  const regras = s["regras.passagem"] || []
+  const out = offersLib.avisos(s["ofertas.lista"], regras.filter((r) => r.ativo)).map((a) => a.msg)
+  const trocaDownsell = offersLib.ativas(s["ofertas.lista"], { teste: true }).find(noLugarDoDownsell)
+  if (trocaDownsell && !`${s["prompt.conhecimento"]}\n${s["prompt.instrucoes"]}`.includes("{{downsell}}")) {
+    out.push(`Oferta "${trocaDownsell.nome}": a base não tem {{downsell}}. Confira se não sobrou texto antigo da consultoria.`)
+  }
+  for (const r of liveRules(s)) {
+    if (!r.substitui.includes("interesse_consultoria") || r.condicao.tipo !== "texto_enviado") continue
+    if (s["downsell.modo"] === "sdr" || offersLib.ativas(s["ofertas.lista"]).some(noLugarDoDownsell)) continue
+    out.push(`Regra "${r.nome}": ela tira a passagem fixa da consultoria, mas só vale depois de enviar "${r.condicao.valores.join('" ou "')}", e no modo Manual o SDR não fala preço. Um lead interessado ficaria sem ninguém avisado. Ligue a regra a uma oferta no lugar da consultoria.`)
+  }
+  return out
+}
+
 function pricing(s = get()) {
   const cut = s["preco.corteDownsell"]
   const t2 = s["preco.corteTier2"]
@@ -1005,7 +1092,8 @@ function pricing(s = get()) {
     : `≥ ${moneyShort(cut)} → ${plan1}. ${REGRA_PEDIDO_LIGACAO}`
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1)
   const tail = " (verba vai pra Meta). Valor final ajustado no diagnóstico. |"
-  const downsellLabel = s["downsell.modo"] === "sdr" ? "Downsell consultoria — ver abaixo" : "Downsell consultoria (manual) — ver abaixo"
+  const oferta = downsellOffer(s)
+  const downsellLabel = oferta ? `Oferta ${oferta.nome} — ver abaixo` : s["downsell.modo"] === "sdr" ? "Downsell consultoria — ver abaixo" : "Downsell consultoria (manual) — ver abaixo"
   const tabelaPreco = tier2On
     ? [
         `| < ${moneyShort(cut)}/mês | ${downsellLabel} |`,
@@ -1023,6 +1111,7 @@ function pricing(s = get()) {
     if (!Number.isFinite(rev) || rev <= 0) {
       return `PROPOSTA: faturamento ainda não informado. Se precisar apresentar plano pelos sinais alternativos, use SOMENTE ${plan1}. Nunca apresente a proposta de ${price(p2)} sem faturamento informado.`
     }
+    if (rev < cut && oferta) return `PROPOSTA PARA ESTE LEAD: oferta ${oferta.nome} (faturamento abaixo de ${moneyShort(cut)}). Não apresente plano. Siga o roteiro da oferta.`
     if (rev < cut) return `PROPOSTA PARA ESTE LEAD: downsell consultoria (faturamento abaixo de ${moneyShort(cut)}). Não apresente plano.`
     if (rev >= t2) return `PROPOSTA PARA ESTE LEAD: ${plan2}. Não cite a outra proposta. Termine a mesma resposta com: "${PEDIDO_LIGACAO}"`
     return `PROPOSTA PARA ESTE LEAD: ${plan1}. Não cite a outra proposta. Termine a mesma resposta com: "${PEDIDO_LIGACAO}"`
@@ -1045,6 +1134,14 @@ function activeTouches(s = get()) {
 }
 
 function downsellBlock(s = get()) {
+  const oferta = downsellOffer(s)
+  if (oferta) {
+    return [
+      `## Downsell: oferta ${oferta.nome}`,
+      `Quando: faturamento abaixo de ${moneyShort(s["preco.corteDownsell"])} ou achou o plano caro.`,
+      `Siga o roteiro da oferta ${oferta.nome}, em OFERTAS COM ROTEIRO.`,
+    ].join("\n")
+  }
   if (s["downsell.modo"] !== "sdr") {
     return [
       "## Downsell consultoria (POR ENQUANTO MANUAL)",
@@ -1079,8 +1176,10 @@ function promptVars(s = get()) {
       : "até " + milLabel(cut) + " ou acima de " + milLabel(cut)
   const h = (k) => pad2(s[k])
   const touches = activeTouches(s)
-  const regraDownsell =
-    s["downsell.modo"] === "sdr"
+  const oferta = downsellOffer(s)
+  const regraDownsell = oferta
+    ? "Faturamento < " + p.cutLabel + " ou achou caro → oferta " + oferta.nome + " (siga o roteiro dela em OFERTAS COM ROTEIRO, uma etapa por vez)."
+    : s["downsell.modo"] === "sdr"
       ? "Faturamento < " + p.cutLabel + " ou achou caro → apresente a consultoria (seção Downsell da base); se quiser fechar → interesse_consultoria."
       : "Faturamento < " + p.cutLabel + " ou achou caro → downsell consultoria SEM preço/link; se interessar → interesse_consultoria."
   const num = (v) => String(v).replace(".", ",")
@@ -1174,11 +1273,21 @@ const DOWNSELL_SDR_ONLY = ["downsell.preco", "downsell.parcelas", "downsell.call
 function inactiveFields(s = get()) {
   const out = []
   const add = (key, reason) => out.push({ key, label: FIELD_BY_KEY.get(key)?.label || key, reason })
-  if (s["downsell.modo"] !== "sdr") {
+  const oferta = offersLib.ativas(s["ofertas.lista"]).find(noLugarDoDownsell)
+  if (oferta) {
+    for (const k of [...DOWNSELL_SDR_ONLY, "downsell.modo", "mensagens.downsellLead"]) add(k, `Sem efeito agora: a oferta "${oferta.nome}" está ligada no lugar da consultoria fixa.`)
+  } else if (s["downsell.modo"] !== "sdr") {
     for (const k of DOWNSELL_SDR_ONLY) add(k, "Sem efeito agora: o modo do downsell está em Manual, e o agente só recebe o texto fixo desse modo.")
   }
   const template = `${s["prompt.conhecimento"]}\n${s["prompt.instrucoes"]}`
-  if (s["downsell.modo"] === "sdr" && !template.includes("{{downsell}}")) {
+  for (const o of s["ofertas.lista"] || []) {
+    if (o.estado !== "ligada") add("ofertas.lista", `A oferta "${o.nome}" está ${o.estado === "teste" ? "só em testes: aparece no Testar, não para os leads" : "desligada"}.`)
+  }
+  for (const r of (s["regras.passagem"] || []).filter((x) => x.ativo)) {
+    const minhas = (s["ofertas.lista"] || []).filter((o) => o.regra === r.key)
+    if (minhas.length && !offersLib.ativas(minhas).length) add("regras.passagem", `A regra "${r.nome}" só passa a valer para os leads quando a oferta "${minhas[0].nome}" for ligada.`)
+  }
+  if (!oferta && s["downsell.modo"] === "sdr" && !template.includes("{{downsell}}")) {
     for (const k of DOWNSELL_SDR_ONLY) add(k, "Sem efeito agora: falta {{downsell}} na base de conhecimento ou nas instruções.")
   }
   for (const [key, ph] of Object.entries(FIELD_PLACEHOLDER)) {
@@ -1277,6 +1386,11 @@ module.exports = {
   promptVars,
   inactiveFields,
   downsellBlock,
+  downsellOffer,
+  liveRules,
+  offersPrompt,
+  offerFromDownsell,
+  warnings,
   activeTouches,
   fuScheduleNew,
   isAdPhrase,

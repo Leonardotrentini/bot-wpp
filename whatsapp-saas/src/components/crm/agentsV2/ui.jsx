@@ -1,6 +1,6 @@
 // Peças de formulário do editor de agentes v2 (tema escuro do painel).
 import { useState } from 'react'
-import { Plus, Trash2, X, ChevronDown, ChevronRight } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, Trash2, X, ChevronDown, ChevronRight } from 'lucide-react'
 import { Toggle } from '../../common/Toggle.jsx'
 
 export function getPath(obj, path) {
@@ -186,8 +186,9 @@ export function CheckList({ value = [], onChange, options, disabled, empty = 'Na
 }
 
 /** Editor genérico de lista de objetos. */
-export function ListEditor({ items = [], onChange, renderItem, newItem, addLabel = 'Adicionar', max = 200, itemTitle, collapsible = false, disabled }) {
+export function ListEditor({ items = [], onChange, renderItem, newItem, addLabel = 'Adicionar', max = 200, itemTitle, collapsible = false, sortable = false, disabled }) {
   const [open, setOpen] = useState(() => new Set())
+  const swap = (i, j) => onChange(items.map((x, k) => (k === i ? items[j] : k === j ? items[i] : x)))
   return (
     <div className="space-y-2">
       {items.map((it, i) => {
@@ -212,6 +213,16 @@ export function ListEditor({ items = [], onChange, renderItem, newItem, addLabel
                 </button>
               )}
               <div className="min-w-0 flex-1 truncate text-sm font-medium text-stone-200">{itemTitle ? itemTitle(it, i) : `Item ${i + 1}`}</div>
+              {sortable && !disabled && items.length > 1 && (
+                <>
+                  <button type="button" disabled={i === 0} onClick={() => swap(i, i - 1)} className="rounded-lg p-1 text-stone-500 hover:bg-white/5 hover:text-stone-200 disabled:opacity-30" title="Subir">
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <button type="button" disabled={i === items.length - 1} onClick={() => swap(i, i + 1)} className="rounded-lg p-1 text-stone-500 hover:bg-white/5 hover:text-stone-200 disabled:opacity-30" title="Descer">
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+                </>
+              )}
               {!disabled && (
                 <button type="button" onClick={() => onChange(items.filter((_, j) => j !== i))} className="rounded-lg p-1 text-stone-500 hover:bg-white/5 hover:text-red-400" title="Remover">
                   <Trash2 className="h-4 w-4" />

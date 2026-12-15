@@ -41,6 +41,12 @@ async function resolveConfig(prisma, agent, { usarPublicada = false } = {}) {
   return pub
 }
 
+/** No simulador, a oferta "só testes" vale como ligada. O atendimento real nunca passa por aqui. */
+function comOfertasDeTeste(config) {
+  if (!config.conhecimento.ofertasRoteiro?.length) return config
+  return { ...config, conhecimento: { ...config.conhecimento, ofertasRoteiro: require("../offers").paraTeste(config.conhecimento.ofertasRoteiro) } }
+}
+
 async function keysOrThrow(prisma, agent, config) {
   const keys = await creds.resolveOrgKeys(prisma, agent.organizationId)
   const missing = creds.missingKeyReasons(config, keys)
@@ -116,7 +122,7 @@ async function logSimCost(prisma, agent, res, extra) {
  */
 async function simulate(prisma, { agentId, organizationId, body = {}, actor = null, channel = "painel", fetchImpl = fetch }) {
   const agent = await store.getAgentForOrg(prisma, agentId, organizationId)
-  const config = await resolveConfig(prisma, agent, { usarPublicada: body.usarPublicada })
+  const config = comOfertasDeTeste(await resolveConfig(prisma, agent, { usarPublicada: body.usarPublicada }))
   const keys = await keysOrThrow(prisma, agent, config)
   const now = body.agora ? new Date(body.agora) : new Date()
   const mensagens = Array.isArray(body.mensagens) ? body.mensagens : []
@@ -196,7 +202,7 @@ async function simulate(prisma, { agentId, organizationId, body = {}, actor = nu
 /** Replay: conversa real da empresa, rodando a config do rascunho nas últimas N vezes do lead. */
 async function replay(prisma, { agentId, organizationId, conversationId, turnos = 1, usarPublicada = false, actor = null, channel = "painel", fetchImpl = fetch }) {
   const agent = await store.getAgentForOrg(prisma, agentId, organizationId)
-  const config = await resolveConfig(prisma, agent, { usarPublicada })
+  const config = comOfertasDeTeste(await resolveConfig(prisma, agent, { usarPublicada }))
   const conv = await prisma.crmConversation.findUnique({ where: { id: conversationId }, include: { contact: { include: { tags: { include: { tag: true } } } } } })
   if (!conv) throw store.httpError(404, "NOT_FOUND", "Conversa não encontrada.")
   const member = await prisma.organizationMember.findFirst({ where: { organizationId, userId: conv.userId } })

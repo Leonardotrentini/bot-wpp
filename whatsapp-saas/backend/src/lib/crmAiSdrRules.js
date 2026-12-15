@@ -86,7 +86,8 @@ function normalizeRules(raw) {
   return { value: out }
 }
 
-const activeRules = () => (require("./crmAiSdrSettings").get()["regras.passagem"] || []).filter((r) => r.ativo)
+/** Ligadas e valendo agora: a regra do aceite de uma oferta acompanha o estado dela (ver offers.js). */
+const activeRules = () => require("./crmAiSdrSettings").liveRules()
 
 /** Ferramentas finais: sem regra ligada, devolve exatamente a lista recebida. */
 function withRules(tools) {
@@ -283,7 +284,7 @@ function previewRule(raw, { now = new Date() } = {}) {
   const regra = n.value[0]
   const col = regra.acao.coletar
   const exemplo = Object.fromEntries(regra.dados.map((d) => [d.chave, `(${d.nome})`]))
-  return settings.runWith({ ...settings.currentOverrides(), "regras.passagem": n.value }, () => {
+  return settings.runWith({ ...settings.currentOverrides(), "regras.passagem": n.value, "ofertas.lista": [] }, () => {
     const plan = planRule({
       args: { regra: regra.key, motivo: "O lead aceitou.", resumo: "Loja de moda feminina, quer começar em janeiro.", loja: "Loja da Maria", ...exemplo, ...(col.ativo ? { [col.chave]: "" } : {}) },
       lead: { nome: "Maria Souza", telefone: "5511999998888", tags: regra.condicao.tipo === "tag" ? regra.condicao.valores : [] },

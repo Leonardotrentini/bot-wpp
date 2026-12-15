@@ -49,7 +49,8 @@ async function describeDraft(prisma) {
   if (!d) return { exists: false, currentVersion }
   const r = resolve(d.changes)
   const stale = d.baseVersion !== currentVersion
-  const inactive = settings.inactiveFields(settings.effectiveFrom(r.overrides))
+  const eff = settings.effectiveFrom(r.overrides)
+  const inactive = settings.inactiveFields(eff)
   return {
     exists: true,
     rev: d.rev,
@@ -60,6 +61,7 @@ async function describeDraft(prisma) {
     conflicts: stale ? await conflictsSince(prisma, d.baseVersion, r.diff) : [],
     changes: r.diff,
     errors: r.errors,
+    warnings: settings.warnings(eff),
     inactiveFields: inactive.filter((f) => has(d.changes, f.key)),
     updatedAt: d.updatedAt,
     updatedBy: d.updatedByName || "—",

@@ -5,6 +5,8 @@
  * A sincronização grava os produtos no RASCUNHO do agente (vira parte da versão quando publicar).
  */
 
+const { promptOfertas } = require("../offers")
+
 const CATALOG_URL = process.env.VESTO_CATALOG_SUPABASE_URL || "https://olzgxpzhtipugyovivwv.supabase.co"
 const CATALOG_KEY = process.env.VESTO_CATALOG_SUPABASE_KEY || "sb_publishable_CdiNjU6Cfc0Pf9G5nPG7kw_8RwaykoH" // chave publishable do Vesto Catálogo (pública por design, só leitura)
 const CATALOG_SITE = process.env.VESTO_CATALOG_SITE_URL || "https://catalogovesto.vercel.app"
@@ -165,10 +167,12 @@ function renderKnowledge(config, now = new Date()) {
     ["Outras regras", r.outras],
   ].filter(([, v]) => String(v || "").trim())
   if (regras.length) out.push(`## Regras comerciais\n${regras.map(([a, b]) => `- ${a}: ${b}`).join("\n")}`)
+  const roteiro = promptOfertas(k.ofertasRoteiro, { titulo: "## Ofertas com roteiro", acao: (g) => `use escalar_humano com o gatilho ${g}` })
   const ofertas = (k.ofertas || []).filter((o) => ofertaValida(o, now))
   if (ofertas.length) {
-    out.push(`## Ofertas vigentes (só estas; não ofereça nenhuma outra)\n${ofertas.map((o) => `- ${o.titulo}: ${o.descricao || ""}${o.validaAte ? ` (válida até ${new Date(o.validaAte).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })})` : ""}`).join("\n")}`)
+    out.push(`## Ofertas vigentes (${roteiro ? "só estas e as ofertas com roteiro" : "só estas"}; não ofereça nenhuma outra)\n${ofertas.map((o) => `- ${o.titulo}: ${o.descricao || ""}${o.validaAte ? ` (válida até ${new Date(o.validaAte).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })})` : ""}`).join("\n")}`)
   }
+  if (roteiro) out.push(roteiro)
   const links = [...(k.catalogo?.link ? [{ nome: "Catálogo", url: k.catalogo.link }] : []), ...(k.links || [])].filter((l) => l.url)
   if (links.length) out.push(`## Links\n${links.map((l) => `- ${l.nome}: ${l.url}${l.quando ? ` (usar quando: ${l.quando})` : ""}`).join("\n")}`)
   if ((k.faq || []).length) out.push(`## Perguntas frequentes\n${k.faq.filter((f) => f.pergunta).map((f) => `P: ${f.pergunta}\nR: ${f.resposta}`).join("\n\n")}`)

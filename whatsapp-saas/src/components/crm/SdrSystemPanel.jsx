@@ -16,6 +16,7 @@ import {
   setSdrPaused,
   testSdrConfig,
 } from '../../services/api.js'
+import { OffersEditor, offersAsText } from './OffersEditor.jsx'
 import { SdrRulesEditor, rulesAsText } from './SdrRulesEditor.jsx'
 
 /**
@@ -190,7 +191,7 @@ function ItemValue({ item }) {
   )
 }
 
-const STRUCTURED = ['list', 'phones', 'touches', 'rules']
+const STRUCTURED = ['list', 'phones', 'touches', 'rules', 'offers']
 const sameValue = (a, b) => {
   if (a === b) return true
   if ((a && typeof a === 'object') || (b && typeof b === 'object')) return JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
@@ -207,6 +208,7 @@ function asText(edit, v) {
       .join('\n')
   }
   if (edit?.type === 'rules') return rulesAsText(v)
+  if (edit?.type === 'offers') return offersAsText(v)
   return displayValue(edit, v)
 }
 
@@ -348,7 +350,7 @@ function ListEditor({ value, onChange, phones, renderRow, newItem, inputCls }) {
   )
 }
 
-function FieldEditor({ item, value, onChange }) {
+function FieldEditor({ item, value, onChange, rules }) {
   const edit = item.edit
   const missing = (edit.requires || []).filter((ph) => !String(value ?? '').includes(`{{${ph}}}`))
   const isDefault = sameValue(value, edit.defaultValue)
@@ -380,6 +382,8 @@ function FieldEditor({ item, value, onChange }) {
     )
   } else if (edit.type === 'rules') {
     control = <SdrRulesEditor value={value} onChange={onChange} stages={edit.stages || []} />
+  } else if (edit.type === 'offers') {
+    control = <OffersEditor value={value} onChange={onChange} rules={rules || edit.rules || []} modelo={edit.modelo || null} />
   } else if (edit.type === 'list' || edit.type === 'phones') {
     control = <ListEditor value={value} onChange={onChange} phones={edit.type === 'phones'} newItem={() => ''} inputCls={inputCls} />
   } else if (edit.type === 'touches') {
@@ -497,6 +501,7 @@ function PanelItem({ item, stale, editing, draft, saved, onDraft }) {
           item={item}
           value={changedHere ? draft[item.edit.key] : item.edit.value}
           onChange={(v) => onDraft(item.edit.key, v)}
+          rules={draft?.['regras.passagem']}
         />
       ) : (
         <ItemValue item={item} />
@@ -760,11 +765,23 @@ function PublishModal({ open, onClose, fields, onPublished }) {
             {draft.errors?.length > 0 && (
               <p className="text-sm text-red-300">O rascunho não pode ser publicado assim: {draft.errors.join(' · ')}</p>
             )}
+            {draft.warnings?.map((w) => (
+              <p key={w} className="text-xs text-amber-300">
+                Confira: {w}
+              </p>
+            ))}
             {draft.inactiveFields?.length > 0 && (
               <p className="text-xs text-amber-300">
-                Sem efeito agora, mesmo publicado: {draft.inactiveFields.map((f) => f.label).join(', ')}.
+                Sem efeito agora, mesmo publicado: {[...new Set(draft.inactiveFields.map((f) => f.label))].join(', ')}.
               </p>
             )}
+            {draft.inactiveFields
+              ?.filter((f) => ['ofertas.lista', 'regras.passagem'].includes(f.key))
+              .map((f) => (
+                <p key={f.reason} className="text-xs text-stone-400">
+                  {f.reason}
+                </p>
+              ))}
             {draft.changes.map((ch) => (
               <div key={ch.key} className="space-y-1">
                 <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{ch.label}</p>

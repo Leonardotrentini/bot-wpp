@@ -269,7 +269,9 @@ async function simulateSdrReply({ messages = [], overrides = null, leadName = "L
   }
   const started = Date.now()
   const out = await settings.runWith(draft.overrides, () =>
-    composeSdrReply(deps, state.conversation, { simulate: { executeTool: sim.executeTool } }),
+    state.stage && settings.tagMatches("onde.etapasNaoResponde", state.stage.name)
+      ? { empty: true, reason: `etapa "${state.stage.name}": o SDR não responde` }
+      : composeSdrReply(deps, state.conversation, { simulate: { executeTool: sim.executeTool } }),
   )
   const cf = state.contact.customFields || {}
   return {

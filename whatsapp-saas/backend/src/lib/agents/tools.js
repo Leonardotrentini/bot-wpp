@@ -22,7 +22,7 @@ function toolDefinitions(config, { quickReplies = [] } = {}) {
   const f = config.ferramentas
   const defs = []
   const stageKeys = config.funil.estagios.map((s) => s.key)
-  const gat = config.humano.gatilhos.filter((g) => g.ativo)
+  const gat = cfgLib.gatilhosAtivos(config)
   if (f.add_tag.ativo) {
     defs.push({
       name: "add_tag",
@@ -193,7 +193,7 @@ function createExecutor(ctx) {
     }
 
     if (name === "escalar_humano") {
-      const g = config.humano.gatilhos.find((x) => x.key === input.gatilho && x.ativo)
+      const g = cfgLib.gatilhosAtivos(config).find((x) => x.key === input.gatilho)
       if (!g) return record(name, input, { ok: false, error: "Gatilho desconhecido." })
       if (rules.temCondicao(g)) {
         const enviados =

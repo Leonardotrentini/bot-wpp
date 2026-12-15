@@ -47,6 +47,14 @@ function fullConfig() {
   c.conhecimento.catalogo = { slug: "loja-x", ativo: true, ultimaSync: null, totalProdutos: 1, link: "https://exemplo.com/catalogo" }
   for (const k of Object.keys(c.conhecimento.regras)) c.conhecimento.regras[k] = `regra ${k}`
   c.conhecimento.ofertas = [{ titulo: "Frete", descricao: "grátis", validaDe: "2026-12-01", validaAte: "2026-12-31", ativo: true }]
+  c.conhecimento.ofertasRoteiro = [
+    {
+      key: "plano", nome: "Plano", estado: "ligada", paraQuem: "lojistas", preco: 89, parcelas: 3, inclui: ["suporte"],
+      etapas: [{ nome: "Porquê", objetivo: "mostrar valor", texto: "texto-base", pergunta: "quer saber mais?", avancar: "disser sim" }],
+      precoAntes: "diga o preço", faq: [{ pergunta: "como paga?", resposta: "Pix" }], objecoes: [{ objecao: "sem tempo", resposta: "é rápido" }],
+      nuncaPrometer: ["resultado"], regra: "g_regra", substitui: [],
+    },
+  ]
   c.conhecimento.links = [{ nome: "Site", url: "https://exemplo.com", quando: "pedir" }]
   c.conhecimento.faq = [{ pergunta: "troca?", resposta: "sim" }]
   c.conhecimento.objecoes = [{ objecao: "caro", resposta: "qualidade" }]
