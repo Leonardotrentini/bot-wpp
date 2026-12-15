@@ -1813,6 +1813,33 @@ model CrmAiSdrConfigVersion {
   @@index([userId, createdAt])
 }
 
+/// Rascunho da configuração do SDR (painel/MCP). Nunca é lido pelo atendimento; um por conta.
+model CrmAiSdrConfigDraft {
+  userId        String   @id
+  /// Só os campos alterados em relação à versão em vigor
+  changes       Json
+  baseVersion   Int
+  rev           Int
+  channel       String   @default("painel") // painel | mcp
+  updatedById   String?
+  updatedByName String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+/// Pausa de emergência do SDR (botão no painel).
+model CrmAiSdrControl {
+  userId        String    @id
+  paused        Boolean   @default(false)
+  pausedAt      DateTime?
+  pausedById    String?
+  pausedByName  String?
+  pauseReason   String?
+  resumedAt     DateTime?
+  resumedByName String?
+  updatedAt     DateTime  @updatedAt
+}
+
 /// Inbox persistente de webhooks Evolution — ACK HTTP só depois de gravar.
 /// Worker processa com retry/backoff; sobrevive a deploy (SIGTERM drena in-flight).
 model WebhookInbox {

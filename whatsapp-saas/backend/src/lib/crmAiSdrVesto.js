@@ -53,6 +53,7 @@ const {
   resetHotSilentStreak,
   FU_ANGLES,
 } = require("./crmAiSdrFollowUp")
+const sdrPause = require("./crmAiSdrPause")
 const { isRaulInbound, handleRaulInbound } = require("./crmAiSdrRaul")
 const { isLeoInbound, handleLeoInbound } = require("./crmAiSdrLeo")
 const { appendSdrNote } = require("./crmAiSdrNotes")
@@ -199,6 +200,8 @@ async function shouldSkipSdr(deps, conversation, opts = {}) {
 
   // ── REATIVO: lead mandou mensagem agora → responde (exceto HUMANO acima) ──
   if (mode === "reactive") {
+    // Pausa de emergência do painel. (Follow-up não é pulado: fica segurado em materializeSdrDelivery.)
+    if (await sdrPause.isPaused(prisma)) return { skip: true, reason: sdrPause.REASON }
     const recent = await prisma.crmMessage.findMany({
       where: { conversationId: full.id },
       orderBy: { timestamp: "desc" },
@@ -602,7 +605,10 @@ async function maybeReplyWithSdr(deps, { conversation, message }) {
   await resetHotSilentStreak(prisma, conversation.contactId).catch(() => {})
 
   const gate = await shouldSkipSdr(deps, conversation)
-  if (gate.skip) return { skipped: true, reason: gate.reason }
+  if (gate.skip) {
+    if (gate.reason === sdrPause.REASON) await sdrPause.recordInbound(prisma, conversation)
+    return { skipped: true, reason: gate.reason }
+  }
 
   conversation = gate.conversation
 
@@ -1446,6 +1452,11 @@ async function materializeSdrDelivery(deps, delivery) {
     return null
   }
 
+  if (isFu && (await sdrPause.isPaused(prisma))) {
+    await sdrPause.holdFollowUps(prisma, delivery)
+    return null
+  }
+
   // FU / proativo: janela 08–23. Resposta a mensagem do lead: 24h, na hora (nunca espera a janela).
   if (isFu && !isWithinSendWindow()) {
     await prisma.crmDelivery.update({
@@ -1498,6 +1509,7 @@ async function materializeSdrDelivery(deps, delivery) {
     : null
   const gate = await shouldSkipSdr(deps, conversation, { mode: isFu ? "proactive" : "reactive" })
   if (gate.skip) {
+    if (gate.reason === sdrPause.REASON) await sdrPause.recordInbound(prisma, conversation)
     await prisma.crmDelivery.update({
       where: { id: delivery.id },
       data: { status: "cancelled", error: gate.reason },
@@ -1576,6 +1588,19 @@ async function materializeSdrDelivery(deps, delivery) {
         model: composed.model,
       })
       armBurst(deps, conversation.id, debounceMs())
+      return null
+    }
+    // Pausaram enquanto a resposta era gerada: não sai.
+    if (await sdrPause.isPaused(prisma)) {
+      if (isFu) {
+        await sdrPause.holdFollowUps(prisma, delivery)
+      } else {
+        await sdrPause.recordInbound(prisma, conversation)
+        await prisma.crmDelivery.update({
+          where: { id: delivery.id },
+          data: { status: "cancelled", error: sdrPause.REASON, body: composed.text || null },
+        })
+      }
       return null
     }
     if (composed.handoff && !composed.text) {

@@ -762,7 +762,7 @@ function createCrmMcpServer(userId) {
   registerAdminTools(server, userId)
 
 
-  // ── SDR Vesto v2: só leitura, só conta VESTO OFICIAL ──
+  // ── SDR Vesto v2: leitura e rascunho, só conta VESTO OFICIAL. Publicar/restaurar/pausar: só no painel. ──
   if (require("../lib/crmAiSdrConfig").isVestoOfficialUser(userId)) {
     const sdrMcp = require("../lib/crmAiSdrMcp")
     server.registerTool(
@@ -792,13 +792,14 @@ function createCrmMcpServer(userId) {
       {
         title: "Testar o SDR (simulação)",
         description:
-          "Só leitura. Simula a resposta do SDR para uma conversa inventada, com a configuração em vigor (ou com alterações de teste). Não grava nada e não envia nenhuma mensagem.",
+          "Só leitura. Simula a resposta do SDR para uma conversa inventada, com a configuração em vigor, com o rascunho (usar_rascunho) ou com alterações de teste. Não grava nada e não envia nenhuma mensagem.",
         inputSchema: {
           mensagens: z
             .array(z.object({ de: z.enum(["lead", "sdr"]), texto: z.string().min(1).max(2000) }))
             .min(1)
             .max(40)
             .describe("Conversa em ordem; a última costuma ser do lead."),
+          usar_rascunho: z.boolean().optional().describe("true = testa com o rascunho salvo. Padrão: configuração em vigor."),
           alteracoes: z.record(z.string(), z.any()).optional().describe("Campos a testar sem salvar (mesmas chaves de ver_config_sdr)."),
           nome: z.string().max(60).optional(),
           etapa: z.string().max(60).optional(),
@@ -806,13 +807,56 @@ function createCrmMcpServer(userId) {
         },
       },
       async (args) => {
-        logToolCall("testar_sdr", { n: args?.mensagens?.length || 0, alteracoes: Object.keys(args?.alteracoes || {}) }, userId)
+        logToolCall("testar_sdr", { n: args?.mensagens?.length || 0, alteracoes: Object.keys(args?.alteracoes || {}), rascunho: Boolean(args?.usar_rascunho) }, userId)
         try {
           return textResult(await sdrMcp.testarSdr(userId, args || {}))
         } catch (err) {
           return textResult({ erro: String(err?.message || err).slice(0, 200) })
         }
       },
+    )
+    const sdrTool = (name, title, description, inputSchema, run, logArgs = () => ({})) =>
+      server.registerTool(name, { title, description, inputSchema }, async (args) => {
+        logToolCall(name, logArgs(args || {}), userId)
+        try {
+          return textResult(await run(args || {}))
+        } catch (err) {
+          return textResult({ erro: String(err?.message || err).slice(0, 200) })
+        }
+      })
+    const DRAFT_ONLY = " Só rascunho: o atendimento não muda até uma pessoa publicar no painel."
+    sdrTool(
+      "atualizar_rascunho_sdr",
+      "Atualizar rascunho do SDR",
+      "Grava alterações no rascunho da configuração do SDR Vesto v2 (cria o rascunho se não existir). Mesmas chaves e validações do painel; veja as chaves e os valores em ver_config_sdr. Telefones não podem ser alterados aqui. Devolve a comparação com a versão em vigor." + DRAFT_ONLY,
+      {
+        alteracoes: z.record(z.string(), z.any()).optional().describe('Campos a mudar, ex.: {"mensagens.msg01": "texto"}. Os demais campos do rascunho são mantidos.'),
+        remover: z.array(z.string().max(80)).max(150).optional().describe("Campos a tirar do rascunho (voltam a ser iguais aos da versão em vigor)."),
+      },
+      (args) => sdrMcp.atualizarRascunhoSdr(userId, args),
+      (args) => ({ alteracoes: Object.keys(args.alteracoes || {}), remover: args.remover || [] }),
+    )
+    sdrTool(
+      "diff_rascunho_sdr",
+      "Comparar rascunho do SDR",
+      "Só leitura. Antes e depois de cada campo do rascunho em relação à versão em vigor, com avisos de base antiga, conflitos e campos sem efeito.",
+      {},
+      () => sdrMcp.diffRascunhoSdr(userId),
+    )
+    sdrTool(
+      "descartar_rascunho_sdr",
+      "Descartar rascunho do SDR",
+      "Apaga o rascunho inteiro do SDR, inclusive o que foi escrito no painel. Confirme com a pessoa antes. Devolve o que foi descartado. A versão em vigor não muda.",
+      { confirmar: z.literal(true).describe("true só depois de a pessoa confirmar que quer apagar o rascunho.") },
+      () => sdrMcp.descartarRascunhoSdr(userId),
+    )
+    sdrTool(
+      "listar_versoes_sdr",
+      "Listar versões do SDR",
+      "Só leitura. Versões publicadas da configuração do SDR: quem, quando, motivo e o que mudou. Restaurar é feito no painel.",
+      { limite: z.number().int().min(1).max(30).optional().describe("Padrão: 10.") },
+      (args) => sdrMcp.listarVersoesSdr(userId, args),
+      (args) => args,
     )
   }
   // Agentes IA v2 (seção 17): só rascunho, auditado, nunca publica/liga/envia.

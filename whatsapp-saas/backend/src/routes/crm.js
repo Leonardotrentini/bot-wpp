@@ -3515,6 +3515,7 @@ function createCrmRouter({ io }) {
     return res.json({
       enabled: sdr.isSdrGloballyEnabled(),
       mode: sdr.getSdrMode(),
+      paused: await require("../lib/crmAiSdrPause").isPaused(prisma),
       anthropic: anthropicConfigured(),
       calendar: await calendarConfigured(),
       google: calStatus,
@@ -3676,6 +3677,7 @@ function createCrmRouter({ io }) {
       return res.status(400).json({ error: code, message: err.message, errors: err.errors || [err.message] })
     }
     if (code === "NOT_FOUND") return res.status(404).json({ error: code, message: err.message })
+    if (code === "CONFLICT" || code === "STALE_DRAFT") return res.status(409).json({ error: code, message: err.message })
     if (code === "NO_TABLE") return res.status(503).json({ error: code, message: err.message })
     console.warn("[sdr-config]", err?.message || err)
     return res.status(500).json({ error: "CONFIG_ERROR", message: "Não foi possível salvar a configuração do SDR." })
@@ -3706,7 +3708,91 @@ function createCrmRouter({ io }) {
     }
   })
 
-  /** Salva nova versão. body.changes = { campo: valor } só com o que mudou; o resto da versão atual é mantido. */
+  async function auditSdrPanel(req, action, detail) {
+    const { VESTO_ORG_ID } = require("../lib/crmAiSdrConfig")
+    await require("../lib/agents/store").audit(prisma, { organizationId: VESTO_ORG_ID, actor: await sdrActorName(req), action, detail })
+  }
+
+  /** Rascunho da configuração: comparação com a versão em vigor. O atendimento nunca lê o rascunho. */
+  router.get("/sdr/config/draft", async (req, res) => {
+    if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
+    try {
+      return res.json(await require("../lib/crmAiSdrConfigDraft").describeDraft(prisma))
+    } catch (err) {
+      return sdrConfigError(res, err)
+    }
+  })
+
+  /** Grava no rascunho. body.changes = campos alterados; body.remove = campos que saem do rascunho. */
+  router.put("/sdr/config/draft", async (req, res) => {
+    if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
+    const changes = req.body?.changes || {}
+    const remove = req.body?.remove || []
+    if (typeof changes !== "object" || Array.isArray(changes) || !Array.isArray(remove)) {
+      return res.status(400).json({ error: "VALIDATION", message: "Nada para salvar." })
+    }
+    try {
+      const draft = await require("../lib/crmAiSdrConfigDraft").saveDraft(prisma, {
+        changes,
+        remove: remove.map(String),
+        actorId: req.user.sub,
+        actorName: await sdrActorName(req),
+      })
+      return res.json(draft)
+    } catch (err) {
+      return sdrConfigError(res, err)
+    }
+  })
+
+  router.delete("/sdr/config/draft", async (req, res) => {
+    if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
+    try {
+      const d = await require("../lib/crmAiSdrConfigDraft").discardDraft(prisma)
+      await auditSdrPanel(req, "sdr_rascunho_descartado", { campos: d.changes.map((c) => c.key) })
+      return res.json({ ok: true })
+    } catch (err) {
+      return sdrConfigError(res, err)
+    }
+  })
+
+  /** Publica o rascunho (versão nova). Exige motivo e o rev/versão que a pessoa viu na comparação. */
+  router.post("/sdr/config/publish", async (req, res) => {
+    if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
+    try {
+      const out = await require("../lib/crmAiSdrConfigDraft").publishDraft(prisma, {
+        rev: req.body?.rev,
+        expectedVersion: req.body?.expectedVersion,
+        acceptStale: req.body?.acceptStale === true,
+        note: req.body?.note,
+        actorId: req.user.sub,
+        actorName: await sdrActorName(req),
+      })
+      return res.json({ ok: true, ...out })
+    } catch (err) {
+      return sdrConfigError(res, err)
+    }
+  })
+
+  /** Pausa de emergência: body.paused true/false. Vale na hora, sem deploy. */
+  router.post("/sdr/pause", async (req, res) => {
+    if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
+    if (typeof req.body?.paused !== "boolean") return res.status(400).json({ error: "VALIDATION", message: "Informe se é para pausar ou retomar." })
+    try {
+      const out = await require("../lib/crmAiSdrPause").setPaused(prisma, {
+        paused: req.body.paused,
+        reason: req.body?.reason,
+        actorId: req.user.sub,
+        actorName: await sdrActorName(req),
+      })
+      if (out.changed) await auditSdrPanel(req, out.paused ? "sdr_pausado" : "sdr_retomado", { motivo: out.reason })
+      return res.json({ ok: true, ...out })
+    } catch (err) {
+      console.warn("[sdr-pausa]", err?.message || err)
+      return res.status(500).json({ error: "PAUSE_ERROR", message: "Não foi possível mudar a pausa. O SDR continua como estava." })
+    }
+  })
+
+  /** Publica direto, sem rascunho (painel antigo, ainda aberto em alguma aba). body.changes = { campo: valor } só com o que mudou; o resto da versão atual é mantido. */
   router.put("/sdr/config", async (req, res) => {
     if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
     const changes = req.body?.changes
@@ -3806,6 +3892,10 @@ function createCrmRouter({ io }) {
       })
     } catch {
       /* sem bloqueio conhecido */
+    }
+    const { isVestoOfficialUser } = require("../lib/crmAiSdrConfig")
+    if (!block.off && isVestoOfficialUser(convo.userId) && (await require("../lib/crmAiSdrPause").isPaused(prisma))) {
+      block = { ...block, off: "SDR pausado no painel" }
     }
     return res.json({ ...(state || { enabled: true, effectiveMode: "draft", autoContinueUntil: null }), block })
   })

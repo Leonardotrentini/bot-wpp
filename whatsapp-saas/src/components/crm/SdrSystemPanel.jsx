@@ -1,17 +1,28 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, Bot, Check, ChevronDown, Copy, Eye, EyeOff, FlaskConical, GripVertical, History, Pencil, Plus, RefreshCw, RotateCcw, Save, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bot, Check, ChevronDown, Copy, Eye, EyeOff, FlaskConical, GripVertical, History, Pause, Pencil, Play, Plus, RefreshCw, RotateCcw, Save, Trash2, X } from 'lucide-react'
 import { Card } from '../common/Card.jsx'
 import { Badge } from '../common/Badge.jsx'
 import { Button } from '../common/Button.jsx'
 import { Modal } from '../common/Modal.jsx'
 import { Spinner } from '../common/Spinner.jsx'
-import { getSdrConfigVersions, getSdrPanel, restoreSdrConfig, saveSdrConfig, testSdrConfig } from '../../services/api.js'
+import {
+  discardSdrConfigDraft,
+  getSdrConfigDraft,
+  getSdrConfigVersions,
+  getSdrPanel,
+  publishSdrConfigDraft,
+  restoreSdrConfig,
+  saveSdrConfigDraft,
+  setSdrPaused,
+  testSdrConfig,
+} from '../../services/api.js'
 
 /**
  * Card + painel do "SDR Vesto v2 (sistema)" na aba Agentes IA.
  * O backend só responde para o admin da VESTO OFICIAL; para os demais o card não aparece.
- * Abrir e ler não altera nada. "Editar" + "Salvar" cria uma nova versão da configuração (com histórico);
- * "Testar" simula a resposta sem enviar nada. Ligar/desligar e draft/auto continuam só no Railway.
+ * Abrir e ler não altera nada. "Editar" grava num rascunho; só "Publicar" (com motivo) cria uma versão nova e
+ * passa a valer. "Testar" simula a resposta sem enviar nada. "Pausar" segura tudo que o SDR envia sozinho.
+ * Ligar/desligar e draft/auto continuam só no Railway.
  */
 
 function formatDateTime(value) {
@@ -455,16 +466,25 @@ function FieldEditor({ item, value, onChange }) {
   )
 }
 
-function PanelItem({ item, stale, editing, draft, onDraft }) {
+const hasKey = (obj, key) => Object.prototype.hasOwnProperty.call(obj || {}, key)
+/** O campo está igual nos dois rascunhos (o da tela e o salvo)? */
+const sameDraftValue = (a, b, key) => hasKey(a, key) === hasKey(b, key) && (!hasKey(a, key) || sameValue(a[key], b[key]))
+
+function PanelItem({ item, stale, editing, draft, saved, onDraft }) {
   const editable = editing && item.edit
-  const changedHere = item.edit && Object.prototype.hasOwnProperty.call(draft || {}, item.edit.key)
+  const changedHere = item.edit && hasKey(draft, item.edit.key)
+  const unsaved = item.edit && editing && !sameDraftValue(draft, saved, item.edit.key)
   return (
     <div className={`space-y-1.5 border-t border-brand-800/70 py-3 first:border-t-0 first:pt-0 ${changedHere ? 'rounded-lg bg-accent-500/5' : ''}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-medium uppercase tracking-wide text-stone-400">
           {item.label}
           {item.edit && !editing && item.changed && <Badge variant="success" className="ml-2 normal-case">alterado no painel</Badge>}
-          {changedHere && <Badge variant="warning" className="ml-2 normal-case">não salvo</Badge>}
+          {unsaved ? (
+            <Badge variant="warning" className="ml-2 normal-case">não salvo</Badge>
+          ) : (
+            changedHere && <Badge variant="warning" className="ml-2 normal-case">no rascunho</Badge>
+          )}
         </p>
         {item.copy && !editable && <CopyButton text={item.value} />}
       </div>
@@ -636,49 +656,269 @@ function fieldIndex(panel) {
   return map
 }
 
-function SaveConfirmModal({ open, onClose, changes, fields, onConfirm, saving, error }) {
+const inputClass =
+  'w-full rounded-xl border border-brand-700 bg-brand-950/60 px-3 py-2 text-sm text-stone-100 outline-none focus:border-accent-500/60'
+
+/** Antes/depois do rascunho e, com o motivo preenchido, a publicação. */
+function PublishModal({ open, onClose, fields, onPublished }) {
+  const [draft, setDraft] = useState(null)
+  const [loading, setLoading] = useState(false)
   const [note, setNote] = useState('')
+  const [acceptStale, setAcceptStale] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+
+  // Sempre busca de novo: publica exatamente o que está sendo mostrado.
+  const load = useCallback(async () => {
+    setLoading(true)
+    setAcceptStale(false)
+    try {
+      const { data } = await getSdrConfigDraft()
+      setDraft(data)
+    } catch (err) {
+      setDraft(null)
+      setError(apiMessage(err, 'Não foi possível carregar o rascunho.'))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
   useEffect(() => {
-    if (open) setNote('')
-  }, [open])
-  const keys = Object.keys(changes || {})
+    if (!open) return
+    setNote('')
+    setError(null)
+    load()
+  }, [open, load])
+
+  const publish = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const { data } = await publishSdrConfigDraft({
+        rev: draft.rev,
+        expectedVersion: draft.currentVersion,
+        acceptStale,
+        note,
+      })
+      onPublished(data)
+    } catch (err) {
+      setError(apiMessage(err, 'Não foi possível publicar.'))
+      if (err?.response?.status === 409) await load()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const ready = draft?.exists && !loading && !draft.errors?.length
+  const canPublish = ready && note.trim().length >= 3 && (!draft.stale || acceptStale)
   return (
     <Modal
       isOpen={open}
-      onClose={saving ? () => {} : onClose}
-      title="Salvar nova versão da configuração"
+      onClose={busy ? () => {} : onClose}
+      title="O que muda ao publicar"
       size="lg"
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose} disabled={saving}>Cancelar</Button>
-          <Button onClick={() => onConfirm(note)} disabled={saving || !keys.length}>
-            {saving ? <Spinner /> : <Save className="h-4 w-4" />} Salvar e aplicar
+          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancelar</Button>
+          <Button onClick={publish} disabled={busy || !canPublish}>
+            {busy ? <Spinner /> : <Check className="h-4 w-4" />} Publicar
           </Button>
         </div>
       }
     >
       <div className="space-y-3">
-        <p className="text-xs text-stone-400">
-          Vale para as próximas respostas e follow-ups do SDR em até 20 segundos. Fica no histórico e pode ser restaurado.
-        </p>
-        {keys.map((k) => (
-          <div key={k} className="space-y-1">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{fields[k]?.label || k}</p>
-            <DiffView before={fields[k]?.edit?.value} after={changes[k]} edit={fields[k]?.edit} />
-          </div>
-        ))}
-        <label className="block space-y-1">
-          <span className="text-xs text-stone-400">Motivo da alteração (opcional)</span>
-          <input
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            maxLength={300}
-            className="w-full rounded-xl border border-brand-700 bg-brand-950/60 px-3 py-2 text-sm text-stone-100 outline-none focus:border-accent-500/60"
-          />
-        </label>
+        {loading && <Spinner />}
         {error && <p className="text-sm text-red-300">{error}</p>}
+        {!loading && draft && !draft.exists && <p className="text-sm text-stone-400">Não há rascunho.</p>}
+        {!loading && draft?.exists && (
+          <>
+            <p className="text-xs text-stone-400">
+              Comparação com a versão em vigor ({draft.currentVersion ? `v${draft.currentVersion}` : 'padrão do código'}). Depois de
+              publicar, vale para as próximas respostas e follow-ups em até 20 segundos.
+            </p>
+            {draft.stale && (
+              <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                <p>
+                  Este rascunho começou na {draft.baseVersion ? `v${draft.baseVersion}` : 'configuração padrão'}, mas a versão em
+                  vigor agora é a v{draft.currentVersion}. Só os campos abaixo mudam; o resto da v{draft.currentVersion} continua.
+                </p>
+                {draft.conflicts?.length > 0 && (
+                  <p>
+                    Estes campos também mudaram na versão em vigor e vão ser substituídos:{' '}
+                    <strong>{draft.conflicts.map((x) => x.label).join(', ')}</strong>.
+                  </p>
+                )}
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={acceptStale} onChange={(e) => setAcceptStale(e.target.checked)} />
+                  Conferi e quero publicar por cima da v{draft.currentVersion}
+                </label>
+              </div>
+            )}
+            {draft.errors?.length > 0 && (
+              <p className="text-sm text-red-300">O rascunho não pode ser publicado assim: {draft.errors.join(' · ')}</p>
+            )}
+            {draft.inactiveFields?.length > 0 && (
+              <p className="text-xs text-amber-300">
+                Sem efeito agora, mesmo publicado: {draft.inactiveFields.map((f) => f.label).join(', ')}.
+              </p>
+            )}
+            {draft.changes.map((ch) => (
+              <div key={ch.key} className="space-y-1">
+                <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{ch.label}</p>
+                <DiffView before={ch.before} after={ch.after} edit={fields[ch.key]?.edit} />
+              </div>
+            ))}
+            <label className="block space-y-1">
+              <span className="text-xs text-stone-400">Motivo da publicação (obrigatório, fica no histórico)</span>
+              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className={inputClass} />
+            </label>
+          </>
+        )}
       </div>
     </Modal>
+  )
+}
+
+function DiscardDraftModal({ open, onClose, count, onDiscarded }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  useEffect(() => {
+    if (open) setError(null)
+  }, [open])
+  const discard = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await discardSdrConfigDraft()
+      onDiscarded()
+    } catch (err) {
+      setError(apiMessage(err, 'Não foi possível descartar.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      isOpen={open}
+      onClose={busy ? () => {} : onClose}
+      title="Descartar o rascunho?"
+      size="sm"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancelar</Button>
+          <Button variant="danger" onClick={discard} disabled={busy}>{busy ? <Spinner /> : 'Descartar rascunho'}</Button>
+        </div>
+      }
+    >
+      <p className="text-sm text-stone-300">
+        As {count} alteração(ões) do rascunho são apagadas e não dá para recuperar. O que está no ar não muda.
+      </p>
+      {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
+    </Modal>
+  )
+}
+
+function PauseModal({ open, paused, onClose, onChanged }) {
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  useEffect(() => {
+    if (!open) return
+    setReason('')
+    setError(null)
+  }, [open])
+  const confirm = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await setSdrPaused(!paused, reason)
+      onChanged(!paused)
+    } catch (err) {
+      setError(apiMessage(err, 'Não foi possível mudar a pausa.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      isOpen={open}
+      onClose={busy ? () => {} : onClose}
+      title={paused ? 'Retomar o SDR?' : 'Pausar o SDR agora?'}
+      size="md"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancelar</Button>
+          <Button variant={paused ? 'primary' : 'danger'} onClick={confirm} disabled={busy}>
+            {busy ? <Spinner /> : paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+            {paused ? 'Retomar' : 'Pausar agora'}
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-3 text-sm text-stone-300">
+        {paused ? (
+          <p>
+            O SDR volta a responder mensagens novas. Os follow-ups segurados voltam em até 15 minutos, com o mesmo espaçamento.
+            Quem escreveu durante a pausa não recebe resposta automática: a lista fica no painel para alguém responder.
+          </p>
+        ) : (
+          <>
+            <p>
+              Vale na hora, para todas as conversas. O SDR não responde, não manda follow-up nem a abertura fixa. Os fluxos
+              antigos continuam desligados.
+            </p>
+            <p>
+              Mensagens que uma pessoa envia continuam saindo, inclusive as que o SDR manda ao lead depois de uma resposta do Raul ou
+              do Leo.
+            </p>
+            <label className="block space-y-1">
+              <span className="text-xs text-stone-400">Motivo (opcional)</span>
+              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} className={inputClass} />
+            </label>
+          </>
+        )}
+        {error && <p className="text-red-300">{error}</p>}
+      </div>
+    </Modal>
+  )
+}
+
+/** Estado da pausa e quem escreveu durante ela e continua sem resposta. */
+function PauseNotice({ pause, onResume }) {
+  const waiting = pause?.waiting || []
+  if (!pause?.paused && !waiting.length) return null
+  return (
+    <div
+      className={`space-y-2 rounded-xl border px-3 py-2 text-xs ${pause.paused ? 'border-red-500/40 bg-red-500/10 text-red-100' : 'border-amber-500/30 bg-amber-500/10 text-amber-200'}`}
+    >
+      {pause.paused && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p>
+            <strong>SDR pausado</strong> desde {formatDateTime(pause.pausedAt)}
+            {pause.pausedBy ? ` por ${pause.pausedBy}` : ''}
+            {pause.reason ? ` (“${pause.reason}”)` : ''}. Nenhuma resposta ou follow-up automático está saindo.
+          </p>
+          <Button variant="outline" onClick={onResume}>
+            <Play className="h-4 w-4" /> Retomar
+          </Button>
+        </div>
+      )}
+      {waiting.length > 0 && (
+        <div>
+          <p>{waiting.length} conversa(s) com mensagem recebida durante a pausa e ainda sem resposta:</p>
+          <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+            {waiting.map((w) => (
+              <li key={w.conversationId}>
+                <a href={`/dashboard/chat?c=${encodeURIComponent(w.conversationId)}`} className="text-sky-300 hover:underline">
+                  {w.name}
+                </a>{' '}
+                <span className="opacity-70">{formatDateTime(w.since)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {pause.waiting === null && <p>Não foi possível listar quem escreveu durante a pausa. Atualize o painel.</p>}
+    </div>
   )
 }
 
@@ -786,7 +1026,7 @@ function HistoryModal({ open, onClose, fields, onRestored }) {
         }
       >
         <p className="text-sm text-stone-300">
-          Cria uma versão nova com o conteúdo {confirm === 0 ? 'padrão do código' : `da v${confirm}`}. Nada do histórico é apagado.
+          Cria uma versão nova com o conteúdo {confirm === 0 ? 'padrão do código' : `da v${confirm}`} e passa a valer em até 20 segundos. Nada do histórico é apagado, e o rascunho, se houver, continua guardado.
         </p>
       </Modal>
     </Modal>
@@ -856,7 +1096,7 @@ function TestModal({ open, onClose, fields, draft }) {
   }
 
   return (
-    <Modal isOpen={open} onClose={onClose} title="Testar o SDR (simulação, nada é enviado)" size="xl">
+    <Modal isOpen={open} onClose={onClose} title={hasDraft ? 'Testar rascunho do SDR (simulação, nada é enviado)' : 'Testar o SDR (simulação, nada é enviado)'} size="xl">
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-stone-400">Lead que fatura:</span>
@@ -885,7 +1125,7 @@ function TestModal({ open, onClose, fields, draft }) {
               disabled={!hasDraft}
               onChange={(e) => setUseDraft(e.target.checked)}
             />
-            Usar as {Object.keys(draft || {}).length} alteração(ões) ainda não salvas
+            Testar com o rascunho ({Object.keys(draft || {}).length} alteração(ões), incluindo as não salvas)
           </label>
           <Button onClick={run} disabled={running}>
             {running ? <Spinner /> : <FlaskConical className="h-4 w-4" />} {running ? 'Simulando…' : 'Testar'}
@@ -927,7 +1167,7 @@ function TestModal({ open, onClose, fields, draft }) {
               {result.openingPhase ? `abertura fixa ${result.openingPhase} · ` : ''}
               modelo {result.model || '—'}
               {result.costUsd != null ? ` · US$ ${Number(result.costUsd).toFixed(4)}` : ''}
-              {result.usedDraft ? ' · com alterações não salvas' : ' · com a configuração salva'}
+              {result.usedDraft ? ' · com o rascunho' : ' · com a configuração em vigor'}
             </p>
           </div>
         )}
@@ -943,7 +1183,9 @@ export function SdrSystemCard({ enabled }) {
   const [openSections, setOpenSections] = useState({})
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState({})
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [publishOpen, setPublishOpen] = useState(false)
+  const [discardOpen, setDiscardOpen] = useState(false)
+  const [pauseOpen, setPauseOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
   const [flash, setFlash] = useState(null)
@@ -979,6 +1221,11 @@ export function SdrSystemCard({ enabled }) {
   }, [enabled, load])
 
   const fields = useMemo(() => fieldIndex(panel), [panel])
+  /** Rascunho salvo no servidor: { campo: valor }. */
+  const saved = useMemo(
+    () => (panel?.draft?.exists ? Object.fromEntries(panel.draft.changes.map((ch) => [ch.key, ch.after])) : {}),
+    [panel],
+  )
 
   if (!enabled || forbidden) return null
   if (!panel) {
@@ -1006,7 +1253,11 @@ export function SdrSystemCard({ enabled }) {
   const toggle = (id) => setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }))
   const allIds = [...panel.sections.map((s) => s.id), 'atividade']
   const allOpen = allIds.every((id) => openSections[id])
-  const draftCount = Object.keys(draft).length
+  const savedCount = Object.keys(saved).length
+  const unsavedKeys = editing
+    ? [...new Set([...Object.keys(draft), ...Object.keys(saved)])].filter((k) => !sameDraftValue(draft, saved, k))
+    : []
+  const unsavedCount = unsavedKeys.length
 
   const onDraft = (key, value) =>
     setDraft((prev) => {
@@ -1016,54 +1267,77 @@ export function SdrSystemCard({ enabled }) {
       return next
     })
 
+  const startEditing = () => {
+    setFlash(null)
+    setSaveError(null)
+    setDraft({ ...saved })
+    setEditing(true)
+  }
+
   const stopEditing = () => {
+    if (unsavedCount && !window.confirm('Sair sem salvar as últimas alterações? O rascunho já salvo continua guardado.')) return false
     setEditing(false)
     setDraft({})
+    setSaveError(null)
+    return true
   }
 
   const closePanel = () => {
-    if (draftCount && !window.confirm('Descartar as alterações não salvas?')) return
-    stopEditing()
-    setOpen(false)
+    if (stopEditing()) setOpen(false)
   }
 
-  const save = async (note) => {
+  const saveDraft = async () => {
     setSaving(true)
     setSaveError(null)
     try {
-      const { data } = await saveSdrConfig(draft, note)
-      setConfirmOpen(false)
-      setDraft({})
+      const changes = Object.fromEntries(unsavedKeys.filter((k) => hasKey(draft, k)).map((k) => [k, draft[k]]))
+      const { data } = await saveSdrConfigDraft(changes, unsavedKeys.filter((k) => !hasKey(draft, k)))
+      setPanel((prev) => ({ ...prev, draft: data }))
       setEditing(false)
-      setFlash(`Versão v${data?.version} salva e em vigor (${data?.changes?.length || 0} alteração(ões)).${data?.inactiveFields?.length ? ` Atenção, salvo mas sem efeito agora: ${data.inactiveFields.map((f) => f.label).join(', ')}.` : ''}`)
-      await load()
+      setDraft({})
+      setFlash(data?.exists ? 'Rascunho salvo. O atendimento continua na versão em vigor até você publicar.' : 'O rascunho ficou igual à versão em vigor e foi removido.')
     } catch (err) {
-      setSaveError(apiMessage(err, 'Não foi possível salvar.'))
+      setSaveError(apiMessage(err, 'Não foi possível salvar o rascunho.'))
     } finally {
       setSaving(false)
     }
   }
 
+  const onPublished = async (data) => {
+    setPublishOpen(false)
+    setFlash(
+      `Versão v${data?.version} publicada (${data?.changes?.length || 0} alteração(ões)). Vale em até 20 segundos.${data?.inactiveFields?.length ? ` Publicado, mas sem efeito agora: ${data.inactiveFields.map((f) => f.label).join(', ')}.` : ''}`,
+    )
+    await load()
+  }
+
+  const onDiscarded = async () => {
+    setDiscardOpen(false)
+    setFlash('Rascunho descartado. O que está no ar não mudou.')
+    await load()
+  }
+
+  const onPauseChanged = async (paused) => {
+    setPauseOpen(false)
+    setPanel((prev) => ({ ...prev, pause: { ...prev.pause, paused, pausedAt: paused ? new Date().toISOString() : prev.pause?.pausedAt } }))
+    await load()
+  }
+
+  const paused = Boolean(panel.pause?.paused)
   const footer = editing ? (
     <div className="flex w-full flex-wrap items-center justify-between gap-2">
-      <p className="text-xs text-stone-400">
-        {draftCount ? `${draftCount} alteração(ões) não salva(s)` : 'Modo edição: altere os campos editáveis.'}
+      <p className={`text-xs ${saveError ? 'text-red-300' : 'text-stone-400'}`}>
+        {saveError || (unsavedCount ? `${unsavedCount} alteração(ões) não salva(s)` : 'Altere os campos e salve no rascunho.')}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button variant="ghost" onClick={stopEditing} disabled={saving}>
-          <X className="h-4 w-4" /> {draftCount ? 'Descartar' : 'Sair da edição'}
+          <X className="h-4 w-4" /> {unsavedCount ? 'Sair sem salvar' : 'Sair da edição'}
         </Button>
         <Button variant="outline" onClick={() => setTestOpen(true)}>
-          <FlaskConical className="h-4 w-4" /> Testar
+          <FlaskConical className="h-4 w-4" /> Testar rascunho
         </Button>
-        <Button
-          onClick={() => {
-            setSaveError(null)
-            setConfirmOpen(true)
-          }}
-          disabled={!draftCount || saving}
-        >
-          <Save className="h-4 w-4" /> Salvar…
+        <Button onClick={saveDraft} disabled={!unsavedCount || saving}>
+          {saving ? <Spinner /> : <Save className="h-4 w-4" />} Salvar rascunho
         </Button>
       </div>
     </div>
@@ -1081,18 +1355,26 @@ export function SdrSystemCard({ enabled }) {
             <p className="flex flex-wrap items-center gap-2 font-medium text-stone-100">
               <Bot className="h-4 w-4 text-accent-400" />
               <span>{panel.name} (sistema)</span>
-              <Badge variant={panel.enabled ? 'success' : 'muted'}>{panel.enabled ? 'Ligado' : 'Desligado'}</Badge>
+              <Badge variant={!panel.enabled ? 'muted' : paused ? 'warning' : 'success'}>
+                {!panel.enabled ? 'Desligado' : paused ? 'Pausado' : 'Ligado'}
+              </Badge>
               <Badge>modo {panel.mode}</Badge>
               <Badge variant="muted">{panel.config?.version ? `config v${panel.config.version}` : 'config padrão'}</Badge>
+              {savedCount > 0 && <Badge variant="warning">rascunho com {savedCount} alteração(ões)</Badge>}
             </p>
             <p className="mt-1 text-xs text-stone-500">
-              Agente implementado no código. Textos, preços, horários e cadência são editáveis aqui; ligar/desligar e
-              draft/auto ficam no Railway. Última atividade: {formatDateTime(panel.activity?.lastActivityAt)}.
+              Agente implementado no código. Textos, preços, horários e cadência são editáveis aqui, em rascunho;
+              ligar/desligar e draft/auto ficam no Railway. Última atividade: {formatDateTime(panel.activity?.lastActivityAt)}.
             </p>
           </div>
-          <Button className="w-full sm:w-auto" onClick={() => setOpen(true)}>
-            Abrir
-          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button className="w-full sm:w-auto" variant={paused ? 'outline' : 'danger'} onClick={() => setPauseOpen(true)}>
+              {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />} {paused ? 'Retomar' : 'Pausar'}
+            </Button>
+            <Button className="w-full sm:w-auto" onClick={() => setOpen(true)}>
+              Abrir
+            </Button>
+          </div>
         </div>
       </Card>
 
@@ -1101,24 +1383,18 @@ export function SdrSystemCard({ enabled }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-stone-500">
               {editing
-                ? 'Editando. Nada muda no SDR até você salvar.'
+                ? 'Editando o rascunho. Nada muda no atendimento até você publicar.'
                 : `${configLine}. Dados de ${formatDateTime(panel.generatedAt)}.`}
             </p>
             <div className="flex flex-wrap gap-2">
               {!editing && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setFlash(null)
-                    setEditing(true)
-                  }}
-                >
-                  <Pencil className="h-4 w-4" /> Editar
+                <Button variant="outline" onClick={startEditing}>
+                  <Pencil className="h-4 w-4" /> {savedCount ? 'Editar rascunho' : 'Editar'}
                 </Button>
               )}
               {!editing && (
                 <Button variant="ghost" onClick={() => setTestOpen(true)}>
-                  <FlaskConical className="h-4 w-4" /> Testar
+                  <FlaskConical className="h-4 w-4" /> {savedCount ? 'Testar rascunho' : 'Testar'}
                 </Button>
               )}
               <Button variant="ghost" onClick={() => setHistoryOpen(true)}>
@@ -1143,6 +1419,28 @@ export function SdrSystemCard({ enabled }) {
               {flash}
             </div>
           )}
+          <PauseNotice pause={panel.pause} onResume={() => setPauseOpen(true)} />
+          {panel.draft === null && (
+            <p className="text-xs text-red-300">Não foi possível ler o rascunho. Clique em Atualizar antes de editar.</p>
+          )}
+          {!editing && savedCount > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-500/30 bg-accent-500/10 px-3 py-2 text-xs text-stone-200">
+              <p>
+                <strong>Rascunho com {savedCount} alteração(ões)</strong>, por {panel.draft.updatedBy}
+                {panel.draft.channel === 'mcp' ? ' (via conector MCP)' : ''} em {formatDateTime(panel.draft.updatedAt)}. Ainda não vale no
+                atendimento.
+                {panel.draft.stale && ` Começou na ${panel.draft.baseVersion ? `v${panel.draft.baseVersion}` : 'configuração padrão'}, que já não é a versão em vigor.`}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="ghost" onClick={() => setDiscardOpen(true)}>
+                  <Trash2 className="h-4 w-4" /> Descartar
+                </Button>
+                <Button onClick={() => setPublishOpen(true)}>
+                  <Check className="h-4 w-4" /> Comparar e publicar
+                </Button>
+              </div>
+            </div>
+          )}
           {panel.staleSummaries?.length > 0 && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
               {panel.staleSummaries.length} resumo(s) desta tela podem estar defasados em relação ao código. Os itens
@@ -1164,7 +1462,8 @@ export function SdrSystemCard({ enabled }) {
                   item={item}
                   stale={item.mirror ? staleIds.has(item.mirror) : false}
                   editing={editing}
-                  draft={draft}
+                  draft={editing ? draft : saved}
+                  saved={saved}
                   onDraft={onDraft}
                 />
               ))}
@@ -1182,17 +1481,11 @@ export function SdrSystemCard({ enabled }) {
         </div>
       </Modal>
 
-      <SaveConfirmModal
-        open={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        changes={draft}
-        fields={fields}
-        onConfirm={save}
-        saving={saving}
-        error={saveError}
-      />
+      <PublishModal open={publishOpen} onClose={() => setPublishOpen(false)} fields={fields} onPublished={onPublished} />
+      <DiscardDraftModal open={discardOpen} onClose={() => setDiscardOpen(false)} count={savedCount} onDiscarded={onDiscarded} />
+      <PauseModal open={pauseOpen} paused={paused} onClose={() => setPauseOpen(false)} onChanged={onPauseChanged} />
       <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} fields={fields} onRestored={load} />
-      <TestModal open={testOpen} onClose={() => setTestOpen(false)} fields={fields} draft={draft} />
+      <TestModal open={testOpen} onClose={() => setTestOpen(false)} fields={fields} draft={editing ? draft : saved} />
     </>
   )
 }
