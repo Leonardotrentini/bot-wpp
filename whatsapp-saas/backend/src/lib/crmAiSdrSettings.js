@@ -1030,8 +1030,61 @@ function offersPrompt({ comFerramentas = true } = {}, s = get()) {
   })
 }
 
+/**
+ * Texto da consultoria escrito em partes numeradas ("1) Porquê: ...", "2) Como: ...") vira uma etapa por parte.
+ * Devolve null se não estiver numerado. É só um ponto de partida: nasce desligado e a pessoa revisa.
+ */
+function etapasDoTexto(t) {
+  const partes = []
+  const resto = []
+  const linhas = String(t || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  const numerada = (l) => l?.match(/^\d{1,2}[).]\s+(.+)$/)?.[1]
+  const ultima = linhas.map((l) => Boolean(numerada(l))).lastIndexOf(true)
+  for (const [i, l] of linhas.entries()) {
+    const p = numerada(l)
+    if (p) partes.push(p)
+    else if (partes.length && i < ultima) partes[partes.length - 1] += ` ${l}`
+    else resto.push(l)
+  }
+  if (partes.length < 2) return null
+
+  const frases = (x) => x.split(/(?<=[.!?])\s+/).filter(Boolean)
+  const maiuscula = (x) => x.charAt(0).toUpperCase() + x.slice(1)
+  const etapas = partes.map((parte, i) => {
+    const [, titulo, corpo] = parte.match(/^([^:.!?]{2,30}):\s+(.+)$/) || [null, "", parte]
+    const ehPreco = /^(pre[çc]o|valor|investimento)/i.test(parte)
+    const fs = frases(corpo)
+    const iPergunta = fs.map((f) => /^pergunte\b/i.test(f) && f.length <= 400).lastIndexOf(true)
+    const pergunta = iPergunta < 0 ? "" : maiuscula(fs.splice(iPergunta, 1)[0].replace(/^pergunte:\s*/i, ""))
+    const texto = maiuscula(fs.join(" "))
+    const nome = titulo || (ehPreco ? "Preço" : ["Porquê", "Como"][i] || `Etapa ${i + 1}`)
+    return ehPreco
+      ? { nome, ehPreco, objetivo: `Dizer o preço e chamar para fechar. ${texto}`.trim(), texto: TEXTO_PRECO, pergunta: pergunta || "Quer que eu gere teu link?" }
+      : { nome, objetivo: "", texto, pergunta, avancar: "O lead responder ou pedir para continuar." }
+  })
+  if (!etapas.some((e) => e.ehPreco)) etapas.push({ nome: "Preço", ehPreco: true, objetivo: "Dizer o preço e chamar para fechar.", texto: TEXTO_PRECO, pergunta: "Quer que eu gere teu link?" })
+
+  // Orientações soltas. A que fala de interesse_consultoria sai: quem passa agora é a regra do aceite.
+  const soltas = resto.flatMap(frases).filter((f) => !/interesse_consultoria/i.test(f))
+  const antes = soltas.filter((f) => /^se\b.*(pre[çc]o|valor|quanto)/i.test(f))
+  const gerais = soltas.filter((f) => !antes.includes(f)).join(" ")
+  etapas[0].objetivo = [gerais, etapas[0].objetivo].filter(Boolean).join(" ") || OBJETIVO_PORQUE
+  for (const e of etapas) {
+    if (e.objetivo.length > 400) {
+      e.texto = `${e.objetivo}\n${e.texto}`
+      e.objetivo = ""
+    }
+    delete e.ehPreco
+  }
+  return { etapas, precoAntes: antes.join(" ").slice(0, 600) }
+}
+
+const TEXTO_PRECO = "Fica {{preco}} em até {{parcelas}}x."
+const OBJETIVO_PORQUE = "Mostrar por que vale aprender a base antes de pagar alguém para fazer."
+
 /** A consultoria de hoje (campos downsell.*) no formato de oferta, desligada. Ponto de partida para o painel. */
 function offerFromDownsell(s = get()) {
+  const dividido = etapasDoTexto(s["downsell.explicacao"])
   const faq = String(s["downsell.faq"] || "")
     .split(/\r?\n/)
     .filter((l) => l.trim())
@@ -1047,12 +1100,12 @@ function offerFromDownsell(s = get()) {
     preco: s["downsell.preco"],
     parcelas: s["downsell.parcelas"],
     inclui: (s["downsell.calls"] || []).map((c, i) => `Call ${i + 1}: ${c}`),
-    etapas: [
-      { nome: "Porquê", objetivo: "Explicar que a agência ainda não é o ideal para o momento dele e que existe o caminho da consultoria.", pergunta: "Quer que eu te explique como funciona?", avancar: "O lead disser que quer saber mais." },
+    etapas: dividido?.etapas || [
+      { nome: "Porquê", objetivo: OBJETIVO_PORQUE, pergunta: "Quer que eu te explique como funciona?", avancar: "O lead disser que quer saber mais." },
       { nome: "Como", objetivo: "Explicar o que é a consultoria e o que tem em cada call.", texto: s["downsell.explicacao"], pergunta: "Faz sentido pra você?", avancar: "O lead entender como funciona ou perguntar o preço." },
-      { nome: "Preço", objetivo: "Dizer o preço e chamar para fechar.", texto: "Fica {{preco}} em até {{parcelas}}x.", pergunta: "Quer que eu gere teu link?" },
+      { nome: "Preço", objetivo: "Dizer o preço e chamar para fechar.", texto: TEXTO_PRECO, pergunta: "Quer que eu gere teu link?" },
     ],
-    precoAntes: "Explique em poucas linhas como funciona e já diga o preço na mesma resposta.",
+    precoAntes: dividido?.precoAntes || "Explique em poucas linhas como funciona e já diga o preço na mesma resposta.",
     faq,
     substitui: ["downsell"],
   })

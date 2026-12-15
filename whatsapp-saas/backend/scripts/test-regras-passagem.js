@@ -290,6 +290,42 @@ async function testSdr() {
   check("sem regra: o modelo não recebe nada das regras", !JSON.stringify(sdrCalls).includes("acionar_regra") && !JSON.stringify(sdrCalls).includes("REGRAS DE PASSAGEM"))
 }
 
+/** O lead já disse Pix ou cartão ao aceitar: a pergunta não se repete. */
+async function testJaInformado() {
+  const JA = "Perfeito! Vou gerar teu link no {{pagamento}} e já te mando por aqui 🙂"
+  const regra = clone(ACEITOU)
+  regra.acao.coletar.mensagemJaInformado = JA
+  const n = sdrRules.normalizeRules([regra]).value
+  const plano = (r, args, fraseLead, now = sp("15T14:00")) =>
+    settings.runWith({ "regras.passagem": r }, () => sdrRules.planRule({ args: { regra: "aceitou_comprar", ...args }, fraseLead, enviados: ["Fica R$497"], now }))
+  const dito = plano(n, { pagamento: "pix" }, "janeiro dá certo, pode ser no pix")
+  check("já disse Pix: mensagem sem a pergunta, aviso com Pix", dito.mensagem === JA.replace("{{pagamento}}", "Pix") && dito.aviso.includes("Pagamento: Pix"), dito)
+  check("o modelo esqueceu o dado, mas a frase tem: mesma coisa", plano(n, {}, "fechado, no crédito").mensagem.includes("no Cartão"))
+  check("não disse: pergunta como antes", plano(n, {}, "pode mandar o link").mensagem === MSG)
+  check("citou as duas formas: ainda pergunta", plano(n, {}, "pix ou cartão, tanto faz").mensagem === MSG)
+  check("campo vazio: igual a antes", plano(sdrRules.normalizeRules([ACEITOU]).value, { pagamento: "Pix" }, "no pix").mensagem === MSG)
+  const antiga = clone(n)
+  delete antiga[0].acao.coletar.mensagemJaInformado
+  check("regra salva antes deste campo continua funcionando", plano(antiga, { pagamento: "Pix" }, "no pix").mensagem === MSG)
+  const fora = clone(n)
+  fora[0].acao.mensagemForaHorario = "Amanhã {{quando}}. Pix ou cartão?"
+  check("de madrugada também não repete a pergunta", plano(fora, { pagamento: "Pix" }, "no pix", sp("15T02:00")).mensagem.includes("no Pix"))
+  const ruim = clone(regra)
+  ruim.acao.coletar.mensagemJaInformado = "{{xx}}"
+  check("variável que não existe é recusada", /\{\{xx\}\}/.test(sdrRules.normalizeRules([ruim]).error || ""))
+  check("prévia mostra a mensagem com o exemplo", sdrRules.previewRule(regra).mensagemJaInformado === JA.replace("{{pagamento}}", "Pix"), sdrRules.previewRule(regra))
+
+  const w = await sdrWorld(undefined, [regra])
+  await w.say("janeiro dá certo, pode ser no pix", aciona({ pagamento: "Pix", inicio: "janeiro" }))
+  check("no atendimento: 1 mensagem sem pergunta e 1 aviso", sentSdr.length === 1 && sentSdr[0].includes("no Pix") && !sentSdr[0].includes("?") && leo.length === 1 && leo[0].includes("Pix"), { sentSdr, leo })
+
+  const p = clone(PLANO)
+  p.acao.coletar.mensagemJaInformado = "Fechado! Já gero no {{forma}}."
+  const a = await agentWorld({ regra: p })
+  await a.say("bora fechar no boleto", escala({ forma: "Boleto" }), llm("ignorado"))
+  check("construtor: já disse a forma, não pergunta de novo", a.sent.length === 1 && a.sent[0] === "Fechado! Já gero no Boleto." && a.alertas[0]?.text.includes("Forma: Boleto"), { s: a.sent, a: a.alertas })
+}
+
 async function testSdrTestar() {
   db = fakeSdr.createDb()
   await settings.refresh(db.prisma)
@@ -466,6 +502,7 @@ async function main() {
   await testNeutro()
   await testSdr()
   await testSdrTestar()
+  await testJaInformado()
   await testConstrutor()
   done()
 }
