@@ -231,7 +231,9 @@ function handlers({ fetchImpl, resolveCtx = (userId) => memberContext(userId), c
         ...(flagUsers.size ? { quadros: quadros.map((q) => ({ id: q.id, userId: q.userId, nome: q.nome, padrao: q.padrao, entradaDeLeads: q.entradaDeLeads })) } : {}),
         etapas,
         tags,
-        atalhos: quick,
+        // doDono: o agente também usa, mesmo rodando na conta de um vendedor.
+        atalhos: quick.map((q) => ({ ...q, doDono: members.some((m) => m.userId === q.userId && m.role === "OWNER") })),
+        notaAtalhos: "O agente usa os atalhos da conta onde roda e, se não achar, os do dono (doDono: true). Em ferramentas.enviar_atalho.permitidas vale o id ou o nome do atalho.",
         campos: fields,
       }
     }),

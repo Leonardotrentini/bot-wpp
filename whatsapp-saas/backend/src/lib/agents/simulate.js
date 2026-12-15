@@ -13,6 +13,7 @@ const { createExecutor } = require("./tools")
 const { stageByKey, previewPrompt, fill, baseVars } = require("./prompt")
 const { clampToWindow, unitMs, fmtLocal, inHourWindow } = require("./timeutil")
 const fu = require("./followup")
+const atalhos = require("./quickReplies")
 
 const MAX_SIM_MESSAGES = 60
 const MAX_REPLAY_TURNS = 5
@@ -95,6 +96,12 @@ async function runTurn(prisma, { agent, config, keys, rows, state, lead, now, mo
   return res
 }
 
+/** Os mesmos atalhos do atendimento: os das contas do agente e os do dono da empresa. */
+async function atalhosDoAgente(prisma, agent, config, userIds) {
+  if (!config.ferramentas.enviar_atalho.ativo) return []
+  return atalhos.listar(prisma, { organizationId: agent.organizationId, userIds })
+}
+
 function summarizeEffects(config, state, fx) {
   const stageKey = fx.stageKey || state.stageKey
   const st = stageByKey(config, stageKey)
@@ -136,6 +143,7 @@ async function simulate(prisma, { agentId, organizationId, body = {}, actor = nu
   }
   const lead = { nome: body.lead?.nome || "Lead de teste", telefone: body.lead?.telefone || "", tags: body.lead?.tags || [] }
   const rows = toRows(mensagens, now)
+  const quickReplies = await atalhosDoAgente(prisma, agent, config, config.escopo.contas || [])
   const lastIsLead = rows.length && !rows[rows.length - 1].fromMe
   const avancar = Number(body.avancarHoras || 0)
 
@@ -160,7 +168,7 @@ async function simulate(prisma, { agentId, organizationId, body = {}, actor = nu
       return { ok: true, modo: "fu", nadaAEnviar: true, motivo: `Em ${avancar} h ainda não sai toque (o próximo sai ${fmtLocal(quando, config.equipe.timezone)}).`, previsao: forecastFollowUps(config, state.stageKey, now) }
     }
     touch = { angulo: t.angulo }
-    res = await runTurn(prisma, { agent, config, keys, rows, state, lead, now: quando, mode, touch, fetchImpl })
+    res = await runTurn(prisma, { agent, config, keys, rows, state, lead, now: quando, mode, touch, fetchImpl, quickReplies })
   } else {
     if (!config.followUp.responderForaJanela && !inHourWindow(now, config.followUp.janela, config.equipe.timezone)) avisos.push("Fora da janela de atendimento: na vida real esta resposta sairia na abertura.")
     // Abertura fixa: primeira mensagem do lead numa conversa nova.
@@ -174,7 +182,7 @@ async function simulate(prisma, { agentId, organizationId, body = {}, actor = nu
         return { ok: true, modo: "abertura", variante: v.key, variantes: vs.map((x) => x.key), baloes: balloons, acoes: [], efeitos: summarizeEffects(config, state, { tagsAdded: [], tagsRemoved: [], ficha: {}, marcos: [], alerts: [] }), custoUsd: 0, previsao: forecastFollowUps(config, state.stageKey, now), avisos }
       }
     }
-    res = await runTurn(prisma, { agent, config, keys, rows, state, lead, now, fetchImpl })
+    res = await runTurn(prisma, { agent, config, keys, rows, state, lead, now, fetchImpl, quickReplies })
   }
   await logSimCost(prisma, agent, res, { canal: channel, modo: mode })
   await store.audit(prisma, { organizationId, agentId, actor, channel, action: "simular", detail: { modo: mode, mensagens: rows.length, custo: res.costUsd || 0 } })
@@ -227,14 +235,15 @@ async function replay(prisma, { agentId, organizationId, conversationId, turnos 
   const st = await prisma.crmAiAgentConvState.findUnique({ where: { conversationId } })
   const state = { stageKey: st?.organizationId === organizationId && st?.stageKey ? st.stageKey : config.funil.estagioInicial, ficha: st?.organizationId === organizationId ? st?.ficha || {} : {}, marcos: [], counters: {} }
   const limit = Number(config.cerebro.contexto || 30)
+  const quickReplies = await atalhosDoAgente(prisma, agent, config, [conv.userId])
   const turns = []
   let total = 0
   for (const idx of chosen) {
     const rows = all.slice(Math.max(0, idx + 1 - limit), idx + 1)
     const now = new Date(new Date(all[idx].timestamp).getTime() + 20000)
     const hist = await buildHistory({ deps: { prisma }, conversationId, config, keys, state, processMedia: true, rows, fetchImpl })
-    const executor = createExecutor({ deps: null, conversation: null, agent, config, state, simulate: true, lead, quickReplies: [], now })
-    const res = await composeReply({ config, history: hist.messages, lead, state, keys, executor, mode: "reply", now, adPhrase: matchAdPhrase(config, hist.firstInbound), fetchImpl })
+    const executor = createExecutor({ deps: null, conversation: null, agent, config, state, simulate: true, lead, quickReplies, now })
+    const res = await composeReply({ config, history: hist.messages, lead, state, keys, executor, mode: "reply", now, quickReplies, adPhrase: matchAdPhrase(config, hist.firstInbound), fetchImpl })
     const real = []
     for (let j = idx + 1; j < all.length && all[j].fromMe; j++) real.push({ texto: all[j].body || `[${all[j].type}]`, origem: all[j].sentBySource || all[j].source || null })
     total += (res.costUsd || 0) + (hist.extraCost || 0)
