@@ -7,9 +7,11 @@ import { Modal } from '../../common/Modal.jsx'
 import { Spinner } from '../../common/Spinner.jsx'
 import { useToast } from '../../../contexts/ToastContext.jsx'
 import { agentsV2, apiError, STATUS_LABEL } from '../../../services/agentsV2Api.js'
-import { setPath, Callout, TextInput, TextArea } from './ui.jsx'
+import { setPath, Callout, SectionCard, TextInput, TextArea } from './ui.jsx'
 import { SECTIONS, SectionBody, errorsInSection } from './sections.jsx'
 import { AgentV2Simulator } from './AgentV2Simulator.jsx'
+import { AgentScenarios } from '../AgentScenarios.jsx'
+import { agentScenarios } from '../../../services/scenariosApi.js'
 import { AgentV2Activity, AgentV2Versions } from './AgentV2Activity.jsx'
 
 const TABS = [
@@ -352,6 +354,9 @@ export function AgentV2Editor({ agentId, meta, keys, onClose, onChanged, reloadM
                   <>
                     {dirty && <Callout tone="warn">Há mudanças não salvas: o teste usa o rascunho salvo. <button className="underline" onClick={() => save()}>Salvar agora</button></Callout>}
                     <AgentV2Simulator agent={agent} config={cfg} />
+                    <SectionCard title="Cenários salvos">
+                      <AgentScenarios key={agent.draftUpdatedAt || agentId} api={agentScenarios(agentId)} />
+                    </SectionCard>
                   </>
                 )}
                 {tab === 'activity' && <AgentV2Activity agent={agent} />}
@@ -396,6 +401,7 @@ export function AgentV2Editor({ agentId, meta, keys, onClose, onChanged, reloadM
               </div>
             ))}
           </div>
+          {diffOpen && <AgentScenarios api={agentScenarios(agentId)} compact />}
           <TextInput value={note} onChange={setNote} placeholder="Nota da versão (opcional): o que mudou e por quê" />
           {agent?.status !== 'desligado' && <Callout tone="warn">O agente está ligado: a versão nova vale no atendimento assim que publicar.</Callout>}
         </div>

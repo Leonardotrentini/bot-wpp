@@ -1,4 +1,6 @@
 // Seção 14 (Atividade) e seção 15 (Versões: histórico, diff, rollback em 1 clique, export).
+import { VersionMetrics } from '../AgentScenarios.jsx'
+import { agentScenarios } from '../../../services/scenariosApi.js'
 import { useCallback, useEffect, useState } from 'react'
 import { RotateCcw, Download, RefreshCw } from 'lucide-react'
 import { Button } from '../../common/Button.jsx'
@@ -236,6 +238,7 @@ export function AgentV2Versions({ agent, onChanged }) {
           <Download className="h-4 w-4" /> Exportar rascunho
         </Button>
       </div>
+      {agent.publishedVersion > 0 && <VersionMetrics key={agent.publishedVersion} api={agentScenarios(agent.id)} />}
       <Callout>O JSON exportado não leva contas, números do piloto, destinatários de alerta nem ids do Kanban: ao importar em outra empresa, o agente nasce desligado e você mapeia de novo.</Callout>
       {!rows ? (
         <Spinner />

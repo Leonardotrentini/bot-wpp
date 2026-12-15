@@ -18,6 +18,8 @@ import {
 } from '../../services/api.js'
 import { OffersEditor, offersAsText } from './OffersEditor.jsx'
 import { SdrRulesEditor, rulesAsText } from './SdrRulesEditor.jsx'
+import { AgentScenarios, VersionMetrics } from './AgentScenarios.jsx'
+import { sdrScenarios } from '../../services/scenariosApi.js'
 
 /**
  * Card + painel do "SDR Vesto v2 (sistema)" na aba Agentes IA.
@@ -782,6 +784,7 @@ function PublishModal({ open, onClose, fields, onPublished }) {
                   {f.reason}
                 </p>
               ))}
+            <AgentScenarios api={sdrScenarios} compact />
             {draft.changes.map((ch) => (
               <div key={ch.key} className="space-y-1">
                 <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{ch.label}</p>
@@ -1000,6 +1003,7 @@ function HistoryModal({ open, onClose, fields, onRestored }) {
         </div>
         {loading && <Spinner />}
         {error && <p className="text-sm text-red-300">{error}</p>}
+        {open && <VersionMetrics key={data?.current ?? 0} api={sdrScenarios} />}
         {!loading && !versions.length && <p className="text-sm text-stone-500">Nenhuma alteração salva ainda.</p>}
         {versions.map((v) => (
           <div key={v.version} className="rounded-xl border border-brand-800 bg-brand-950/40 p-3">
@@ -1212,6 +1216,7 @@ export function SdrSystemCard({ enabled }) {
   const [flash, setFlash] = useState(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [testOpen, setTestOpen] = useState(false)
+  const [scenariosOpen, setScenariosOpen] = useState(false)
   const [loadError, setLoadError] = useState(null)
   const [forbidden, setForbidden] = useState(false)
 
@@ -1418,6 +1423,11 @@ export function SdrSystemCard({ enabled }) {
                   <FlaskConical className="h-4 w-4" /> {savedCount ? 'Testar rascunho' : 'Testar'}
                 </Button>
               )}
+              {!editing && (
+                <Button variant="ghost" onClick={() => setScenariosOpen(true)}>
+                  <Check className="h-4 w-4" /> Cenários
+                </Button>
+              )}
               <Button variant="ghost" onClick={() => setHistoryOpen(true)}>
                 <History className="h-4 w-4" /> Histórico
               </Button>
@@ -1513,6 +1523,9 @@ export function SdrSystemCard({ enabled }) {
       <DiscardDraftModal open={discardOpen} onClose={() => setDiscardOpen(false)} count={savedCount} onDiscarded={onDiscarded} />
       <PauseModal open={pauseOpen} paused={paused} onClose={() => setPauseOpen(false)} onChanged={onPauseChanged} />
       <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} fields={fields} onRestored={load} />
+      <Modal isOpen={scenariosOpen} onClose={() => setScenariosOpen(false)} title="Cenários de teste do SDR" size="xl">
+        {scenariosOpen && <AgentScenarios api={sdrScenarios} />}
+      </Modal>
       <TestModal open={testOpen} onClose={() => setTestOpen(false)} fields={fields} draft={editing ? draft : saved} />
     </>
   )

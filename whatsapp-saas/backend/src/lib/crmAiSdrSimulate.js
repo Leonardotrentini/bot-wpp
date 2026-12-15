@@ -124,13 +124,18 @@ function createToolSimulator(state) {
   // Textos e regras vêm das MESMAS funções do atendimento real: o "Testar" não tem versão própria.
   const { toolLeadMessage, leadAcceptedCall, RAUL_NOT_CONFIRMED } = require("./crmAiSdrTools")
   async function executeTool(name, args = {}) {
-    const rec = (what, extra = {}) => {
-      actions.push({ tool: name, what, args: Object.keys(args || {}) })
+    /** fx = o efeito em dados (avisa, tags, etapa), para os cenários salvos conferirem. */
+    const rec = (what, extra = {}, fx = {}) => {
+      actions.push({ tool: name, what, args: Object.keys(args || {}), fx })
       return { ok: true, simulated: true, ...extra }
     }
     switch (name) {
       case "interesse_consultoria":
-        rec("Avisaria o Leo (💼 interesse consultoria), aplicaria ATENDIMENTO HUMANO, moveria para Consultoria (downsell) e pararia o SDR")
+        rec("Avisaria o Leo (💼 interesse consultoria), aplicaria ATENDIMENTO HUMANO, moveria para Consultoria (downsell) e pararia o SDR", {}, {
+          avisa: true,
+          tags: ["ATENDIMENTO HUMANO"],
+          etapa: "Consultoria (downsell)",
+        })
         return {
           ok: true,
           simulated: true,
@@ -158,7 +163,11 @@ function createToolSimulator(state) {
           acao.coletar.ativo ? (plan.collected ? `${acao.coletar.nome || acao.coletar.chave}: ${plan.collected}` : `pararia e esperaria só: ${acao.coletar.nome || acao.coletar.chave}`) : acao.parar ? "pararia o SDR" : "continuaria atendendo",
           plan.lembretes.length ? `lembretes em ${plan.lembretes.join(" e ")}` : null,
         ].filter(Boolean)
-        rec(`${faria.join(" · ")}\nAviso ao responsável:\n${plan.aviso}`)
+        rec(`${faria.join(" · ")}\nAviso ao responsável:\n${plan.aviso}`, {}, {
+          avisa: true,
+          tags: [...acao.tags, ...(acao.parar ? ["ATENDIMENTO HUMANO"] : [])],
+          etapa: acao.etapaNome || null,
+        })
         return { ...rules.toolResult(plan), simulated: true }
       }
       case "ver_conversa": {
@@ -171,16 +180,16 @@ function createToolSimulator(state) {
         }
       }
       case "escalar_humano":
-        rec(`Avisaria o Leo (⚠️ SDR escalou: ${String(args.reason || "").slice(0, 80)}), aplicaria ATENDIMENTO HUMANO e pararia o SDR`)
+        rec(`Avisaria o Leo (⚠️ SDR escalou: ${String(args.reason || "").slice(0, 80)}), aplicaria ATENDIMENTO HUMANO e pararia o SDR`, {}, { avisa: true, tags: ["ATENDIMENTO HUMANO"] })
         return { ok: true, simulated: true, handoff: true, reason: args.reason || "" }
       case "avisar_leo":
-        return rec(`Avisaria o Leo: ${String(args.message || args.text || args.reason || "").slice(0, 120)}`)
+        return rec(`Avisaria o Leo: ${String(args.message || args.text || args.reason || "").slice(0, 120)}`, {}, { avisa: true })
       case "add_tag":
-        return rec(`Aplicaria a tag ${args.tagName || args.tag || "?"}`)
+        return rec(`Aplicaria a tag ${args.tagName || args.tag || "?"}`, {}, { tags: [String(args.tagName || args.tag || "")] })
       case "remove_tag":
         return rec(`Removeria a tag ${args.tagName || args.tag || "?"}`)
       case "move_stage":
-        return rec(`Moveria para a etapa ${args.stageName || args.stage || "?"}`)
+        return rec(`Moveria para a etapa ${args.stageName || args.stage || "?"}`, {}, { etapa: String(args.stageName || args.stage || "") })
       case "anotar_contato":
         return rec(`Anotaria no contato: ${String(args.note || "").slice(0, 120)}`)
       case "horarios_livres": {
@@ -190,15 +199,15 @@ function createToolSimulator(state) {
       }
       case "criar_evento_call":
       case "remarcar_evento_call":
-        rec("Criaria o evento no Google Agenda com link do Meet (não criado)")
+        rec("Criaria o evento no Google Agenda com link do Meet (não criado)", {}, { etapa: "Agendado" })
         return { ok: true, simulated: true, meetLink: "https://meet.google.com/sim-ula-cao", startAt: args.startAt || null }
       case "pedir_agendamento_manual":
-        rec("Pediria agendamento manual ao Leo")
+        rec("Pediria agendamento manual ao Leo", {}, { avisa: true })
         return { ok: true, simulated: true, manualMode: true, handoff: false, leadMessage: toolLeadMessage(name) }
       case "enviar_pacote_raul": {
         const lastLead = [...state.messages].filter((m) => !m.fromMe).sort((a, b) => (a.timestamp > b.timestamp ? 1 : -1)).pop()
         if (!leadAcceptedCall(lastLead?.body, args)) return { ...RAUL_NOT_CONFIRMED }
-        return rec(`Enviaria o pacote ao Raul (${maskPhone(s()["raul.telefone"])}), aplicaria PASSADO PRO RAUL e moveria para Agendando`)
+        return rec(`Enviaria o pacote ao Raul (${maskPhone(s()["raul.telefone"])}), aplicaria PASSADO PRO RAUL e moveria para Agendando`, {}, { avisa: true, tags: ["PASSADO PRO RAUL"], etapa: "Agendando" })
       }
       default:
         return { ok: false, simulated: true, error: `Ferramenta ${name} indisponível na simulação.` }

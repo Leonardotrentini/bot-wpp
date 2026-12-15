@@ -3877,6 +3877,31 @@ function createCrmRouter({ io }) {
     }
   })
 
+  /** Cenários salvos e métricas por versão do SDR. */
+  const scenarios = require("../lib/agentScenarios")
+  scenarios.montarRotas(router, "/sdr", {
+    prisma,
+    wrap: (fn) => async (req, res) => {
+      try {
+        await fn(req, res)
+      } catch (err) {
+        if (err?.status) return res.status(err.status).json({ error: err.code, message: err.message })
+        if (err?.code === "VALIDATION") return res.status(400).json({ error: "VALIDATION", message: err.message })
+        console.warn("[sdr-cenarios]", err?.message || err)
+        return res.status(500).json({ error: "SCENARIO_ERROR", message: `Não deu certo: ${String(err?.message || err).slice(0, 200)}` })
+      }
+    },
+    contexto: async (req) => {
+      if (!sdrPanelAllowed(req)) throw scenarios.httpError(403, SDR_PANEL_FORBIDDEN.error, SDR_PANEL_FORBIDDEN.message)
+      const { VESTO_ORG_ID, VESTO_USER_ID } = require("../lib/crmAiSdrConfig")
+      return { organizationId: VESTO_ORG_ID, agentRef: scenarios.SDR, actor: req.user.sub, userIds: [VESTO_USER_ID] }
+    },
+    conversa: async (req, id) => {
+      const convo = await findScopedConversation(req, id)
+      if (!convo || convo.userId !== require("../lib/crmAiSdrConfig").VESTO_USER_ID) throw scenarios.httpError(404, "NOT_FOUND", "Conversa não encontrada.")
+    },
+  })
+
   /** Cancela os FU pendentes DESTA conversa se ela tem tag/etapa bloqueada (uma conversa por chamada). */
   router.post("/sdr/conversations/:id/followups/cancel-if-blocked", async (req, res) => {
     if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
