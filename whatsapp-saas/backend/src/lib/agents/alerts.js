@@ -27,10 +27,13 @@ function recipientsFor(config, tipo) {
   })
 }
 
+const alertTemplate = (config, modelo = "") => String(modelo || "").trim() || String(config.alertas.template || "").trim() || DEFAULT_TEMPLATE
+
 const DEFAULT_TEMPLATE = "{{urgencia}} *{{motivo}}*\n👤 {{nome}} · {{telefone}}\n📍 {{estagio}}\n📝 {{resumo}}\n💬 \"{{ultimo_trecho}}\"\n🔗 {{link}}"
 
-function renderAlert(config, vars) {
-  const tpl = String(config.alertas.template || "").trim() || DEFAULT_TEMPLATE
+/** modelo = aviso próprio da regra; vazio usa o modelo geral do agente. */
+function renderAlert(config, vars, modelo = "") {
+  const tpl = alertTemplate(config, modelo)
   const all = { ...baseVars(config), ...vars }
   const lines = []
   for (const line of tpl.split("\n")) {
@@ -56,6 +59,46 @@ function alertVars(config, { alert = {}, lead = {}, state = {}, conversationId =
     resumo: alert.resumo || "",
     link: convLink(conversationId),
     urgencia: alert.urgente || alert.tipo === "sla" ? "🔴" : "🟡",
+    // Regras de passagem: dados coletados, frase inteira do lead e loja.
+    ...(alert.dados || {}),
+    whatsapp: lead.telefone || "",
+    etapa: st?.nome || "",
+    regra: alert.motivo || alert.nome || "",
+    frase_lead: String(lastInbound || "").replace(/\s+/g, " ").slice(0, 300),
+    loja: alert.loja || state?.ficha?.loja || state?.ficha?.empresa || "",
+  }
+}
+
+/** Variáveis e texto do aviso de uma regra. Usado no atendimento, no simulador e na prévia. */
+function ruleAlert(config, regra, { lead = {}, state = {}, conversationId = null, lastInbound = "", input = {}, dados = {} }) {
+  const alert = { tipo: regra.acao.alertaTipo || "humano", motivo: regra.nome, resumo: input.resumo, pedido: input.pedido, cep: input.cep, loja: input.loja, dados }
+  const vars = { ...baseVars(config), ...alertVars(config, { alert, lead, state, conversationId, lastInbound }), ...(regra.acao.aviso ? { motivo: input.motivo || regra.nome } : {}) }
+  return { alert, vars, modelo: alertTemplate(config, regra.acao.aviso), text: renderAlert(config, vars, regra.acao.aviso) }
+}
+
+/** Prévia de uma regra com um lead fictício. */
+function previewRule(config, key, now = new Date()) {
+  const rules = require("../handoffRules")
+  const { handoffText } = require("./tools")
+  const regra = config.humano.gatilhos.find((g) => g.key === key)
+  if (!regra) return null
+  const col = regra.acao.coletar
+  const lead = { nome: "Maria Souza", telefone: "5511999998888" }
+  const frase = regra.palavras[0] || "pode mandar o link"
+  const r = ruleAlert(config, regra, {
+    lead,
+    state: { stageKey: regra.acao.estagio || config.funil.estagioInicial },
+    conversationId: "exemplo",
+    lastInbound: frase,
+    input: { motivo: "O lead aceitou.", resumo: "Lojista de SP, quer começar em janeiro.", loja: "Loja da Maria" },
+    dados: Object.fromEntries(regra.dados.map((d) => [d.chave, `(${d.nome || d.chave})`])),
+  })
+  const valor = rules.nomesOpcoes(col)[0] || `(${col.nome || col.chave})`
+  return {
+    aviso: r.text,
+    mensagem: handoffText(config, key, { now, lead }),
+    lembretes: rules.previsaoLembretes(regra, now, config.equipe.timezone),
+    avisoColeta: col.ativo ? rules.avisoColeta(regra, { ...r.vars, [col.chave]: valor, dado: col.nome || col.chave, valor, frase_lead: valor }) : null,
   }
 }
 
@@ -122,4 +165,4 @@ function isAlertRecipient(config, phone) {
   })
 }
 
-module.exports = { recipientsFor, renderAlert, alertVars, previewAlert, sendAlert, isAlertRecipient, convLink, DEFAULT_TEMPLATE }
+module.exports = { recipientsFor, renderAlert, alertTemplate, ruleAlert, previewRule, alertVars, previewAlert, sendAlert, isAlertRecipient, convLink, DEFAULT_TEMPLATE }

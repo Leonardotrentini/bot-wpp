@@ -3831,6 +3831,17 @@ function createCrmRouter({ io }) {
     }
   })
 
+  /** Prévia de uma regra de passagem com um lead fictício. Não grava nem envia. */
+  router.post("/sdr/config/rule-preview", async (req, res) => {
+    if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
+    try {
+      const out = require("../lib/crmAiSdrRules").previewRule(req.body?.rule || {})
+      return out.error ? res.status(400).json({ error: "VALIDATION", message: out.error }) : res.json(out)
+    } catch (err) {
+      return sdrConfigError(res, err)
+    }
+  })
+
   /** "Testar": simula a resposta do SDR com a configuração (salva ou rascunho). Não envia nada. */
   router.post("/sdr/config/test", async (req, res) => {
     if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)

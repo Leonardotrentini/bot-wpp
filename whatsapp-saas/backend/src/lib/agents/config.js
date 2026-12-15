@@ -17,6 +17,7 @@ const SCHEMA_VERSION = 1
  *  - o modelo de tarefas internas, que nada usa, deixa de exigir chave.
  */
 const REGRAS_VERSAO = 2
+const rules = require("../handoffRules")
 const usaRegrasNovas = (cfg) => Number(cfg?.regrasVersao || 1) >= 2
 const DIAS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"]
 const QUEM_ATUA = ["agente", "humano", "encerrado"]
@@ -437,6 +438,19 @@ const BUILTIN_TEMPLATES = {
   },
 }
 
+/** Gatilho (regra de passagem) com todos os campos; os da Fase 3 nascem neutros. */
+function gatilhoBase() {
+  return {
+    key: "",
+    ativo: true,
+    nome: "",
+    descricao: "",
+    palavras: [],
+    ...rules.extrasRegra(),
+    acao: { tags: [], etapaId: null, estagio: null, mensagem: "", alertaTipo: "humano", parar: true, ...rules.extrasAcao() },
+  }
+}
+
 /** Completa a config com os campos padrão (tolerante a versões antigas/incompletas). */
 function normalizeConfig(cfg) {
   const base = blankConfig()
@@ -455,7 +469,7 @@ function normalizeConfig(cfg) {
   const stBase = blankConfig().funil.estagios[0]
   merged.funil.estagios = (Array.isArray(merged.funil.estagios) ? merged.funil.estagios : []).map((s) => deepMerge(stBase, s))
   merged.humano.gatilhos = (merged.humano.gatilhos || []).map((g) =>
-    deepMerge({ key: "", ativo: true, nome: "", descricao: "", palavras: [], acao: { tags: [], etapaId: null, estagio: null, mensagem: "", alertaTipo: "humano", parar: true } }, g),
+    deepMerge(gatilhoBase(), g),
   )
   for (const d of DIAS) merged.equipe.horarios[d] = deepMerge({ ativo: false, inicio: "08:00", fim: "18:00" }, merged.equipe.horarios[d])
   return merged
@@ -635,6 +649,13 @@ function validateConfig(cfgIn, ctx = {}) {
     if (String(g.acao?.mensagem || "").trim() && String(cfg.mensagens.passagem.porGatilho?.[g.key] || "").trim()) {
       warn(`mensagens.passagem.porGatilho.${g.key}`, `A mensagem por motivo de "${g.nome || g.key}" não é usada: o gatilho tem mensagem própria.`)
     }
+    for (const e of rules.validarExtras(g, { variaveis: ["loja"] })) err(`humano.gatilhos.${i}.${e.path}`, `Regra "${g.nome || g.key}": ${e.msg}`)
+    if (g.ativo && g.acao?.alertaTipo == null && (rules.temLembretes(g) || rules.temColeta(g))) {
+      warn(`humano.gatilhos.${i}.acao.alertaTipo`, `Regra "${g.nome || g.key}": sem tipo de alerta escolhido, vai para quem recebe "Passagem para humano".`)
+    }
+    if (g.ativo && rules.temLembretes(g) && cfg.alertas.sla?.ativo && gatilhoPara(cfg, g)) {
+      warn(`humano.gatilhos.${i}.acao.lembretes.ativo`, `Regra "${g.nome || g.key}": usa os próprios lembretes; o SLA geral não vale para ela.`)
+    }
     if (g.acao?.estagio && !keys.has(g.acao.estagio)) err(`humano.gatilhos.${i}.acao.estagio`, `Estágio "${g.acao.estagio}" não existe.`)
   }
 
@@ -744,6 +765,7 @@ module.exports = {
   templateAtacadoModa,
   normalizeConfig,
   normalizeDraft,
+  gatilhoBase,
   usaRegrasNovas,
   gatilhoPara,
   textoPassagem,

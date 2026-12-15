@@ -32,6 +32,7 @@ export const agentsV2 = {
   replay: (id, body) => apiClient.post(`/agents/${id}/replay`, body, { timeout: 300000 }),
   promptPreview: (id, publicada = false) => apiClient.get(`/agents/${id}/prompt-preview`, { params: publicada ? { publicada: 1 } : {} }),
   alertPreview: (id, config, tipo) => apiClient.post(`/agents/${id}/alert-preview`, { config, tipo }),
+  rulePreview: (id, config, gatilho) => apiClient.post(`/agents/${id}/alert-preview`, { config, gatilho }),
   followupPreview: (id) => apiClient.get(`/agents/${id}/followup-preview`),
   activity: (id, dias = 14) => apiClient.get(`/agents/${id}/activity`, { params: { dias } }),
   events: (id, params = {}) => apiClient.get(`/agents/${id}/events`, { params }),

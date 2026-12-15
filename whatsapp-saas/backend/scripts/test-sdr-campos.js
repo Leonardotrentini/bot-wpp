@@ -57,6 +57,7 @@ function mutate(def, v) {
   if (def.type === "touches") return [{ horas: 99, angulo: "angulo mutado", ativo: true }]
   if (def.type === "list" || def.type === "phones") return ["frase mutada 123"]
   if (def.type === "phone") return "5511900001111"
+  if (def.type === "rules") return require("../src/lib/crmAiSdrRules").normalizeRules([{ key: "mutada", nome: "Mutada", descricao: "regra mutada" }]).value
   if (["money", "moneyOrEmpty", "int", "number", "hour"].includes(def.type)) return Number(v || 0) + 1
   return `${v} [MUTADO]`
 }

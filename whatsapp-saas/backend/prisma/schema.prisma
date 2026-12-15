@@ -1840,6 +1840,39 @@ model CrmAiSdrControl {
   updatedAt     DateTime  @updatedAt
 }
 
+/// Acionamento de uma regra de passagem (SDR Vesto v2 e agentes do construtor): um aviso por evento,
+/// coleta de um dado e lembretes. Fecha quando uma pessoa responde o lead.
+model CrmHandoffRun {
+  id             String    @id @default(cuid())
+  system         String // sdr | agente
+  agentId        String?
+  userId         String
+  conversationId String
+  contactId      String?
+  ruleKey        String
+  ruleName       String
+  rule           Json
+  vars           Json
+  alertTemplate  String
+  alertText      String
+  leadMessage    String?
+  timezone       String    @default("America/Sao_Paulo")
+  status         String    @default("open") // open | closed
+  /// Preenchido só enquanto está aberto: impede dois avisos do mesmo evento.
+  openKey        String?   @unique
+  collectStatus  String? // waiting | done
+  collected      String?
+  remindersSent  Int       @default(0)
+  nextReminderAt DateTime?
+  closedAt       DateTime?
+  closedReason   String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([conversationId, status])
+  @@index([status, nextReminderAt])
+}
+
 /// Inbox persistente de webhooks Evolution — ACK HTTP só depois de gravar.
 /// Worker processa com retry/backoff; sobrevive a deploy (SIGTERM drena in-flight).
 model WebhookInbox {

@@ -770,7 +770,7 @@ function createCrmMcpServer(userId) {
       {
         title: "Ver configuração do SDR",
         description:
-          "Só leitura. Configuração em vigor do SDR Vesto v2 em JSON, por seção (mensagens, formato, follow_up, qualificacao_preco, raul, agenda, onde_atua, cerebro), com valor, padrão e origem. Sem segredos; telefones mascarados.",
+          "Só leitura. Configuração em vigor do SDR Vesto v2 em JSON, por seção (mensagens, formato, follow_up, qualificacao_preco, regras, raul, agenda, onde_atua, cerebro), com valor, padrão e origem. Sem segredos; telefones mascarados.",
         inputSchema: {
           secao: z
             .enum(Object.keys(sdrMcp.SECTION_TITLES))
@@ -828,7 +828,7 @@ function createCrmMcpServer(userId) {
     sdrTool(
       "atualizar_rascunho_sdr",
       "Atualizar rascunho do SDR",
-      "Grava alterações no rascunho da configuração do SDR Vesto v2 (cria o rascunho se não existir). Mesmas chaves e validações do painel; veja as chaves e os valores em ver_config_sdr. Telefones não podem ser alterados aqui. Devolve a comparação com a versão em vigor." + DRAFT_ONLY,
+      "Grava alterações no rascunho da configuração do SDR Vesto v2 (cria o rascunho se não existir). Mesmas chaves e validações do painel; veja as chaves e os valores em ver_config_sdr. Telefones não podem ser alterados aqui. Devolve a comparação com a versão em vigor. Regras de passagem (regras.passagem): a lista é trocada inteira. Cada regra: {key, ativo, nome, descricao, palavras[], naoDispara[], condicao:{tipo: nenhuma|texto_enviado|tag, valores[]}, dados:[{chave,nome}], substitui:[] ou [\"interesse_consultoria\"], acao:{tags[], etapaNome, mensagem, mensagemForaHorario, aviso, parar, coletar:{ativo,chave,nome,opcoes[],aviso}, lembretes:{ativo,minutos[],inicio,fim}}}. No aviso: {{nome}} {{telefone}} {{loja}} {{regra}} {{motivo}} {{resumo}} {{etapa}} {{frase_lead}} {{link}} e as chaves dos dados." + DRAFT_ONLY,
       {
         alteracoes: z.record(z.string(), z.any()).optional().describe('Campos a mudar, ex.: {"mensagens.msg01": "texto"}. Os demais campos do rascunho são mantidos.'),
         remover: z.array(z.string().max(80)).max(150).optional().describe("Campos a tirar do rascunho (voltam a ser iguais aos da versão em vigor)."),

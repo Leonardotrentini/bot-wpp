@@ -343,6 +343,7 @@ export function AgentV2Editor({ agentId, meta, keys, onClose, onChanged, reloadM
                       onExtractDoc={extractDoc}
                       onPreviewPrompt={previewPrompt}
                       onPreviewAlert={previewAlert}
+                      onPreviewRule={async (rule) => (await agentsV2.rulePreview(agentId, cfg, rule.key)).data.regra}
                       alertPreview={alertPreview}
                     />
                   </>

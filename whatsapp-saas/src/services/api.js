@@ -1959,6 +1959,11 @@ export async function restoreSdrConfig(version) {
   return { data: { ok: true, version: 1, changes: [] } }
 }
 
+/** Prévia de uma regra de passagem com dados de exemplo. Não envia nada. */
+export async function previewSdrRule(rule) {
+  return apiClient.post('/crm/sdr/config/rule-preview', { rule })
+}
+
 export async function testSdrConfig(payload) {
   if (resolveUseRealApi()) return apiClient.post('/crm/sdr/config/test', payload, { timeout: 180000 })
   return {

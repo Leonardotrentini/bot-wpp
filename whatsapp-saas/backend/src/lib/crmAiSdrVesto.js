@@ -421,6 +421,7 @@ async function releaseSdrForConversation(deps, { conversationId, userId, source 
   if (prev?.modeOverride === "draft") data.modeOverride = null
   await upsertSdrState(prisma, conversationId, userId, data)
   await syncConversationAiFlag(deps, { conversationId, userId, enabled: true })
+  await require("./handoffRuns").closeForConversation(prisma, conversationId, "devolvida_ao_sdr").catch(() => {})
   const st = await getSdrState(prisma, conversationId)
   emitSdrStateSocket(io, userId, {
     conversationId,
@@ -603,6 +604,11 @@ async function maybeReplyWithSdr(deps, { conversation, message }) {
   // Lead respondeu → cancela follow-ups pendentes na hora
   await cancelPendingFollowUps(prisma, conversation.id).catch(() => {})
   await resetHotSilentStreak(prisma, conversation.contactId).catch(() => {})
+
+  // Regra de passagem esperando um dado do lead (ex.: Pix ou cartão): guarda e repassa, mesmo com o SDR já parado.
+  await require("./handoffRuns")
+    .onLeadMessage(deps, { conversationId: conversation.id, message })
+    .catch((e) => console.warn("[ai-sdr] coleta da regra:", e?.message || e))
 
   const gate = await shouldSkipSdr(deps, conversation)
   if (gate.skip) {
@@ -1217,9 +1223,12 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
     { type: "text", text: fixedInstructions, cache_control: { type: "ephemeral" } },
     { type: "text", text: knowledge, cache_control: { type: "ephemeral" } },
   ]
+  const sdrRules = require("./crmAiSdrRules")
 
   // FU: sem tools (evita thinking-block bind no loop) — só texto
   const tools = followUpTouch || (dryRun && !simulate) ? [] : buildSdrTools()
+  const rulesText = tools.length ? sdrRules.rulesPrompt() : ""
+  if (rulesText) systemBlocks.push({ type: "text", text: rulesText })
   let result = await callSdrModel({
     systemBlocks,
     messages: history,
@@ -1265,14 +1274,19 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
       .map((b) => (b.type === "thinking" ? null : b))
       .filter(Boolean)
     const toolResultMessages = []
-    for (const call of result.toolCalls) {
+    // Regra de passagem vem primeiro: ela decide o aviso deste evento.
+    const isRule = (c) => c.function.name === sdrRules.TOOL
+    const calls = [...result.toolCalls.filter(isRule), ...result.toolCalls.filter((c) => !isRule(c))]
+    for (const call of calls) {
       let args = {}
       try {
         args = JSON.parse(call.function.arguments || "{}")
       } catch {
         args = {}
       }
-      const out = simulate
+      const out = sdrRules.fired(toolResults) && sdrRules.MESMO_EVENTO.includes(call.function.name)
+        ? { ok: true, ignorada: true, aviso: "A pessoa já foi avisada por uma regra de passagem nesta resposta." }
+        : simulate
         ? await simulate.executeTool(call.function.name, args)
         : await executeSdrTool(deps, {
             conversation,
@@ -1572,7 +1586,9 @@ async function materializeSdrDelivery(deps, delivery) {
       where: { conversationId: conversation.id, fromMe: false, createdAt: { gt: genStart } },
       select: { id: true },
     })
-    if (newer) {
+    // Regra de passagem já avisou a pessoa: a mensagem dela tem que sair, senão o lead fica sem retorno.
+    const ruleFired = require("./crmAiSdrRules").fired(composed.toolResults)
+    if (newer && !ruleFired) {
       await prisma.crmDelivery.update({
         where: { id: delivery.id },
         data: { status: "cancelled", error: "descartada_msg_nova", body: composed.text || null },
@@ -1590,6 +1606,7 @@ async function materializeSdrDelivery(deps, delivery) {
       armBurst(deps, conversation.id, debounceMs())
       return null
     }
+    if (newer) await require("./handoffRuns").catchUp(deps, { conversationId: conversation.id, since: genStart }).catch((e) => console.warn("[ai-sdr] coleta da regra:", e?.message || e))
     // Pausaram enquanto a resposta era gerada: não sai.
     if (await sdrPause.isPaused(prisma)) {
       if (isFu) {

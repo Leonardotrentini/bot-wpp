@@ -261,7 +261,7 @@ function toolSpecs() {
       template: z.string().max(40).optional().describe("Veja listar_templates_agente. Padrão: atacado_moda."),
       alteracoes: z.record(z.string(), z.any()).optional().describe("Objeto parcial com as mesmas seções de ver_agente (merge profundo; listas são substituídas inteiras)."),
     }],
-    ["atualizar_rascunho", "Atualizar rascunho do agente", "Altera só o RASCUNHO (merge profundo; listas são substituídas inteiras). Não muda o atendimento até alguém publicar no painel. Contas, piloto, telefones e destinatários de alerta só pelo painel.", {
+    ["atualizar_rascunho", "Atualizar rascunho do agente", "Altera só o RASCUNHO (merge profundo; listas são substituídas inteiras). Não muda o atendimento até alguém publicar no painel. Contas, piloto, telefones e destinatários de alerta só pelo painel. Regras de passagem em humano.gatilhos: {key, ativo, nome, descricao, palavras[], naoDispara[], condicao:{tipo: nenhuma|texto_enviado|tag, valores[]}, dados:[{chave,nome}], acao:{tags[], etapaId, estagio, mensagem, mensagemForaHorario, aviso, alertaTipo, parar, coletar:{ativo,chave,nome,opcoes[],aviso}, lembretes:{ativo,minutos[],inicio,fim}}}.", {
       agente_id: agenteId,
       alteracoes: z.record(z.string(), z.any()).describe("Objeto parcial com as seções a mudar."),
       nome: z.string().max(80).optional(),

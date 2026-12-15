@@ -8,8 +8,10 @@
 
 const cfgLib = require("./config")
 const { searchProducts } = require("./knowledge")
+const alerts = require("./alerts")
 const { parseLocalDateTime, fmtLocal } = require("./timeutil")
 const { fill, baseVars, stageByKey } = require("./prompt")
+const rules = require("../handoffRules")
 
 function enumOr(list) {
   return list && list.length ? { type: "string", enum: list } : { type: "string" }
@@ -57,6 +59,8 @@ function toolDefinitions(config, { quickReplies = [] } = {}) {
           resumo: { type: "string", description: "Resumo curto da conversa para o humano (produto, quantidade, cidade, o que falta)." },
           pedido: { type: "string", description: "Pedido em montagem, se houver (produto, cores, grade, quantidade)." },
           cep: { type: "string" },
+          ...(gat.some((g) => /\{\{\s*loja\s*\}\}/.test(g.acao.aviso)) ? { loja: { type: "string", description: "Nome da loja ou empresa do lead. Só se ele disse; senão deixe vazio." } } : {}),
+          ...rules.parametrosExtras(gat),
         },
         required: ["gatilho", "motivo", "resumo"],
         additionalProperties: false,
@@ -126,6 +130,9 @@ function handoffText(config, gatilhoKey, { now = new Date(), lead = {} } = {}) {
   const { teamStatus } = require("./timeutil")
   const team = teamStatus(now, config.equipe)
   const g = config.humano.gatilhos.find((x) => x.key === gatilhoKey)
+  // Versão da própria regra para fora do horário: sai no lugar da mensagem inteira.
+  const fora = !team.open && String(g?.acao?.mensagemForaHorario || "").trim()
+  if (fora) return fill(fora, { ...baseVars(config), nome: lead.nome || "", quando: team.quando }).trim()
   let raw = cfgLib.textoPassagem(config, g || { key: gatilhoKey })
   // Regras novas: o texto "Fora do horário do time" sai mesmo sem {{quando}} na mensagem de passagem.
   if (cfgLib.usaRegrasNovas(config) && raw && !raw.includes("{{quando}}")) raw = `${raw}\n{{quando}}`
@@ -188,6 +195,22 @@ function createExecutor(ctx) {
     if (name === "escalar_humano") {
       const g = config.humano.gatilhos.find((x) => x.key === input.gatilho && x.ativo)
       if (!g) return record(name, input, { ok: false, error: "Gatilho desconhecido." })
+      if (rules.temCondicao(g)) {
+        const enviados =
+          prisma && conv?.id
+            ? (await prisma.crmMessage.findMany({ where: { conversationId: conv.id, fromMe: true }, orderBy: { timestamp: "desc" }, take: 300, select: { body: true } })).map((m) => m.body)
+            : ctx.agentTexts || []
+        const tags = [...(ctx.lead?.tags || []), ...effects.tagsAdded]
+        if (!rules.condicaoCumprida(g, { enviados, tags })) return record(name, input, { ok: false, error: rules.erroCondicao(g) })
+      }
+      const dados = rules.lerDados(g, input)
+      let collected = null
+      if (rules.temColeta(g)) {
+        const k = g.acao.coletar.chave
+        const temOpcoes = rules.nomesOpcoes(g.acao.coletar).length > 0
+        collected = (temOpcoes ? rules.valorColetado(g.acao.coletar, dados[k]) || rules.valorColetado(g.acao.coletar, (ctx.leadTexts || []).slice(-1)[0]) : dados[k]) || null
+        dados[k] = collected || ""
+      }
       const msg = handoffText(config, g.key, { now, lead: ctx.lead })
       const continua = !cfgLib.gatilhoPara(config, g)
       // Um gatilho que continua nunca desfaz a parada pedida por outra ferramenta no mesmo turno.
@@ -196,7 +219,14 @@ function createExecutor(ctx) {
       effects.escalation = { gatilho: g.key, nome: g.nome, motivo: input.motivo, resumo: input.resumo, pedido: input.pedido || "", cep: input.cep || "", alertaTipo: g.acao.alertaTipo || "humano" }
       if (g.acao.estagio) effects.stageKey = g.acao.estagio
       for (const t of g.acao.tags || []) effects.tagsAdded.push(t)
-      const esc = real ? await crm.applyEscalation(ctx.deps, { conv, agent: ctx.agent, config, gatilho: g, input, stageKey: g.acao.estagio, lead: ctx.lead, state: ctx.state }) : null
+      const esc = real ? await crm.applyEscalation(ctx.deps, { conv, agent: ctx.agent, config, gatilho: g, input, stageKey: g.acao.estagio, lead: ctx.lead, state: ctx.state, dados, collected, leadMessage: msg, since: now }) : null
+      if (!real) {
+        // Simulador e sugestão: mostra o aviso que sairia.
+        effects.escalation.aviso = alerts.ruleAlert(config, g, { lead: ctx.lead, state: { ...ctx.state, stageKey: g.acao.estagio || ctx.state?.stageKey }, lastInbound: (ctx.leadTexts || []).slice(-1)[0] || "", input, dados }).text
+        const prev = rules.previsaoLembretes(g, now, config.equipe.timezone)
+        if (prev.length) effects.escalation.lembretes = prev
+        if (rules.temColeta(g)) effects.escalation.coleta = { dado: g.acao.coletar.nome || g.acao.coletar.chave, valor: collected }
+      }
       if (continua) {
         if (esc?.repetido) {
           return record(name, input, { ok: true, stop: false, mensagem: "O responsável já foi avisado disso nesta conversa. Continue atendendo normalmente, sem repetir o aviso." })
@@ -271,6 +301,10 @@ function createExecutor(ctx) {
     /** Mensagens do lead desta conversa (para validar a ficha). */
     setLeadTexts(texts) {
       ctx.leadTexts = (texts || []).map((t) => String(t || ""))
+    },
+    /** O que nós já mandamos (condição prévia das regras, no simulador). */
+    setAgentTexts(texts) {
+      ctx.agentTexts = (texts || []).map((t) => String(t || ""))
     },
   }
 }

@@ -71,6 +71,11 @@ function register(router, { wrap, requireOrg, requireOwner, actorOf, io }) {
       requireOwner(req)
       const agent = await store.getAgentForOrg(prisma, req.params.id, req.dataScope.orgId)
       const config = req.body?.config ? cfgLib.normalizeConfig(req.body.config) : await sim.resolveConfig(prisma, agent)
+      if (req.body?.gatilho) {
+        const regra = alerts.previewRule(cfgLib.normalizeDraft(config), String(req.body.gatilho))
+        if (!regra) return res.status(404).json({ error: "NOT_FOUND", message: "Regra não encontrada." })
+        return res.json({ regra })
+      }
       res.json({ text: alerts.previewAlert(config), destinatarios: alerts.recipientsFor(config, req.body?.tipo || "humano").map((d) => ({ nome: d.nome, telefone: d.telefone })) })
     }),
   )

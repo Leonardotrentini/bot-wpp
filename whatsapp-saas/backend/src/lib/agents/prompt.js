@@ -5,6 +5,7 @@
 
 const { renderKnowledge } = require("./knowledge")
 const { teamStatus, fmtLocal } = require("./timeutil")
+const rules = require("../handoffRules")
 
 function fill(text, vars) {
   return String(text || "").replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_, k) => (vars[k] != null && vars[k] !== "" ? String(vars[k]) : ""))
@@ -47,7 +48,7 @@ function coreBlock(config) {
   const segue = (g) => !require("./config").gatilhoPara(config, g)
   if (gat.length) {
     L.push("\n## Quando passar para um humano (use escalar_humano com o gatilho certo e pare)")
-    for (const g of gat) L.push(`- [${g.key}] ${g.nome}: ${g.descricao}${g.palavras?.length ? ` (sinais: ${g.palavras.join(", ")})` : ""}${segue(g) ? " → CONTINUE ATENDENDO depois de avisar" : ""}`)
+    for (const g of gat) L.push(`- [${g.key}] ${g.nome}: ${g.descricao}${g.palavras?.length ? ` (sinais: ${g.palavras.join(", ")})` : ""}${segue(g) ? " → CONTINUE ATENDENDO depois de avisar" : ""}${rules.instrucoesExtras(g)}`)
     if (gat.some(segue)) L.push("Nos gatilhos marcados com CONTINUE ATENDENDO, chame a ferramenta e siga respondendo o lead normalmente. Nos demais vale a regra abaixo.")
     L.push("Ao escalar, não escreva mais nada além do que a ferramenta mandar; a mensagem de passagem é enviada pelo sistema.")
   }

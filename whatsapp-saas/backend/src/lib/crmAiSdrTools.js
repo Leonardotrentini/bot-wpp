@@ -269,7 +269,7 @@ function leadAcceptedCall(lastLeadText, args = {}) {
 function buildSdrTools() {
   const st = require("./crmAiSdrSettings").get()
   const defaults = require("./crmAiSdrSettings").buildDefaults()
-  return Object.values(TOOL_DEFS).map((t) => {
+  const tools = Object.values(TOOL_DEFS).map((t) => {
     // Texto trocado no painel: a descrição que o modelo lê acompanha (sem mudança, fica como sempre foi).
     if (t.function?.name === "interesse_consultoria" && st["mensagens.downsellLead"] !== defaults["mensagens.downsellLead"]) {
       const copy = JSON.parse(JSON.stringify(t))
@@ -281,6 +281,7 @@ function buildSdrTools() {
     copy.function.parameters.properties.scriptText.description = st["raul.scriptConfirmado"]
     return copy
   })
+  return require("./crmAiSdrRules").withRules(tools)
 }
 
 async function ensureTag(prisma, userId, name) {
@@ -676,6 +677,8 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
     }
     return { ok: true, ...moved }
   }
+
+  if (name === "acionar_regra") return require("./crmAiSdrRules").fireRule(deps, { conversation, args })
 
   if (name === "escalar_humano") {
     const reason = String(args?.reason || "escalado").slice(0, 300)
