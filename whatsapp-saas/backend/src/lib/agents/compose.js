@@ -192,6 +192,7 @@ async function composeReply(ctx) {
   const c = config.cerebro
   let messages = [...ctx.history]
   executor?.setLeadTexts?.(messages.filter((m) => m.role === "user" && typeof m.content === "string" && !m.content.startsWith("[")).map((m) => m.content))
+  executor?.setAgentTexts?.(messages.filter((m) => m.role === "assistant").map((m) => m.content))
   if (!messages.length) messages = [{ role: "user", content: "[início da conversa]" }]
   if (mode === "fu") {
     messages.push({ role: "user", content: "[Sistema: o lead ainda não respondeu. Escreva agora o toque de follow-up descrito no contexto.]" })

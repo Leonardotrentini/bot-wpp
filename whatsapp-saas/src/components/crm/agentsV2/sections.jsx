@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react'
 import { RefreshCw, Wand2, FileText, Eye } from 'lucide-react'
 import { Button } from '../../common/Button.jsx'
+import { RuleActionFields, RuleConditionFields } from '../RuleFields.jsx'
 import {
   Field,
   TextInput,
@@ -696,7 +697,7 @@ function FollowUpSection({ cfg, set, meta, errors }) {
 }
 
 // ───────────────────────── 8. Gatilhos humanos ─────────────────────────
-function HumanoSection({ cfg, set, meta, errors }) {
+function HumanoSection({ cfg, set, meta, errors, onPreviewRule }) {
   const keyOpts = (cfg.funil.estagios || []).map((s) => ({ value: s.key, label: s.nome }))
   const alertOpts = (meta?.alertTypes || []).filter((a) => a.key !== '*').map((a) => ({ value: a.key, label: a.label }))
   const tags = tagNames(meta, cfg.escopo.contas)
@@ -727,6 +728,7 @@ function HumanoSection({ cfg, set, meta, errors }) {
             <Field label="Palavras de apoio">
               <ChipsInput value={g.palavras || []} onChange={(v) => patch({ palavras: v })} />
             </Field>
+            <RuleConditionFields rule={g} patch={patch} error={(p) => errorFor(errors, `humano.gatilhos.${i}.${p}`)} />
             <Grid>
               <Field label="Aplicar tags">
                 <ChipsInput value={g.acao?.tags || []} onChange={(v) => patch({ acao: { ...g.acao, tags: v } })} suggestions={tags} />
@@ -741,10 +743,10 @@ function HumanoSection({ cfg, set, meta, errors }) {
                 <SelectInput value={g.acao?.alertaTipo} onChange={(v) => patch({ acao: { ...g.acao, alertaTipo: v } })} options={alertOpts} placeholder="Sem alerta" />
               </Field>
             </Grid>
-            <Field label="Mensagem ao lead (própria deste gatilho)" hint="Vazio = usa a mensagem por motivo ou a padrão, em Mensagens.">
+            <Field label="Mensagem ao lead (própria deste gatilho)" hint="Vazio = usa a mensagem por motivo ou a padrão, em Mensagens." error={errorFor(errors, `humano.gatilhos.${i}.acao.mensagem`)}>
               <TextArea value={g.acao?.mensagem || ''} onChange={(v) => patch({ acao: { ...g.acao, mensagem: v } })} rows={2} />
             </Field>
-            <Switch checked={g.acao?.parar !== false} onChange={(v) => patch({ acao: { ...g.acao, parar: v } })} label="Agente para de responder (humano assume)" />
+            <RuleActionFields rule={g} patch={patch} error={(p) => errorFor(errors, `humano.gatilhos.${i}.${p}`)} onPreview={onPreviewRule} forHoras="Usa o horário do time (Identidade)." />
           </>
         )}
       />

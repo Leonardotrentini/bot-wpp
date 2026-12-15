@@ -19,6 +19,7 @@ const SECTION_TITLES = {
   formato: "Formato",
   follow_up: "Follow-up",
   qualificacao_preco: "Qualificação e preço",
+  regras: "Quando chamar uma pessoa",
   raul: "Passagem pro Raul",
   agenda: "Agenda",
   onde_atua: "Onde atua",

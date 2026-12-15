@@ -59,6 +59,15 @@ function fullConfig() {
   c.mensagens.frasesAnuncio = [{ frase: "vi o anúncio", instrucao: "fale da promo" }]
   c.humano.gatilhos = [
     { key: "g1", ativo: true, nome: "Pedido", descricao: "quer fechar", palavras: ["fechar"], acao: { tags: ["T1"], etapaId: "st4", estagio: "negociacao", mensagem: "", alertaTipo: "orcamento", parar: true } },
+    {
+      key: "g_regra", ativo: true, nome: "Aceitou", descricao: "aceitou comprar", palavras: ["fechado"], naoDispara: ["quanto custa?"],
+      condicao: { tipo: "texto_enviado", valores: ["497"] }, dados: [{ chave: "inicio", nome: "Início" }],
+      acao: {
+        tags: ["T2"], etapaId: "st4", estagio: "negociacao", mensagem: "Pix ou cartão?", mensagemForaHorario: "Amanhã cedo", aviso: "GERAR LINK {{inicio}} {{pagamento}} {{loja}}", alertaTipo: "orcamento", parar: true,
+        coletar: { ativo: true, chave: "pagamento", nome: "Pagamento", opcoes: ["Pix", "Cartão|crédito"], aviso: "{{nome}} {{dado}}: {{valor}}" },
+        lembretes: { ativo: true, minutos: [15, 60], inicio: 8, fim: 23 },
+      },
+    },
   ]
   c.alertas = { ...c.alertas, destinatarios: [{ nome: "Dono", telefone: "5511988887777", tipos: ["humano"] }], template: "{{motivo}} {{nome}}", instanciaUserId: "u1", sla: { ativo: true, minutos: 30, maxRealertas: 2 } }
   for (const n of Object.keys(c.ferramentas)) c.ferramentas[n] = { ...c.ferramentas[n], ativo: true, permitidas: [] }
@@ -82,6 +91,8 @@ function fingerprint(c) {
     c.humano.gatilhos.flatMap((g) => [ABERTO, FECHADO].map((now) => handoffText(c, g.key, { now }))),
     ["humano", "sla", "orcamento"].map((t) => alerts.recipientsFor(c, t).map((r) => r.telefone)),
     alerts.previewAlert(c),
+    // 22h50 e 23h20: pega o início e o fim da janela dos lembretes.
+    c.humano.gatilhos.flatMap((g) => [ABERTO, new Date("2026-12-15T22:50:00-03:00"), new Date("2026-12-15T23:20:00-03:00")].map((now) => alerts.previewRule(cfgLib.normalizeConfig(c), g.key, now))),
     creds.requiredProviders ? [...creds.requiredProviders(c)] : null,
     c.funil.estagios.flatMap((s) => [ABERTO, FECHADO, new Date("2026-12-15T06:00:00-03:00"), new Date("2026-12-15T21:15:00-03:00")].map((d) => forecastFollowUps(c, s.key, d))),
     c.humano.gatilhos.map((g) => cfgLib.gatilhoPara(c, g)),
@@ -281,7 +292,7 @@ async function checkRules() {
   // continuar não desfaz parada pedida no mesmo turno
   const c3 = fullConfig()
   c3.humano.gatilhos = [c3.humano.gatilhos[0], { ...clone(c3.humano.gatilhos[0]), key: "g2", acao: { ...c3.humano.gatilhos[0].acao, parar: false } }]
-  const ex = createExecutor({ config: c3, simulate: true, state: {}, lead: {} })
+  const ex = createExecutor({ config: c3, simulate: true, state: {}, lead: {}, now: ABERTO })
   await ex.exec("escalar_humano", { gatilho: "g1", motivo: "a", resumo: "b" })
   await ex.exec("escalar_humano", { gatilho: "g2", motivo: "a", resumo: "b" })
   check("gatilho que continua não desfaz a parada do outro", ex.effects.stop === true && ex.effects.handoffMessage === "Por motivo", ex.effects)

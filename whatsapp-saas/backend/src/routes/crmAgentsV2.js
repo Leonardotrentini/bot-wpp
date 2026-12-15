@@ -144,7 +144,7 @@ function createAgentsV2Router({ io = null } = {}) {
         templates: Object.values(cfgLib.BUILTIN_TEMPLATES).map((t) => ({ key: t.key, name: t.name, niche: t.niche, description: t.description })),
         tools: cfgLib.TOOL_NAMES,
         alertTypes: cfgLib.ALERT_TYPES,
-        placeholders: ["nome", "telefone", "motivo", "estagio", "pedido", "cep", "ultimo_trecho", "resumo", "link", "urgencia", "agente", "empresa", "responsavel", "quando"],
+        placeholders: ["nome", "telefone", "motivo", "estagio", "pedido", "cep", "ultimo_trecho", "resumo", "link", "urgencia", "agente", "empresa", "responsavel", "quando", "loja", "frase_lead", "regra"],
         blank: cfgLib.blankConfig(),
       })
     }),

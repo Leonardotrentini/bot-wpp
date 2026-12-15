@@ -16,6 +16,7 @@ import {
   setSdrPaused,
   testSdrConfig,
 } from '../../services/api.js'
+import { SdrRulesEditor, rulesAsText } from './SdrRulesEditor.jsx'
 
 /**
  * Card + painel do "SDR Vesto v2 (sistema)" na aba Agentes IA.
@@ -189,7 +190,7 @@ function ItemValue({ item }) {
   )
 }
 
-const STRUCTURED = ['list', 'phones', 'touches']
+const STRUCTURED = ['list', 'phones', 'touches', 'rules']
 const sameValue = (a, b) => {
   if (a === b) return true
   if ((a && typeof a === 'object') || (b && typeof b === 'object')) return JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
@@ -205,6 +206,7 @@ function asText(edit, v) {
       .map((t, i) => `toque ${i + 1} · ${String(t.horas).replace('.', ',')} h · ${t.angulo}${t.ativo === false ? ' (desligado)' : ''}`)
       .join('\n')
   }
+  if (edit?.type === 'rules') return rulesAsText(v)
   return displayValue(edit, v)
 }
 
@@ -376,6 +378,8 @@ function FieldEditor({ item, value, onChange }) {
         ))}
       </select>
     )
+  } else if (edit.type === 'rules') {
+    control = <SdrRulesEditor value={value} onChange={onChange} stages={edit.stages || []} />
   } else if (edit.type === 'list' || edit.type === 'phones') {
     control = <ListEditor value={value} onChange={onChange} phones={edit.type === 'phones'} newItem={() => ''} inputCls={inputCls} />
   } else if (edit.type === 'touches') {
@@ -1154,7 +1158,7 @@ function TestModal({ open, onClose, fields, draft }) {
                 <p className="text-xs font-medium uppercase tracking-wide text-stone-400">O SDR também faria</p>
                 <ul className="list-disc pl-5 text-sm text-stone-200">
                   {result.actions.map((a, i) => (
-                    <li key={i}>{a.what}</li>
+                    <li key={i} className="whitespace-pre-wrap">{a.what}</li>
                   ))}
                 </ul>
               </div>

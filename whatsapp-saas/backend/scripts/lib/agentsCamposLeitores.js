@@ -63,7 +63,7 @@ module.exports = {
   "funil.estagios.[].mensagemEntrada": r("tools.js", /st\.mensagemEntrada/),
   "funil.quadroId": r("../crmQuadros.js", /funil\?*\.quadroId/),
   "funil.tagPrimeiraResposta": r("engine.js", /funil\.tagPrimeiraResposta/),
-  "humano.gatilhos.[].acao.alertaTipo": r("crmOps.js", /acao\.alertaTipo/),
+  "humano.gatilhos.[].acao.alertaTipo": r("alerts.js", /acao\.alertaTipo/),
   "humano.gatilhos.[].acao.estagio": r("tools.js", /stageKey: g\.acao\.estagio/),
   "humano.gatilhos.[].acao.etapaId": r("crmOps.js", /gatilho\.acao\.etapaId/),
   "humano.gatilhos.[].acao.tags.[]": r("crmOps.js", /gatilho\.acao\.tags/),

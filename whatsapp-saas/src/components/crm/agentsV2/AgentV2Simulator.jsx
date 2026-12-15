@@ -13,7 +13,13 @@ function Effects({ r }) {
   if (e.estagio) items.push(`Estágio: ${e.estagio.nome}${e.estagio.quemAtua !== 'agente' ? ` (${e.estagio.quemAtua})` : ''}`)
   if (e.tagsAdicionadas?.length) items.push(`Tags +: ${e.tagsAdicionadas.join(', ')}`)
   if (e.tagsRemovidas?.length) items.push(`Tags −: ${e.tagsRemovidas.join(', ')}`)
-  if (e.passouParaHumano) items.push(`Passou para humano: ${e.passouParaHumano.motivo || e.passouParaHumano.gatilho}`)
+  if (e.passouParaHumano) {
+    const p = e.passouParaHumano
+    items.push(`Passou para humano: ${p.motivo || p.gatilho}`)
+    if (p.coleta) items.push(p.coleta.valor ? `${p.coleta.dado}: ${p.coleta.valor}` : `Esperaria só: ${p.coleta.dado}`)
+    if (p.lembretes) items.push(`Lembretes: ${p.lembretes.join(' e ')}`)
+    if (p.aviso) items.push(`Aviso ao responsável (não enviado no teste):\n${p.aviso}`)
+  }
   if (e.ficha && Object.keys(e.ficha).length) items.push(`Ficha: ${Object.entries(e.ficha).map(([k, v]) => `${k}=${v}`).join(' · ')}`)
   if (e.marcos?.length) items.push(`Combinado: ${e.marcos.map((m) => `${m.data} (${m.motivo})`).join(', ')}`)
   if (e.alertas?.length) items.push(`Alertas (não enviados no teste): ${e.alertas.length}`)
@@ -21,7 +27,7 @@ function Effects({ r }) {
   return items.length ? (
     <ul className="mt-1 space-y-0.5 text-[11px] text-stone-400">
       {items.map((x) => (
-        <li key={x}>• {x}</li>
+        <li key={x} className="whitespace-pre-wrap">• {x}</li>
       ))}
     </ul>
   ) : null

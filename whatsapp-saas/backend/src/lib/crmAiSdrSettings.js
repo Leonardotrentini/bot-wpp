@@ -246,6 +246,9 @@ const FIELD_DEFS = [
     type: "bool",
   })),
 
+  // ── Regras de passagem (Fase 3). Vazio = só as passagens de sempre. ──
+  { key: "regras.passagem", section: "regras", label: "Regras de passagem", type: "rules" },
+
   // ── Mensagens (textos fixos) ──
   { key: "mensagens.pedidoLigacao", section: "mensagens", label: "Pedido de ligação (fecha toda resposta com proposta)", type: "long", max: 600 },
   {
@@ -509,6 +512,8 @@ function buildDefaults() {
     "cadencia.quenteSemanalQtd": fu.HOT_DEFAULTS.weeklyCount,
     ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((t) => [`cadencia.toque${t}Ativo`, true])),
 
+    "regras.passagem": [],
+
     "mensagens.pedidoLigacao": PEDIDO_LIGACAO,
     "mensagens.confirmacaoLigacao": "Perfeito! O Raul, do nosso time, já vai entrar em contato com você 📞",
     "mensagens.downsellLead": "Perfeito, vou te passar todos os detalhes pessoalmente, já te chamo 🙂",
@@ -673,6 +678,10 @@ function normalizeValue(def, raw) {
       out.push({ horas, angulo, ativo: t?.ativo !== false })
     }
     return { value: out }
+  }
+  if (def.type === "rules") {
+    const out = require("./crmAiSdrRules").normalizeRules(raw)
+    return out.error ? fail(out.error) : out
   }
   if (def.type === "text" || def.type === "long") {
     if (typeof raw !== "string") return fail("precisa ser texto")

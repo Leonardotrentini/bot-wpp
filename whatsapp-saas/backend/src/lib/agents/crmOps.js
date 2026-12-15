@@ -6,6 +6,8 @@
 const { stageByKey } = require("./prompt")
 const alerts = require("./alerts")
 const cfgLib = require("./config")
+const rules = require("../handoffRules")
+const runs = require("../handoffRuns")
 
 /** Gatilho que não para o agente: o mesmo aviso não se repete na conversa dentro deste prazo. */
 const REPEAT_ALERT_MS = 24 * 3600000
@@ -112,8 +114,12 @@ async function lastInboundText(prisma, conversationId) {
 
 async function sendAlert(deps, { conv, agent, config, alert, lead, state }) {
   const vars = alerts.alertVars(config, { alert, lead, state, conversationId: conv.id, lastInbound: await lastInboundText(deps.prisma, conv.id) })
-  const text = alerts.renderAlert(config, vars)
-  const out = await alerts.sendAlert(deps, { config, tipo: alert.tipo || "humano", text, fallbackUserId: conv.userId })
+  return sendAlertText(deps, { conv, agent, config, tipo: alert.tipo, motivo: alert.motivo, text: alerts.renderAlert(config, vars) })
+}
+
+/** Manda um texto já pronto aos responsáveis do tipo, com reenvio se falhar. */
+async function sendAlertText(deps, { conv, agent, config, tipo, motivo, text }) {
+  const out = await alerts.sendAlert(deps, { config, tipo: tipo || "humano", text, fallbackUserId: conv.userId })
   // Falhou: fica guardado e é reenviado (antes só contava a falha).
   for (const f of out.failedTo || []) {
     await require("../alertRetry").queueFailedAlert(deps.prisma, {
@@ -124,14 +130,14 @@ async function sendAlert(deps, { conv, agent, config, alert, lead, state }) {
       agentId: agent?.id || null,
       instanceUserId: config.alertas.instanciaUserId || conv.userId,
       to: f.to,
-      tipo: alert.tipo || "humano",
+      tipo: tipo || "humano",
     })
   }
-  await logEvent(deps.prisma, { agent, conv, type: "alerta", payload: { tipo: alert.tipo, motivo: alert.motivo, enviados: out.sent, falhas: out.failed, semDestinatario: out.skipped > 0 } })
+  await logEvent(deps.prisma, { agent, conv, type: "alerta", payload: { tipo, motivo, enviados: out.sent, falhas: out.failed, semDestinatario: out.skipped > 0 } })
   return out
 }
 
-async function applyEscalation(deps, { conv, agent, config, gatilho, input, stageKey, lead, state }) {
+async function applyEscalation(deps, { conv, agent, config, gatilho, input, stageKey, lead, state, dados = {}, collected = null, leadMessage = null, since = null }) {
   const { prisma } = deps
   // Gatilho que NÃO para o agente: avisa uma vez por motivo e segue (sem marcar a conversa como "com humano").
   const continua = !cfgLib.gatilhoPara(config, gatilho)
@@ -151,17 +157,38 @@ async function applyEscalation(deps, { conv, agent, config, gatilho, input, stag
   const now = new Date()
   const data = continua ? { lastAlertAt: now } : { humanSince: now, humanReason: gatilho.key, lastAlertAt: now, slaAlerts: 0 }
   if (st) Object.assign(data, { stageKey: st.key, stageEnteredAt: now, fuTouches: 0 })
-  if (!continua && config.alertas.sla?.ativo) data.slaDueAt = new Date(now.getTime() + Number(config.alertas.sla.minutos || 30) * 60000)
+  if (!continua && config.alertas.sla?.ativo && !rules.temLembretes(gatilho)) data.slaDueAt = new Date(now.getTime() + Number(config.alertas.sla.minutos || 30) * 60000)
   await prisma.crmAiAgentConvState.updateMany({ where: { conversationId: conv.id }, data })
   if (!continua) await cancelPendingAgentDeliveries(prisma, conv.id, "Passado para humano.")
-  await sendAlert(deps, {
-    conv,
-    agent,
-    config,
-    alert: { tipo: gatilho.acao.alertaTipo || "humano", motivo: gatilho.nome, resumo: input.resumo, pedido: input.pedido, cep: input.cep },
+  const aviso = alerts.ruleAlert(config, gatilho, {
     lead,
     state: { ...state, stageKey: st?.key || state?.stageKey },
+    conversationId: conv.id,
+    lastInbound: await lastInboundText(prisma, conv.id),
+    input,
+    dados,
   })
+  // Regra com coleta ou lembretes: fica um acionamento aberto até uma pessoa responder.
+  let aberto = null
+  if (rules.temColeta(gatilho) || rules.temLembretes(gatilho)) {
+    aberto = await runs.open(prisma, {
+      system: "agente",
+      agentId: agent?.id || null,
+      conversation: conv,
+      regra: gatilho,
+      vars: aviso.vars,
+      modelo: aviso.modelo,
+      aviso: aviso.text,
+      leadMessage,
+      collected,
+      tz: config.equipe.timezone,
+      now,
+    })
+  }
+  if (!aberto?.duplicado) {
+    await sendAlertText(deps, { conv, agent, config, tipo: aviso.alert.tipo, motivo: gatilho.nome, text: aviso.text })
+    if (aberto?.run && since) await runs.catchUp(deps, { conversationId: conv.id, since })
+  }
   await logEvent(prisma, { agent, conv, type: "escalou", payload: { gatilho: gatilho.key, motivo: input.motivo, ...(continua ? { continua: true } : {}) } })
   emitAgentState(deps, conv.userId, { conversationId: conv.id, humanSince: continua ? null : now, reason: gatilho.key })
   return { repetido: false }
@@ -256,6 +283,7 @@ module.exports = {
   applyStage,
   applyEscalation,
   sendAlert,
+  sendAlertText,
   annotate,
   cancelPendingAgentDeliveries,
   logEvent,

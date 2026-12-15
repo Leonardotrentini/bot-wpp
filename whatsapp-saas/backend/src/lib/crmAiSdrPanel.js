@@ -170,6 +170,14 @@ function fieldItem(key, extra = {}) {
       value: (current || []).map((t, i) => ({ touch: i + 1, after: fmtMs(t.horas * 3600_000), angle: `${t.angulo}${t.ativo === false ? " (desligado)" : ""}`, hot: false })),
     }
   }
+  if (def.type === "rules") {
+    const rules = Array.isArray(current) ? current : []
+    return {
+      ...base,
+      kind: "list",
+      value: rules.length ? rules.map((r) => `${r.nome}${r.ativo ? "" : " (desligada)"}: ${r.descricao}`) : ["Nenhuma regra: valem só as passagens de sempre do SDR."],
+    }
+  }
   if (def.type === "long") return { kind: "long", copy: true, ...base, value: String(current ?? "") }
   return { ...base, value: fmtFieldValue(def, current) }
 }
@@ -580,6 +588,15 @@ function buildQualificationSection() {
       },
     ],
   }
+}
+
+/** stages = etapas do funil, para o editor avisar quando o nome não existe. */
+function buildRulesSection(stages) {
+  const item = fieldItem("regras.passagem", {
+    note: "O aviso vai para os mesmos telefones dos outros avisos do SDR. Um aviso por evento: a mesma regra só avisa de novo depois que uma pessoa responde, a conversa volta para o SDR ou passam 24 h.",
+  })
+  item.edit.stages = stages
+  return { id: "regras", title: "Quando chamar uma pessoa", items: [item] }
 }
 
 function buildRaulSection() {
@@ -1126,6 +1143,10 @@ async function buildSdrPanel(prisma, { userId = cfg.VESTO_USER_ID, organizationI
   }
   const waiting = await pauseLib.waitingConversations(prisma, pause).catch(warn("conversas da pausa"))
   const draft = await require("./crmAiSdrConfigDraft").describeDraft(prisma).catch(warn("rascunho"))
+  const stages = await prisma.crmKanbanStage
+    .findMany({ where: require("./crmQuadros").defaultBoardStageWhere(cfg.VESTO_USER_ID, {}), select: { name: true } })
+    .then((rows) => rows.map((r) => r.name))
+    .catch(() => [])
   const status = buildStatusSection()
   status.items.splice(1, 0, {
     label: "Pausa de emergência",
@@ -1147,6 +1168,7 @@ async function buildSdrPanel(prisma, { userId = cfg.VESTO_USER_ID, organizationI
     buildFormatSection(),
     buildFollowUpSection(),
     buildQualificationSection(),
+    buildRulesSection(stages),
     buildRaulSection(),
     buildAgendaSection(google),
     buildScopeSection(),

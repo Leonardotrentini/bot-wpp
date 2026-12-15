@@ -137,6 +137,30 @@ function createToolSimulator(state) {
           handoff: true,
           leadMessage: toolLeadMessage(name),
         }
+      case "acionar_regra": {
+        const rules = require("./crmAiSdrRules")
+        const plan = rules.planRule({
+          args,
+          enviados: state.messages.filter((m) => m.fromMe).map((m) => m.body),
+          fraseLead: state.messages.filter((m) => !m.fromMe).pop()?.body || "",
+          link: "(link da conversa)",
+          lead: { nome: state.contact?.name || "", telefone: "", etapa: state.stage?.name || "", tags: (state.tags || []).map((t) => t.tag?.name) },
+        })
+        if (!plan.ok) {
+          rec(`Regra "${plan.regra?.nome || args.regra}" recusada: ${plan.error}`)
+          return { ok: false, simulated: true, error: plan.error }
+        }
+        const { acao } = plan.regra
+        const faria = [
+          `Regra "${plan.regra.nome}" acionada`,
+          [...acao.tags, ...(acao.parar ? ["ATENDIMENTO HUMANO"] : [])].length ? `aplicaria ${[...new Set([...acao.tags, ...(acao.parar ? ["ATENDIMENTO HUMANO"] : [])])].join(", ")}` : null,
+          acao.etapaNome ? `moveria para ${acao.etapaNome}` : null,
+          acao.coletar.ativo ? (plan.collected ? `${acao.coletar.nome || acao.coletar.chave}: ${plan.collected}` : `pararia e esperaria só: ${acao.coletar.nome || acao.coletar.chave}`) : acao.parar ? "pararia o SDR" : "continuaria atendendo",
+          plan.lembretes.length ? `lembretes em ${plan.lembretes.join(" e ")}` : null,
+        ].filter(Boolean)
+        rec(`${faria.join(" · ")}\nAviso ao responsável:\n${plan.aviso}`)
+        return { ...rules.toolResult(plan), simulated: true }
+      }
       case "ver_conversa": {
         rec("Releria a conversa")
         const limit = Math.min(40, Number(args.limit) || 40)

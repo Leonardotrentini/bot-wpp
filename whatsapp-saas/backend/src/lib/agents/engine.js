@@ -200,6 +200,13 @@ async function onInbound(deps, { conversation, message, now = new Date(), rand =
     if (weSpoke) await ops.addTag(deps, conv, tagResp, { agentId: agent.id }).catch(() => {})
   }
 
+  // Regra de passagem esperando um dado do lead: guarda e repassa, mesmo com o agente já parado.
+  if ((config.escopo.contas || []).includes(conv.userId)) {
+    await require("../handoffRuns")
+      .onLeadMessage(deps, { conversationId: conv.id, message })
+      .catch((err) => console.warn("[agents] coleta da regra:", err?.message || err))
+  }
+
   const g = await gate(deps, { agent, config, conversation: conv, state: { ...state, ...upd }, now })
   if (!g.ok) return ignorar(g.reason)
   // Conversa atendida pelo agente: o interruptor "Atendimento por IA" do contato fica ligado (lead novo nasce
@@ -725,6 +732,7 @@ async function controlConversation(deps, { conversationId, organizationId, actio
     data.modeOverride = mode
   } else throw store.httpError(400, "VALIDATION", "Ação inválida.")
   await prisma.crmAiAgentConvState.update({ where: { conversationId }, data })
+  if (action === "devolver" || action === "assumir") await require("../handoffRuns").closeForConversation(prisma, conversationId, `chat_${action}`).catch(() => {})
   if (["pausar", "assumir", "desligar"].includes(action)) await ops.cancelPendingAgentDeliveries(prisma, conversationId, `Chat: ${action}.`)
   // Interruptor "Atendimento por IA" do contato acompanha o liga/desliga do agente na conversa.
   if (action === "desligar") await setConversationAi(deps, { id: conversationId, userId: st.userId }, false)
