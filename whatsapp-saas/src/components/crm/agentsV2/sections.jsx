@@ -825,7 +825,16 @@ function AlertasSection({ cfg, set, meta, errors, onPreviewAlert, alertPreview }
 // ───────────────────────── 10. Ferramentas ─────────────────────────
 function FerramentasSection({ cfg, set, meta }) {
   const tags = tagNames(meta, cfg.escopo.contas)
-  const quick = (meta?.quickReplies || []).filter((q) => !cfg.escopo.contas.length || cfg.escopo.contas.includes(q.userId))
+  // Atalhos das contas do agente e, depois, os do dono da empresa.
+  const donos = (meta?.accounts || []).filter((a) => a.role === 'OWNER').map((a) => a.userId)
+  const daConta = (q) => !cfg.escopo.contas.length || cfg.escopo.contas.includes(q.userId)
+  const doDono = (q) => donos.includes(q.userId) && !cfg.escopo.contas.includes(q.userId)
+  const quick = (meta?.quickReplies || []).filter((q) => daConta(q) || doDono(q)).sort((a, b) => doDono(a) - doDono(b))
+  // A lista também pode vir com o nome do atalho (MCP): mostra como marcado.
+  const marcados = (lista) => [...new Set(lista.flatMap((p) => {
+    const ids = quick.filter((q) => q.shortcut.toLowerCase() === String(p).trim().replace(/^\/+/, '').toLowerCase()).map((q) => q.id)
+    return quick.some((q) => q.id === p) || !ids.length ? [p] : ids
+  }))]
   return (
     <SectionCard title="O que o agente pode fazer no CRM" description="Tudo fica registrado no log da conversa e na Atividade.">
       <div className="space-y-3">
@@ -853,7 +862,7 @@ function FerramentasSection({ cfg, set, meta }) {
               )}
               {t.ativo && name === 'enviar_atalho' && (
                 <div className="mt-2">
-                  <CheckList value={t.permitidas} onChange={(v) => set(`ferramentas.${name}.permitidas`, v)} options={quick.map((q) => ({ value: q.id, label: `/${q.shortcut}${q.title ? ` — ${q.title}` : ''}`, hint: q.mediaType !== 'none' ? `com ${q.mediaType}` : null }))} empty="Nenhum atalho nas contas do escopo." />
+                  <CheckList value={marcados(t.permitidas)} onChange={(v) => set(`ferramentas.${name}.permitidas`, v)} options={quick.map((q) => ({ value: q.id, label: `/${q.shortcut}${q.title ? ` — ${q.title}` : ''}${doDono(q) ? ' (conta do dono)' : ''}`, hint: q.mediaType !== 'none' ? `com ${q.mediaType}` : null }))} empty="Nenhum atalho nas contas do agente nem na do dono." />
                 </div>
               )}
             </div>

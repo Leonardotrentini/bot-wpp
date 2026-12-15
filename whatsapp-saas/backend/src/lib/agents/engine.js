@@ -268,11 +268,15 @@ async function sendBalloons(deps, { conv, config, balloons, rand = Math.random }
   return { ok: true, sent }
 }
 
+const atalhos = require("./quickReplies")
+
 /** Atalho (pode ter mídia): vai pela fila normal de envio do CRM como kind "agent_media". */
-async function sendQuickReply(deps, { conv, quickReplyId, agentId = null }) {
+async function sendQuickReply(deps, { conv, quickReplyId, agentId = null, organizationId = null }) {
   try {
-    const qr = await deps.prisma.crmQuickReply.findFirst({ where: { id: quickReplyId, userId: conv.userId } })
-    if (!qr) return { ok: false, error: "Atalho não encontrado nesta conta." }
+    // O atalho pode ser do dono da empresa; o envio sai sempre pelo WhatsApp da conta da conversa.
+    const contas = await atalhos.contasDeAtalho(deps.prisma, { organizationId, userIds: [conv.userId] })
+    const qr = await deps.prisma.crmQuickReply.findFirst({ where: { id: quickReplyId, userId: { in: contas } } })
+    if (!qr) return { ok: false, error: "Atalho não encontrado na conta do agente nem na do dono." }
     recentSends.set(conv.id, Date.now())
     await deps.prisma.crmDelivery.create({
       data: {
@@ -472,7 +476,7 @@ async function materializeLocked(deps, { delivery, agent, config, conv, now, ran
   }
 
   // ── Resposta (ou toque de follow-up) pelo modelo ──
-  const quickReplies = config.ferramentas.enviar_atalho.ativo ? await prisma.crmQuickReply.findMany({ where: { userId: conv.userId }, select: { id: true, shortcut: true, title: true } }) : []
+  const quickReplies = config.ferramentas.enviar_atalho.ativo ? await atalhos.listar(prisma, { organizationId: agent.organizationId, userIds: [conv.userId] }) : []
   const hist = await buildHistory({ deps, conversationId: conv.id, config, keys, state, processMedia: !isFu })
   const simulate = mode === "rascunho"
   const executor = createExecutor({ deps, conversation: conv, agent, config, state, simulate, lead, quickReplies, now })
@@ -525,7 +529,7 @@ async function materializeLocked(deps, { delivery, agent, config, conv, now, ran
 
   let sendRes = { ok: true, sent: [] }
   if (res.balloons.length) sendRes = await sendBalloons(deps, { conv, config, balloons: res.balloons, rand })
-  if (sendRes.ok && fx.quickReply && !fx.stop) await sendQuickReply(deps, { conv, quickReplyId: fx.quickReply, agentId: agent.id })
+  if (sendRes.ok && fx.quickReply && !fx.stop) await sendQuickReply(deps, { conv, quickReplyId: fx.quickReply, agentId: agent.id, organizationId: agent.organizationId })
 
   const fresh = await prisma.crmAiAgentConvState.findUnique({ where: { conversationId: conv.id } })
   const stUpd = { lastAgentSendAt: new Date() }
@@ -618,7 +622,7 @@ async function approveDraft(deps, { draftId, organizationId, actor, editedText =
   if (!conv) throw store.httpError(404, "NOT_FOUND", "Conversa não encontrada.")
   const state = await ops.loadState(prisma, conv, agent, config)
   const lead = leadOf(conv.contact, conv)
-  const exec = createExecutor({ deps, conversation: conv, agent, config, state, simulate: false, lead, quickReplies: await prisma.crmQuickReply.findMany({ where: { userId: conv.userId }, select: { id: true, shortcut: true } }) })
+  const exec = createExecutor({ deps, conversation: conv, agent, config, state, simulate: false, lead, quickReplies: await atalhos.listar(prisma, { organizationId: agent.organizationId, userIds: [conv.userId] }) })
   for (const a of d.actions?.list || []) {
     if (a.out?.ok === false) continue
     await exec.exec(a.tool, a.input || {})
@@ -626,7 +630,7 @@ async function approveDraft(deps, { draftId, organizationId, actor, editedText =
   const { splitBalloons } = require("./compose")
   const balloons = editedText != null ? splitBalloons(editedText, config.identidade.maxBaloes + 1) : d.balloons || [d.text]
   const s = await sendBalloons(deps, { conv, config, balloons, rand })
-  if (exec.effects.quickReply && s.ok) await sendQuickReply(deps, { conv, quickReplyId: exec.effects.quickReply, agentId: agent.id })
+  if (exec.effects.quickReply && s.ok) await sendQuickReply(deps, { conv, quickReplyId: exec.effects.quickReply, agentId: agent.id, organizationId: agent.organizationId })
   await prisma.crmAiAgentDraftReply.update({
     where: { id: d.id },
     data: { status: s.ok ? (editedText != null ? "edited" : "approved") : "failed", editedText, reviewedAt: new Date(), reviewedBy: actor || null },

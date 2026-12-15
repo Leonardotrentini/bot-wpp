@@ -18,6 +18,8 @@ function enumOr(list) {
 }
 
 /** Definições das ferramentas ligadas na config. */
+const atalhos = require("./quickReplies")
+
 function toolDefinitions(config, { quickReplies = [] } = {}) {
   const f = config.ferramentas
   const defs = []
@@ -99,7 +101,7 @@ function toolDefinitions(config, { quickReplies = [] } = {}) {
     })
   }
   if (f.enviar_atalho.ativo && f.enviar_atalho.permitidas.length) {
-    const names = quickReplies.filter((q) => f.enviar_atalho.permitidas.includes(q.id)).map((q) => q.shortcut)
+    const names = [...new Set(quickReplies.filter((q) => atalhos.permitido(f.enviar_atalho.permitidas, q)).map((q) => q.shortcut))]
     if (names.length) {
       defs.push({
         name: "enviar_atalho",
@@ -282,8 +284,8 @@ function createExecutor(ctx) {
     }
 
     if (name === "enviar_atalho") {
-      const qr = (ctx.quickReplies || []).find((q) => q.shortcut === input.atalho && f.permitidas.includes(q.id))
-      if (!qr) return record(name, input, { ok: false, error: "Atalho não permitido." })
+      const { qr, error } = atalhos.escolher(ctx.quickReplies, f.permitidas, input.atalho)
+      if (!qr) return record(name, input, { ok: false, error })
       effects.quickReply = qr.id
       return record(name, input, { ok: true, aviso: "O atalho será enviado depois da sua mensagem." })
     }
