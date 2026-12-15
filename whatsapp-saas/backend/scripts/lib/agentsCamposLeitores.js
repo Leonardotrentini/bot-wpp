@@ -26,6 +26,8 @@ module.exports = {
   "conhecimento.catalogo.slug": info("usado pelo botão Sincronizar catálogo, não pelo agente"),
   "conhecimento.catalogo.totalProdutos": info("resultado da última sincronização"),
   "conhecimento.catalogo.ultimaSync": info("resultado da última sincronização"),
+  "conhecimento.ofertasRoteiro.[].key": info("identificador"),
+  "conhecimento.ofertasRoteiro.[].substitui": info("só existe no SDR Vesto; a validação recusa aqui e a tela não mostra"),
   "conhecimento.produtos.[].id": info("identificador"),
   "conhecimento.produtos.[].origem": info("manual ou catálogo"),
   "convivencia.etapasBloqueiamFu.[]": r("engine.js", /convivencia\.etapasBloqueiamFu/),

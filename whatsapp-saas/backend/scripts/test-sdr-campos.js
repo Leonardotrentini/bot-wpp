@@ -35,6 +35,7 @@ function fingerprint() {
       S.revenueBlock(null),
       ...[5000, 20000, 60000, 500000].map((v) => S.revenueBlock({ valor_mensal: v, faixa: "", fonte_texto: "x" })),
       T.buildSdrTools(),
+      S.offersPrompt(),
       ["interesse_consultoria", "pedir_agendamento_manual"].map(T.toolLeadMessage),
       S.fuSchedule(),
       S.fuScheduleNew(),
@@ -58,6 +59,7 @@ function mutate(def, v) {
   if (def.type === "list" || def.type === "phones") return ["frase mutada 123"]
   if (def.type === "phone") return "5511900001111"
   if (def.type === "rules") return require("../src/lib/crmAiSdrRules").normalizeRules([{ key: "mutada", nome: "Mutada", descricao: "regra mutada" }]).value
+  if (def.type === "offers") return [require("../src/lib/offers").completar({ key: "mutada", nome: "Mutada", estado: "ligada" })]
   if (["money", "moneyOrEmpty", "int", "number", "hour"].includes(def.type)) return Number(v || 0) + 1
   return `${v} [MUTADO]`
 }

@@ -18,6 +18,7 @@ const SCHEMA_VERSION = 1
  */
 const REGRAS_VERSAO = 2
 const rules = require("../handoffRules")
+const offers = require("../offers")
 const usaRegrasNovas = (cfg) => Number(cfg?.regrasVersao || 1) >= 2
 const DIAS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"]
 const QUEM_ATUA = ["agente", "humano", "encerrado"]
@@ -141,6 +142,7 @@ function blankConfig() {
       catalogo: { slug: "", ativo: false, ultimaSync: null, totalProdutos: 0, link: "" },
       regras: { pedidoMinimo: "", faixas: "", pagamento: "", frete: "", prazos: "", outras: "" },
       ofertas: [],
+      ofertasRoteiro: [],
       links: [],
       faq: [],
       objecoes: [],
@@ -471,6 +473,7 @@ function normalizeConfig(cfg) {
   merged.humano.gatilhos = (merged.humano.gatilhos || []).map((g) =>
     deepMerge(gatilhoBase(), g),
   )
+  merged.conhecimento.ofertasRoteiro = (Array.isArray(merged.conhecimento.ofertasRoteiro) ? merged.conhecimento.ofertasRoteiro : []).map(offers.completar)
   for (const d of DIAS) merged.equipe.horarios[d] = deepMerge({ ativo: false, inicio: "08:00", fim: "18:00" }, merged.equipe.horarios[d])
   return merged
 }
@@ -493,6 +496,11 @@ function motivoParaMesmoAssim(cfg, g) {
   const st = g?.acao?.estagio ? cfg.funil.estagios.find((s) => s.key === g.acao.estagio) : null
   if (st && st.quemAtua !== "agente") return `o estágio "${st.nome}" não é atendido pelo agente`
   return null
+}
+
+/** Gatilhos que valem agora: o do aceite de uma oferta acompanha o estado dela (ver offers.js). */
+function gatilhosAtivos(cfg) {
+  return offers.regrasComOfertas(cfg.humano.gatilhos.filter((g) => g.ativo), cfg.conhecimento?.ofertasRoteiro)
 }
 
 /** O gatilho faz o agente parar? (nas regras antigas, sempre parava) */
@@ -659,6 +667,20 @@ function validateConfig(cfgIn, ctx = {}) {
     if (g.acao?.estagio && !keys.has(g.acao.estagio)) err(`humano.gatilhos.${i}.acao.estagio`, `Estágio "${g.acao.estagio}" não existe.`)
   }
 
+  // 8b. Ofertas com roteiro
+  const ofs = cfg.conhecimento.ofertasRoteiro
+  for (const e of offers.validarLista(ofs, { regras: cfg.humano.gatilhos })) err(`conhecimento.ofertasRoteiro${e.path ? `.${e.path}` : ""}`, e.msg)
+  for (const a of offers.avisos(ofs, cfg.humano.gatilhos.filter((g) => g.ativo))) warn(`conhecimento.ofertasRoteiro.${a.path}`, a.msg)
+  if (offers.ativas(ofs, { teste: true }).length && !cfg.ferramentas.escalar_humano.ativo) {
+    err("ferramentas.escalar_humano", "Há oferta com roteiro no ar e a ferramenta de passar para humano está desligada: ninguém seria avisado do aceite.")
+  }
+  for (const [i, g] of cfg.humano.gatilhos.entries()) {
+    const minhas = ofs.filter((o) => g.key && o?.regra === g.key)
+    if (g.ativo && minhas.length && !offers.ativas(minhas).length) {
+      warn(`humano.gatilhos.${i}.ativo`, `Regra "${g.nome || g.key}": só vale para os leads quando a oferta "${minhas[0].nome || minhas[0].key}" estiver ligada.`)
+    }
+  }
+
   // 9. Alertas
   const instPhones = new Map((ctx.instancePhones || []).map((x) => [digits(x.phone), x]))
   for (const [i, d] of cfg.alertas.destinatarios.entries()) {
@@ -774,6 +796,7 @@ module.exports = {
   validateConfig,
   diffConfigs,
   stripForCopy,
+  gatilhosAtivos,
   deepMerge,
   flatten,
   digits,

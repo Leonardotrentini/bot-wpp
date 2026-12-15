@@ -178,6 +178,15 @@ function fieldItem(key, extra = {}) {
       value: rules.length ? rules.map((r) => `${r.nome}${r.ativo ? "" : " (desligada)"}: ${r.descricao}`) : ["Nenhuma regra: valem só as passagens de sempre do SDR."],
     }
   }
+  if (def.type === "offers") {
+    const estado = { desligada: "desligada", teste: "só testes", ligada: "ligada" }
+    const list = Array.isArray(current) ? current : []
+    return {
+      ...base,
+      kind: "list",
+      value: list.length ? list.map((o) => `${o.nome} (${estado[o.estado]}): ${o.etapas.length} etapa(s)${o.preco ? `, ${require("./offers").dinheiro(o.preco)}` : ""}`) : ["Nenhuma oferta com roteiro: vale o texto de consultoria de sempre."],
+    }
+  }
   if (def.type === "long") return { kind: "long", copy: true, ...base, value: String(current ?? "") }
   return { ...base, value: fmtFieldValue(def, current) }
 }
@@ -316,7 +325,8 @@ function buildScopeSection() {
       },
       fieldItem("onde.tagsDesligam", { note: "Ao aplicar uma destas tags, o SDR é desligado na conversa." }),
       fieldItem("onde.tagsBloqueiamFu", { note: "Bloqueiam follow-up e mensagem proativa (o SDR ainda responde quem escrever, exceto ATENDIMENTO HUMANO)." }),
-      fieldItem("onde.etapasBloqueiamFu"),
+      fieldItem("onde.etapasBloqueiamFu", { note: "Só follow-up e mensagem proativa: se o lead escrever, o SDR responde." }),
+      fieldItem("onde.etapasNaoResponde", { note: "Nestas etapas o SDR fica em silêncio até a conversa mudar de etapa. Ninguém é avisado quando o lead escreve." }),
       fieldItem("onde.telefonesBloqueados", {
         note: `Soma com a env AI_SDR_BLOCKED_PHONES (${envBlocked.length} número(s)). Em vigor agora: ${all.length} número(s) — ${all.map(maskPhone).join(", ") || "nenhum"}.`,
       }),
@@ -525,7 +535,7 @@ function buildQualificationSection() {
         label: "Regra de proposta em vigor",
         kind: "long",
         value: [
-          `< ${pricing.cutLabel}/mês → downsell consultoria (${S()["downsell.modo"] === "sdr" ? "o SDR apresenta" : "manual: alerta ao Leo + ATENDIMENTO HUMANO + SDR para"})`,
+          `< ${pricing.cutLabel}/mês → ${settingsMod.downsellOffer() ? `oferta ${settingsMod.downsellOffer().nome}, com roteiro` : "downsell consultoria"} (${settingsMod.downsellOffer() ? "o SDR apresenta; a regra do aceite avisa" : S()["downsell.modo"] === "sdr" ? "o SDR apresenta" : "manual: alerta ao Leo + ATENDIMENTO HUMANO + SDR para"})`,
           pricing.tier2On
             ? `${pricing.cutLabel} até R$ ${(pricing.tier2 - 1).toLocaleString("pt-BR")} → ${pricing.plan1}`
             : `≥ ${pricing.cutLabel} → ${pricing.plan1}`,
@@ -588,6 +598,15 @@ function buildQualificationSection() {
       },
     ],
   }
+}
+
+function buildOffersSection() {
+  const item = fieldItem("ofertas.lista", {
+    note: "“Só testes” aparece no Testar, nunca para um lead. A regra do aceite só vale com a oferta ligada e depois que o preço foi enviado.",
+  })
+  item.edit.rules = (settingsMod.get()["regras.passagem"] || []).map((r) => ({ key: r.key, nome: r.nome, ativo: r.ativo }))
+  item.edit.modelo = settingsMod.offerFromDownsell()
+  return { id: "ofertas", title: "Ofertas com roteiro", items: [item] }
 }
 
 /** stages = etapas do funil, para o editor avisar quando o nome não existe. */
@@ -1168,6 +1187,7 @@ async function buildSdrPanel(prisma, { userId = cfg.VESTO_USER_ID, organizationI
     buildFormatSection(),
     buildFollowUpSection(),
     buildQualificationSection(),
+    buildOffersSection(),
     buildRulesSection(stages),
     buildRaulSection(),
     buildAgendaSection(google),

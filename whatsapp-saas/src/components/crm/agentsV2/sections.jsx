@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react'
 import { RefreshCw, Wand2, FileText, Eye } from 'lucide-react'
 import { Button } from '../../common/Button.jsx'
+import { OffersEditor } from '../OffersEditor.jsx'
 import { RuleActionFields, RuleConditionFields } from '../RuleFields.jsx'
 import {
   Field,
@@ -467,6 +468,14 @@ function ConhecimentoSection({ cfg, set, errors, onCatalogSync, syncing, onExtra
               </Grid>
             </>
           )}
+        />
+      </SectionCard>
+      <SectionCard title="Ofertas com roteiro" description="Preço, etapas em ordem, dúvidas e a regra que avisa uma pessoa quando o lead aceita.">
+        <OffersEditor
+          value={k.ofertasRoteiro || []}
+          onChange={(v) => set('conhecimento.ofertasRoteiro', v)}
+          rules={cfg.humano.gatilhos || []}
+          error={(p) => errorFor(errors, `conhecimento.ofertasRoteiro.${p}`)}
         />
       </SectionCard>
       <SectionCard title="Links">

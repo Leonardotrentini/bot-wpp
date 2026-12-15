@@ -19,6 +19,7 @@ const SECTION_TITLES = {
   formato: "Formato",
   follow_up: "Follow-up",
   qualificacao_preco: "Qualificação e preço",
+  ofertas: "Ofertas com roteiro",
   regras: "Quando chamar uma pessoa",
   raul: "Passagem pro Raul",
   agenda: "Agenda",
@@ -95,6 +96,7 @@ function safeDraft(d) {
     alterado_em: d.updatedAt,
     mudancas: d.changes.map(safeChange),
     ...(d.errors.length ? { erros: d.errors } : {}),
+    ...(d.warnings.length ? { avisos: d.warnings } : {}),
     campos_sem_efeito: d.inactiveFields.map((f) => ({ campo: f.key, rotulo: f.label, motivo: f.reason })),
     aviso: "É só rascunho: o atendimento continua na versão publicada. Publicar é feito por uma pessoa no painel (Agentes IA > SDR Vesto v2).",
   }
@@ -202,6 +204,8 @@ async function verConfigSdr(userId, { secao = null } = {}) {
       faixaBaloes: vars.faixaBaloes,
       agendaAberta: vars.agendaAberta,
       resumoFollowUp: vars.resumoFollowUp,
+      /** A consultoria de hoje no formato de ofertas.lista, desligada e ainda sem a regra do aceite. */
+      oferta_da_consultoria: settings.offerFromDownsell(),
     },
     campos_sem_efeito: settings.inactiveFields().map((f) => ({ campo: f.key, rotulo: f.label, motivo: f.reason })),
     secoes: out,

@@ -200,6 +200,12 @@ async function shouldSkipSdr(deps, conversation, opts = {}) {
 
   // ── REATIVO: lead mandou mensagem agora → responde (exceto HUMANO acima) ──
   if (mode === "reactive") {
+    // Etapas escolhidas no painel em que o SDR não responde (vazio = responde em todas).
+    const naoResponde = sdrCfg()["onde.etapasNaoResponde"]
+    if (naoResponde.length && full.kanbanStageId) {
+      const etapa = full.kanbanStage || (await prisma.crmKanbanStage.findUnique({ where: { id: full.kanbanStageId } }))
+      if (require("./crmAiSdrSettings").tagMatches("onde.etapasNaoResponde", etapa?.name)) return { skip: true, reason: "excluded_stage" }
+    }
     // Pausa de emergência do painel. (Follow-up não é pulado: fica segurado em materializeSdrDelivery.)
     if (await sdrPause.isPaused(prisma)) return { skip: true, reason: sdrPause.REASON }
     const recent = await prisma.crmMessage.findMany({
@@ -1228,6 +1234,8 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
   // FU: sem tools (evita thinking-block bind no loop) — só texto
   const tools = followUpTouch || (dryRun && !simulate) ? [] : buildSdrTools()
   const rulesText = tools.length ? sdrRules.rulesPrompt() : ""
+  const offersText = require("./crmAiSdrSettings").offersPrompt({ comFerramentas: tools.length > 0 })
+  if (offersText) systemBlocks.push({ type: "text", text: offersText })
   if (rulesText) systemBlocks.push({ type: "text", text: rulesText })
   let result = await callSdrModel({
     systemBlocks,

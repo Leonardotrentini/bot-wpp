@@ -247,6 +247,10 @@ function auditDetail(name, args) {
 const SECOES = ["escopo", "cerebro", "identidade", "funil", "conhecimento", "mensagens", "followUp", "humano", "alertas", "ferramentas", "convivencia", "midia", "seguranca", "equipe", "ficha", "relatorio", "posVenda"]
 
 /** Definição das 11 ferramentas (nome, título, descrição, schema), comum ao MCP do CRM e ao Scanner. */
+/** Formato da oferta com roteiro, igual no SDR e nos agentes (sem a chave de fechamento). */
+const OFERTA_FORMATO =
+  "{key, nome, estado: desligada|teste|ligada (teste = só no Testar/simulador), paraQuem, preco (número ou null), parcelas, inclui[], etapas:[{nome, objetivo, texto, pergunta, avancar}] em ordem (os textos aceitam {{preco}} {{parcelas}} {{oferta}}), precoAntes (o que fazer se perguntar o preço antes), faq:[{pergunta,resposta}], objecoes:[{objecao,resposta}], nuncaPrometer[], regra (obrigatória em teste ou ligada; com preço, ela só vale depois de ele ser enviado)"
+
 function toolSpecs() {
   const agenteId = z.string().min(1).describe("ID do agente (veja listar_agentes).")
   return [
@@ -261,7 +265,7 @@ function toolSpecs() {
       template: z.string().max(40).optional().describe("Veja listar_templates_agente. Padrão: atacado_moda."),
       alteracoes: z.record(z.string(), z.any()).optional().describe("Objeto parcial com as mesmas seções de ver_agente (merge profundo; listas são substituídas inteiras)."),
     }],
-    ["atualizar_rascunho", "Atualizar rascunho do agente", "Altera só o RASCUNHO (merge profundo; listas são substituídas inteiras). Não muda o atendimento até alguém publicar no painel. Contas, piloto, telefones e destinatários de alerta só pelo painel. Regras de passagem em humano.gatilhos: {key, ativo, nome, descricao, palavras[], naoDispara[], condicao:{tipo: nenhuma|texto_enviado|tag, valores[]}, dados:[{chave,nome}], acao:{tags[], etapaId, estagio, mensagem, mensagemForaHorario, aviso, alertaTipo, parar, coletar:{ativo,chave,nome,opcoes[],aviso}, lembretes:{ativo,minutos[],inicio,fim}}}.", {
+    ["atualizar_rascunho", "Atualizar rascunho do agente", "Altera só o RASCUNHO (merge profundo; listas são substituídas inteiras). Não muda o atendimento até alguém publicar no painel. Contas, piloto, telefones e destinatários de alerta só pelo painel. Regras de passagem em humano.gatilhos: {key, ativo, nome, descricao, palavras[], naoDispara[], condicao:{tipo: nenhuma|texto_enviado|tag, valores[]}, dados:[{chave,nome}], acao:{tags[], etapaId, estagio, mensagem, mensagemForaHorario, aviso, alertaTipo, parar, coletar:{ativo,chave,nome,opcoes[],aviso}, lembretes:{ativo,minutos[],inicio,fim}}}. Ofertas com roteiro em conhecimento.ofertasRoteiro: " + OFERTA_FORMATO + "}. `regra` é a key de um gatilho de humano.gatilhos.", {
       agente_id: agenteId,
       alteracoes: z.record(z.string(), z.any()).describe("Objeto parcial com as seções a mudar."),
       nome: z.string().max(80).optional(),
@@ -346,4 +350,4 @@ function registerAgentToolsScanner(server, actor, { textResult, contaSchema, log
   }
 }
 
-module.exports = { registerAgentTools, registerAgentToolsScanner, scannerResolver, handlers, toolSpecs, AGENT_TOOL_NAMES, WRITE_TOOLS, BLOCKED_PATCH_PREFIXES, blockedKeys }
+module.exports = { registerAgentTools, registerAgentToolsScanner, scannerResolver, handlers, toolSpecs, AGENT_TOOL_NAMES, OFERTA_FORMATO, WRITE_TOOLS, BLOCKED_PATCH_PREFIXES, blockedKeys }

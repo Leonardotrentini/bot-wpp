@@ -166,14 +166,14 @@ function passaUmMinuto() {
 // ───────────────────────── SDR ponta a ponta ─────────────────────────
 const VESTO = cfg.VESTO_USER_ID
 let deps
-async function sdrWorld(historico = ["São 3 calls, fica R$ 497 em até 3x. Faz sentido?"], regras = [ACEITOU]) {
+async function sdrWorld(historico = ["São 3 calls, fica R$ 497 em até 3x. Faz sentido?"], regras = [ACEITOU], extras = {}) {
   db = fakeSdr.createDb()
   deps = { prisma: db.prisma, io: null }
   await settings.refresh(db.prisma)
   sentSdr.length = leo.length = sdrCalls.length = 0
   sdrQueue = []
   leoOk = true
-  if (regras.length) await settings.saveVersion(db.prisma, { overrides: overridesCom(regras), note: "teste", actorId: "a", actorName: "a" })
+  if (regras.length) await settings.saveVersion(db.prisma, { overrides: { ...overridesCom(regras), ...extras }, note: "teste", actorId: "a", actorName: "a" })
   await db.prisma.crmKanbanStage.create({ data: { id: "st_cons", userId: VESTO, name: "Consultoria (downsell)", sortOrder: 1 } })
   await db.prisma.crmContact.create({ data: { id: "c1", userId: VESTO, name: "Maria Souza", phone: "5511999990001", remoteJid: "5511999990001@s.whatsapp.net", customFields: { loja: "Loja da Maria" } } })
   await db.prisma.crmConversation.create({ data: { id: "v1", userId: VESTO, contactId: "c1", remoteJid: "5511999990001@s.whatsapp.net", aiEnabled: true } })
@@ -352,7 +352,7 @@ const escala = (extra = {}) => ({
   stop_reason: "tool_use",
 })
 
-async function agentWorld({ status = "auto", regra = PLANO, enviado = "O Plano Vitrine sai por R$89 por mês" } = {}) {
+async function agentWorld({ status = "auto", regra = PLANO, enviado = "O Plano Vitrine sai por R$89 por mês", mutate = null } = {}) {
   db = fakeAg.createDb({
     organizationMember: [{ id: "m1", organizationId: ORG, userId: USER, role: "OWNER" }],
     organizationAgentKeys: [{ id: "k1", organizationId: ORG, anthropicKeyEnc: encryptApiKey("sk-ant-api03-TESTE-abcd"), anthropicLast4: "abcd", budgetAction: "pausar" }],
@@ -370,16 +370,20 @@ async function agentWorld({ status = "auto", regra = PLANO, enviado = "O Plano V
   c.midia.audio.ativo = c.midia.imagem.ativo = false
   for (const d of Object.keys(c.equipe.horarios)) c.equipe.horarios[d] = { ativo: true, inicio: "00:00", fim: "23:59" }
   c.humano.gatilhos = [clone(regra)]
+  mutate?.(c)
   await store.saveDraft(prisma, { agentId: agent.id, organizationId: ORG, config: c, actor: USER })
   await store.publish(prisma, { agentId: agent.id, organizationId: ORG, actor: USER })
   await store.setStatus(prisma, { agentId: agent.id, organizationId: ORG, status, actor: USER })
   store.invalidate()
-  const w = { prisma, agent, sent: [], alertas: [], queue: [] }
+  const w = { prisma, agent, sent: [], alertas: [], queue: [], pedidos: [] }
   w.deps = {
     prisma,
     io: null,
     noTyping: true,
-    fetchImpl: async () => ({ ok: true, status: 200, json: async () => w.queue.shift() || llm("Certo!") }),
+    fetchImpl: async (_url, init) => {
+      w.pedidos.push(String(init?.body || ""))
+      return { ok: true, status: 200, json: async () => w.queue.shift() || llm("Certo!") }
+    },
     sendCrmTextMessage: async (_d, { userId, conversationId, body, source }) => {
       w.sent.push(body)
       await prisma.crmMessage.create({ data: { userId, conversationId, messageId: `o${w.sent.length}`, fromMe: true, type: "text", body, source, sentBySource: "agente_ia", timestamp: new Date() } })
@@ -465,7 +469,11 @@ async function main() {
   await testConstrutor()
   done()
 }
-main().catch((err) => {
-  console.error(err)
-  process.exit(1)
-})
+// Os mundos falsos também servem ao test-ofertas.js.
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err)
+    process.exit(1)
+  })
+}
+module.exports = { ACEITOU, PLANO, MSG, clone, sdrWorld, agentWorld, aciona, escala, llm, sdrCalls, sentSdr, leo, filaSdr: (q) => (sdrQueue = q), banco: () => db }

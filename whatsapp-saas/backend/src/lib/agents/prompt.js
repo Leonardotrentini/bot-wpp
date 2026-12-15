@@ -44,7 +44,7 @@ function coreBlock(config) {
     L.push(`\n## Tag ${config.funil.qualificado.tag}\nAdicione a tag ${config.funil.qualificado.tag} (add_tag) SOMENTE quando: ${config.funil.qualificado.criterio}\nEssa tag dispara evento de conversão no anúncio: na dúvida, NÃO marque.`)
   }
 
-  const gat = config.humano.gatilhos.filter((g) => g.ativo)
+  const gat = require("./config").gatilhosAtivos(config)
   const segue = (g) => !require("./config").gatilhoPara(config, g)
   if (gat.length) {
     L.push("\n## Quando passar para um humano (use escalar_humano com o gatilho certo e pare)")
