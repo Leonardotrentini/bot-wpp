@@ -7,6 +7,17 @@
 const { MODELS, modelInfo, TRANSCRIBE_MODELS } = require("./pricing")
 
 const SCHEMA_VERSION = 1
+/**
+ * Regras do motor com que uma config foi PUBLICADA. Versões já publicadas (1) continuam se comportando
+ * exatamente como antes; toda publicação nova grava 2. O que muda na 2:
+ *  - gatilho com "Agente para de responder" desligado realmente continua atendendo e manda a mensagem de passagem;
+ *  - "Fora do horário do time" sai mesmo se a mensagem de passagem não tiver {{quando}};
+ *  - convivencia.maxSemRespostaReativo vale (antes era 6 fixo);
+ *  - "Aceitar datas combinadas" desligado tira a ferramenta de agendar retorno;
+ *  - o modelo de tarefas internas, que nada usa, deixa de exigir chave.
+ */
+const REGRAS_VERSAO = 2
+const usaRegrasNovas = (cfg) => Number(cfg?.regrasVersao || 1) >= 2
 const DIAS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"]
 const QUEM_ATUA = ["agente", "humano", "encerrado"]
 const UNIDADES = ["min", "h", "d"]
@@ -71,6 +82,7 @@ function horarioPadrao() {
 function blankConfig() {
   return {
     schemaVersion: SCHEMA_VERSION,
+    regrasVersao: REGRAS_VERSAO,
     escopo: {
       contas: [],
       piloto: { ativo: true, telefones: [] },
@@ -163,7 +175,7 @@ function blankConfig() {
       etapasBloqueiamFu: [],
       pausaHumanaHoras: 24,
       fluxosSuprimidos: [],
-      maxSemRespostaReativo: 5,
+      maxSemRespostaReativo: 6,
     },
     midia: {
       audio: { ativo: false, modelo: "gpt-4o-mini-transcribe", limiteConversaDia: 10 },
@@ -366,7 +378,7 @@ function templateAtacadoModa() {
       etapasBloqueiamFu: [],
       pausaHumanaHoras: 24,
       fluxosSuprimidos: [],
-      maxSemRespostaReativo: 5,
+      maxSemRespostaReativo: 6,
     },
     midia: {
       audio: { ativo: true, modelo: "gpt-4o-mini-transcribe", limiteConversaDia: 10 },
@@ -430,6 +442,9 @@ function normalizeConfig(cfg) {
   const base = blankConfig()
   const merged = deepMerge(base, isPlainObject(cfg) ? cfg : {})
   merged.schemaVersion = SCHEMA_VERSION
+  merged.regrasVersao = isPlainObject(cfg) ? Number(cfg.regrasVersao || 1) : REGRAS_VERSAO
+  // O campo não valia (era 6 fixo) e todo agente guardava 5 sem ninguém escolher: mantém os 6 de verdade.
+  if (!usaRegrasNovas(merged) && merged.convivencia.maxSemRespostaReativo === 5) merged.convivencia.maxSemRespostaReativo = 6
   // ferramentas: garante todas as chaves
   for (const n of TOOL_NAMES) {
     if (!isPlainObject(merged.ferramentas[n])) merged.ferramentas[n] = { ativo: false, permitidas: [] }
@@ -444,6 +459,61 @@ function normalizeConfig(cfg) {
   )
   for (const d of DIAS) merged.equipe.horarios[d] = deepMerge({ ativo: false, inicio: "08:00", fim: "18:00" }, merged.equipe.horarios[d])
   return merged
+}
+
+/** Rascunho como ele vai ficar ao publicar (sempre com as regras novas do motor). */
+function normalizeDraft(cfg) {
+  const out = normalizeConfig(cfg)
+  out.regrasVersao = REGRAS_VERSAO
+  return out
+}
+
+/**
+ * Por que o agente para mesmo com "Agente para de responder" desligado, ou null.
+ * A tag que desliga o agente e o estágio de humano vencem o interruptor.
+ */
+function motivoParaMesmoAssim(cfg, g) {
+  const desliga = (cfg.convivencia?.tagsDesligam || []).map((t) => String(t).toLowerCase())
+  const tag = (g?.acao?.tags || []).find((t) => desliga.includes(String(t).toLowerCase()))
+  if (tag) return `a tag ${tag} desliga o agente (Convivência)`
+  const st = g?.acao?.estagio ? cfg.funil.estagios.find((s) => s.key === g.acao.estagio) : null
+  if (st && st.quemAtua !== "agente") return `o estágio "${st.nome}" não é atendido pelo agente`
+  return null
+}
+
+/** O gatilho faz o agente parar? (nas regras antigas, sempre parava) */
+function gatilhoPara(cfg, g) {
+  if (!usaRegrasNovas(cfg)) return true
+  return g?.acao?.parar !== false || Boolean(motivoParaMesmoAssim(cfg, g))
+}
+
+/** O agente pode marcar retorno na data pedida pelo lead? (nas regras antigas o interruptor não era lido) */
+function aceitaMarcos(cfg) {
+  return !usaRegrasNovas(cfg) || cfg.followUp?.marcos?.ativo !== false
+}
+
+/** Mensagem de passagem efetiva de um gatilho, antes de preencher as variáveis. */
+function textoPassagem(cfg, g) {
+  return String(g?.acao?.mensagem || "").trim() || cfg.mensagens.passagem.porGatilho?.[g?.key] || cfg.mensagens.passagem.padrao || ""
+}
+
+/** O que muda no comportamento ao passar esta config das regras antigas para as novas (lista de textos). */
+function impactoRegrasNovas(cfg) {
+  const out = []
+  for (const g of (cfg?.humano?.gatilhos || []).filter((x) => x.ativo)) {
+    const txt = textoPassagem(cfg, g)
+    if (g.acao?.parar === false && !motivoParaMesmoAssim(cfg, g)) out.push(`Gatilho "${g.nome || g.key}": o agente passa a continuar atendendo.`)
+    if (String(cfg.mensagens.foraHorario || "").trim() && txt && !txt.includes("{{quando}}")) {
+      out.push(`Gatilho "${g.nome || g.key}": fora do horário, a mensagem passa a incluir o texto "Fora do horário do time".`)
+    }
+  }
+  if (cfg?.followUp?.marcos?.ativo === false && cfg.ferramentas?.agendar_follow_up?.ativo) out.push("O agente deixa de aceitar datas combinadas com o lead (interruptor desligado).")
+  const { providerOf } = require("./pricing")
+  const c = cfg?.cerebro || {}
+  if (c.modeloInterno && ![c.modelo, c.modeloReserva].filter(Boolean).map(providerOf).includes(providerOf(c.modeloInterno))) {
+    out.push("A chave do modelo de tarefas internas deixa de ser exigida (nada usa esse modelo).")
+  }
+  return out
 }
 
 function digits(v) {
@@ -558,6 +628,13 @@ function validateConfig(cfgIn, ctx = {}) {
     if (gkeys.has(g.key)) err(`humano.gatilhos.${i}.key`, "Gatilho repetido.")
     gkeys.add(g.key)
     if (!String(g.descricao || "").trim()) err(`humano.gatilhos.${i}.descricao`, "Descreva o gatilho para o modelo.")
+    if (g.ativo && g.acao?.parar === false) {
+      const porque = motivoParaMesmoAssim(cfg, g)
+      if (porque) warn(`humano.gatilhos.${i}.acao.parar`, `Gatilho "${g.nome || g.key}": você pediu para o agente continuar, mas ele vai parar porque ${porque}.`)
+    }
+    if (String(g.acao?.mensagem || "").trim() && String(cfg.mensagens.passagem.porGatilho?.[g.key] || "").trim()) {
+      warn(`mensagens.passagem.porGatilho.${g.key}`, `A mensagem por motivo de "${g.nome || g.key}" não é usada: o gatilho tem mensagem própria.`)
+    }
     if (g.acao?.estagio && !keys.has(g.acao.estagio)) err(`humano.gatilhos.${i}.acao.estagio`, `Estágio "${g.acao.estagio}" não existe.`)
   }
 
@@ -586,6 +663,8 @@ function validateConfig(cfgIn, ctx = {}) {
 
   // 11. Convivência
   if (!(cfg.convivencia.pausaHumanaHoras >= 0 && cfg.convivencia.pausaHumanaHoras <= 720)) err("convivencia.pausaHumanaHoras", "Entre 0 e 720 horas.")
+
+  if (!(cfg.convivencia.maxSemRespostaReativo >= 2 && cfg.convivencia.maxSemRespostaReativo <= 20)) err("convivencia.maxSemRespostaReativo", "Entre 2 e 20.")
 
   // 12. Mídia
   if (cfg.midia.audio.ativo && !TRANSCRIBE_MODELS.some((m) => m.id === cfg.midia.audio.modelo)) err("midia.audio.modelo", "Modelo de transcrição desconhecido.")
@@ -622,6 +701,8 @@ function diffConfigs(a, b) {
   const keys = new Set([...Object.keys(fa), ...Object.keys(fb)])
   const out = []
   for (const k of [...keys].sort()) {
+    // Controle interno: só aparece como mudança quando muda mesmo o comportamento deste agente.
+    if (k === "regrasVersao" && !(b && impactoRegrasNovas(normalizeConfig(b)).length)) continue
     const va = fa[k]
     const vb = fb[k]
     if (JSON.stringify(va) !== JSON.stringify(vb)) out.push({ path: k, antes: va === undefined ? null : va, depois: vb === undefined ? null : vb })
@@ -662,6 +743,12 @@ module.exports = {
   blankConfig,
   templateAtacadoModa,
   normalizeConfig,
+  normalizeDraft,
+  usaRegrasNovas,
+  gatilhoPara,
+  textoPassagem,
+  aceitaMarcos,
+  impactoRegrasNovas,
   validateConfig,
   diffConfigs,
   stripForCopy,

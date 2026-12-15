@@ -52,10 +52,14 @@ function requireOwner(req) {
 
 async function agentPayload(agent) {
   const published = await store.publishedConfig(prisma, agent)
-  const draft = agent.draftConfig ? cfgLib.normalizeConfig(agent.draftConfig) : published
+  const draft = agent.draftConfig ? cfgLib.normalizeDraft(agent.draftConfig) : published
   const ctx = await store.validationContext(prisma, agent.organizationId)
   const v = draft ? cfgLib.validateConfig(draft, ctx) : { errors: [], warnings: [] }
   const reasons = await store.readiness(prisma, agent)
+  // Versão no ar anterior às regras novas do motor: avisa o que passa a valer só ao publicar.
+  if (published && draft && !cfgLib.usaRegrasNovas(published)) {
+    v.warnings.push(...cfgLib.impactoRegrasNovas(draft).map((t) => ({ path: "regrasVersao", msg: `Ao publicar, passa a valer: ${t}` })))
+  }
   return {
     id: agent.id,
     name: agent.name,
@@ -363,7 +367,7 @@ function createAgentsV2Router({ io = null } = {}) {
     wrap(async (req, res) => {
       const agent = await store.getAgentForOrg(prisma, req.params.id, requireOrg(req))
       const which = req.query.from === "draft" ? "draft" : "published"
-      const cfg = which === "draft" ? cfgLib.normalizeConfig(agent.draftConfig) : await store.publishedConfig(prisma, agent)
+      const cfg = which === "draft" ? cfgLib.normalizeDraft(agent.draftConfig) : await store.publishedConfig(prisma, agent)
       res.json({ kind: "vesto-agente", schemaVersion: cfgLib.SCHEMA_VERSION, name: agent.name, from: which, exportedAt: new Date().toISOString(), config: cfgLib.stripForCopy(cfg || agent.draftConfig || {}) })
     }),
   )
@@ -403,7 +407,7 @@ function createAgentsV2Router({ io = null } = {}) {
     wrap(async (req, res) => {
       requireOwner(req)
       const agent = await store.getAgentForOrg(prisma, req.params.id, req.dataScope.orgId)
-      const cfg = cfgLib.normalizeConfig(agent.draftConfig)
+      const cfg = cfgLib.normalizeDraft(agent.draftConfig)
       const userId = req.body?.userId || cfg.escopo.contas[0]
       const ctx = await store.validationContext(prisma, req.dataScope.orgId)
       if (!userId || !ctx.memberUserIds.includes(userId)) throw store.httpError(400, "VALIDATION", "Escolha uma conta da empresa.")

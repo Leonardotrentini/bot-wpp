@@ -22,6 +22,7 @@ const {
 const { trackEvent } = require("./crmAiSdrLearning")
 const { appendSdrNote } = require("./crmAiSdrNotes")
 const { formatRaulPackage, sendRaulPackage } = require("./crmAiSdrRaul")
+const { alertLeo } = require("./alertRetry")
 
 const TOOL_DEFS = {
   ver_conversa: {
@@ -242,10 +243,39 @@ const TOOL_DEFS = {
   },
 }
 
-/** Ferramentas com os textos em vigor (painel: Passagem pro Raul). */
+/** Mensagem que o lead recebe quando a ferramenta roda (painel). Usada no atendimento E no "Testar". */
+function toolLeadMessage(name) {
+  const st = require("./crmAiSdrSettings").get()
+  if (name === "interesse_consultoria") return st["mensagens.downsellLead"]
+  if (name === "pedir_agendamento_manual") return st["mensagens.agendamentoManual"]
+  return null
+}
+
+const RAUL_NOT_CONFIRMED = {
+  ok: false,
+  error: "Lead ainda não confirmou a ligação. Pergunte se pode ligar agora e só então envie o pacote.",
+  leadMessage: null,
+}
+
+/** O lead aceitou a ligação? Mesma regra no atendimento e no "Testar". */
+function leadAcceptedCall(lastLeadText, args = {}) {
+  const acceptRe =
+    /\b(pode sim|pode ser|pode ligar|pode chamar|bora|vamos|fechado|confirma|confirmado|quero|topo|topa|sim|ok|fechou|combinado|pode)\b/i
+  const softConfirm = /aceit|confirm/i.test(String(args?.quotePrice || args?.quotePain || args?.operationSummary || ""))
+  return acceptRe.test(String(lastLeadText || "")) || Boolean(args?.confirmedExplicitly) || softConfirm
+}
+
+/** Ferramentas com os textos em vigor (painel: Mensagens e Passagem pro Raul). */
 function buildSdrTools() {
   const st = require("./crmAiSdrSettings").get()
+  const defaults = require("./crmAiSdrSettings").buildDefaults()
   return Object.values(TOOL_DEFS).map((t) => {
+    // Texto trocado no painel: a descrição que o modelo lê acompanha (sem mudança, fica como sempre foi).
+    if (t.function?.name === "interesse_consultoria" && st["mensagens.downsellLead"] !== defaults["mensagens.downsellLead"]) {
+      const copy = JSON.parse(JSON.stringify(t))
+      copy.function.description = copy.function.description.replace(/Mensagem ao lead: '.*'$/, () => `Mensagem ao lead: '${st["mensagens.downsellLead"]}'`)
+      return copy
+    }
     if (t.function?.name !== "enviar_pacote_raul" || !st["raul.scriptConfirmado"]) return t
     const copy = JSON.parse(JSON.stringify(t))
     copy.function.parameters.properties.scriptText.description = st["raul.scriptConfirmado"]
@@ -513,15 +543,11 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
       .replace(/\s+/g, " ")
       .slice(0, 220)
     const periodLabel = /manh/i.test(period) ? "manhã" : /tard/i.test(period) ? "tarde" : period || "a combinar"
-    try {
-      const { sendAlertToLeo } = require("./leadAlert")
-      await sendAlertToLeo(deps, {
-        userId: conversation.userId,
-        text: `🗓️ AGENDAR CALL — ${contact?.name || "Lead"}${args?.empresa ? ` / ${args.empresa}` : ""} · prefere ${dayPref} (${periodLabel}) · ${summary || "sem resumo"} · ${conversationCrmUrl(conversation.id)}`,
-      })
-    } catch (err) {
-      console.warn("[ai-sdr] agendar call alert:", err?.message || err)
-    }
+    await alertLeo(deps, {
+      conversation,
+      kind: "agendar_call",
+      text: `🗓️ AGENDAR CALL — ${contact?.name || "Lead"}${args?.empresa ? ` / ${args.empresa}` : ""} · prefere ${dayPref} (${periodLabel}) · ${summary || "sem resumo"} · ${conversationCrmUrl(conversation.id)}`,
+    })
     await appendSdrNote(prisma, {
       contactId: conversation.contactId,
       note: `Agenda manual: lead prefere ${dayPref} ${periodLabel} — Leo avisado`,
@@ -536,7 +562,7 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
     return {
       ok: true,
       manualMode: true,
-      leadMessage: require("./crmAiSdrSettings").get()["mensagens.agendamentoManual"],
+      leadMessage: toolLeadMessage("pedir_agendamento_manual"),
       handoff: false,
     }
   }
@@ -680,15 +706,11 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
       where: { id: conversation.id },
       data: { aiEnabled: false, assignedTo: "human", status: "pending" },
     })
-    try {
-      const { sendAlertToLeo } = require("./leadAlert")
-      await sendAlertToLeo(deps, {
-        userId: conversation.userId,
-        text: `⚠️ SDR escalou: ${contact?.name || "Lead"}\n${reason}\n${conversationCrmUrl(conversation.id)}`,
-      })
-    } catch (err) {
-      console.warn("[ai-sdr] alert escalate:", err?.message || err)
-    }
+    await alertLeo(deps, {
+      conversation,
+      kind: "escalou",
+      text: `⚠️ SDR escalou: ${contact?.name || "Lead"}\n${reason}\n${conversationCrmUrl(conversation.id)}`,
+    })
     if (io) {
       io.to(`user:${conversation.userId}`).emit("crm:sdr_escalate", {
         conversationId: conversation.id,
@@ -717,17 +739,7 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
       orderBy: { timestamp: "desc" },
       select: { body: true },
     })
-    const acceptRe =
-      /\b(pode sim|pode ser|pode ligar|pode chamar|bora|vamos|fechado|confirma|confirmado|quero|topo|topa|sim|ok|fechou|combinado|pode)\b/i
-    const lastTxt = String(lastLead?.body || "")
-    const softConfirm = /aceit|confirm/i.test(String(args?.quotePrice || args?.quotePain || args?.operationSummary || ""))
-    if (!acceptRe.test(lastTxt) && !args?.confirmedExplicitly && !softConfirm) {
-      return {
-        ok: false,
-        error: "Lead ainda não confirmou a ligação. Pergunte se pode ligar agora e só então envie o pacote.",
-        leadMessage: null,
-      }
-    }
+    if (!leadAcceptedCall(lastLead?.body, args)) return { ...RAUL_NOT_CONFIRMED }
     let freeSlots = []
     try {
       const qtd = Number(require("./crmAiSdrSettings").get()["agenda.qtdHorarios"]) || 2
@@ -803,16 +815,18 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
       }
     }
     try {
-      const { sendAlertToLeo } = require("./leadAlert")
-      const out = await sendAlertToLeo(deps, {
-        userId: conversation.userId,
+      const out = await alertLeo(deps, {
+        conversation,
+        kind: "avisar_leo",
         text: `${text}\n${conversationCrmUrl(conversation.id)}`,
       })
       await appendSdrNote(prisma, {
         contactId: conversation.contactId,
         note: `Aviso Leo: ${String(args?.reason || text).slice(0, 200)}`,
       })
-      return { ok: Boolean(out?.ok), ...out }
+      // Falhou mas está na fila de reenvio: para o modelo conta como feito (senão ele chama de novo e duplica).
+      const { queued, ...sent } = out
+      return queued ? { ok: true, queued: true } : sent
     } catch (err) {
       return { ok: false, error: err?.message || "falha aviso" }
     }
@@ -843,15 +857,11 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
         update: { enabled: false, lastEscalateReason: "interesse_consultoria" },
       })
     }
-    try {
-      const { sendAlertToLeo } = require("./leadAlert")
-      await sendAlertToLeo(deps, {
-        userId: conversation.userId,
-        text: `💼 Interesse consultoria (downsell)\n${contact?.name || "Lead"} — fat. < R$${require("./crmAiSdrSettings").get()["preco.corteDownsell"]}\n${summary}\n${conversationCrmUrl(conversation.id)}`,
-      })
-    } catch (err) {
-      console.warn("[ai-sdr] downsell alert:", err?.message || err)
-    }
+    await alertLeo(deps, {
+      conversation,
+      kind: "consultoria",
+      text: `💼 Interesse consultoria (downsell)\n${contact?.name || "Lead"} — fat. < R$${require("./crmAiSdrSettings").get()["preco.corteDownsell"]}\n${summary}\n${conversationCrmUrl(conversation.id)}`,
+    })
     await appendSdrNote(prisma, {
       contactId: conversation.contactId,
       note: `Interesse consultoria — SDR parado. ${summary}`,
@@ -866,7 +876,7 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
     return {
       ok: true,
       handoff: true,
-      leadMessage: require("./crmAiSdrSettings").get()["mensagens.downsellLead"],
+      leadMessage: toolLeadMessage("interesse_consultoria"),
     }
   }
 
@@ -876,6 +886,9 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
 module.exports = {
   TOOL_DEFS,
   buildSdrTools,
+  toolLeadMessage,
+  leadAcceptedCall,
+  RAUL_NOT_CONFIRMED,
   executeSdrTool,
   ensureTag,
   ensureStage,

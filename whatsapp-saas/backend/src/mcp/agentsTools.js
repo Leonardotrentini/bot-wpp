@@ -112,7 +112,7 @@ function handlers({ fetchImpl, resolveCtx = (userId) => memberContext(userId), c
     ver_agente: guarded("ver_agente", { owner: false }, async (ctx, _u, args) => {
       const agent = await store.getAgentForOrg(prisma, args.agente_id, ctx.orgId)
       const published = await store.publishedConfig(prisma, agent)
-      const draft = agent.draftConfig ? cfgLib.normalizeConfig(agent.draftConfig) : null
+      const draft = agent.draftConfig ? cfgLib.normalizeDraft(agent.draftConfig) : null
       const which = args.versao === "publicada" ? published : draft || published
       const vctx = await store.validationContext(prisma, ctx.orgId)
       const v = which ? cfgLib.validateConfig(which, vctx) : { errors: [], warnings: [] }

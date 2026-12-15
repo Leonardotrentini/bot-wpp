@@ -80,7 +80,7 @@ function previewAlert(config) {
  * Nunca lança: devolve { sent, failed, skipped }.
  */
 async function sendAlert(deps, { config, tipo, text, fallbackUserId }) {
-  const out = { sent: 0, failed: 0, skipped: 0, to: [] }
+  const out = { sent: 0, failed: 0, skipped: 0, to: [], failedTo: [] }
   const recips = recipientsFor(config, tipo)
   if (!recips.length) {
     out.skipped = 1
@@ -96,6 +96,7 @@ async function sendAlert(deps, { config, tipo, text, fallbackUserId }) {
   }
   if (!conn || typeof deps.sendText !== "function") {
     out.failed = recips.length
+    out.failedTo = recips.map((r) => ({ to: digits(r.telefone), error: conn ? "envio indisponível" : "WhatsApp desconectado" }))
     return out
   }
   for (const r of recips) {
@@ -103,8 +104,9 @@ async function sendAlert(deps, { config, tipo, text, fallbackUserId }) {
       await deps.sendText(conn.instanceName, digits(r.telefone), text)
       out.sent += 1
       out.to.push(digits(r.telefone).slice(-4))
-    } catch {
+    } catch (err) {
       out.failed += 1
+      out.failedTo.push({ to: digits(r.telefone), error: String(err?.message || err).slice(0, 200) })
     }
   }
   return out

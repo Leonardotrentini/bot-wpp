@@ -5,6 +5,10 @@
 
 const { stageByKey } = require("./prompt")
 const alerts = require("./alerts")
+const cfgLib = require("./config")
+
+/** Gatilho que não para o agente: o mesmo aviso não se repete na conversa dentro deste prazo. */
+const REPEAT_ALERT_MS = 24 * 3600000
 
 function emitConversation(deps, conversationId) {
   if (!deps?.io || !conversationId) return
@@ -110,22 +114,46 @@ async function sendAlert(deps, { conv, agent, config, alert, lead, state }) {
   const vars = alerts.alertVars(config, { alert, lead, state, conversationId: conv.id, lastInbound: await lastInboundText(deps.prisma, conv.id) })
   const text = alerts.renderAlert(config, vars)
   const out = await alerts.sendAlert(deps, { config, tipo: alert.tipo || "humano", text, fallbackUserId: conv.userId })
+  // Falhou: fica guardado e é reenviado (antes só contava a falha).
+  for (const f of out.failedTo || []) {
+    await require("../alertRetry").queueFailedAlert(deps.prisma, {
+      system: "agente",
+      conversation: conv,
+      text,
+      error: f.error,
+      agentId: agent?.id || null,
+      instanceUserId: config.alertas.instanciaUserId || conv.userId,
+      to: f.to,
+      tipo: alert.tipo || "humano",
+    })
+  }
   await logEvent(deps.prisma, { agent, conv, type: "alerta", payload: { tipo: alert.tipo, motivo: alert.motivo, enviados: out.sent, falhas: out.failed, semDestinatario: out.skipped > 0 } })
   return out
 }
 
 async function applyEscalation(deps, { conv, agent, config, gatilho, input, stageKey, lead, state }) {
   const { prisma } = deps
+  // Gatilho que NÃO para o agente: avisa uma vez por motivo e segue (sem marcar a conversa como "com humano").
+  const continua = !cfgLib.gatilhoPara(config, gatilho)
+  if (continua) {
+    const recentes = await prisma.crmAiAgentEvent.findMany({
+      where: { conversationId: conv.id, type: "escalou", createdAt: { gte: new Date(Date.now() - REPEAT_ALERT_MS) } },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: { payload: true },
+    })
+    if (recentes.some((e) => e.payload?.gatilho === gatilho.key)) return { repetido: true }
+  }
   for (const t of gatilho.acao.tags || []) await addTag(deps, conv, t, { agentId: agent?.id })
   const st = stageKey ? stageByKey(config, stageKey) : null
   const etapaId = gatilho.acao.etapaId || st?.etapaId || null
   if (etapaId) await moveKanban(deps, conv, etapaId, { agentId: agent?.id, gatilho: gatilho.key })
   const now = new Date()
-  const data = { humanSince: now, humanReason: gatilho.key, lastAlertAt: now, slaAlerts: 0 }
+  const data = continua ? { lastAlertAt: now } : { humanSince: now, humanReason: gatilho.key, lastAlertAt: now, slaAlerts: 0 }
   if (st) Object.assign(data, { stageKey: st.key, stageEnteredAt: now, fuTouches: 0 })
-  if (config.alertas.sla?.ativo) data.slaDueAt = new Date(now.getTime() + Number(config.alertas.sla.minutos || 30) * 60000)
+  if (!continua && config.alertas.sla?.ativo) data.slaDueAt = new Date(now.getTime() + Number(config.alertas.sla.minutos || 30) * 60000)
   await prisma.crmAiAgentConvState.updateMany({ where: { conversationId: conv.id }, data })
-  await cancelPendingAgentDeliveries(prisma, conv.id, "Passado para humano.")
+  if (!continua) await cancelPendingAgentDeliveries(prisma, conv.id, "Passado para humano.")
   await sendAlert(deps, {
     conv,
     agent,
@@ -134,8 +162,9 @@ async function applyEscalation(deps, { conv, agent, config, gatilho, input, stag
     lead,
     state: { ...state, stageKey: st?.key || state?.stageKey },
   })
-  await logEvent(prisma, { agent, conv, type: "escalou", payload: { gatilho: gatilho.key, motivo: input.motivo } })
-  emitAgentState(deps, conv.userId, { conversationId: conv.id, humanSince: now, reason: gatilho.key })
+  await logEvent(prisma, { agent, conv, type: "escalou", payload: { gatilho: gatilho.key, motivo: input.motivo, ...(continua ? { continua: true } : {}) } })
+  emitAgentState(deps, conv.userId, { conversationId: conv.id, humanSince: continua ? null : now, reason: gatilho.key })
+  return { repetido: false }
 }
 
 async function annotate(deps, conv, { campo, valor, config }) {

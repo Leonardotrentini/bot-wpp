@@ -478,6 +478,7 @@ function PanelItem({ item, stale, editing, draft, onDraft }) {
         <ItemValue item={item} />
       )}
       {item.note && <p className="text-xs text-stone-500">{item.note}</p>}
+      {item.inactive && <p className="text-xs text-amber-300">{item.inactive}</p>}
       {item.error && <p className="text-xs text-red-300">Não foi possível ler do banco: {item.error}</p>}
       {stale && (
         <p className="text-xs text-amber-300">
@@ -1034,7 +1035,7 @@ export function SdrSystemCard({ enabled }) {
       setConfirmOpen(false)
       setDraft({})
       setEditing(false)
-      setFlash(`Versão v${data?.version} salva e em vigor (${data?.changes?.length || 0} alteração(ões)).`)
+      setFlash(`Versão v${data?.version} salva e em vigor (${data?.changes?.length || 0} alteração(ões)).${data?.inactiveFields?.length ? ` Atenção, salvo mas sem efeito agora: ${data.inactiveFields.map((f) => f.label).join(', ')}.` : ''}`)
       await load()
     } catch (err) {
       setSaveError(apiMessage(err, 'Não foi possível salvar.'))

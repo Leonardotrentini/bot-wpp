@@ -46,7 +46,9 @@ function toolDefinitions(config, { quickReplies = [] } = {}) {
   if (f.escalar_humano.ativo && gat.length) {
     defs.push({
       name: "escalar_humano",
-      description: "Passa a conversa para um humano conforme um gatilho configurado. Depois disso você para de responder.",
+      description: gat.every((g) => cfgLib.gatilhoPara(config, g))
+        ? "Passa a conversa para um humano conforme um gatilho configurado. Depois disso você para de responder."
+        : "Avisa um humano conforme um gatilho configurado. Depois disso você para de responder, exceto nos gatilhos marcados com CONTINUE ATENDENDO.",
       parameters: {
         type: "object",
         properties: {
@@ -68,7 +70,7 @@ function toolDefinitions(config, { quickReplies = [] } = {}) {
       parameters: { type: "object", properties: { motivo: { type: "string" }, resumo: { type: "string" }, urgente: { type: "boolean" } }, required: ["motivo", "resumo"], additionalProperties: false },
     })
   }
-  if (f.agendar_follow_up.ativo) {
+  if (f.agendar_follow_up.ativo && cfgLib.aceitaMarcos(config)) {
     defs.push({
       name: "agendar_follow_up",
       description: "Agenda um retorno combinado com o lead (ex.: 'me chama sexta', 'volto a falar dia 20'). Data no formato AAAA-MM-DD ou AAAA-MM-DD HH:MM (horário de Brasília).",
@@ -124,7 +126,9 @@ function handoffText(config, gatilhoKey, { now = new Date(), lead = {} } = {}) {
   const { teamStatus } = require("./timeutil")
   const team = teamStatus(now, config.equipe)
   const g = config.humano.gatilhos.find((x) => x.key === gatilhoKey)
-  const raw = (g?.acao?.mensagem || "").trim() || config.mensagens.passagem.porGatilho?.[gatilhoKey] || config.mensagens.passagem.padrao || ""
+  let raw = cfgLib.textoPassagem(config, g || { key: gatilhoKey })
+  // Regras novas: o texto "Fora do horário do time" sai mesmo sem {{quando}} na mensagem de passagem.
+  if (cfgLib.usaRegrasNovas(config) && raw && !raw.includes("{{quando}}")) raw = `${raw}\n{{quando}}`
   const quando = team.open ? "" : fill(config.mensagens.foraHorario || "", { ...baseVars(config), quando: team.quando })
   return fill(raw, { ...baseVars(config), nome: lead.nome || "", quando }).replace(/\s+$/g, "").trim()
 }
@@ -185,12 +189,22 @@ function createExecutor(ctx) {
       const g = config.humano.gatilhos.find((x) => x.key === input.gatilho && x.ativo)
       if (!g) return record(name, input, { ok: false, error: "Gatilho desconhecido." })
       const msg = handoffText(config, g.key, { now, lead: ctx.lead })
-      effects.stop = g.acao.parar !== false
-      effects.handoffMessage = msg
+      const continua = !cfgLib.gatilhoPara(config, g)
+      // Um gatilho que continua nunca desfaz a parada pedida por outra ferramenta no mesmo turno.
+      effects.stop = cfgLib.usaRegrasNovas(config) ? effects.stop || !continua : g.acao.parar !== false
+      if (!continua) effects.handoffMessage = msg
       effects.escalation = { gatilho: g.key, nome: g.nome, motivo: input.motivo, resumo: input.resumo, pedido: input.pedido || "", cep: input.cep || "", alertaTipo: g.acao.alertaTipo || "humano" }
       if (g.acao.estagio) effects.stageKey = g.acao.estagio
       for (const t of g.acao.tags || []) effects.tagsAdded.push(t)
-      if (real) await crm.applyEscalation(ctx.deps, { conv, agent: ctx.agent, config, gatilho: g, input, stageKey: g.acao.estagio, lead: ctx.lead, state: ctx.state })
+      const esc = real ? await crm.applyEscalation(ctx.deps, { conv, agent: ctx.agent, config, gatilho: g, input, stageKey: g.acao.estagio, lead: ctx.lead, state: ctx.state }) : null
+      if (continua) {
+        if (esc?.repetido) {
+          return record(name, input, { ok: true, stop: false, mensagem: "O responsável já foi avisado disso nesta conversa. Continue atendendo normalmente, sem repetir o aviso." })
+        }
+        // O agente segue atendendo: a mensagem de passagem sai junto da resposta dele.
+        if (msg && !effects.extraBalloons.includes(msg)) effects.extraBalloons.push(msg)
+      }
+      if (continua) return record(name, input, { ok: true, stop: effects.stop, mensagem: `Responsável avisado. Você CONTINUA atendendo: responda o lead normalmente.${msg ? " A mensagem de passagem sai junto, não a repita." : ""}` })
       return record(name, input, { ok: true, stop: effects.stop, mensagem: msg ? "A mensagem de passagem será enviada pelo sistema." : "Sem mensagem de passagem." })
     }
 
@@ -202,6 +216,7 @@ function createExecutor(ctx) {
     }
 
     if (name === "agendar_follow_up") {
+      if (!cfgLib.aceitaMarcos(config)) return record(name, input, { ok: false, error: "Datas combinadas desligadas no painel." })
       const when = parseLocalDateTime(input.data, config.equipe.timezone)
       if (!when || when.getTime() < now.getTime() - 60000) return record(name, input, { ok: false, error: "Data inválida ou no passado." })
       const maxDias = Number(config.followUp.marcos.maxDias || 60)

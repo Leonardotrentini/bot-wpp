@@ -35,7 +35,7 @@ async function resolveConfig(prisma, agent, { usarPublicada = false } = {}) {
     if (!pub) throw store.httpError(400, "NO_VERSION", "Este agente ainda não tem versão publicada.")
     return pub
   }
-  if (agent.draftConfig) return cfgLib.normalizeConfig(agent.draftConfig)
+  if (agent.draftConfig) return cfgLib.normalizeDraft(agent.draftConfig)
   const pub = await store.publishedConfig(prisma, agent)
   if (!pub) throw store.httpError(400, "NO_DRAFT", "Nada para simular.")
   return pub
@@ -138,6 +138,9 @@ async function simulate(prisma, { agentId, organizationId, body = {}, actor = nu
   let touch = null
   let quando = now
   const avisos = []
+  if (!cfgLib.usaRegrasNovas(config) && config.humano.gatilhos.some((g) => g.ativo && g.acao?.parar === false)) {
+    avisos.push('Nesta versão publicada o agente para depois de qualquer gatilho, mesmo com "para de responder" desligado. Publique de novo para valer.')
+  }
   if (avancar > 0 || !lastIsLead) {
     // Tempo passando sem resposta do lead: qual toque sairia e com que texto.
     mode = "fu"

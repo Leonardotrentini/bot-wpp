@@ -106,11 +106,10 @@ async function createAgent(prisma, { organizationId, ownerUserId, name, template
 /** Salva o rascunho (substitui inteiro ou mescla um patch). Nunca mexe no que está publicado. */
 async function saveDraft(prisma, { agentId, organizationId, config = null, patch = null, actor, channel = "painel", name = null }) {
   const agent = await getAgentForOrg(prisma, agentId, organizationId)
-  let current = agent.draftConfig ? cfgLib.normalizeConfig(agent.draftConfig) : await publishedConfig(prisma, agent)
-  if (!current) current = cfgLib.blankConfig()
+  const current = cfgLib.normalizeDraft(agent.draftConfig || (await publishedConfig(prisma, agent)) || cfgLib.blankConfig())
   let next
-  if (config) next = cfgLib.normalizeConfig(config)
-  else if (patch) next = cfgLib.normalizeConfig(cfgLib.deepMerge(current, patch))
+  if (config) next = cfgLib.normalizeDraft(config)
+  else if (patch) next = cfgLib.normalizeDraft(cfgLib.deepMerge(current, patch))
   else next = current
   const ctx = await validationContext(prisma, organizationId)
   const v = cfgLib.validateConfig(next, ctx)
@@ -142,7 +141,7 @@ async function publishedConfig(prisma, agent) {
 async function draftDiff(prisma, { agentId, organizationId }) {
   const agent = await getAgentForOrg(prisma, agentId, organizationId)
   const pub = await publishedConfig(prisma, agent)
-  const draft = agent.draftConfig ? cfgLib.normalizeConfig(agent.draftConfig) : pub
+  const draft = agent.draftConfig ? cfgLib.normalizeDraft(agent.draftConfig) : pub
   return { publishedVersion: agent.publishedVersion, changes: cfgLib.diffConfigs(pub, draft) }
 }
 
@@ -151,7 +150,7 @@ async function publish(prisma, { agentId, organizationId, note = null, actor, ac
   const agent = await getAgentForOrg(prisma, agentId, organizationId)
   if (!agent.draftConfig) throw httpError(400, "NO_DRAFT", "Não há rascunho para publicar.")
   const ctx = await validationContext(prisma, organizationId)
-  const v = cfgLib.validateConfig(agent.draftConfig, ctx)
+  const v = cfgLib.validateConfig(cfgLib.normalizeDraft(agent.draftConfig), ctx)
   if (v.errors.length) throw httpError(400, "INVALID", "Corrija os erros antes de publicar.", { errors: v.errors, warnings: v.warnings })
   const pub = await publishedConfig(prisma, agent)
   const changes = cfgLib.diffConfigs(pub, v.config)

@@ -613,6 +613,11 @@ async function processPendingCrmDeliveries(deps) {
     } catch (err) {
       console.warn("[crm-delivery] sdr fallback:", err?.message || err)
     }
+    try {
+      await require("./alertRetry").runDueAlertRetries(deps)
+    } catch (err) {
+      console.warn("[crm-delivery] reenvio de avisos:", err?.message || err)
+    }
     const pending = await pickEligibleDeliveries(deps.prisma, CRM_DELIVERY_BATCH)
     for (let i = 0; i < pending.length; i += 1) {
       await processOneDelivery(deps, pending[i])

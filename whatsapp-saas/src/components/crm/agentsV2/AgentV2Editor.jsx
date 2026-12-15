@@ -322,9 +322,9 @@ export function AgentV2Editor({ agentId, meta, keys, onClose, onChanged, reloadM
                         {dirty && <p className="mt-1 opacity-75">(Salve o rascunho para reconferir.)</p>}
                       </Callout>
                     )}
-                    {section === 'escopo' && warnings.length > 0 && (
+                    {(section === 'escopo' ? warnings : errorsInSection(warnings, section)).length > 0 && (
                       <Callout tone="warn">
-                        {warnings.map((w) => (
+                        {(section === 'escopo' ? warnings : errorsInSection(warnings, section)).map((w) => (
                           <div key={w.path + w.msg}>• {w.msg}</div>
                         ))}
                       </Callout>

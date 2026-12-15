@@ -150,7 +150,7 @@ function CerebroSection({ cfg, set, meta, errors, keys }) {
     return ((inTok * main.priceIn + outTok * main.priceOut) / 1e6) * 1000
   }, [main, cfg.cerebro.tokens])
   const needs = (id) => models.find((m) => m.id === id)?.provider
-  const missing = [cfg.cerebro.modelo, cfg.cerebro.modeloReserva, cfg.cerebro.modeloInterno]
+  const missing = [cfg.cerebro.modelo, cfg.cerebro.modeloReserva]
     .filter(Boolean)
     .map(needs)
     .filter((p) => p && !keys?.[p]?.configured)
@@ -164,9 +164,6 @@ function CerebroSection({ cfg, set, meta, errors, keys }) {
           </Field>
           <Field label="Modelo reserva (se o principal falhar)" hint="Também usa a chave da empresa.">
             <SelectInput value={cfg.cerebro.modeloReserva} onChange={(v) => set('cerebro.modeloReserva', v)} options={opts} placeholder="Nenhum" />
-          </Field>
-          <Field label="Modelo barato para tarefas internas">
-            <SelectInput value={cfg.cerebro.modeloInterno} onChange={(v) => set('cerebro.modeloInterno', v)} options={opts} />
           </Field>
           <Field label="Esforço (raciocínio)" hint="Mais esforço = respostas mais pensadas, mais caras e lentas." error={errorFor(errors, 'cerebro.esforco')}>
             <SelectInput value={cfg.cerebro.esforco} onChange={(v) => set('cerebro.esforco', v)} options={effortOpts} />
@@ -586,7 +583,7 @@ function MensagensSection({ cfg, set, errors }) {
           <TextArea value={m.passagem.padrao} onChange={(v) => set('mensagens.passagem.padrao', v)} rows={2} />
         </Field>
         {keys.map((k) => (
-          <Field key={k} label={`Por motivo: ${cfg.humano.gatilhos.find((g) => g.key === k)?.nome || k}`} hint="Vazio = usa a padrão.">
+          <Field key={k} label={`Por motivo: ${cfg.humano.gatilhos.find((g) => g.key === k)?.nome || k}`} hint="Vazio = usa a padrão. Não é usada se o gatilho tiver mensagem própria (Quando chamar humano).">
             <TextArea value={m.passagem.porGatilho?.[k] || ''} onChange={(v) => set(`mensagens.passagem.porGatilho.${k}`, v)} rows={2} />
           </Field>
         ))}
@@ -595,7 +592,7 @@ function MensagensSection({ cfg, set, errors }) {
         <Field label="Reserva (se a IA falhar)" hint="Uma por linha. O agente nunca fica mudo.">
           <TextArea value={(m.reserva || []).join('\n')} onChange={(v) => set('mensagens.reserva', v.split('\n'))} rows={3} />
         </Field>
-        <Field label="Fora do horário do time">
+        <Field label="Fora do horário do time" hint="Sai no lugar de {{quando}} na mensagem de passagem; sem {{quando}}, entra no fim dela. Só com o time fechado.">
           <TextInput value={m.foraHorario} onChange={(v) => set('mensagens.foraHorario', v)} />
         </Field>
       </SectionCard>
@@ -744,6 +741,9 @@ function HumanoSection({ cfg, set, meta, errors }) {
                 <SelectInput value={g.acao?.alertaTipo} onChange={(v) => patch({ acao: { ...g.acao, alertaTipo: v } })} options={alertOpts} placeholder="Sem alerta" />
               </Field>
             </Grid>
+            <Field label="Mensagem ao lead (própria deste gatilho)" hint="Vazio = usa a mensagem por motivo ou a padrão, em Mensagens.">
+              <TextArea value={g.acao?.mensagem || ''} onChange={(v) => patch({ acao: { ...g.acao, mensagem: v } })} rows={2} />
+            </Field>
             <Switch checked={g.acao?.parar !== false} onChange={(v) => patch({ acao: { ...g.acao, parar: v } })} label="Agente para de responder (humano assume)" />
           </>
         )}
@@ -854,7 +854,7 @@ function FerramentasSection({ cfg, set, meta }) {
 }
 
 // ───────────────────────── 11. Convivência ─────────────────────────
-function ConvivenciaSection({ cfg, set, meta }) {
+function ConvivenciaSection({ cfg, set, meta, errors }) {
   const c = cfg.convivencia
   const tags = tagNames(meta, cfg.escopo.contas)
   const flows = (meta?.flows || []).filter((f) => !cfg.escopo.contas.length || cfg.escopo.contas.includes(f.userId))
@@ -873,6 +873,9 @@ function ConvivenciaSection({ cfg, set, meta }) {
         </Field>
         <Field label="Quando um humano responde pelo celular/painel, o agente pausa por">
           <NumberInput value={c.pausaHumanaHoras} onChange={(v) => set('convivencia.pausaHumanaHoras', v)} min={0} max={720} suffix="horas (0 = não pausa)" />
+        </Field>
+        <Field label="Parar depois de quantas mensagens seguidas sem resposta do lead" hint="Proteção contra repetição nas respostas. Os follow-ups têm limite próprio." error={errorFor(errors, 'convivencia.maxSemRespostaReativo')}>
+          <NumberInput value={c.maxSemRespostaReativo} onChange={(v) => set('convivencia.maxSemRespostaReativo', v)} min={2} max={20} suffix="mensagens" />
         </Field>
       </SectionCard>
       <SectionCard title="Fluxos" description="Fluxos marcados não rodam nas conversas que o agente atende (evita mensagem dupla).">

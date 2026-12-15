@@ -154,6 +154,8 @@ function fieldItem(key, extra = {}) {
     },
     ...extra,
   }
+  const inactive = settingsMod.inactiveFields().find((f) => f.key === key)
+  if (inactive) base.inactive = inactive.reason
   if (def.type === "enum") base.edit.options = settingsMod.enumOptions(def)
   if (def.type === "phone") return { ...base, kind: "phone", value: maskPhone(current), reveal: String(current || "") }
   if (def.type === "phones") {
@@ -1032,7 +1034,7 @@ async function buildActivity(prisma, userId) {
   tasks.push(guard("erros", async () => {
     const [evs, dels] = await Promise.all([
       prisma.crmAiSdrEvent.findMany({
-        where: { userId, type: { in: ["send_blocked", "sdr_fallback_text"] } },
+        where: { userId, type: { in: ["send_blocked", "sdr_fallback_text", "leo_alert_failed"] } },
         orderBy: { createdAt: "desc" },
         take: 20,
         select: { conversationId: true, type: true, payload: true, createdAt: true },
