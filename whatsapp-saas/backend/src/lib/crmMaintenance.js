@@ -51,7 +51,7 @@ async function deleteOldCrmDeliveries(prisma) {
   const cutoff = new Date(Date.now() - CRM_DELIVERY_RETENTION_DAYS * 86400000)
   const result = await prisma.crmDelivery.deleteMany({
     where: {
-      status: { in: ["sent", "failed", "cancelled"] },
+      status: { in: ["sent", "failed", "cancelled", "alert_sent", "alert_failed", "alert_cancelled"] },
       updatedAt: { lt: cutoff },
     },
   })

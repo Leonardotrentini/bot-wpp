@@ -12,6 +12,7 @@
 const store = require("./store")
 const { agentBoardAllows } = require("../crmQuadros")
 const creds = require("./credentials")
+const cfgLib = require("./config")
 const ops = require("./crmOps")
 const fu = require("./followup")
 const alerts = require("./alerts")
@@ -423,7 +424,7 @@ async function materializeLocked(deps, { delivery, agent, config, conv, now, ran
   // Anti-loop: nunca mais que N nossas seguidas sem resposta.
   const { countOutboundStreakSinceLead } = require("../mcpScheduledSend")
   const streak = await countOutboundStreakSinceLead(prisma, conv.id)
-  const maxStreak = isFu ? Number(config.followUp.maxSemResposta || 3) + 3 : 6
+  const maxStreak = isFu ? Number(config.followUp.maxSemResposta || 3) + 3 : cfgLib.usaRegrasNovas(config) ? Number(config.convivencia.maxSemRespostaReativo || 6) : 6
   if (streak >= maxStreak) {
     await finish(prisma, delivery, { status: "cancelled", error: `Limite anti-loop (${streak} seguidas).` })
     await ops.logEvent(prisma, { agent, conv, type: "anti_loop", payload: { streak } })

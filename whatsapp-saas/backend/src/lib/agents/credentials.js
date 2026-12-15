@@ -126,7 +126,7 @@ function requiredProviders(config) {
   const c = config?.cerebro || {}
   if (c.modelo) need.add(providerOf(c.modelo))
   if (c.modeloReserva) need.add(providerOf(c.modeloReserva))
-  if (c.modeloInterno) need.add(providerOf(c.modeloInterno))
+  if (c.modeloInterno && !require("./config").usaRegrasNovas(config)) need.add(providerOf(c.modeloInterno))
   if (config?.midia?.audio?.ativo) need.add("openai")
   if (config?.midia?.imagem?.ativo && c.modeloImagem) need.add(providerOf(c.modeloImagem))
   return [...need]
@@ -140,7 +140,8 @@ function missingKeyReasons(config, keys) {
   if (main && !keys?.[providerOf(main)]) {
     out.push(`Falta a chave ${providerOf(main) === "anthropic" ? "Anthropic" : "OpenAI"} da empresa (modelo principal ${main}).`)
   }
-  const interno = config?.cerebro?.modeloInterno
+  // Nenhuma tarefa usa este modelo. Só versões publicadas antes disso continuam exigindo a chave (nada muda nelas).
+  const interno = require("./config").usaRegrasNovas(config) ? null : config?.cerebro?.modeloInterno
   if (interno && !keys?.[providerOf(interno)]) {
     out.push(`Falta a chave ${providerOf(interno) === "anthropic" ? "Anthropic" : "OpenAI"} para o modelo de tarefas internas (${interno}).`)
   }

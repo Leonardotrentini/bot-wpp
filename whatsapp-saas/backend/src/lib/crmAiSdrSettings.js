@@ -988,13 +988,14 @@ function pricing(s = get()) {
     : `≥ ${moneyShort(cut)} → ${plan1}. ${REGRA_PEDIDO_LIGACAO}`
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1)
   const tail = " (verba vai pra Meta). Valor final ajustado no diagnóstico. |"
+  const downsellLabel = s["downsell.modo"] === "sdr" ? "Downsell consultoria — ver abaixo" : "Downsell consultoria (manual) — ver abaixo"
   const tabelaPreco = tier2On
     ? [
-        `| < ${moneyShort(cut)}/mês | Downsell consultoria (manual) — ver abaixo |`,
+        `| < ${moneyShort(cut)}/mês | ${downsellLabel} |`,
         `| ${moneyShort(cut)} a ${price(t2 - 1)} | ${cap(plan1)}${tail}`,
         `| ≥ ${moneyShort(t2)} | ${cap(plan2)}${tail}`,
       ].join("\n")
-    : [`| < ${moneyShort(cut)}/mês | Downsell consultoria (manual) — ver abaixo |`, `| ≥ ${moneyShort(cut)} | ${cap(plan1)}${tail}`].join("\n")
+    : [`| < ${moneyShort(cut)}/mês | ${downsellLabel} |`, `| ≥ ${moneyShort(cut)} | ${cap(plan1)}${tail}`].join("\n")
   const notaTier2 = tier2On
     ? `Duas propostas, pelo faturamento informado (faixa = menor valor). Apresente só a proposta da linha PROPOSTA das instruções. Sem faturamento informado, nunca apresente a de ${price(p2)}.`
     : `Tier2 ${price(p2)} + ${price(v2)}/dia: só se PRICE_TIER2_MIN_REVENUE configurado; senão sempre ${p1}+${v1}.`
@@ -1139,6 +1140,40 @@ function renderInstructions(vars, s = get()) {
   return render(s["prompt.instrucoes"], { ...promptVars(s), ...vars })
 }
 
+/** Campos que só chegam ao agente por um {{campo}} dentro da base ou das instruções. */
+const FIELD_PLACEHOLDER = {
+  "mensagens.confirmacaoLigacao": "confirmacaoLigacao",
+  "mensagens.foraDaAgenda": "foraDaAgenda",
+  "prompt.tom": "tom",
+  "qualificacao.perguntas": "perguntasQualificacao",
+  "ig.criterios": "criteriosIg",
+}
+const DOWNSELL_SDR_ONLY = ["downsell.preco", "downsell.parcelas", "downsell.calls", "downsell.explicacao", "downsell.faq"]
+
+/**
+ * Campos que estão no painel mas, com a configuração dada, NÃO chegam ao agente. Só informa, não muda nada.
+ * @returns {Array<{ key:string, label:string, reason:string }>}
+ */
+function inactiveFields(s = get()) {
+  const out = []
+  const add = (key, reason) => out.push({ key, label: FIELD_BY_KEY.get(key)?.label || key, reason })
+  if (s["downsell.modo"] !== "sdr") {
+    for (const k of DOWNSELL_SDR_ONLY) add(k, "Sem efeito agora: o modo do downsell está em Manual, e o agente só recebe o texto fixo desse modo.")
+  }
+  const template = `${s["prompt.conhecimento"]}\n${s["prompt.instrucoes"]}`
+  if (s["downsell.modo"] === "sdr" && !template.includes("{{downsell}}")) {
+    for (const k of DOWNSELL_SDR_ONLY) add(k, "Sem efeito agora: falta {{downsell}} na base de conhecimento ou nas instruções.")
+  }
+  for (const [key, ph] of Object.entries(FIELD_PLACEHOLDER)) {
+    if (!template.includes(`{{${ph}}}`)) add(key, `Sem efeito agora: falta {{${ph}}} na base de conhecimento ou nas instruções.`)
+  }
+  for (const [key, ph] of [["ig.forteSeguidores", "igForte"], ["ig.fracoSeguidores", "igFraco"]]) {
+    if (!template.includes("{{criteriosIg}}")) add(key, "Sem efeito agora: falta {{criteriosIg}} na base de conhecimento ou nas instruções.")
+    else if (!String(s["ig.criterios"]).includes(`{{${ph}}}`)) add(key, `Sem efeito agora: falta {{${ph}}} nos critérios de Instagram.`)
+  }
+  return out
+}
+
 function fuSchedule(s = get()) {
   return [
     { touch: 1, delayMs: null },
@@ -1223,6 +1258,7 @@ module.exports = {
   enumOptions,
   matchesList,
   promptVars,
+  inactiveFields,
   downsellBlock,
   activeTouches,
   fuScheduleNew,

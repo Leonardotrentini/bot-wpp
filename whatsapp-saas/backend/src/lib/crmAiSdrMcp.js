@@ -71,6 +71,7 @@ async function verConfigSdr(userId, { secao = null } = {}) {
       agendaAberta: vars.agendaAberta,
       resumoFollowUp: vars.resumoFollowUp,
     },
+    campos_sem_efeito: settings.inactiveFields().map((f) => ({ campo: f.key, rotulo: f.label, motivo: f.reason })),
     secoes: out,
     aviso: "Só leitura. Para mudar, use CRM > Agentes IA > SDR Vesto v2 > Editar. Segredos e chaves não aparecem aqui.",
   }

@@ -3722,7 +3722,9 @@ function createCrmRouter({ io }) {
         actorId: req.user.sub,
         actorName: await sdrActorName(req),
       })
-      return res.json({ ok: true, ...out })
+      // Salvou um campo que a configuração atual não usa: avisa na hora.
+      const inactiveFields = settings.inactiveFields().filter((f) => Object.prototype.hasOwnProperty.call(changes, f.key))
+      return res.json({ ok: true, ...out, inactiveFields })
     } catch (err) {
       return sdrConfigError(res, err)
     }

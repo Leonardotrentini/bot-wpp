@@ -121,6 +121,8 @@ function exampleSlots() {
 function createToolSimulator(state) {
   const actions = []
   const s = () => settings.get()
+  // Textos e regras vêm das MESMAS funções do atendimento real: o "Testar" não tem versão própria.
+  const { toolLeadMessage, leadAcceptedCall, RAUL_NOT_CONFIRMED } = require("./crmAiSdrTools")
   async function executeTool(name, args = {}) {
     const rec = (what, extra = {}) => {
       actions.push({ tool: name, what, args: Object.keys(args || {}) })
@@ -133,8 +135,17 @@ function createToolSimulator(state) {
           ok: true,
           simulated: true,
           handoff: true,
-          leadMessage: "Perfeito, vou te passar todos os detalhes pessoalmente, já te chamo 🙂",
+          leadMessage: toolLeadMessage(name),
         }
+      case "ver_conversa": {
+        rec("Releria a conversa")
+        const limit = Math.min(40, Number(args.limit) || 40)
+        return {
+          ok: true,
+          simulated: true,
+          messages: state.messages.slice(-limit).map((m) => ({ id: m.id, fromMe: m.fromMe, type: m.type, body: m.body, timestamp: m.timestamp })),
+        }
+      }
       case "escalar_humano":
         rec(`Avisaria o Leo (⚠️ SDR escalou: ${String(args.reason || "").slice(0, 80)}), aplicaria ATENDIMENTO HUMANO e pararia o SDR`)
         return { ok: true, simulated: true, handoff: true, reason: args.reason || "" }
@@ -159,14 +170,10 @@ function createToolSimulator(state) {
         return { ok: true, simulated: true, meetLink: "https://meet.google.com/sim-ula-cao", startAt: args.startAt || null }
       case "pedir_agendamento_manual":
         rec("Pediria agendamento manual ao Leo")
-        return { ok: true, simulated: true, leadMessage: "Perfeito! Vou confirmar o horário e já te mando o link da chamada 🙂" }
+        return { ok: true, simulated: true, manualMode: true, handoff: false, leadMessage: toolLeadMessage(name) }
       case "enviar_pacote_raul": {
         const lastLead = [...state.messages].filter((m) => !m.fromMe).sort((a, b) => (a.timestamp > b.timestamp ? 1 : -1)).pop()
-        const acceptRe =
-          /\b(pode sim|pode ser|pode ligar|pode chamar|bora|vamos|fechado|confirma|confirmado|quero|topo|topa|sim|ok|fechou|combinado|pode)\b/i
-        if (!acceptRe.test(String(lastLead?.body || "")) && !args.confirmedExplicitly) {
-          return { ok: false, error: "Lead ainda não confirmou a ligação. Pergunte se pode ligar agora e só então envie o pacote.", leadMessage: null }
-        }
+        if (!leadAcceptedCall(lastLead?.body, args)) return { ...RAUL_NOT_CONFIRMED }
         return rec(`Enviaria o pacote ao Raul (${maskPhone(s()["raul.telefone"])}), aplicaria PASSADO PRO RAUL e moveria para Agendando`)
       }
       default:
@@ -257,7 +264,8 @@ async function simulateSdrReply({ messages = [], overrides = null, leadName = "L
     toolsCalled: (out?.toolResults || []).map((t) => t.name),
     ms: Date.now() - started,
     usedDraft: Boolean(overrides),
+    inactiveFields: settings.inactiveFields(settings.effectiveFrom(draft.overrides)),
   }
 }
 
-module.exports = { simulateSdrReply, createFakePrisma }
+module.exports = { simulateSdrReply, createFakePrisma, createToolSimulator }
