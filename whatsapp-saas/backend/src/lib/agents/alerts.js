@@ -97,6 +97,7 @@ function previewRule(config, key, now = new Date()) {
   return {
     aviso: r.text,
     mensagem: handoffText(config, key, { now, lead }),
+    mensagemJaInformado: rules.mensagemJaInformado(regra, valor) ? handoffText(config, key, { now, lead, dados: { [col.chave]: valor }, collected: valor }) : null,
     lembretes: rules.previsaoLembretes(regra, now, config.equipe.timezone),
     avisoColeta: col.ativo ? rules.avisoColeta(regra, { ...r.vars, [col.chave]: valor, dado: col.nome || col.chave, valor, frase_lead: valor }) : null,
   }

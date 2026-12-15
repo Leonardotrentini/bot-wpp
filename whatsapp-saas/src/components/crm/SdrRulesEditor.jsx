@@ -29,7 +29,7 @@ const novaRegra = (items) => ({
     parar: true,
     mensagemForaHorario: '',
     aviso: '',
-    coletar: { ativo: false, chave: '', nome: '', opcoes: [], aviso: '' },
+    coletar: { ativo: false, chave: '', nome: '', opcoes: [], aviso: '', mensagemJaInformado: '' },
     lembretes: { ativo: false, minutos: [15, 60], inicio: 8, fim: 23 },
   },
 })
@@ -116,6 +116,7 @@ export function rulesAsText(rules) {
         a.tags?.length && `tags: ${a.tags.join(', ')}`,
         a.etapaNome && `etapa: ${a.etapaNome}`,
         `depois: ${a.coletar?.ativo ? `para e espera "${a.coletar.nome || a.coletar.chave}" (${(a.coletar.opcoes || []).join(' / ') || 'qualquer resposta'})` : a.parar === false ? 'continua atendendo' : 'para'}`,
+        a.coletar?.ativo && a.coletar.mensagemJaInformado && `mensagem se já disse: ${a.coletar.mensagemJaInformado}`,
         a.coletar?.ativo && a.coletar.aviso && `aviso do dado:\n${a.coletar.aviso}`,
         r.dados?.length && `dados: ${r.dados.map((d) => d.nome || d.chave).join(', ')}`,
         `lembretes: ${a.lembretes?.ativo ? `${(a.lembretes.minutos || []).join(' e ')} min` : 'não'} · horário ${a.lembretes?.inicio ?? 8}h às ${a.lembretes?.fim ?? 23}h`,

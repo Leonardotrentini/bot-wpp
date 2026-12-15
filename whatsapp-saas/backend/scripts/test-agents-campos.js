@@ -72,7 +72,7 @@ function fullConfig() {
       condicao: { tipo: "texto_enviado", valores: ["497"] }, dados: [{ chave: "inicio", nome: "Início" }],
       acao: {
         tags: ["T2"], etapaId: "st4", estagio: "negociacao", mensagem: "Pix ou cartão?", mensagemForaHorario: "Amanhã cedo", aviso: "GERAR LINK {{inicio}} {{pagamento}} {{loja}}", alertaTipo: "orcamento", parar: true,
-        coletar: { ativo: true, chave: "pagamento", nome: "Pagamento", opcoes: ["Pix", "Cartão|crédito"], aviso: "{{nome}} {{dado}}: {{valor}}" },
+        coletar: { ativo: true, chave: "pagamento", nome: "Pagamento", opcoes: ["Pix", "Cartão|crédito"], aviso: "{{nome}} {{dado}}: {{valor}}", mensagemJaInformado: "Vai de {{pagamento}}" },
         lembretes: { ativo: true, minutos: [15, 60], inicio: 8, fim: 23 },
       },
     },

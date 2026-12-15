@@ -27,7 +27,7 @@ const extrasRegra = () => ({ naoDispara: [], condicao: { tipo: "nenhuma", valore
 const extrasAcao = () => ({
   mensagemForaHorario: "",
   aviso: "",
-  coletar: { ativo: false, chave: "", nome: "", opcoes: [], aviso: "" },
+  coletar: { ativo: false, chave: "", nome: "", opcoes: [], aviso: "", mensagemJaInformado: "" },
   lembretes: { ativo: false, minutos: [15, 60], inicio: 8, fim: 23 },
 })
 
@@ -160,6 +160,15 @@ function preencherLinhas(tpl, vars) {
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim()
 }
 
+/** Mensagem ao lead quando ele já deu o dado que a regra coletaria. Vazia = usa a mensagem normal (que pergunta). */
+function mensagemJaInformado(regra, valor) {
+  if (!temColeta(regra) || !valor) return ""
+  const col = regra.acao.coletar
+  // Com opções, "pix ou cartão, tanto faz" e "cartão não" ainda não são uma escolha: aí a pergunta continua valendo.
+  if (nomesOpcoes(col).length && !nomesOpcoes(col).includes(valor)) return ""
+  return texto(col.mensagemJaInformado)
+}
+
 function avisoColeta(regra, vars) {
   return preencherLinhas(texto(regra.acao.coletar.aviso) || COLETA_AVISO, vars)
 }
@@ -267,6 +276,7 @@ function validarExtras(r, { variaveis = [] } = {}) {
     ["acao.aviso", a.aviso, 2000],
     ["acao.coletar.aviso", col.aviso, 2000],
     ["acao.mensagemForaHorario", a.mensagemForaHorario, 1000],
+    ["acao.coletar.mensagemJaInformado", col.mensagemJaInformado ?? "", 1000],
   ]) {
     if (!ehTexto(t)) {
       err(path, "Precisa ser texto.")
@@ -299,6 +309,7 @@ module.exports = {
   preencher,
   preencherLinhas,
   avisoColeta,
+  mensagemJaInformado,
   textoLembrete,
   listaMinutos,
   temLembretes,

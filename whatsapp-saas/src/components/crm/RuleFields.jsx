@@ -6,7 +6,7 @@ import { Callout, ChipsInput, Field, Grid, ListEditor, NumberInput, SelectInput,
 
 const VARS = ['nome', 'telefone', 'loja', 'regra', 'motivo', 'resumo', 'etapa', 'frase_lead', 'link', 'quando']
 
-const COLETAR = { ativo: false, chave: '', nome: '', opcoes: [], aviso: '' }
+const COLETAR = { ativo: false, chave: '', nome: '', opcoes: [], aviso: '', mensagemJaInformado: '' }
 const LEMBRETES = { ativo: false, minutos: [15, 60], inicio: 8, fim: 23 }
 
 /** Chave de dado: só letras minúsculas e _ (vira variável do aviso). */
@@ -111,6 +111,13 @@ export function RuleActionFields({ rule, patch, error = () => null, onPreview, f
               <TextArea value={lines(col.opcoes)} onChange={(v) => setCol({ opcoes: fromLines(v) })} rows={2} />
             </Field>
           </Grid>
+          <Field
+            label="Mensagem se o lead já disse esse dado"
+            hint={`Sai no lugar da pergunta, em qualquer horário. Vazio = a mesma mensagem, e a pergunta se repete.${col.chave ? ` Pode usar {{${col.chave}}}.` : ''}`}
+            error={error('acao.coletar.mensagemJaInformado')}
+          >
+            <TextArea value={col.mensagemJaInformado || ''} onChange={(v) => setCol({ mensagemJaInformado: v })} rows={2} />
+          </Field>
           <Field label="Aviso com o dado" hint="Vazio = texto padrão. Variáveis a mais: {{dado}} e {{valor}}." error={error('acao.coletar.aviso')}>
             <TextArea value={col.aviso} onChange={(v) => setCol({ aviso: v })} rows={2} mono />
           </Field>
@@ -169,6 +176,7 @@ export function RuleActionFields({ rule, patch, error = () => null, onPreview, f
       {preview && (
         <div className="space-y-2 rounded-xl border border-brand-700 bg-brand-950/60 p-3 text-xs text-stone-200">
           <PreviewBlock title="Ao lead (agora)" text={preview.mensagem || '(nada)'} />
+          {preview.mensagemJaInformado && <PreviewBlock title="Ao lead, se ele já disse o dado" text={preview.mensagemJaInformado} />}
           <PreviewBlock title="Ao responsável" text={preview.aviso} />
           {preview.avisoColeta && <PreviewBlock title="Quando o dado chegar" text={preview.avisoColeta} />}
           {preview.lembretes?.length > 0 && <PreviewBlock title="Lembretes, se disparasse agora" text={preview.lembretes.join(' · ')} />}

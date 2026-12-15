@@ -174,7 +174,7 @@ function planRule({ args = {}, lead = {}, enviados = [], fraseLead = "", link = 
     modelo,
     collected,
     aviso: R.preencherLinhas(modelo, vars),
-    mensagem: R.preencher((!aberto && acao.mensagemForaHorario) || acao.mensagem, { ...vars, nome: lead.nome || "" }).trim(),
+    mensagem: R.preencher(R.mensagemJaInformado(regra, collected) || (!aberto && acao.mensagemForaHorario) || acao.mensagem, { ...vars, nome: lead.nome || "" }).trim(),
     lembretes: R.previsaoLembretes(regra, now),
   }
 }
@@ -298,6 +298,7 @@ function previewRule(raw, { now = new Date() } = {}) {
       aviso: plan.aviso,
       mensagem: plan.mensagem,
       mensagemForaHorario: regra.acao.mensagemForaHorario || null,
+      mensagemJaInformado: R.preencher(R.mensagemJaInformado(regra, valor), { ...plan.vars, [col.chave]: valor }).trim() || null,
       lembretes: plan.lembretes,
       avisoColeta: col.ativo ? R.avisoColeta(regra, { ...plan.vars, [col.chave]: valor, dado: col.nome || col.chave, valor, frase_lead: valor }) : null,
     }

@@ -98,6 +98,31 @@ async function testNeutro() {
   check("a oferta convertida pode ser salva como está", com([m], []).ok, com([m], []).errors)
 }
 
+/** Texto publicado em 15/12/2026, numerado: cada parte precisa cair na etapa certa. */
+function testConversao() {
+  const explicacao = [
+    "Aprender a base antes de pagar alguém pra fazer. Explique UMA parte por mensagem, termine em pergunta e espere a resposta.",
+    "1) Porquê: muita marca contrata tráfego cedo demais. Pergunte se isso já aconteceu ou se nunca contratou ninguém.",
+    "2) Como: 3 calls comigo: posicionamento, captação, comercial. Depois, já sabe o que cobrar de uma agência. Pergunte qual mais trava.",
+    "3) Preço ligado à resposta, anúncio à parte. Pergunte: esse mês ou janeiro?",
+    'Se já perguntou o valor, junte 2 e 3. interesse_consultoria SÓ quando aceitar COMPRAR depois de ver o preço. Nunca abra com "não é hora de agência" nem prometa faturamento ou clientes.',
+  ].join("\n")
+  const converte = (t) => settings.offerFromDownsell(settings.effectiveFrom({ "downsell.explicacao": t }))
+  const m = converte(explicacao)
+  const [pq, como, preco] = m.etapas
+  check("conversão: 3 etapas na ordem", m.etapas.map((e) => e.nome).join() === "Porquê,Como,Preço", m.etapas)
+  check("conversão: cada texto na sua etapa", pq.texto === "Muita marca contrata tráfego cedo demais." && /^3 calls comigo/.test(como.texto) && !/tráfego|Preço/.test(como.texto), m.etapas)
+  check("conversão: preço só na última, pela variável", preco.texto === "Fica {{preco}} em até {{parcelas}}x." && /anúncio à parte/.test(preco.objetivo) && preco.pergunta === "Esse mês ou janeiro?", preco)
+  check("conversão: orientações gerais mantidas, sem a ferramenta antiga", /Nunca abra com/.test(pq.objetivo) && /junte 2 e 3/.test(m.precoAntes) && !JSON.stringify(m).includes("interesse_consultoria"), m)
+  check("conversão: pode ser salva e nasce desligada", com([m], []).ok && m.estado === "desligada", com([m], []).errors)
+  const solto = converte("A consultoria é você aprender a fazer.")
+  check("conversão: texto sem numeração fica na etapa Como", solto.etapas.length === 3 && solto.etapas[1].texto === "A consultoria é você aprender a fazer." && !/não é o ideal/.test(JSON.stringify(solto)), solto)
+  const semPreco = converte("1) Primeiro isto.\ncontinua aqui\n2) Depois aquilo.")
+  check("conversão: sem parte de preço, ganha uma no fim", semPreco.etapas.length === 3 && semPreco.etapas[2].nome === "Preço" && semPreco.etapas[0].texto === "Primeiro isto. continua aqui", semPreco.etapas)
+  const longo = converte(`${"Orientação longa. ".repeat(60)}\n1) Um.\n2) Dois.`)
+  check("conversão: texto longo continua podendo ser salvo", com([longo], []).ok, com([longo], []).errors)
+}
+
 /** Tabela da prova final: o modelo é falso, então o que se prova é o que o CÓDIGO deixa acontecer. */
 async function testProvaFinal() {
   const P1 = "Hoje a consultoria te ajuda mais. Quer que eu te explique?"
@@ -235,6 +260,7 @@ async function testConstrutor() {
 async function main() {
   await settings.refresh(require("./lib/fakePrismaSdr").createDb().prisma)
   testValidacao()
+  testConversao()
   await testNeutro()
   await testProvaFinal()
   await testRascunho()

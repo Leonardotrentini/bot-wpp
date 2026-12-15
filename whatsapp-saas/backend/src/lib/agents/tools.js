@@ -126,10 +126,13 @@ function toolDefinitions(config, { quickReplies = [] } = {}) {
 }
 
 /** Mensagem de passagem para humano com variáveis preenchidas. */
-function handoffText(config, gatilhoKey, { now = new Date(), lead = {} } = {}) {
+function handoffText(config, gatilhoKey, { now = new Date(), lead = {}, dados = {}, collected = null } = {}) {
   const { teamStatus } = require("./timeutil")
   const team = teamStatus(now, config.equipe)
   const g = config.humano.gatilhos.find((x) => x.key === gatilhoKey)
+  // O lead já deu o dado que a regra perguntaria: não pergunta de novo.
+  const jaInformado = g ? rules.mensagemJaInformado(g, collected) : ""
+  if (jaInformado) return fill(jaInformado, { ...baseVars(config), ...dados, nome: lead.nome || "", quando: team.open ? "" : team.quando }).trim()
   // Versão da própria regra para fora do horário: sai no lugar da mensagem inteira.
   const fora = !team.open && String(g?.acao?.mensagemForaHorario || "").trim()
   if (fora) return fill(fora, { ...baseVars(config), nome: lead.nome || "", quando: team.quando }).trim()
@@ -211,7 +214,7 @@ function createExecutor(ctx) {
         collected = (temOpcoes ? rules.valorColetado(g.acao.coletar, dados[k]) || rules.valorColetado(g.acao.coletar, (ctx.leadTexts || []).slice(-1)[0]) : dados[k]) || null
         dados[k] = collected || ""
       }
-      const msg = handoffText(config, g.key, { now, lead: ctx.lead })
+      const msg = handoffText(config, g.key, { now, lead: ctx.lead, dados, collected })
       const continua = !cfgLib.gatilhoPara(config, g)
       // Um gatilho que continua nunca desfaz a parada pedida por outra ferramenta no mesmo turno.
       effects.stop = cfgLib.usaRegrasNovas(config) ? effects.stop || !continua : g.acao.parar !== false
