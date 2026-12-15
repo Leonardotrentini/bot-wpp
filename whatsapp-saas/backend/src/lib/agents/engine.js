@@ -518,7 +518,8 @@ async function materializeLocked(deps, { delivery, agent, config, conv, now, ran
   // Modo automático: ações já foram executadas pelo executor real. Pós-efeitos:
   const fx = res.effects
   if (fx.escalation && String(fx.escalation.gatilho).startsWith("estagio:")) {
-    await ops.sendAlert(deps, { conv, agent, config, alert: { tipo: "humano", motivo: fx.escalation.motivo }, lead, state: { ...state, stageKey: fx.stageKey } })
+    const aviso = await ops.sendAlert(deps, { conv, agent, config, alert: { tipo: "humano", motivo: fx.escalation.motivo }, lead, state: { ...state, stageKey: fx.stageKey } })
+    await require("../humanPending").setAlertIssue(prisma, conv.id, aviso?.skipped ? "sem_destinatario" : null)
   }
   await conversionByEffects(prisma, { agent, conv, config, state, fx })
 
@@ -691,6 +692,7 @@ async function onKanbanStageChanged(deps, { conversation, stageId, now = new Dat
   const data = { stageKey: stage.key, stageEnteredAt: now, fuTouches: 0 }
   if (stage.quemAtua === "agente" && st.humanReason && String(st.humanReason).startsWith("estagio:")) Object.assign(data, { humanSince: null, humanReason: null })
   await prisma.crmAiAgentConvState.update({ where: { conversationId: conversation.id }, data })
+  if (data.humanSince === null) await require("../humanPending").closeForConversation(prisma, conversation.id, "devolvida_ao_agente")
   await fu.cancelTouches(prisma, conversation.id, "Etapa mudou.")
   const conv = await loadConversation(prisma, conversation.id)
   if (conv) await fu.scheduleNext(deps, { conv, agent: hit.agent, config: hit.config, state: { ...st, ...data }, from: now })
@@ -733,6 +735,7 @@ async function controlConversation(deps, { conversationId, organizationId, actio
   } else throw store.httpError(400, "VALIDATION", "Ação inválida.")
   await prisma.crmAiAgentConvState.update({ where: { conversationId }, data })
   if (action === "devolver" || action === "assumir") await require("../handoffRuns").closeForConversation(prisma, conversationId, `chat_${action}`).catch(() => {})
+  if (action === "devolver") await require("../humanPending").closeForConversation(prisma, conversationId, "devolvida_ao_agente", { by: actor })
   if (["pausar", "assumir", "desligar"].includes(action)) await ops.cancelPendingAgentDeliveries(prisma, conversationId, `Chat: ${action}.`)
   // Interruptor "Atendimento por IA" do contato acompanha o liga/desliga do agente na conversa.
   if (action === "desligar") await setConversationAi(deps, { id: conversationId, userId: st.userId }, false)
@@ -840,7 +843,7 @@ async function slaSweep(deps, now) {
       continue
     }
     const humanReplied = await prisma.crmMessage.findFirst({
-      where: { conversationId: st.conversationId, fromMe: true, timestamp: { gt: st.humanSince }, source: { notIn: ["ai", "flow", "mcp", "agent_media"] } },
+      where: { conversationId: st.conversationId, fromMe: true, timestamp: { gt: st.humanSince }, source: { notIn: ["ai", "flow", "agent_media"] } },
       select: { id: true },
     })
     if (humanReplied || st.slaAlerts >= Number(hit.config.alertas.sla.maxRealertas || 2)) {
@@ -851,6 +854,7 @@ async function slaSweep(deps, now) {
     if (!conv) continue
     const mins = Math.round((now - new Date(st.humanSince)) / 60000)
     await ops.sendAlert(deps, { conv, agent: hit.agent, config: hit.config, alert: { tipo: "sla", urgente: true, motivo: `Lead esperando humano há ${mins} min`, resumo: `Motivo da passagem: ${st.humanReason || "-"}` }, lead: leadOf(conv.contact, conv), state: st })
+    await require("../humanPending").noteReminder(prisma, st.conversationId, now).catch(() => {})
     await prisma.crmAiAgentConvState.update({ where: { id: st.id }, data: { slaAlerts: st.slaAlerts + 1, slaDueAt: new Date(now.getTime() + Number(hit.config.alertas.sla.minutos || 30) * 60000) } })
   }
 }

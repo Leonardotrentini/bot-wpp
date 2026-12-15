@@ -107,7 +107,7 @@ function createDb(seed = {}) {
         .map((r) => pick(shape(m, r), select)),
     count: async ({ where } = {}) => t(m).filter((r) => matches(r, where)).length,
     create: async ({ data }) => {
-      if (uniqueClash(m, data)) throw Object.assign(new Error(`unique ${m}`), { code: "P2002" })
+      if (uniqueClash(m, data) || (data.openKey && t(m).some((r) => r.openKey === data.openKey))) throw Object.assign(new Error(`unique ${m}`), { code: "P2002" })
       const row = { id: `${m}_${++seq}`, createdAt: new Date(), updatedAt: new Date(), ...data }
       t(m).push(row)
       return { ...row }

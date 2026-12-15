@@ -279,6 +279,8 @@ async function handleRaulInbound(deps, { conversation, message }) {
   }
 
   const { ensureTag, ensureStage, resolveStageBetween } = require("./crmAiSdrTools")
+  const humanPending = require("./humanPending")
+  const PROMESSAS = ["raul", "agenda", "fora_da_agenda"]
 
   if (parsed.action === "AGENDADO") {
     const stage = await resolveStageBetween(prisma, VESTO_USER_ID)
@@ -319,9 +321,9 @@ async function handleRaulInbound(deps, { conversation, message }) {
       } else {
         // Sem Google conectado, ou horário do Raul não interpretável: Leo cria o Meet
         try {
-          const { sendAlertToLeo } = require("./leadAlert")
-          await sendAlertToLeo(deps, {
-            userId: VESTO_USER_ID,
+          await require("./alertRetry").alertLeo(deps, {
+            conversation: leadConvo,
+            kind: "criar_evento",
             text: `🗓️ CRIAR EVENTO — ${leadConvo.contact?.name || "Lead"} · ${parsed.when || "horário a confirmar"} · ${conversationCrmUrl(leadConvo.id)}`,
           })
         } catch {
@@ -336,6 +338,8 @@ async function handleRaulInbound(deps, { conversation, message }) {
       contactId: leadConvo.contactId,
       note: `Raul AGENDADO${parsed.when ? ` — ${parsed.when}` : ""}${meetLink ? ` — ${meetLink}` : ""}`,
     })
+    let enviado = false
+    let leadMessage = null
     if (typeof sendText === "function" && leadConvo.remoteJid) {
       try {
         const { ensureWhatsAppConnected } = require("./whatsappConnection")
@@ -351,12 +355,16 @@ async function handleRaulInbound(deps, { conversation, message }) {
           } else {
             msg = `Fechado! Já te mando o link 🙂`
           }
+          leadMessage = msg
+          await humanPending.noteAutoMessage(prisma, { conversationId: leadConvo.id, text: msg })
           await sendText(conn.instanceName, leadConvo.remoteJid, msg)
+          enviado = true
         }
       } catch (err) {
         console.warn("[ai-sdr] raul agendado notify lead:", err?.message || err)
       }
     }
+    await humanPending.afterCallConfirmed(prisma, { conversation: leadConvo, meetLink, enviado, leadMessage, only: PROMESSAS, reason: "raul_respondeu" })
   } else if (parsed.action === "RETORNAR") {
     await appendSdrNote(prisma, {
       contactId: leadConvo.contactId,
@@ -385,11 +393,10 @@ async function handleRaulInbound(deps, { conversation, message }) {
           /* ignore */
         }
         if (conn) {
-          await sendText(
-            conn.instanceName,
-            leadConvo.remoteJid,
-            require("./crmAiSdrSettings").render(require("./crmAiSdrSettings").get()["mensagens.raulNaoAtendeu"], { horarios: slotText }),
-          )
+          const msg = require("./crmAiSdrSettings").render(require("./crmAiSdrSettings").get()["mensagens.raulNaoAtendeu"], { horarios: slotText })
+          await humanPending.noteAutoMessage(prisma, { conversationId: leadConvo.id, text: msg })
+          await sendText(conn.instanceName, leadConvo.remoteJid, msg)
+          await humanPending.closeForConversation(prisma, leadConvo.id, "raul_respondeu", { only: ["raul"] })
         }
       } catch (err) {
         console.warn("[ai-sdr] raul nao atendeu:", err?.message || err)
@@ -418,6 +425,8 @@ async function handleRaulInbound(deps, { conversation, message }) {
     })
   }
   await cancelFuIfBlocked(prisma, leadConvo.id)
+  // "RETORNAR" continua esperando a gente; as outras respostas foram tratadas acima.
+  if (parsed.action === "PERDIDO") await humanPending.closeForConversation(prisma, leadConvo.id, "raul_respondeu", { only: ["raul"] })
 
   await trackEvent(prisma, {
     conversationId: leadConvo.id,

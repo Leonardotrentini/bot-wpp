@@ -373,23 +373,9 @@ async function maybeAlertHotLeadStalled(deps, conversation, { touch, composedTex
   const text = sdrSettings().render(st["quente.alertaTexto"], { nome: name, motivo: reason, link })
   const leoPhones = require("./crmAiSdrConfig").leoPhones()
   const leoPhone = leoPhones[leoPhones.length - 1] || String(LEO_ALERT_PHONE)
-  try {
-    const { sendAlertToLeo } = require("./leadAlert")
-    const { sendText } = require("./evolution")
-    await sendAlertToLeo(
-      { prisma, sendText, ...(deps || {}) },
-      { userId: conversation.userId, text },
-    )
-  } catch (err) {
-    try {
-      const { ensureWhatsAppConnected } = require("./whatsappConnection")
-      const { sendText } = require("./evolution")
-      const conn = await ensureWhatsAppConnected(prisma, conversation.userId)
-      if (conn) await sendText(conn.instanceName, `${leoPhone}@s.whatsapp.net`, text)
-    } catch (e2) {
-      console.warn("[ai-sdr] hot alert:", err?.message || err, e2?.message || e2)
-    }
-  }
+  // Falhou: fica na fila de reenvio e visível no painel (alertLeo nunca lança).
+  const { sendText } = require("./evolution")
+  await require("./alertRetry").alertLeo({ prisma, sendText, ...(deps || {}) }, { conversation, text, kind: "quente_parado" })
   cf.sdr_hot_alert_at = new Date().toISOString()
   await prisma.crmContact.update({ where: { id: contact.id }, data: { customFields: cf } }).catch(() => {})
   await appendSdrNote(prisma, {

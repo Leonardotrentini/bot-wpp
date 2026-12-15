@@ -30,6 +30,7 @@ async function deleteUserOwnedRows(tx, userId) {
   await tx.crmFlow.deleteMany({ where: { userId } })
   await tx.crmContactActivity.deleteMany({ where: { userId } })
   await tx.crmContactReminder.deleteMany({ where: { userId } })
+  await tx.crmHumanPending.deleteMany({ where: { userId } })
   await tx.crmConversation.deleteMany({ where: { userId } })
   await tx.crmContact.deleteMany({ where: { userId } })
   await tx.crmTag.deleteMany({ where: { userId } })

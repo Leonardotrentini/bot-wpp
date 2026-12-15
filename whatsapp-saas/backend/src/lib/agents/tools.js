@@ -173,7 +173,11 @@ function createExecutor(ctx) {
       if (f.permitidas.length && !f.permitidas.some((t) => t.toLowerCase() === tag.toLowerCase())) return record(name, input, { ok: false, error: "Tag não permitida." })
       if (real) await (name === "add_tag" ? crm.addTag(ctx.deps, conv, tag, { agentId: ctx.agent?.id }) : crm.removeTag(ctx.deps, conv, tag))
       ;(name === "add_tag" ? effects.tagsAdded : effects.tagsRemoved).push(tag)
-      if (name === "add_tag" && config.convivencia.tagsDesligam.some((t) => t.toLowerCase() === tag.toLowerCase())) effects.stop = true
+      if (name === "add_tag" && config.convivencia.tagsDesligam.some((t) => t.toLowerCase() === tag.toLowerCase())) {
+        effects.stop = true
+        // Parou sem avisar ninguém: pelo menos aparece em "Esperando a gente".
+        if (real) await crm.openPending(ctx.deps.prisma, { conv, agent: ctx.agent, config, reasonKey: "tag_desliga", reason: `O agente aplicou a tag "${tag}" e parou`, alertIssue: "sem_aviso", now })
+      }
       return record(name, input, { ok: true, tag })
     }
 
@@ -187,6 +191,7 @@ function createExecutor(ctx) {
       const out = { ok: true, estagio: st.key, quemAtua: st.quemAtua }
       if (st.quemAtua !== "agente") {
         effects.stop = true
+        if (real && st.quemAtua === "humano") await crm.openPending(ctx.deps.prisma, { conv, agent: ctx.agent, config, reasonKey: `estagio:${st.key}`, reason: `Entrou no estágio "${st.nome}", que é de uma pessoa`, alertIssue: "sem_aviso", now })
         out.aviso = "Estágio de humano: não escreva mais nada."
         effects.escalation = effects.escalation || { gatilho: `estagio:${st.key}`, motivo: input.motivo || `Entrou em ${st.nome}` }
       } else if (st.mensagemEntrada) {

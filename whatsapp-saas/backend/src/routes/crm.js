@@ -1263,6 +1263,14 @@ function createCrmRouter({ io }) {
       emitCrmEvent(io, req.user.sub, "crm:conversation", { conversation: emitted })
     }
 
+    // "Esperando a gente": encerrar a conversa ou devolver de fato para a IA encerra a espera.
+    const humanPending = require("../lib/humanPending")
+    if (["resolved", "archived"].includes(data.status)) {
+      await humanPending.closeForConversation(prisma, convo.id, "conversa_encerrada", { by: req.user.sub })
+    } else if (data.aiEnabled === true) {
+      await humanPending.closeIfAgentBack(prisma, convo.id, req.user.sub)
+    }
+
     // Interruptor "Atendimento por IA" na conta de um agente v2: liga/desliga o agente nessa conversa.
     if (typeof parsed.data.aiEnabled === "boolean") {
       await require("../lib/agents/engine")
@@ -3502,6 +3510,9 @@ function createCrmRouter({ io }) {
     }
     return res.json({ configured: false, last4: null, baseUrl: "https://api.openai.com/v1" })
   })
+
+  // ——— Esperando a gente (todos os agentes) ———
+  require("./crmWaiting").mountWaitingRoutes(router, { prisma, scopeWhere, canMutate: canMutateAsActor })
 
   // ——— Agente SDR Vesto (rascunhos / kill switch por conversa) ———
   router.get("/sdr/status", async (req, res) => {

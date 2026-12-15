@@ -73,11 +73,27 @@ function containsHandoffKeyword(agent, body) {
   return (agent.handoffKeywords || []).some((kw) => kw && text.includes(String(kw).toLowerCase()))
 }
 
+const LEGACY_REASONS = {
+  keyword: "O lead usou uma palavra que chama uma pessoa",
+  limit_reached: "O agente chegou ao limite de respostas do dia",
+  ai_error: "O agente teve um erro ao responder",
+  agent_requested: "O agente pediu uma pessoa",
+}
+
 async function handoffToHuman(deps, conversation, reason) {
   const { prisma, io } = deps
   const updated = await prisma.crmConversation.update({
     where: { id: conversation.id },
     data: { aiEnabled: false, assignedTo: "human", status: "pending" },
+  })
+  // Agente antigo não manda aviso no WhatsApp: o painel é o único lugar em que o lead aparece esperando.
+  await require("./humanPending").open(prisma, {
+    system: "legado",
+    agentId: conversation.aiAgentId || null,
+    conversation,
+    reasonKey: reason,
+    reason: LEGACY_REASONS[reason] || reason,
+    alertIssue: "sem_aviso",
   })
   if (io) {
     io.to(`user:${conversation.userId}`).emit("crm:handoff", {

@@ -69,7 +69,7 @@ async function maybeAutoEnableAi(prisma, agent, conversation) {
   const cfg = normalizeActivationConfig(agent.activationConfig)
   if (!cfg.autoEnableOnMatch) return conversation
 
-  return prisma.crmConversation.update({
+  const updated = await prisma.crmConversation.update({
     where: { id: conversation.id },
     data: {
       aiEnabled: true,
@@ -77,6 +77,8 @@ async function maybeAutoEnableAi(prisma, agent, conversation) {
       aiAgentId: agent.id,
     },
   })
+  await require("./humanPending").closeIfAgentBack(prisma, conversation.id)
+  return updated
 }
 
 module.exports = {

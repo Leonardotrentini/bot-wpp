@@ -639,6 +639,8 @@ async function processOneDelivery(deps, deliveryId) {
       `[x1] enviando DM ${delivery.kind}${hasMedia ? `:${mediaType}` : ""} → ${sendNumber} (grupo ${groupRow.groupJid})`,
     )
 
+    // Este envio não é gravado na conversa: sem isto, o eco pareceria resposta de uma pessoa.
+    await require("./humanPending").noteAutoMessage(prisma, { userId: delivery.userId, phone: sendNumber, text: body })
     let resp
     if (hasMedia) {
       const media = stripMediaBase64(delivery.mediaBase64)

@@ -9,9 +9,9 @@
 const R = require("./handoffRules")
 
 const DAY_MS = 24 * 3600000
-/** Envios que não são de uma pessoa. */
-const AUTO_SOURCES = ["ai", "ai_sdr", "sdr", "flow", "mcp", "agent_media", "import"]
-const AUTO_AUTHORS = ["agente_ia", "fluxo", "sdr", "mcp"]
+/** Envios que não são de uma pessoa. O que alguém manda pelo conector MCP é resposta de pessoa. */
+const AUTO_SOURCES = ["ai", "ai_sdr", "sdr", "flow", "agent_media", "import"]
+const AUTO_AUTHORS = ["agente_ia", "fluxo", "sdr"]
 
 const tableOf = (prisma) => prisma?.crmHandoffRun || null
 const plain = (s) => String(s || "").replace(/\s+/g, " ").trim()

@@ -1943,6 +1943,23 @@ export async function publishSdrConfigDraft({ rev, expectedVersion, acceptStale,
   return { data: { ok: true, version: 1, changes: [] } }
 }
 
+/** "Esperando a gente": leads aguardando uma pessoa e avisos internos que não chegaram. */
+export async function getCrmWaiting() {
+  if (resolveUseRealApi()) return apiClient.get('/crm/waiting')
+  return { data: { total: 0, itens: [], avisos: [] } }
+}
+
+export async function closeCrmWaiting(id) {
+  if (resolveUseRealApi()) return apiClient.post(`/crm/waiting/${id}/close`)
+  return { data: { ok: true } }
+}
+
+/** acao: 'retry' | 'dismiss' */
+export async function handleCrmFailedAlert(id, acao) {
+  if (resolveUseRealApi()) return apiClient.post(`/crm/waiting/alerts/${id}/${acao}`)
+  return { data: { ok: true } }
+}
+
 /** Pausa de emergência do SDR. */
 export async function setSdrPaused(paused, reason) {
   if (resolveUseRealApi()) return apiClient.post('/crm/sdr/pause', { paused, reason })

@@ -590,6 +590,7 @@ async function unifyContactSiblings(prisma, { userId, contactId }) {
     async (tx) => mergeCrmContacts(tx, { source: pair.source, target: pair.target, toUserId: userId }),
     { timeout: 60000, maxWait: 15000 },
   )
+  await require("./humanPending").moveConversation(prisma, result.removedConversationId, result.conversationId)
   const kept = await loadMergeContact(prisma, result.contactId)
   return {
     merged: true,

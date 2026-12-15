@@ -150,6 +150,14 @@ async function executeTool(deps, { agent, conversation, toolName, args }) {
       where: { id: conversation.id },
       data: { aiEnabled: false, assignedTo: "human", status: "pending" },
     })
+    await require("./humanPending").open(prisma, {
+      system: "legado",
+      agentId: agent?.id || null,
+      conversation,
+      reasonKey: "agent_requested",
+      reason: args?.reason || "O agente pediu uma pessoa",
+      alertIssue: "sem_aviso",
+    })
     if (io) {
       io.to(`user:${conversation.userId}`).emit("crm:handoff", {
         conversationId: conversation.id,

@@ -186,6 +186,11 @@ function listaMinutos(l) {
 }
 
 const temLembretes = (regra) => Boolean(regra?.acao?.lembretes?.ativo && listaMinutos(regra.acao.lembretes).length)
+/** A mensagem ao lead diz que alguém vai voltar a falar com ele? */
+const prometeRetorno = (regra) =>
+  /\b(j[áa] (te|lhe) (chamo|chama|chamamos|retorno|respondo|mando|aviso)|te (retorno|chamo)|vou te (chamar|retornar|responder|mandar)|vai te (chamar|retornar|responder)|algu[ée]m .{0,40}(fala|chama|retorna|responde)|entra(r)? em contato|retornamos|te chamamos)/i.test(
+    [regra?.acao?.mensagem, regra?.acao?.mensagemForaHorario].filter(Boolean).join("\n"),
+  )
 const temColeta = (regra) => Boolean(regra?.acao?.coletar?.ativo && regra.acao.coletar.chave)
 const janelaDe = (l) => ({ inicio: Number(l.inicio), fim: Number(l.fim) })
 const dentroDaJanela = (l, date, tz = TZ) => Number(l.inicio) === Number(l.fim) || inHourWindow(date, janelaDe(l), tz)
@@ -313,6 +318,7 @@ module.exports = {
   textoLembrete,
   listaMinutos,
   temLembretes,
+  prometeRetorno,
   temColeta,
   dentroDaJanela,
   horaLembrete,
