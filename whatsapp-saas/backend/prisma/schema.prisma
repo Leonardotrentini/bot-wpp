@@ -1908,6 +1908,24 @@ model CrmHumanPending {
   @@index([status, nextReminderAt])
 }
 
+/// Cenário de teste salvo de um agente (conversa sem dados pessoais + resultado esperado).
+model CrmAgentScenario {
+  id             String   @id @default(cuid())
+  organizationId String
+  agentRef       String // "sdr" ou o id do agente do construtor
+  name           String
+  messages       Json
+  stage          String?
+  tags           String[]
+  expected       Json
+  lastRun        Json?
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId, agentRef])
+}
+
 /// Inbox persistente de webhooks Evolution — ACK HTTP só depois de gravar.
 /// Worker processa com retry/backoff; sobrevive a deploy (SIGTERM drena in-flight).
 model WebhookInbox {

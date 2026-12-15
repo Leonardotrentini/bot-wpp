@@ -395,6 +395,7 @@ function createAgentsV2Router({ io = null } = {}) {
       const agent = await store.getAgentForOrg(prisma, req.params.id, req.dataScope.orgId)
       if (agent.status !== "desligado") throw store.httpError(400, "ON", "Desligue o agente antes de excluir.")
       await prisma.crmAiAgent.delete({ where: { id: agent.id } })
+      await prisma.crmAgentScenario.deleteMany({ where: { organizationId: agent.organizationId, agentRef: agent.id } })
       store.invalidate(agent.id)
       await store.audit(prisma, { organizationId: req.dataScope.orgId, agentId: agent.id, actor: actorOf(req), action: "excluir_agente", detail: { name: agent.name } })
       res.json({ ok: true })

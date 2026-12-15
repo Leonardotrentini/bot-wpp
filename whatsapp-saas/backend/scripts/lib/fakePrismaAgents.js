@@ -154,7 +154,8 @@ function createDb(seed = {}) {
       for (const k of Object.keys(_sum || {})) out._sum[k] = rows.reduce((a, r) => a + Number(r[k] || 0), 0)
       return out
     },
-    groupBy: async ({ by, where, _sum, _count } = {}) => {
+    groupBy: async ({ by, where, _sum, _count, _min, _max } = {}) => {
+      const extremo = (sel, g, lado) => (sel ? Object.fromEntries(Object.keys(sel).map((k) => [k, g.rows.map((r) => r[k]).sort((a, b) => lado * cmp(a, b))[0] ?? null])) : undefined)
       const rows = t(m).filter((r) => matches(r, where))
       const groups = new Map()
       for (const r of rows) {
@@ -165,6 +166,8 @@ function createDb(seed = {}) {
       return [...groups.values()].map((g) => ({
         ...g.vals,
         _sum: Object.fromEntries(Object.keys(_sum || {}).map((k) => [k, g.rows.reduce((a, r) => a + Number(r[k] || 0), 0)])),
+        _min: extremo(_min, g, 1),
+        _max: extremo(_max, g, -1),
         _count: _count ? { _all: g.rows.length } : undefined,
       }))
     },

@@ -54,6 +54,18 @@ function register(router, { wrap, requireOrg, requireOwner, actorOf, io }) {
     }),
   )
 
+  // Cenários salvos e métricas por versão
+  require("../lib/agentScenarios").montarRotas(router, "/:id", {
+    prisma,
+    wrap,
+    contexto: async (req) => {
+      requireOwner(req)
+      const agent = await store.getAgentForOrg(prisma, req.params.id, req.dataScope.orgId)
+      return { organizationId: req.dataScope.orgId, agentRef: agent.id, actor: actorOf(req), userIds: req.dataScope.userIds || [req.user.sub] }
+    },
+    conversa: scopedConversation,
+  })
+
   router.get(
     "/:id/prompt-preview",
     wrap(async (req, res) => {
