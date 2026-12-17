@@ -9,6 +9,9 @@ const {
   createCallEvent,
   moveCallEvent,
   bindHoldToConversation,
+  readSlotRequest,
+  offerRequestedSlots,
+  slotProblem,
   releaseConversationHolds,
   calendarConfigured,
 } = require("./crmAiGoogleCalendar")
@@ -105,15 +108,36 @@ const TOOL_DEFS = {
       },
     },
   },
+  pausar_followup: {
+    type: "function",
+    function: {
+      name: "pausar_followup",
+      description:
+        "Lead disse que agora não e indicou quando retomar (ex.: 'só em janeiro', 'me chama dia 20'): pausa os follow-ups automáticos até a data. Use também retomar=true se ele voltou atrás e quer seguir agora. Não envia nada ao lead: responda normalmente, sem insistir.",
+      parameters: {
+        type: "object",
+        properties: {
+          ate: { type: "string", description: "Data para voltar a falar, AAAA-MM-DD (só mês = dia 10 daquele mês)" },
+          motivo: { type: "string", description: "O que o lead disse, curto" },
+          retomar: { type: "boolean", description: "true = tira a pausa" },
+        },
+      },
+    },
+  },
   horarios_livres: {
     type: "function",
     function: {
       name: "horarios_livres",
       description:
-        "Lista 2 horários REAIS livres do Google Calendar (seg–sex 08–20, sáb 08–12; preferência 10–16; 30min) com reserva provisória 2h. Ofereça exatamente esses 2 (labelSp) e, quando o lead escolher, chame criar_evento_call com startAt/endAt/holdId.",
+        "Lista 2 horários REAIS livres do Google Calendar (seg–sex 08–20, sáb 08–12; preferência 10–16; 30min) com reserva provisória 2h. Ofereça exatamente esses 2 (labelSp) e, quando o lead escolher, chame criar_evento_call com startAt/endAt/holdId. Se o lead pediu dia, hora ou período, mande em dia/hora/periodo: devolve horários livres para o pedido. exact=true → o horário pedido está livre: se o lead já deu dia e hora, crie o evento direto.",
       parameters: {
         type: "object",
-        properties: { allowOutsideWindow: { type: "boolean" } },
+        properties: {
+          dia: { type: "string", description: "Dia pedido pelo lead, AAAA-MM-DD" },
+          hora: { type: "string", description: "Hora pedida pelo lead, HH:MM" },
+          periodo: { type: "string", enum: ["manha", "tarde", "noite"] },
+          allowOutsideWindow: { type: "boolean" },
+        },
       },
     },
   },
@@ -255,6 +279,28 @@ const RAUL_NOT_CONFIRMED = {
   ok: false,
   error: "Lead ainda não confirmou a ligação. Pergunte se pode ligar agora e só então envie o pacote.",
   leadMessage: null,
+}
+
+function slotRequestError(result) {
+  return result.foraDaAgenda
+    ? "Pedido fora da agenda aberta: NÃO confirme. Siga a regra de horário fora da agenda (avisar_leo)."
+    : "Sem horário livre para esse pedido. Chame horarios_livres sem dia/hora/periodo e ofereça os que voltarem."
+}
+
+const SLOT_PROBLEM_TEXT = {
+  ocupado: "Esse horário está ocupado. Chame horarios_livres com o dia e a hora pedidos e ofereça os livres.",
+  fora_da_agenda: "Horário fora da agenda aberta: NÃO confirme. Siga a regra de horário fora da agenda (avisar_leo).",
+  passado: "Esse horário já passou. Chame horarios_livres de novo.",
+  data_invalida: "startAt inválido. Use o startAt devolvido por horarios_livres.",
+}
+
+/** Argumentos de pausar_followup. Mesma regra no atendimento e no "Testar". */
+function readPauseArgs(args = {}) {
+  if (args?.retomar === true) return { ok: true, ate: null, motivo: "" }
+  const ate = require("./crmAiSdrFollowUpGuard").normalizePauseDate(args?.ate)
+  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())
+  if (!ate) return { ok: false, error: `Data inválida. Hoje é ${hoje}: mande "ate" em AAAA-MM-DD, no futuro e em até 1 ano.` }
+  return { ok: true, ate, motivo: String(args?.motivo || "").trim() }
 }
 
 /** O lead aceitou a ligação? Mesma regra no atendimento e no "Testar". */
@@ -541,12 +587,21 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
     return { ok: true, skipped: Boolean(saved.skipped) }
   }
 
+  if (name === "pausar_followup") {
+    const pause = readPauseArgs(args)
+    if (!pause.ok) return pause
+    await require("./crmAiSdrFollowUpGuard").setFollowUpPause(prisma, { conversation, ate: pause.ate, motivo: pause.motivo })
+    return { ok: true, pausadoAte: pause.ate }
+  }
+
   if (name === "horarios_livres") {
-    const result = await offerFreeSlots(prisma, {
-      count: Number(require("./crmAiSdrSettings").get()["agenda.qtdHorarios"]) || 2,
-      conversationId: conversation.id,
-      allowOutsideWindow: Boolean(args?.allowOutsideWindow),
-    })
+    const count = Number(require("./crmAiSdrSettings").get()["agenda.qtdHorarios"]) || 2
+    const request = readSlotRequest(args)
+    const asked = Boolean(request.day || request.mins != null || request.period)
+    const result = asked
+      ? await offerRequestedSlots(prisma, { request, count, conversationId: conversation.id })
+      : await offerFreeSlots(prisma, { count, conversationId: conversation.id, allowOutsideWindow: Boolean(args?.allowOutsideWindow) })
+    if (asked && !result.ok && result.calendarConfigured) return { ...result, error: slotRequestError(result) }
     if (result?.escalateLeo || result?.calendarConfigured === false) {
       return {
         ok: false,
@@ -643,6 +698,8 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
     } catch {
       /* segue e cria */
     }
+    const problem = await slotProblem(prisma, { startAt: args.startAt, endAt: args.endAt, conversationId: conversation.id })
+    if (problem) return { ok: false, error: SLOT_PROBLEM_TEXT[problem] }
     const leadName = String(args?.leadName || contact?.name || "Lead").trim()
     const created = await createCallEvent({
       title: `Call Vesto — ${leadName}`,
@@ -698,6 +755,8 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
 
   if (name === "remarcar_evento_call") {
     if (!(await calendarConfigured())) return { ok: false, error: "Google Calendar não configurado" }
+    const problem = await slotProblem(prisma, { startAt: args.startAt, endAt: args.endAt, conversationId: conversation.id })
+    if (problem) return { ok: false, error: SLOT_PROBLEM_TEXT[problem] }
     const moved = await moveCallEvent(args.eventId, {
       startAt: args.startAt,
       endAt: args.endAt,
@@ -925,6 +984,8 @@ module.exports = {
   buildSdrTools,
   toolLeadMessage,
   leadAcceptedCall,
+  readPauseArgs,
+  slotRequestError,
   RAUL_NOT_CONFIRMED,
   executeSdrTool,
   ensureTag,
