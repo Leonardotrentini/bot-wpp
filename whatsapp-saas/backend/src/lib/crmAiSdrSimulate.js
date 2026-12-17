@@ -117,12 +117,26 @@ function exampleSlots() {
   ]
 }
 
+/** Pedido do lead (dia/hora/período) sem consultar o Google: considera tudo livre. */
+function exampleRequestedSlots(cal, request) {
+  if (cal.requestOutsideAgenda(request)) return { ok: false, foraDaAgenda: true, slots: [] }
+  const cands = cal.requestCandidates(request)
+  const same = request.mins != null ? cands.filter((c) => cal.formatSlotLabel(c.start).includes(`${String(Math.floor(request.mins / 60)).padStart(2, "0")}:${String(request.mins % 60).padStart(2, "0")}`)) : []
+  const picked = same.length ? same.slice(0, request.day ? 1 : 2) : cal.pickSlots(cands, 2)
+  if (!picked.length) return { ok: false, semHorario: true, slots: [] }
+  return {
+    ok: true,
+    exact: same.length > 0,
+    slots: picked.map((c, i) => ({ labelSp: cal.formatSlotLabel(c.start), startAt: c.start.toISOString(), endAt: c.end.toISOString(), holdId: `sim-hold-${i + 1}` })),
+  }
+}
+
 /** Ferramentas simuladas: devolvem o mesmo formato das reais, sem efeito nenhum. */
 function createToolSimulator(state) {
   const actions = []
   const s = () => settings.get()
   // Textos e regras vêm das MESMAS funções do atendimento real: o "Testar" não tem versão própria.
-  const { toolLeadMessage, leadAcceptedCall, readPauseArgs, RAUL_NOT_CONFIRMED } = require("./crmAiSdrTools")
+  const { toolLeadMessage, leadAcceptedCall, readPauseArgs, slotRequestError, RAUL_NOT_CONFIRMED } = require("./crmAiSdrTools")
   async function executeTool(name, args = {}) {
     /** fx = o efeito em dados (avisa, tags, etapa), para os cenários salvos conferirem. */
     const rec = (what, extra = {}, fx = {}) => {
@@ -198,6 +212,17 @@ function createToolSimulator(state) {
         return rec(pause.ate ? `Pausaria os follow-ups até ${pause.ate}` : "Tiraria a pausa dos follow-ups", { pausadoAte: pause.ate })
       }
       case "horarios_livres": {
+        const cal = require("./crmAiGoogleCalendar")
+        const request = cal.readSlotRequest(args)
+        if (request.day || request.mins != null || request.period) {
+          const out = exampleRequestedSlots(cal, request)
+          if (!out.ok) {
+            rec("Não acharia horário para o pedido do lead")
+            return { ...out, simulated: true, error: slotRequestError(out) }
+          }
+          rec(`Ofereceria ${out.slots.map((x) => x.labelSp).join(" ou ")} (pedido do lead; Google não consultado)`)
+          return { ...out, simulated: true }
+        }
         const slots = exampleSlots()
         rec(`Ofereceria ${slots.map((x) => x.labelSp).join(" ou ")} (horários de exemplo, Google não consultado)`)
         return { ok: true, simulated: true, slots }

@@ -1060,9 +1060,10 @@ async function fuHoldFor24hLimit(prisma, conversationId) {
  * @param {number|null} opts.followUpTouch — toque de FU (sem tools).
  * @param {boolean} opts.dryRun — só gera o texto: sem tools, sem eventos/contadores/notas (usado no dry-run do pipeline).
  */
-/** Data de hoje em Brasília (AAAA-MM-DD). */
-function todayYmd() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())
+/** Agora em Brasília: "quinta-feira, 2026-12-17, 18:58". */
+function nowLabel(now = new Date()) {
+  const f = (locale, opts) => new Intl.DateTimeFormat(locale, { timeZone: "America/Sao_Paulo", ...opts }).format(now)
+  return `${f("pt-BR", { weekday: "long" })}, ${f("en-CA", {})}, ${f("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
 }
 
 /**
@@ -1287,7 +1288,9 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
   const offersText = require("./crmAiSdrSettings").offersPrompt({ comFerramentas: tools.length > 0 })
   if (offersText) systemBlocks.push({ type: "text", text: offersText })
   if (rulesText) systemBlocks.push({ type: "text", text: rulesText })
-  if (followUpTouch) systemBlocks.push({ type: "text", text: `Hoje é ${todayYmd()}.\n${fuGuard.FU_OUTPUT_CONTRACT}` })
+  // Sem a data de hoje o modelo erra "amanhã", "sexta" e "em janeiro".
+  systemBlocks.push({ type: "text", text: `AGORA: ${nowLabel()} (horário de Brasília).` })
+  if (followUpTouch) systemBlocks.push({ type: "text", text: fuGuard.FU_OUTPUT_CONTRACT })
   let result = await callSdrModel({
     systemBlocks,
     messages: history,

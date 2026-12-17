@@ -168,6 +168,8 @@ function overlaps(aStart, aEnd, bStart, bEnd) {
 }
 
 async function listBusy(timeMin, timeMax) {
+  // Carrega antes a agenda certa: sem isto, a 1ª consulta após reiniciar podia perguntar por outra agenda e achar tudo livre.
+  await getAccessToken()
   const data = await gcalFetch("/freeBusy", {
     method: "POST",
     body: {
@@ -206,13 +208,13 @@ function dayWindow(weekday, allowOutsideWindow) {
 }
 
 /** Candidatos (a partir de agora + buffer) nos próximos N dias úteis (ou corridos se allowOutsideWindow). */
-function buildCandidates({ businessDays = agendaCfg().days, allowOutsideWindow = false, bufferMinutes = agendaCfg().buffer, now = new Date() } = {}) {
+function buildCandidates({ businessDays = agendaCfg().days, allowOutsideWindow = false, bufferMinutes = agendaCfg().buffer, now = new Date(), maxDays = 14 } = {}) {
   const SLOT_MINUTES = agendaCfg().slot
   const parts = spParts(now)
   const minStart = new Date(now.getTime() + bufferMinutes * 60 * 1000)
   const candidates = []
   let counted = 0
-  for (let dayOffset = 0; dayOffset < 14 && counted < businessDays; dayOffset += 1) {
+  for (let dayOffset = 0; dayOffset < maxDays && counted < businessDays; dayOffset += 1) {
     const day = addDaysSp(parts.year, parts.month, parts.day, dayOffset)
     const probe = spLocalToDate(day.year, day.month, day.day, 12, 0)
     const weekday = spParts(probe).weekday
@@ -428,6 +430,98 @@ async function createCallEvent({ title, startAt, endAt, description, attendeeEma
   }
 }
 
+const PERIODS = { manha: [0, 12], tarde: [13, 18], noite: [18, 24] }
+const MAX_REQUEST_DAYS = 45
+
+/** Pedido do lead ("sexta às 17h", "de tarde"): { dia: AAAA-MM-DD, hora: HH:MM, periodo } → normalizado. */
+function readSlotRequest({ dia, hora, periodo } = {}) {
+  const d = String(dia || "").trim().match(/^\d{4}-\d{2}-\d{2}/)
+  const h = String(hora || "").trim().match(/^(\d{1,2})(?:[:h](\d{2})?)?/i)
+  const p = String(periodo || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim()
+  const mins = h && Number(h[1]) < 24 && Number(h[2] || 0) < 60 ? Number(h[1]) * 60 + Number(h[2] || 0) : null
+  return { day: d ? d[0] : null, mins, period: PERIODS[p] ? p : null }
+}
+
+const slotMins = (c) => {
+  const p = spParts(c.start)
+  return (Number(p.hour) % 24) * 60 + Number(p.minute)
+}
+
+/** Candidatos que atendem o pedido, dentro da agenda aberta. */
+function requestCandidates(req, now = new Date()) {
+  const wide = Boolean(req.day)
+  const all = buildCandidates({ now, ...(wide ? { businessDays: Infinity, maxDays: MAX_REQUEST_DAYS } : {}) })
+  return all.filter((c) => {
+    if (req.day && c.dayKey !== req.day) return false
+    if (!req.period || req.mins != null) return true
+    const [from, to] = PERIODS[req.period]
+    return slotMins(c) >= from * 60 && slotMins(c) < to * 60
+  })
+}
+
+/** O horário pedido cai fora da agenda aberta (ex.: 21h, domingo)? */
+function requestOutsideAgenda({ day, mins, period }) {
+  const weekday = day ? spParts(new Date(`${day}T12:00:00-03:00`)).weekday : "Mon"
+  const win = dayWindow(weekday, false)
+  if (!win) return true
+  if (mins != null) return mins < win.open * 60 || mins + agendaCfg().slot > win.close * 60
+  if (period) return PERIODS[period][0] * 60 + agendaCfg().slot > win.close * 60
+  return false
+}
+
+/**
+ * Horários para o que o lead pediu. Horário exato livre → só ele (exact); ocupado → os livres mais próximos.
+ * Entre os livres, a preferência do Leo continua vindo primeiro.
+ */
+async function offerRequestedSlots(prisma, { request, count = agendaCfg().count, conversationId = null, now = new Date() }) {
+  if (prisma) setCalendarPrisma(prisma)
+  if (!(await calendarConfigured())) return { ok: false, calendarConfigured: false, slots: [], escalateLeo: true }
+  if (requestOutsideAgenda(request)) return { ok: false, calendarConfigured: true, foraDaAgenda: true, slots: [] }
+  const candidates = requestCandidates(request, now)
+  let free = []
+  if (candidates.length) {
+    const min = candidates[0].start
+    const max = candidates[candidates.length - 1].end
+    const blocked = [...(await listBusy(min, max)), ...(await loadDbHolds(prisma, min, max, { excludeConversationId: conversationId }))]
+    free = candidates.filter((c) => !blocked.some((b) => overlaps(c.start, c.end, b.start, b.end)))
+  }
+  if (!free.length) return { ok: false, calendarConfigured: true, semHorario: true, slots: [] }
+  let picked
+  let exact = false
+  if (request.mins != null) {
+    const same = free.filter((c) => slotMins(c) === request.mins)
+    exact = same.length > 0
+    picked = exact
+      ? same.slice(0, request.day ? 1 : count)
+      : [...free].sort((a, b) => Math.abs(slotMins(a) - request.mins) - Math.abs(slotMins(b) - request.mins) || a.start - b.start).slice(0, count)
+    picked.sort((a, b) => a.start - b.start)
+  } else {
+    picked = pickSlots(free, count)
+  }
+  if (conversationId) await releaseConversationHolds(prisma, conversationId)
+  for (const slot of picked) {
+    if (!prisma?.crmAiSdrSlotHold) continue
+    const hold = await prisma.crmAiSdrSlotHold.create({
+      data: { conversationId, startAt: slot.start, endAt: slot.end, expiresAt: new Date(Date.now() + HOLD_MS), status: "provisional" },
+    })
+    slot.holdId = hold.id
+  }
+  return { ok: true, calendarConfigured: true, exact, slots: picked.map(slotOut) }
+}
+
+/** Antes de criar/mover a call: por que este horário não pode ser marcado, ou null. */
+async function slotProblem(prisma, { startAt, endAt, conversationId = null, now = new Date() }) {
+  if (prisma) setCalendarPrisma(prisma)
+  const start = new Date(startAt)
+  if (Number.isNaN(start.getTime())) return "data_invalida"
+  if (start <= now) return "passado"
+  const end = new Date(endAt || start.getTime() + agendaCfg().slot * 60 * 1000)
+  const p = spParts(start)
+  if (requestOutsideAgenda({ day: `${p.year}-${p.month}-${p.day}`, mins: slotMins({ start }) })) return "fora_da_agenda"
+  const blocked = [...(await listBusy(start, end)), ...(await loadDbHolds(prisma, start, end, { excludeConversationId: conversationId }))]
+  return blocked.some((b) => overlaps(start, end, b.start, b.end)) ? "ocupado" : null
+}
+
 async function moveCallEvent(eventId, { startAt, endAt, prisma }) {
   if (prisma) setCalendarPrisma(prisma)
   const start = new Date(startAt)
@@ -505,4 +599,10 @@ module.exports = {
   releaseHold,
   formatSlotLabel,
   buildCandidates,
+  readSlotRequest,
+  requestCandidates,
+  requestOutsideAgenda,
+  offerRequestedSlots,
+  slotProblem,
+  pickSlots,
 }

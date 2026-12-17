@@ -10,6 +10,7 @@ function matchValue(v, cond) {
     if ("lte" in cond && !(v != null && new Date(v) <= new Date(cond.lte))) return false
     if ("gt" in cond && !(v != null && new Date(v) > new Date(cond.gt))) return false
     if ("gte" in cond && !(v != null && new Date(v) >= new Date(cond.gte))) return false
+    if ("endsWith" in cond && !String(v || "").endsWith(cond.endsWith)) return false
     if ("startsWith" in cond && !String(v || "").startsWith(cond.startsWith)) return false
     return true
   }
@@ -20,6 +21,10 @@ function matches(row, where = {}) {
   for (const [k, cond] of Object.entries(where || {})) {
     if (k === "AND") {
       if (!cond.every((w) => matches(row, w))) return false
+      continue
+    }
+    if (k === "NOT") {
+      if (matches(row, cond)) return false
       continue
     }
     if (k === "OR") {
