@@ -127,7 +127,11 @@ async function main() {
   const oldTools = loadOld("crmAiSdrTools.js")
   if (oldTools) {
     ok("ferramentas do modelo iguais (nomes, descrições, parâmetros)", () =>
-      assert.equal(JSON.stringify(require(path.join(lib, "crmAiSdrTools")).buildSdrTools()), JSON.stringify(oldTools.buildSdrTools())))
+      // pausar_followup entrou depois da versão de referência (dez/2026); as outras seguem iguais.
+      assert.equal(
+        JSON.stringify(require(path.join(lib, "crmAiSdrTools")).buildSdrTools().filter((t) => t.function.name !== "pausar_followup")),
+        JSON.stringify(oldTools.buildSdrTools()),
+      ))
   }
 
   const oldCfg = loadOld("crmAiSdrConfig.js")

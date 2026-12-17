@@ -122,7 +122,7 @@ function createToolSimulator(state) {
   const actions = []
   const s = () => settings.get()
   // Textos e regras vêm das MESMAS funções do atendimento real: o "Testar" não tem versão própria.
-  const { toolLeadMessage, leadAcceptedCall, RAUL_NOT_CONFIRMED } = require("./crmAiSdrTools")
+  const { toolLeadMessage, leadAcceptedCall, readPauseArgs, RAUL_NOT_CONFIRMED } = require("./crmAiSdrTools")
   async function executeTool(name, args = {}) {
     /** fx = o efeito em dados (avisa, tags, etapa), para os cenários salvos conferirem. */
     const rec = (what, extra = {}, fx = {}) => {
@@ -192,6 +192,11 @@ function createToolSimulator(state) {
         return rec(`Moveria para a etapa ${args.stageName || args.stage || "?"}`, {}, { etapa: String(args.stageName || args.stage || "") })
       case "anotar_contato":
         return rec(`Anotaria no contato: ${String(args.note || "").slice(0, 120)}`)
+      case "pausar_followup": {
+        const pause = readPauseArgs(args)
+        if (!pause.ok) return { ...pause, simulated: true }
+        return rec(pause.ate ? `Pausaria os follow-ups até ${pause.ate}` : "Tiraria a pausa dos follow-ups", { pausadoAte: pause.ate })
+      }
       case "horarios_livres": {
         const slots = exampleSlots()
         rec(`Ofereceria ${slots.map((x) => x.labelSp).join(" ou ")} (horários de exemplo, Google não consultado)`)

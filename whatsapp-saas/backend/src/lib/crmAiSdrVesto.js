@@ -37,6 +37,7 @@ const {
   isGroupOrBroadcast,
   tagTriggersAutoOff,
   clampProactiveAt,
+  conversationCrmUrl,
 } = require("./crmAiSdrConfig")
 const { buildSdrTools, executeSdrTool, resolveStageBetween, ensureTag } = require("./crmAiSdrTools")
 const { trackEvent, saveEditDiff, pickVariant, bumpAbShown } = require("./crmAiSdrLearning")
@@ -54,6 +55,7 @@ const {
   FU_ANGLES,
 } = require("./crmAiSdrFollowUp")
 const sdrPause = require("./crmAiSdrPause")
+const fuGuard = require("./crmAiSdrFollowUpGuard")
 const { isRaulInbound, handleRaulInbound } = require("./crmAiSdrRaul")
 const { isLeoInbound, handleLeoInbound } = require("./crmAiSdrLeo")
 const { appendSdrNote } = require("./crmAiSdrNotes")
@@ -242,6 +244,10 @@ async function shouldSkipSdr(deps, conversation, opts = {}) {
   if (tags.some((t) => t.includes("exclus") && t.includes("sdr"))) {
     return { skip: true, reason: "exclusion_list" }
   }
+
+  // Lead pediu para falar só depois de uma data: nenhum follow-up até lá, mesmo que ele volte a escrever.
+  const pausadoAte = await fuGuard.followUpPausedUntil(prisma, { contactId: full.contactId, contact: full.contact })
+  if (pausadoAte) return { skip: true, reason: "fu_pausado", until: pausadoAte }
 
   // Lead sem mensagem há > 30 dias → não iniciar/continuar cadência
   const lastInbound = await prisma.crmMessage.findFirst({
@@ -1054,6 +1060,49 @@ async function fuHoldFor24hLimit(prisma, conversationId) {
  * @param {number|null} opts.followUpTouch — toque de FU (sem tools).
  * @param {boolean} opts.dryRun — só gera o texto: sem tools, sem eventos/contadores/notas (usado no dry-run do pipeline).
  */
+/** Data de hoje em Brasília (AAAA-MM-DD). */
+function todayYmd() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())
+}
+
+/**
+ * Fecha o follow-up: só o campo "mensagem" do formato combinado pode virar texto para o lead.
+ * Cortado ou fora do formato → 1 nova tentativa; se repetir, não envia nada.
+ */
+async function finishFollowUp(deps, conversation, { result, retry, dryRun, variant }) {
+  const { prisma } = deps
+  const read = (r) => (r?.stopReason === "max_tokens" ? null : fuGuard.parseFollowUpOutput(r?.content))
+  let out = read(result)
+  if (!out) {
+    console.warn("[ai-sdr] follow-up fora do formato (stop=%s) conv=%s — nova tentativa", result?.stopReason, conversation.id)
+    result = await retry()
+    out = read(result)
+  }
+  const base = { costUsd: result.costUsd, model: result.model || PRIMARY_MODEL, toolResults: [] }
+  const track = (type, payload) =>
+    dryRun
+      ? null
+      : trackEvent(prisma, {
+          conversationId: conversation.id,
+          contactId: conversation.contactId,
+          userId: conversation.userId,
+          type,
+          payload,
+          costUsd: result.costUsd,
+          model: result.model,
+          variantKey: `${variant.key}:${variant.variant}`,
+        })
+  if (!out) {
+    const reason = result?.stopReason === "max_tokens" ? "fu_cortado" : "fu_formato_invalido"
+    await track("fu_invalid_output", { reason, preview: String(result?.content || "").slice(0, 300) })
+    return { empty: true, reason, ...base }
+  }
+  if (!out.enviar) return { empty: true, reason: "fu_nao_enviar", noSend: { motivo: out.motivo, ate: out.ate }, ...base }
+  const balloons = splitBalloons(out.mensagem, { followUp: true })
+  await track("first_reply", { balloons: balloons.length, tools: [] })
+  return { text: balloons.join("\n\n"), balloons, ...base }
+}
+
 async function composeSdrReply(deps, conversation, { followUpTouch = null, followUp = null, dryRun = false, simulate = null } = {}) {
   const { prisma } = deps
   // simulate = "Testar" do painel: prisma em memória, ferramentas simuladas, nada é gravado ou enviado.
@@ -1134,7 +1183,7 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
   if (followUpTouch && history.length && history[history.length - 1]?.role === "assistant") {
     history.push({
       role: "user",
-      content: `[Sistema: lead ainda não respondeu. Escreva o follow-up toque ${followUpTouch}: contexto + dado específico + 1 pergunta fácil. Proibido genérico.]`,
+      content: `[Sistema: lead ainda não respondeu. Escreva o follow-up toque ${followUpTouch}: contexto + dado específico + 1 pergunta fácil. Proibido genérico. ${fuGuard.FU_REPLY_PUSH}]`,
     })
   } else if (dryRun && !simulate && history.length && history[history.length - 1]?.role === "user") {
     // Dry-run de retomada: a última fala foi do lead e a conversa esfriou.
@@ -1238,6 +1287,7 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
   const offersText = require("./crmAiSdrSettings").offersPrompt({ comFerramentas: tools.length > 0 })
   if (offersText) systemBlocks.push({ type: "text", text: offersText })
   if (rulesText) systemBlocks.push({ type: "text", text: rulesText })
+  if (followUpTouch) systemBlocks.push({ type: "text", text: `Hoje é ${todayYmd()}.\n${fuGuard.FU_OUTPUT_CONTRACT}` })
   let result = await callSdrModel({
     systemBlocks,
     messages: history,
@@ -1267,6 +1317,37 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
     })
     if (!result.content && !result.toolCalls?.length) emptyDiag.push(diagOf("first_retry", result))
   }
+
+  if (followUpTouch) {
+    return finishFollowUp(deps, conversation, {
+      result,
+      dryRun,
+      variant,
+      retry: () =>
+        callSdrModel({
+          systemBlocks,
+          messages: history,
+          tools,
+          maxTokens: Number(stCfg["cerebro.tokensFu"]) + 700,
+          effort: "low",
+          ...modelOpts(),
+        }),
+    })
+  }
+
+  // Cortada no limite de tokens: pede de novo com mais espaço.
+  const isCut = (r) => r?.stopReason === "max_tokens" && Boolean(r.content) && !r.toolCalls?.length
+  const retryIfCut = async (opts) => {
+    if (!isCut(result)) return
+    console.warn("[ai-sdr] resposta cortada no limite — nova tentativa com mais tokens")
+    try {
+      const again = await callSdrModel({ systemBlocks, tools, maxTokens: Number(stCfg["cerebro.tokens"]) + 1200, effort: "low", ...modelOpts(), ...opts })
+      if (again.content || again.toolCalls?.length) result = again
+    } catch (err) {
+      console.warn("[ai-sdr] nova tentativa falhou:", err?.message || err)
+    }
+  }
+  await retryIfCut({ messages: history })
 
   // Executa tool calls em loop curto
   let guard = 0
@@ -1369,7 +1450,9 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
     return { handoff: true, reason: "tool_escalate", costUsd: result.costUsd, model: result.model, toolResults }
   }
 
-  let balloons = splitBalloons(result.content, { followUp: Boolean(followUpTouch) })
+  if (guard > 0) await retryIfCut({ messages: loopMessages, toolChoice: { type: "none" } })
+  // Ainda cortada: vai só até a última frase completa.
+  let balloons = splitBalloons(isCut(result) ? fuGuard.trimToCompleteSentence(result.content) : result.content)
 
   // Link do Meet é determinístico: usa SEMPRE o retornado pela tool (o modelo pode errar/copiar link antigo).
   const schedOut = [...toolResults]
@@ -1629,6 +1712,24 @@ async function materializeSdrDelivery(deps, delivery) {
       }
       return null
     }
+    // O modelo decidiu não escrever (lead disse "agora não", pediu para parar…): nada sai e a cadência para.
+    if (composed.noSend) {
+      const { motivo, ate } = composed.noSend
+      await cancelPendingFollowUps(prisma, conversation.id, "fu_nao_enviar")
+      await prisma.crmDelivery.update({ where: { id: delivery.id }, data: { status: "cancelled", error: "fu_nao_enviar" } })
+      if (ate) await fuGuard.setFollowUpPause(prisma, { conversation, ate, motivo })
+      else await appendSdrNote(prisma, { contactId: conversation.contactId, note: `Follow-up encerrado: ${motivo || "sem motivo informado"}` })
+      await trackEvent(prisma, {
+        conversationId: conversation.id,
+        contactId: conversation.contactId,
+        userId: conversation.userId,
+        type: "fu_nao_enviar",
+        payload: { motivo, ate, fuTouch: fuTouch || null },
+        costUsd: composed.costUsd,
+        model: composed.model,
+      })
+      return null
+    }
     if (composed.handoff && !composed.text) {
       await prisma.crmDelivery.update({
         where: { id: delivery.id },
@@ -1640,6 +1741,30 @@ async function materializeSdrDelivery(deps, delivery) {
       await prisma.crmDelivery.update({
         where: { id: delivery.id },
         data: { status: "cancelled", error: composed.reason || "empty" },
+      })
+      return null
+    }
+
+    // Última trava antes do lead: texto com cara de nota interna não sai (nem vira rascunho). O Leo é avisado.
+    const leak = [composed.text, ...(composed.balloons || [])].map((t) => fuGuard.internalLeakReason(t, { followUp: isFu })).find(Boolean)
+    if (leak) {
+      await prisma.crmDelivery.update({
+        where: { id: delivery.id },
+        data: { status: "cancelled", error: "nota_interna_bloqueada", body: composed.text },
+      })
+      await trackEvent(prisma, {
+        conversationId: conversation.id,
+        contactId: conversation.contactId,
+        userId: conversation.userId,
+        type: "internal_note_blocked",
+        payload: { motivo: leak, fuTouch: fuTouch || null, preview: composed.text.slice(0, 300) },
+        costUsd: composed.costUsd,
+        model: composed.model,
+      })
+      await require("./alertRetry").alertLeo(deps, {
+        conversation,
+        kind: "nota_interna_bloqueada",
+        text: `⚠️ Segurei uma mensagem do SDR que parecia nota interna (${leak}). Nada foi enviado ao lead${isFu ? "" : ", que está esperando resposta"}.\n${conversationCrmUrl(conversation.id)}`,
       })
       return null
     }
@@ -1863,7 +1988,6 @@ async function notifyLidTwin(deps, conversation, twin) {
     const already = await prisma.crmAiSdrEvent.count({ where: { conversationId: conversation.id, type: "lid_twin_alert" } })
     if (already) return { skipped: true }
   }
-  const { conversationCrmUrl } = require("./crmAiSdrConfig")
   const name = conversation.contact?.name || "Lead"
   const text = [
     "⚠️ Mensagem de lead chegou por número oculto (@lid) e parece ser de uma conversa que já existe.",

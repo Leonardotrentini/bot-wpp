@@ -105,6 +105,22 @@ const TOOL_DEFS = {
       },
     },
   },
+  pausar_followup: {
+    type: "function",
+    function: {
+      name: "pausar_followup",
+      description:
+        "Lead disse que agora não e indicou quando retomar (ex.: 'só em janeiro', 'me chama dia 20'): pausa os follow-ups automáticos até a data. Use também retomar=true se ele voltou atrás e quer seguir agora. Não envia nada ao lead: responda normalmente, sem insistir.",
+      parameters: {
+        type: "object",
+        properties: {
+          ate: { type: "string", description: "Data para voltar a falar, AAAA-MM-DD (só mês = dia 10 daquele mês)" },
+          motivo: { type: "string", description: "O que o lead disse, curto" },
+          retomar: { type: "boolean", description: "true = tira a pausa" },
+        },
+      },
+    },
+  },
   horarios_livres: {
     type: "function",
     function: {
@@ -255,6 +271,15 @@ const RAUL_NOT_CONFIRMED = {
   ok: false,
   error: "Lead ainda não confirmou a ligação. Pergunte se pode ligar agora e só então envie o pacote.",
   leadMessage: null,
+}
+
+/** Argumentos de pausar_followup. Mesma regra no atendimento e no "Testar". */
+function readPauseArgs(args = {}) {
+  if (args?.retomar === true) return { ok: true, ate: null, motivo: "" }
+  const ate = require("./crmAiSdrFollowUpGuard").normalizePauseDate(args?.ate)
+  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())
+  if (!ate) return { ok: false, error: `Data inválida. Hoje é ${hoje}: mande "ate" em AAAA-MM-DD, no futuro e em até 1 ano.` }
+  return { ok: true, ate, motivo: String(args?.motivo || "").trim() }
 }
 
 /** O lead aceitou a ligação? Mesma regra no atendimento e no "Testar". */
@@ -539,6 +564,13 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
       })
     }
     return { ok: true, skipped: Boolean(saved.skipped) }
+  }
+
+  if (name === "pausar_followup") {
+    const pause = readPauseArgs(args)
+    if (!pause.ok) return pause
+    await require("./crmAiSdrFollowUpGuard").setFollowUpPause(prisma, { conversation, ate: pause.ate, motivo: pause.motivo })
+    return { ok: true, pausadoAte: pause.ate }
   }
 
   if (name === "horarios_livres") {
@@ -925,6 +957,7 @@ module.exports = {
   buildSdrTools,
   toolLeadMessage,
   leadAcceptedCall,
+  readPauseArgs,
   RAUL_NOT_CONFIRMED,
   executeSdrTool,
   ensureTag,
