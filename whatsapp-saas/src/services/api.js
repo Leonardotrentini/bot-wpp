@@ -1676,7 +1676,7 @@ export async function getCrmStages(params = undefined) {
 // ------------------------- Quadros (vários Kanbans; flag por conta) -------------------------
 
 export async function getCrmQuadros() {
-  if (resolveUseRealApi()) return apiClient.get('/crm/quadros')
+  if (resolveUseRealApi()) return apiClient.get('/crm/quadros', { timeout: 45000 })
   return mockResponse({ habilitado: false, quadros: [] })
 }
 
