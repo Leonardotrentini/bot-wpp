@@ -3,7 +3,7 @@
  * GET /crm/quadros → habilitado). Com a flag desligada nada daqui é renderizado.
  * Quadros são da empresa: só o dono cria/gerencia (podeGerenciar); vendedores usam.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Archive, ArrowDown, ArrowUp, Check, GripVertical, Inbox, Kanban, Loader2, Pencil, Plus, Settings2, Star, Trash2, Users } from 'lucide-react'
 import { Button } from '../common/Button.jsx'
 import { Modal } from '../common/Modal.jsx'
@@ -19,6 +19,7 @@ import {
   unarchiveCrmQuadro,
   setCrmQuadroEquipe,
 } from '../../services/api.js'
+import { loadQuadrosWithRetry, normalizeQuadros, readQuadrosCache, writeQuadrosCache } from '../../lib/quadrosState.js'
 
 const storageKey = (userId) => `vesto.crm.quadro.${userId || 'anon'}`
 
@@ -41,32 +42,38 @@ function writeStoredBoard(userId, id) {
 
 /** Estado dos quadros da conta + quadro selecionado (lembrado no localStorage). */
 export function useQuadros(userId) {
-  const [habilitado, setHabilitado] = useState(false)
-  const [quadros, setQuadros] = useState([])
-  const [podeGerenciar, setPodeGerenciar] = useState(false)
-  const [vendedores, setVendedores] = useState([])
+  const [initial] = useState(() => readQuadrosCache(userId))
+  const [habilitado, setHabilitado] = useState(initial.habilitado)
+  const [quadros, setQuadros] = useState(initial.quadros)
+  const [podeGerenciar, setPodeGerenciar] = useState(initial.podeGerenciar)
+  const [vendedores, setVendedores] = useState(initial.vendedores)
   const [selectedId, setSelectedIdState] = useState(() => readStoredBoard(userId))
+  const loadRef = useRef(null)
 
-  const reload = useCallback(async () => {
-    try {
-      const { data } = await getCrmQuadros()
-      setHabilitado(Boolean(data?.habilitado))
-      setQuadros(Array.isArray(data?.quadros) ? data.quadros : [])
-      setPodeGerenciar(Boolean(data?.podeGerenciar))
-      setVendedores(Array.isArray(data?.vendedores) ? data.vendedores : [])
-      return data
-    } catch {
-      setHabilitado(false)
-      setQuadros([])
-      setPodeGerenciar(false)
-      return null
-    }
+  const applyAll = useCallback((data) => {
+    const next = normalizeQuadros(data)
+    setHabilitado(next.habilitado)
+    setQuadros(next.quadros)
+    setPodeGerenciar(next.podeGerenciar)
+    setVendedores(next.vendedores)
   }, [])
+
+  // Falha/timeout mantém a última lista conhecida e tenta de novo; só o servidor pode dizer que está desligado.
+  const reload = useCallback(() => {
+    loadRef.current?.cancel()
+    loadRef.current = loadQuadrosWithRetry(getCrmQuadros, (data) => {
+      applyAll(data)
+      writeQuadrosCache(userId, data)
+    })
+    return loadRef.current.promise
+  }, [userId, applyAll])
 
   useEffect(() => {
     setSelectedIdState(readStoredBoard(userId))
+    applyAll(readQuadrosCache(userId))
     void reload()
-  }, [userId, reload])
+    return () => loadRef.current?.cancel()
+  }, [userId, reload, applyAll])
 
   const ativos = useMemo(() => quadros.filter((q) => !q.arquivado), [quadros])
   const padrao = ativos.find((q) => q.padrao) || ativos[0] || null
