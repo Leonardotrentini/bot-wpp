@@ -5853,6 +5853,11 @@ httpServer.listen(port, () => {
       `Job órfãos LID ativo (a cada ${LID_ORPHAN_INTERVAL_MS / 1000}s — resolve telefone + arquiva LID legado inativo).`,
     )
 
+    // Arquivo comprimido das mensagens antigas da Evolution 2 (desligado sem EVO_ARCHIVE_ENABLED=true).
+    require("./lib/evoArchive").startEvoArchiveSchedule({
+      shouldStop: () => require("./lib/webhookInbox").isWebhookInboxDraining(),
+    })
+
     // Sonda ativa Evo1 vs Evo2 — só leitura (whatsappNumbers no próprio número). Sem envio.
     const {
       runWhatsappSocketProbeTick,
