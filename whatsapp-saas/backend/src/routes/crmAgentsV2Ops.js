@@ -22,8 +22,15 @@ function makeDeps(io) {
   return { prisma, io, sendText: evo.sendText, sendMedia: evo.sendMedia, sendPresence: evo.sendPresence }
 }
 
+/** Conversas da conta do SDR Vesto v2 usam a mesma barra do Chat, com os controles do SDR. */
+const sdrPanel = () => require("../lib/crmAiSdrChatPanel")
+function sdrDeps(io) {
+  const evo = require("../lib/evolution")
+  return { ...makeDeps(io), sendWhatsAppAudio: evo.sendWhatsAppAudio }
+}
+
 async function scopedConversation(req, conversationId) {
-  const conv = await prisma.crmConversation.findUnique({ where: { id: conversationId }, select: { id: true, userId: true } })
+  const conv = await prisma.crmConversation.findUnique({ where: { id: conversationId }, select: { id: true, userId: true, remoteJid: true } })
   const ids = req.dataScope?.userIds || [req.user?.sub]
   if (!conv || !ids.includes(conv.userId)) throw store.httpError(404, "NOT_FOUND", "Conversa não encontrada.")
   return conv
@@ -221,7 +228,8 @@ function register(router, { wrap, requireOrg, requireOwner, actorOf, io }) {
     "/conv/:conversationId/panel",
     wrap(async (req, res) => {
       const orgId = requireOrg(req)
-      await scopedConversation(req, req.params.conversationId)
+      const conv = await scopedConversation(req, req.params.conversationId)
+      if (sdrPanel().atende(conv)) return res.json(await sdrPanel().conversationPanel(prisma, { conversationId: conv.id }))
       res.json(await engine().conversationPanel(prisma, { conversationId: req.params.conversationId, organizationId: orgId }))
     }),
   )
@@ -230,8 +238,9 @@ function register(router, { wrap, requireOrg, requireOwner, actorOf, io }) {
     "/conv/:conversationId/control",
     wrap(async (req, res) => {
       const orgId = requireOrg(req)
-      await scopedConversation(req, req.params.conversationId)
+      const conv = await scopedConversation(req, req.params.conversationId)
       const { action, hours, mode } = req.body || {}
+      if (sdrPanel().atende(conv)) return res.json(await sdrPanel().control(sdrDeps(io), { conversationId: conv.id, action, hours, mode: mode ?? null, actor: actorOf(req) }))
       const st = await engine().controlConversation(makeDeps(io), { conversationId: req.params.conversationId, organizationId: orgId, action, hours, mode: mode ?? null, actor: actorOf(req) })
       await store.audit(prisma, { organizationId: orgId, agentId: st.agentId, actor: actorOf(req), action: `chat_${action}`, detail: { conversationId: req.params.conversationId, hours, mode } })
       res.json({ ok: true, state: st })
@@ -264,7 +273,8 @@ function register(router, { wrap, requireOrg, requireOwner, actorOf, io }) {
     "/conv/:conversationId/followups/:deliveryId/cancel",
     wrap(async (req, res) => {
       const orgId = requireOrg(req)
-      await scopedConversation(req, req.params.conversationId)
+      const conv = await scopedConversation(req, req.params.conversationId)
+      if (sdrPanel().atende(conv)) return res.json(await sdrPanel().cancelFollowUp(sdrDeps(io), { conversationId: conv.id, deliveryId: req.params.deliveryId, actor: actorOf(req) }))
       const st = await prisma.crmAiAgentConvState.findFirst({ where: { conversationId: req.params.conversationId, organizationId: orgId } })
       if (!st) throw store.httpError(404, "NOT_FOUND", "Esta conversa não tem agente.")
       const row = await fu.cancelOne(prisma, { deliveryId: req.params.deliveryId, conversationId: req.params.conversationId, actor: actorOf(req) })
@@ -278,7 +288,8 @@ function register(router, { wrap, requireOrg, requireOwner, actorOf, io }) {
     "/conv/:conversationId/followups/:deliveryId/postpone",
     wrap(async (req, res) => {
       const orgId = requireOrg(req)
-      await scopedConversation(req, req.params.conversationId)
+      const conv = await scopedConversation(req, req.params.conversationId)
+      if (sdrPanel().atende(conv)) return res.json(await sdrPanel().postponeFollowUp(sdrDeps(io), { conversationId: conv.id, deliveryId: req.params.deliveryId, actor: actorOf(req) }))
       const st = await prisma.crmAiAgentConvState.findFirst({ where: { conversationId: req.params.conversationId, organizationId: orgId } })
       if (!st) throw store.httpError(404, "NOT_FOUND", "Esta conversa não tem agente.")
       const until = new Date(req.body?.ate || "")
