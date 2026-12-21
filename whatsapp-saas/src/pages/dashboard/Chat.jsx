@@ -53,7 +53,6 @@ import { ChatQuickRepliesMenu } from '../../components/crm/ChatQuickRepliesMenu.
 import { ChatEmojiPicker } from '../../components/crm/ChatEmojiPicker.jsx'
 import { ContactLeadActions } from '../../components/crm/ContactLeadActions.jsx'
 import SdrDraftPanel from '../../components/crm/SdrDraftPanel.jsx'
-import SdrAutoContinueBanner from '../../components/crm/SdrAutoContinueBanner.jsx'
 
 /** ATENDIMENTO HUMANO bloqueia o SDR: o interruptor "IA ativa" não pode aparecer ligado com ela. */
 const hasHumanHoldTag = (c) => (c?.contact?.tags || []).some((t) => /atendimento\s*humano/i.test(String(t?.name || '')))
@@ -2614,11 +2613,11 @@ export function Chat() {
               </div>
             </div>
 
-            {!activeIsGroup && active?.id ? <SdrAutoContinueBanner conversationId={active.id} /> : null}
             {!activeIsGroup && active?.id ? (
               <AgentV2ChatPanel
                 conversationId={active.id}
                 refreshKey={messages.length}
+                onChangeStage={(stageId) => updateConversation({ kanbanStageId: stageId || null })}
                 onSent={async () => {
                   scrollToEndRef.current = true
                   try {

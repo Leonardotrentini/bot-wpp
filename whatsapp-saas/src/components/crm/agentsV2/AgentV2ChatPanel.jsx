@@ -1,9 +1,10 @@
 // Seção 18: o agente dentro do Chat — estágio, próximos follow-ups, sugestão pendente, controles e log de ações.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bot, ChevronDown, ChevronUp, Pause, UserCheck, Undo2, X, Clock, Check } from 'lucide-react'
 import { useToast } from '../../../contexts/ToastContext.jsx'
 import { onSocketEvent } from '../../../services/socket.js'
 import { agentsV2, apiError } from '../../../services/agentsV2Api.js'
+import SdrAutoContinueBanner from '../SdrAutoContinueBanner.jsx'
 
 const EVENT_LABEL = {
   resposta: 'respondeu',
@@ -26,30 +27,39 @@ function fmt(d) {
   return new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
-export function AgentV2ChatPanel({ conversationId, refreshKey, onSent }) {
+/** Barra do agente no Chat. Serve aos agentes do construtor e ao SDR Vesto v2 (data.sistema === 'sdr'). */
+export function AgentV2ChatPanel({ conversationId, refreshKey, onSent, onChangeStage }) {
   const toast = useToast()
   const [data, setData] = useState(null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [draftText, setDraftText] = useState(null)
   const [loadedAt, setLoadedAt] = useState(0)
+  // Conversa cujo painel já respondeu sem agente (ou falhou): aí vale o selo antigo do SDR.
+  const [semBarra, setSemBarra] = useState(null)
+  const atual = useRef(conversationId)
 
   const load = useCallback(async () => {
     if (!conversationId) return
     try {
       const { data: d } = await agentsV2.convPanel(conversationId)
+      if (atual.current !== conversationId) return // trocou de conversa enquanto carregava
       setData(d)
+      setSemBarra(d?.hasAgent ? null : conversationId)
       setLoadedAt(Date.now())
       setDraftText(d?.draft ? d.draft.text : null)
     } catch {
+      if (atual.current !== conversationId) return
       setData(null)
+      setSemBarra(conversationId)
     }
   }, [conversationId])
 
   useEffect(() => {
+    atual.current = conversationId
     setData(null)
     load()
-  }, [load, refreshKey])
+  }, [conversationId, load, refreshKey])
 
   useEffect(() => {
     const off = onSocketEvent('crm:agent_v2', (p) => {
@@ -58,13 +68,26 @@ export function AgentV2ChatPanel({ conversationId, refreshKey, onSent }) {
     return off
   }, [conversationId, load])
 
-  if (!data?.hasAgent) return null
+  const sdr = data?.sistema === 'sdr'
+  useEffect(() => {
+    if (!sdr) return undefined
+    const off = onSocketEvent('crm:sdr_state', (p) => {
+      if (p?.conversationId === conversationId) load()
+    })
+    const t = setInterval(load, 30_000)
+    return () => {
+      off()
+      clearInterval(t)
+    }
+  }, [sdr, conversationId, load])
+
+  if (!data?.hasAgent) return semBarra === conversationId ? <SdrAutoContinueBanner conversationId={conversationId} /> : null
 
   const st = data.state
   const now = loadedAt
   const paused = st.pausedUntil && new Date(st.pausedUntil).getTime() > now
-  const human = Boolean(st.humanSince)
-  const situation = st.enabled === false ? 'IA desligada no contato' : human ? `humano atendendo${st.humanReason ? ` (${st.humanReason.replace(/_/g, ' ')})` : ''}` : paused ? `pausado até ${fmt(st.pausedUntil)}` : data.stage?.quemAtua !== 'agente' ? 'estágio de humano' : 'agente atendendo'
+  const human = sdr ? data.situacao.key === 'humano' : Boolean(st.humanSince)
+  const situation = sdr ? `${data.situacao.texto}${data.situacao.ate ? ` até ${fmt(data.situacao.ate)}` : ''}` : st.enabled === false ? 'IA desligada no contato' : human ? `humano atendendo${st.humanReason ? ` (${st.humanReason.replace(/_/g, ' ')})` : ''}` : paused ? `pausado até ${fmt(st.pausedUntil)}` : data.stage?.quemAtua !== 'agente' ? 'estágio de humano' : 'agente atendendo'
   const mode = st.modeOverride || data.agent?.status
 
   const control = async (action, extra = {}) => {
@@ -82,7 +105,9 @@ export function AgentV2ChatPanel({ conversationId, refreshKey, onSent }) {
   const changeStage = async (estagio) => {
     setBusy(true)
     try {
-      await agentsV2.convStage(conversationId, estagio)
+      // No SDR o estágio é a etapa do CRM: mesma troca feita pelos dados do contato.
+      if (sdr) await onChangeStage?.(estagio)
+      else await agentsV2.convStage(conversationId, estagio)
       await load()
     } catch (err) {
       toast.error(apiError(err))
@@ -139,13 +164,14 @@ export function AgentV2ChatPanel({ conversationId, refreshKey, onSent }) {
         <span className="font-medium text-stone-200">{data.agent?.name || 'Agente'}</span>
         <span className="text-stone-500">· {mode === 'auto' ? 'automático' : mode === 'rascunho' ? 'sugere' : 'desligado'}</span>
         <select value={st.stageKey || ''} disabled={busy} onChange={(e) => changeStage(e.target.value)} className="rounded-md border border-brand-700 bg-brand-950 px-1.5 py-0.5 text-[11px] text-stone-200">
+          {sdr && !data.stages.some((s) => s.key === st.stageKey) && <option value={st.stageKey || ''} disabled>{data.stage?.nome || 'Sem etapa'}</option>}
           {data.stages.map((s) => (
             <option key={s.key} value={s.key}>
               {s.nome}
             </option>
           ))}
         </select>
-        <span className={human || paused || st.enabled === false ? 'text-amber-300' : 'text-emerald-300'}>{situation}</span>
+        <span className={(sdr ? data.situacao.key !== 'ativo' : human || paused || st.enabled === false) ? 'text-amber-300' : 'text-emerald-300'}>{situation}</span>
         {data.pending.length > 0 && (
           <span className="text-stone-400">
             · próximo: {data.pending[0].kind === 'agent' ? 'resposta' : data.pending[0].actionPayload?.marco ? 'combinado' : 'follow-up'} {fmt(data.pending[0].scheduledAt)}
@@ -177,22 +203,25 @@ export function AgentV2ChatPanel({ conversationId, refreshKey, onSent }) {
             <button type="button" disabled={busy} className={btn} onClick={() => control('pausar', { hours: 24 })}>
               <Pause className="h-3.5 w-3.5" /> Pausar 24 h
             </button>
-            <button type="button" disabled={busy || human} className={btn} onClick={() => control('assumir')}>
+            <button type="button" disabled={busy || human} className={btn} title={sdr ? 'Desliga o SDR nesta conversa e aplica a tag ATENDIMENTO HUMANO.' : undefined} onClick={() => control('assumir')}>
               <UserCheck className="h-3.5 w-3.5" /> Assumir
             </button>
-            <button type="button" disabled={busy} className={btn} onClick={() => control('devolver')}>
-              <Undo2 className="h-3.5 w-3.5" /> Devolver ao agente
+            <button type="button" disabled={busy} className={btn} title={sdr ? 'O SDR volta a atender. Se a última mensagem for do lead, ele responde agora.' : undefined} onClick={() => control('devolver')}>
+              <Undo2 className="h-3.5 w-3.5" /> {sdr ? 'Devolver ao SDR' : 'Devolver ao agente'}
             </button>
-            <button type="button" disabled={busy || st.enabled === false} className={btn} onClick={() => control('desligar')}>
-              <X className="h-3.5 w-3.5" /> Desligar nesta conversa
-            </button>
+            {/* No SDR, assumir e desligar são a mesma coisa: um botão só. */}
+            {!sdr && (
+              <button type="button" disabled={busy || st.enabled === false} className={btn} onClick={() => control('desligar')}>
+                <X className="h-3.5 w-3.5" /> Desligar nesta conversa
+              </button>
+            )}
             <select
               value={st.modeOverride || ''}
-              disabled={busy}
+              disabled={busy || (sdr && human)}
               onChange={(e) => control('modo', { mode: e.target.value || null })}
               className="rounded-lg border border-brand-700 bg-brand-950 px-1.5 py-1 text-[11px] text-stone-200"
             >
-              <option value="">Modo do agente</option>
+              <option value="">{sdr ? 'Modo do SDR' : 'Modo do agente'}</option>
               <option value="rascunho">Só sugerir aqui</option>
               <option value="auto">Automático aqui</option>
             </select>
@@ -200,6 +229,7 @@ export function AgentV2ChatPanel({ conversationId, refreshKey, onSent }) {
           {data.pending.length > 0 && (
             <div>
               <p className="mb-1 text-stone-400">Agendado</p>
+              <div className={sdr ? 'max-h-32 overflow-y-auto' : undefined}>
               {data.pending.map((p) => (
                 <div key={p.id} className="flex items-center gap-2 py-0.5 text-stone-300">
                   <Clock className="h-3 w-3 text-stone-500" />
@@ -209,7 +239,7 @@ export function AgentV2ChatPanel({ conversationId, refreshKey, onSent }) {
                   </span>
                   {p.kind === 'agent_fu' && (
                     <span className="ml-auto flex gap-1">
-                      <button type="button" disabled={busy} className={btn} onClick={() => fuAction(p, 'postpone')}>
+                      <button type="button" disabled={busy} className={btn} title={sdr ? 'Adia este e os próximos toques em 1 dia.' : undefined} onClick={() => fuAction(p, 'postpone')}>
                         +1 dia
                       </button>
                       <button type="button" disabled={busy} className={btn} onClick={() => fuAction(p, 'cancel')}>
@@ -219,6 +249,7 @@ export function AgentV2ChatPanel({ conversationId, refreshKey, onSent }) {
                   )}
                 </div>
               ))}
+              </div>
             </div>
           )}
           {Object.keys(st.ficha || {}).length > 0 && (
@@ -231,14 +262,24 @@ export function AgentV2ChatPanel({ conversationId, refreshKey, onSent }) {
               </p>
             </div>
           )}
+          {st.notas?.length > 0 && (
+            <div>
+              <p className="mb-1 text-stone-400">Anotações do SDR</p>
+              {st.notas.map((n, i) => (
+                <p key={i} className="truncate text-stone-300" title={n}>
+                  {n}
+                </p>
+              ))}
+            </div>
+          )}
           <div>
-            <p className="mb-1 text-stone-400">O que o agente fez</p>
+            <p className="mb-1 text-stone-400">{sdr ? 'O que o SDR fez' : 'O que o agente fez'}</p>
             <div className="max-h-40 space-y-0.5 overflow-y-auto">
               {data.events.length === 0 && <p className="text-stone-500">Nada ainda.</p>}
               {data.events.map((e) => (
                 <div key={e.id} className="flex gap-2 text-stone-400">
                   <span className="w-20 shrink-0 text-stone-500">{fmt(e.createdAt)}</span>
-                  <span className={e.type === 'erro' ? 'text-red-400' : 'text-stone-300'}>{EVENT_LABEL[e.type] || e.type}</span>
+                  <span className={e.type === 'erro' ? 'text-red-400' : 'text-stone-300'}>{e.rotulo || EVENT_LABEL[e.type] || e.type}</span>
                   <span className="min-w-0 truncate">
                     {(e.payload?.acoes || []).map((a) => `${a.tool}${a.input?.tag ? ` ${a.input.tag}` : a.input?.estagio ? ` → ${a.input.estagio}` : ''}${a.ok === false ? ' ✗' : ''}`).join(', ') || e.payload?.motivo || e.payload?.erro || ''}
                   </span>
