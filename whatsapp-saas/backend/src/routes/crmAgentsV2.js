@@ -388,6 +388,23 @@ function createAgentsV2Router({ io = null } = {}) {
     }),
   )
 
+  /** Cópia fiel para outra conta da empresa: nasce desligada; ligar é no interruptor. */
+  router.post(
+    "/:id/duplicate-to",
+    wrap(async (req, res) => {
+      requireOwner(req)
+      const out = await require("../lib/agents/clone").duplicarParaConta(prisma, {
+        agentId: req.params.id,
+        organizationId: req.dataScope.orgId,
+        targetUserId: String(req.body?.userId || ""),
+        name: String(req.body?.name || "").trim() || null,
+        actor: actorOf(req),
+        actorName: await actorName(req),
+      })
+      res.status(201).json({ agent: await agentPayload(out.agent), avisos: out.avisos, publicada: out.publicada })
+    }),
+  )
+
   router.delete(
     "/:id",
     wrap(async (req, res) => {
