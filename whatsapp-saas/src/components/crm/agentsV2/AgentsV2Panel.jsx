@@ -10,6 +10,7 @@ import { useToast } from '../../../contexts/ToastContext.jsx'
 import { agentsV2, apiError, STATUS_LABEL } from '../../../services/agentsV2Api.js'
 import { Field, TextInput, NumberInput, SelectInput, Callout } from './ui.jsx'
 import { AgentV2Editor } from './AgentV2Editor.jsx'
+import { VoicePreview } from './VoicePreview.jsx'
 
 function KeyRow({ provider, label, info, onSave, onRemove, busy }) {
   const [val, setVal] = useState('')
@@ -29,7 +30,8 @@ function KeyRow({ provider, label, info, onSave, onRemove, busy }) {
           type="password"
           value={val}
           onChange={(e) => setVal(e.target.value)}
-          placeholder={provider === 'anthropic' ? 'sk-ant-…' : 'sk-…'}
+          placeholder={provider === 'anthropic' ? 'sk-ant-…' : provider === 'openai' ? 'sk-…' : 'Cole a chave aqui'}
+          aria-label={`Chave ${label}`}
           autoComplete="off"
           className="w-full rounded-xl border border-brand-700 bg-brand-900/60 px-3 py-2 text-sm text-stone-100 outline-none focus:border-accent-500/60"
         />
@@ -103,7 +105,7 @@ export function AgentsV2Panel({ isOwner, legacyAgents = [], onLegacyChanged }) {
       const { data } = await agentsV2.saveKey(provider, apiKey)
       setKeys(data)
       if (data.probe?.status === 'ok') toast.success('Chave salva e verificada.')
-      else if (data.probe?.status === 'invalida') toast.error('O provedor recusou esta chave (inválida). O agente não liga com ela.')
+      else if (data.probe?.status === 'invalida') toast.error(provider === 'minimax' ? 'A MiniMax recusou esta chave (inválida).' : 'O provedor recusou esta chave (inválida). O agente não liga com ela.')
       else toast.info('Chave salva. Não deu para verificar agora; o status aparece aqui.')
       load()
       return true
@@ -119,7 +121,7 @@ export function AgentsV2Panel({ isOwner, legacyAgents = [], onLegacyChanged }) {
     setBusy(true)
     try {
       await agentsV2.removeKey(provider)
-      toast.success('Chave removida. Agentes que dependem dela param de responder.')
+      toast.success(provider === 'minimax' ? 'Chave da MiniMax removida.' : 'Chave removida. Agentes que dependem dela param de responder.')
       load()
     } catch (err) {
       toast.error(apiError(err))
@@ -238,6 +240,8 @@ export function AgentsV2Panel({ isOwner, legacyAgents = [], onLegacyChanged }) {
           </div>
           <KeyRow provider="anthropic" label="Anthropic (Claude)" info={keys?.anthropic} onSave={saveKey} onRemove={removeKey} busy={busy} />
           <KeyRow provider="openai" label="OpenAI (áudio, imagem e modelos GPT)" info={keys?.openai} onSave={saveKey} onRemove={removeKey} busy={busy} />
+          <KeyRow provider="minimax" label="MiniMax (voz do agente)" info={keys?.minimax} onSave={saveKey} onRemove={removeKey} busy={busy} />
+          {keys?.minimax?.configured && keys.minimax.status !== 'invalida' && <VoicePreview key={keys.minimax.checkedAt} />}
           <div className="flex flex-wrap items-end gap-3 border-t border-brand-800 pt-3">
             <Field label="Limite de gasto por mês (US$)" hint="Alerta em 80%. Vazio = sem limite.">
               <NumberInput value={budget.monthlyUsd} onChange={(v) => setBudget((b) => ({ ...b, monthlyUsd: v }))} min={1} step={1} />

@@ -27,6 +27,8 @@ export const agentsV2 = {
   keys: () => apiClient.get('/agents/keys'),
   saveKey: (provider, apiKey) => apiClient.put(`/agents/keys/${provider}`, { apiKey }, LONG),
   removeKey: (provider) => apiClient.delete(`/agents/keys/${provider}`),
+  voices: () => apiClient.get('/agents/voices', LONG),
+  previewVoice: (body) => apiClient.post('/agents/voices/preview', body, LONG),
   saveBudget: (body) => apiClient.put('/agents/budget', body),
 
   simulate: (id, body) => apiClient.post(`/agents/${id}/simulate`, body, LONG),

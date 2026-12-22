@@ -22,6 +22,12 @@ const TRANSCRIBE_MODELS = [
   { id: "whisper-1", label: "Whisper", perMinute: 0.006 },
 ]
 
+/** Voz (texto → áudio) da MiniMax: US$ por 1M de caracteres, preço avulso (pacote mensal costuma sair mais barato). */
+const VOICE_MODELS = [
+  { id: "speech-2.8-turbo", label: "Turbo (mais barata)", perMillionChars: 60 },
+  { id: "speech-2.8-hd", label: "HD (mais qualidade)", perMillionChars: 100 },
+]
+
 const byId = new Map(MODELS.map((m) => [m.id, m]))
 
 function modelInfo(id) {
@@ -55,6 +61,11 @@ function transcribeCost(model, seconds) {
   return Math.round(((Number(seconds || 0) / 60) * m.perMinute) * 1e6) / 1e6
 }
 
+function voiceCost(model, chars) {
+  const m = VOICE_MODELS.find((x) => x.id === model) || VOICE_MODELS[VOICE_MODELS.length - 1]
+  return Math.round(Number(chars || 0) * m.perMillionChars) / 1e6
+}
+
 /** Lista para o painel (sem campos internos). */
 function publicModelList() {
   return {
@@ -71,4 +82,4 @@ function publicModelList() {
   }
 }
 
-module.exports = { MODELS, TRANSCRIBE_MODELS, modelInfo, providerOf, costUsd, transcribeCost, publicModelList }
+module.exports = { MODELS, TRANSCRIBE_MODELS, VOICE_MODELS, voiceCost, modelInfo, providerOf, costUsd, transcribeCost, publicModelList }

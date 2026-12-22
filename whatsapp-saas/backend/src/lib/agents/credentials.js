@@ -10,6 +10,18 @@ const { encryptApiKey, decryptApiKey, last4 } = require("../crmAiCredentials")
 const ANTHROPIC_URL = "https://api.anthropic.com/v1"
 const OPENAI_URL = "https://api.openai.com/v1"
 
+/** Provedor → prefixo das colunas em OrganizationAgentKeys. Provedor fora daqui é recusado (nunca cai na coluna de outro). */
+const PROVIDERS = ["anthropic", "openai", "minimax"]
+
+function assertProvider(provider) {
+  if (!PROVIDERS.includes(provider)) throw Object.assign(new Error("Provedor inválido."), { code: "VALIDATION" })
+}
+
+function keyFields(provider, { enc = null, tail = null, status = null, checkedAt = null } = {}) {
+  assertProvider(provider)
+  return { [`${provider}KeyEnc`]: enc, [`${provider}Last4`]: tail, [`${provider}Status`]: status, [`${provider}CheckedAt`]: checkedAt }
+}
+
 function maskedStatus(row) {
   return {
     anthropic: {
@@ -24,6 +36,12 @@ function maskedStatus(row) {
       status: row?.openaiStatus || null,
       checkedAt: row?.openaiCheckedAt || null,
     },
+    minimax: {
+      configured: Boolean(row?.minimaxKeyEnc),
+      last4: row?.minimaxLast4 || null,
+      status: row?.minimaxStatus || null,
+      checkedAt: row?.minimaxCheckedAt || null,
+    },
     budget: {
       monthlyUsd: row?.monthlyBudgetUsd ?? null,
       action: row?.budgetAction || "pausar",
@@ -37,12 +55,12 @@ async function getRow(prisma, organizationId) {
 }
 
 /**
- * Chaves decifradas da empresa. Devolve { anthropic: string|null, openai: string|null }.
+ * Chaves decifradas da empresa. Devolve { anthropic, openai, minimax } (string|null).
  * Nunca lê o ambiente.
  */
 async function resolveOrgKeys(prisma, organizationId) {
   const row = await getRow(prisma, organizationId)
-  const out = { organizationId, anthropic: null, openai: null }
+  const out = { organizationId, anthropic: null, openai: null, minimax: null }
   if (!row) return out
   try {
     if (row.anthropicKeyEnc) out.anthropic = decryptApiKey(row.anthropicKeyEnc)
@@ -54,11 +72,17 @@ async function resolveOrgKeys(prisma, organizationId) {
   } catch {
     out.openai = null
   }
+  try {
+    if (row.minimaxKeyEnc) out.minimax = decryptApiKey(row.minimaxKeyEnc)
+  } catch {
+    out.minimax = null
+  }
   return out
 }
 
 /** Testa a chave chamando a API de listagem de modelos (sem custo de tokens). */
 async function probeKey(provider, apiKey, { fetchImpl = fetch } = {}) {
+  if (provider === "minimax") return require("./minimaxVoice").probe(apiKey, { fetchImpl })
   try {
     const url = provider === "anthropic" ? `${ANTHROPIC_URL}/models?limit=1` : `${OPENAI_URL}/models`
     const headers =
@@ -75,17 +99,14 @@ async function probeKey(provider, apiKey, { fetchImpl = fetch } = {}) {
 }
 
 async function saveKey(prisma, organizationId, provider, apiKey, { actor = null, fetchImpl } = {}) {
-  if (!["anthropic", "openai"].includes(provider)) throw Object.assign(new Error("Provedor inválido."), { code: "VALIDATION" })
+  assertProvider(provider)
   const key = String(apiKey || "").trim()
   if (key.length < 12) throw Object.assign(new Error("Chave muito curta."), { code: "VALIDATION" })
   if (provider === "anthropic" && !key.startsWith("sk-ant-")) {
     throw Object.assign(new Error("A chave Anthropic começa com sk-ant-."), { code: "VALIDATION" })
   }
   const probe = await probeKey(provider, key, { fetchImpl })
-  const fields =
-    provider === "anthropic"
-      ? { anthropicKeyEnc: encryptApiKey(key), anthropicLast4: last4(key), anthropicStatus: probe.status, anthropicCheckedAt: new Date() }
-      : { openaiKeyEnc: encryptApiKey(key), openaiLast4: last4(key), openaiStatus: probe.status, openaiCheckedAt: new Date() }
+  const fields = keyFields(provider, { enc: encryptApiKey(key), tail: last4(key), status: probe.status, checkedAt: new Date() })
   const row = await prisma.organizationAgentKeys.upsert({
     where: { organizationId },
     create: { organizationId, ...fields, updatedBy: actor },
@@ -95,10 +116,7 @@ async function saveKey(prisma, organizationId, provider, apiKey, { actor = null,
 }
 
 async function removeKey(prisma, organizationId, provider, { actor = null } = {}) {
-  const fields =
-    provider === "anthropic"
-      ? { anthropicKeyEnc: null, anthropicLast4: null, anthropicStatus: null, anthropicCheckedAt: null }
-      : { openaiKeyEnc: null, openaiLast4: null, openaiStatus: null, openaiCheckedAt: null }
+  const fields = keyFields(provider)
   const row = await prisma.organizationAgentKeys.upsert({
     where: { organizationId },
     create: { organizationId, updatedBy: actor },
@@ -150,6 +168,7 @@ function missingKeyReasons(config, keys) {
 }
 
 module.exports = {
+  PROVIDERS,
   maskedStatus,
   getRow,
   resolveOrgKeys,
