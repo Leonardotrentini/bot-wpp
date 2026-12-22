@@ -20,6 +20,7 @@ export const agentsV2 = {
   setStatus: (id, status) => apiClient.post(`/agents/${id}/status`, { status }),
   exportJson: (id, from = 'draft') => apiClient.get(`/agents/${id}/export`, { params: { from } }),
   duplicate: (id, name) => apiClient.post(`/agents/${id}/duplicate`, { name }),
+  duplicateTo: (id, userId, name) => apiClient.post(`/agents/${id}/duplicate-to`, { userId, name }),
   remove: (id) => apiClient.delete(`/agents/${id}`),
   createMissingStages: (id, userId) => apiClient.post(`/agents/${id}/stages/create-missing`, { userId }),
 

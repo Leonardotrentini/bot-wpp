@@ -77,10 +77,11 @@ async function templateConfig(prisma, templateKey) {
 }
 
 /** Cria agente v2 (sempre desligado, só rascunho). Template vira cópia independente. */
-async function createAgent(prisma, { organizationId, ownerUserId, name, templateKey = "atacado_moda", config = null, actor, channel = "painel" }) {
+async function createAgent(prisma, { organizationId, ownerUserId, name, templateKey = "atacado_moda", config = null, manterVinculos = false, actor, channel = "painel" }) {
   if (!organizationId) throw httpError(400, "NO_ORG", "Empresa não encontrada.")
   let base = config ? cfgLib.normalizeConfig(config) : await templateConfig(prisma, templateKey)
-  if (config) base = cfgLib.stripForCopy(base)
+  // manterVinculos: cópia para outra conta da mesma empresa, com os ids já trocados (clone.js).
+  if (config && !manterVinculos) base = cfgLib.stripForCopy(base)
   if (name) base.identidade.nome = base.identidade.nome || name
   const agent = await prisma.crmAiAgent.create({
     data: {

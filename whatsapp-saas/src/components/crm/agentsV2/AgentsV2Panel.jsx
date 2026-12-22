@@ -5,6 +5,7 @@ import { Button } from '../../common/Button.jsx'
 import { Card } from '../../common/Card.jsx'
 import { Modal, ConfirmModal } from '../../common/Modal.jsx'
 import { Spinner } from '../../common/Spinner.jsx'
+import { Toggle } from '../../common/Toggle.jsx'
 import { useToast } from '../../../contexts/ToastContext.jsx'
 import { agentsV2, apiError, STATUS_LABEL } from '../../../services/agentsV2Api.js'
 import { Field, TextInput, NumberInput, SelectInput, Callout } from './ui.jsx'
@@ -64,6 +65,10 @@ export function AgentsV2Panel({ isOwner, legacyAgents = [], onLegacyChanged }) {
   const [templates, setTemplates] = useState([])
   const [budget, setBudget] = useState({ monthlyUsd: null, action: 'pausar' })
   const [confirm, setConfirm] = useState(null)
+  const [ligar, setLigar] = useState(null) // agente aguardando confirmação para ligar
+  const [mudando, setMudando] = useState(null) // id do agente com o interruptor em andamento
+  const [copia, setCopia] = useState(null) // { agent, userId, name }
+  const [resultado, setResultado] = useState(null) // { agent, avisos, publicada }
   const fileRef = useRef(null)
 
   const loadMeta = useCallback(async () => {
@@ -158,6 +163,36 @@ export function AgentsV2Panel({ isOwner, legacyAgents = [], onLegacyChanged }) {
     }
   }
 
+  const nomeConta = (id) => meta?.accounts?.find((c) => c.userId === id)?.name || 'conta'
+  const contasDe = (a) => (a.scopeUserIds || []).map(nomeConta).join(', ')
+
+  const mudarStatus = async (a, status) => {
+    setMudando(a.id)
+    try {
+      await agentsV2.setStatus(a.id, status)
+      toast.success(status === 'desligado' ? `“${a.name}” desligado. Não responde mais ninguém.` : `“${a.name}” ligado no automático.`)
+    } catch (err) {
+      toast.error(apiError(err, 'Não deu para mudar o agente.'))
+    } finally {
+      await load()
+      setMudando(null)
+    }
+  }
+
+  const duplicarPara = async () => {
+    setBusy(true)
+    try {
+      const { data } = await agentsV2.duplicateTo(copia.agent.id, copia.userId, copia.name.trim())
+      setCopia(null)
+      setResultado(data)
+      load()
+    } catch (err) {
+      toast.error(apiError(err, 'Falha ao duplicar.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const duplicate = async (a) => {
     try {
       const { data } = await agentsV2.duplicate(a.id, `${a.name} (cópia)`)
@@ -248,12 +283,23 @@ export function AgentsV2Panel({ isOwner, legacyAgents = [], onLegacyChanged }) {
                     <span className="truncate">{a.name}</span>
                   </p>
                   <p className="mt-0.5 text-xs text-stone-500">
-                    {a.publishedVersion ? `v${a.publishedVersion}` : 'não publicado'} · {(a.scopeUserIds || []).length} conta(s)
+                    {a.publishedVersion ? `v${a.publishedVersion}` : 'não publicado'} · {a.scopeUserIds?.length ? `atende ${contasDe(a)}` : 'nenhuma conta'}
                   </p>
                 </div>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${a.status === 'desligado' ? 'bg-brand-800 text-stone-400' : a.status === 'auto' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}`}>
-                  {STATUS_LABEL[a.status]}
-                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${a.status === 'desligado' ? 'bg-brand-800 text-stone-400' : a.status === 'auto' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}`}>
+                    {STATUS_LABEL[a.status]}
+                  </span>
+                  {isOwner && (
+                  <span title={a.status === 'desligado' ? 'Ligar agente' : 'Desligar agente'}>
+                    <Toggle
+                      checked={a.status !== 'desligado'}
+                      disabled={mudando === a.id || (a.status === 'desligado' && a.readiness?.length > 0)}
+                      onChange={(on) => (on ? setLigar(a) : mudarStatus(a, 'desligado'))}
+                    />
+                  </span>
+                )}
+                </div>
               </div>
               {a.readiness?.length > 0 && <p className="text-[11px] text-amber-300/80">Para ligar: {a.readiness.join(' · ')}</p>}
               <div className="flex gap-1">
@@ -262,7 +308,7 @@ export function AgentsV2Panel({ isOwner, legacyAgents = [], onLegacyChanged }) {
                 </Button>
                 {isOwner && (
                   <>
-                    <button type="button" title="Duplicar" onClick={() => duplicate(a)} className="rounded-lg p-1.5 text-stone-500 hover:bg-white/5 hover:text-stone-200">
+                    <button type="button" title="Duplicar" onClick={() => setCopia({ agent: a, userId: '', name: '' })} className="rounded-lg p-1.5 text-stone-500 hover:bg-white/5 hover:text-stone-200">
                       <Copy className="h-4 w-4" />
                     </button>
                     <button type="button" title="Excluir" onClick={() => setConfirm(a)} className="rounded-lg p-1.5 text-stone-500 hover:bg-white/5 hover:text-red-400">
@@ -312,6 +358,87 @@ export function AgentsV2Panel({ isOwner, legacyAgents = [], onLegacyChanged }) {
           <p className="text-xs text-stone-500">{(templates.find((t) => t.key === newTemplate) || meta?.templates?.find((t) => t.key === newTemplate))?.description}</p>
           <Callout>O agente nasce como cópia do template (mudar o template depois não muda o seu) e desligado.</Callout>
         </div>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(copia)}
+        onClose={() => setCopia(null)}
+        title={`Duplicar “${copia?.agent.name || ''}”`}
+        footer={
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" disabled={busy} onClick={() => setCopia(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                const a = copia.agent
+                setCopia(null)
+                duplicate(a)
+              }}
+            >
+              Só a base, sem vínculos
+            </Button>
+            <Button disabled={busy || !copia?.userId} onClick={duplicarPara}>
+              {busy ? 'Duplicando…' : 'Duplicar (desligado)'}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <Field label="Para qual número">
+            <SelectInput
+              value={copia?.userId || ''}
+              onChange={(v) => setCopia((c) => ({ ...c, userId: v || '', name: v ? `${c.agent.name} (${nomeConta(v)})`.slice(0, 80) : '' }))}
+              options={[
+                { value: '', label: 'Escolha a conta' },
+                ...(meta?.accounts || [])
+                  .filter((c) => !c.isSdr && !(copia?.agent.scopeUserIds || []).includes(c.userId))
+                  .map((c) => ({ value: c.userId, label: `${c.name}${c.connected ? '' : ' (WhatsApp desconectado)'}` })),
+              ]}
+            />
+          </Field>
+          <Field label="Nome da cópia">
+            <TextInput value={copia?.name || ''} onChange={(v) => setCopia((c) => ({ ...c, name: v }))} />
+          </Field>
+          <Callout>Copia a versão que está no ar, com funil, regras, atalhos e avisos. Nasce desligada, só vale para conversas novas, e o agente original não muda.</Callout>
+        </div>
+      </Modal>
+
+      <Modal isOpen={Boolean(resultado)} onClose={() => setResultado(null)} title="Cópia criada, desligada" footer={<Button onClick={() => setResultado(null)}>Entendi</Button>}>
+        <div className="space-y-3 text-sm text-stone-300">
+          <p>{resultado?.publicada ? 'Está pronta. Use o interruptor no cartão para ligar quando quiser.' : 'Ficou em rascunho. Abra, complete o que falta e publique antes de ligar.'}</p>
+          {resultado?.avisos?.map((t) => (
+            <Callout key={t} tone="warn">{t}</Callout>
+          ))}
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(ligar)}
+        onClose={() => setLigar(null)}
+        title="Ligar agente"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setLigar(null)}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={() => {
+                const a = ligar
+                setLigar(null)
+                mudarStatus(a, 'auto')
+              }}
+            >
+              Ligar no automático
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-stone-300">
+          “{ligar?.name}” vai responder sozinho os leads no WhatsApp de {ligar ? contasDe(ligar) : ''}. Você pode desligar no mesmo interruptor a qualquer momento.
+        </p>
       </Modal>
 
       <ConfirmModal
