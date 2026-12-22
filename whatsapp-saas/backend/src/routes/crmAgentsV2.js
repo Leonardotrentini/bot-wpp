@@ -12,6 +12,7 @@ const cfgLib = require("../lib/agents/config")
 const store = require("../lib/agents/store")
 const creds = require("../lib/agents/credentials")
 const pricing = require("../lib/agents/pricing")
+const voice = require("../lib/agents/minimaxVoice")
 
 function actorOf(req) {
   return req.user?.sub || "desconhecido"
@@ -174,12 +175,45 @@ function createAgentsV2Router({ io = null } = {}) {
     "/keys/:provider",
     wrap(async (req, res) => {
       requireOwner(req)
-      const out = await creds.removeKey(prisma, req.dataScope.orgId, req.params.provider, { actor: actorOf(req) })
+      const out = await creds.removeKey(prisma, req.dataScope.orgId, req.params.provider, { actor: actorOf(req) }).catch((err) => {
+        throw store.httpError(err.code === "VALIDATION" ? 400 : 500, err.code || "ERROR", err.message)
+      })
       store.invalidate()
       await store.audit(prisma, { organizationId: req.dataScope.orgId, actor: actorOf(req), action: "remover_chave", detail: { provider: req.params.provider } })
       res.json(out)
     }),
   )
+
+  // ── Voz (MiniMax): lista e prévia. A prévia gasta caracteres da conta da empresa; nada é enviado ao WhatsApp. ──
+  const voiceKey = async (req) => {
+    requireOwner(req)
+    const { minimax } = await creds.resolveOrgKeys(prisma, req.dataScope.orgId)
+    if (!minimax) throw store.httpError(400, "NO_KEY", "Conecte a chave MiniMax da empresa para usar a voz.")
+    return minimax
+  }
+  const voiceError = (err) => {
+    // Nunca repassa 401 ao painel: ali 401 significa sessão expirada.
+    throw store.httpError(err.code === "RATE_LIMIT" ? 429 : 400, err.code || "VOICE_ERROR", err.message)
+  }
+  router.get(
+    "/voices",
+    wrap(async (req, res) => {
+      const apiKey = await voiceKey(req)
+      const voices = await voice.listVoices(apiKey).catch(voiceError)
+      res.json({ voices, models: pricing.VOICE_MODELS, maxChars: voice.PREVIEW_MAX_CHARS })
+    }),
+  )
+  router.post(
+    "/voices/preview",
+    wrap(async (req, res) => {
+      const apiKey = await voiceKey(req)
+      const { voiceId, model, text } = req.body || {}
+      const out = await voice.preview(apiKey, { voiceId, model, text }).catch(voiceError)
+      await store.audit(prisma, { organizationId: req.dataScope.orgId, actor: actorOf(req), action: "previa_voz", detail: { voiceId, model: out.model, caracteres: out.chars, custo: out.costUsd } })
+      res.json(out)
+    }),
+  )
+
   router.put(
     "/budget",
     wrap(async (req, res) => {

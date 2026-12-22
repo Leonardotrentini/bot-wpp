@@ -1151,6 +1151,11 @@ model OrganizationAgentKeys {
   openaiLast4        String?
   openaiStatus       String?
   openaiCheckedAt    DateTime?
+  /// MiniMax: voz do agente (texto → áudio).
+  minimaxKeyEnc      String?
+  minimaxLast4       String?
+  minimaxStatus      String?
+  minimaxCheckedAt   DateTime?
   /// Teto de gasto mensal (US$) somando todos os agentes v2 da empresa. null = sem teto.
   monthlyBudgetUsd   Float?
   /// pausar = agente para de responder; so_responder = responde, mas sem follow-up/proativo.
