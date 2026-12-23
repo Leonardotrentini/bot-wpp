@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useToast } from '../../contexts/ToastContext.jsx'
 import { onSocketEvent } from '../../services/socket.js'
-import { somLigado, tocarSomVenda } from '../../lib/metas.js'
+import { prepararSom, somLigado, tocarSomVenda } from '../../lib/metas.js'
 
 /** Mostra os avisos de venda, incentivo e corrida dentro do painel aberto. */
 export function GamificacaoAvisos() {
@@ -15,5 +15,10 @@ export function GamificacaoAvisos() {
       }),
     [toast],
   )
+  useEffect(() => {
+    const liberar = () => somLigado() && prepararSom()
+    window.addEventListener('click', liberar)
+    return () => window.removeEventListener('click', liberar)
+  }, [])
   return null
 }

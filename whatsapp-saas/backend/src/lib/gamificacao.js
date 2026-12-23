@@ -21,29 +21,47 @@ const CORRIDA_ATE = 20
 /** Venda registrada com data antiga entra na meta, mas não comemora. */
 const VENDA_RECENTE_MS = 24 * 60 * 60 * 1000
 
+/**
+ * Curtas e explosivas: o título cabe inteiro na tela bloqueada.
+ * Só afirmam o que o aviso já sabe (venda, nº de vendas, % e posição) e não supõem gênero.
+ * {NOME} e {LIDER} em maiúsculas saem em maiúsculas.
+ */
 const FRASES = {
-  venda: ["Venda realizada! 💰", "Caiu mais uma! 💰", "Venda feita! 🎉", "Fechou! 🤝"],
-  primeira: [
-    "Primeira venda do dia! Bora que hoje promete ☀️",
-    "Placar do dia aberto, {nome}! 🚀",
-    "Começou bem, hein {nome}! 👏",
+  venda: [
+    "💥 VENDEU!",
+    "🚨 VENDAAAA!",
+    "💰 CAIU!",
+    "🤑 NA CONTA!",
+    "🔔 PLIM! VENDA!",
+    "🤝 FECHOU!",
+    "⚡ MAIS UMA!",
+    "🎉 É VENDA!",
+    "🎯 NA MOSCA!",
+    "🥳 SIM! VENDEU!",
   ],
+  primeira: ["⚽ GOOOL! 1ª DO DIA!", "🚀 DECOLOU!", "☀️ ABRIU O PLACAR!", "🔥 COMEÇOU PEGANDO FOGO!", "💥 1ª DO DIA! BORA!", "⚡ JÁ SAIU VENDENDO!"],
   embalo: [
-    "Hoje você tá demais, hein! Já são {vendas} vendas 🔥",
-    "{vendas} vendas hoje, {nome}! Que fase! 🚀",
-    "Alguém segura {nome}? {vendas} vendas no dia 🔥",
-    "Tá voando! {vendas} vendas só hoje ✈️",
+    "🔥🔥🔥 {vendas} HOJE!",
+    "🚀 {vendas} VENDAS! VOOU!",
+    "🤯 {vendas} HOJE?! QUE ISSO!",
+    "⚡ TURBO LIGADO! {vendas} HOJE!",
+    "😎 {vendas} VENDAS! QUE FASE!",
+    "💣 {vendas} HOJE! EXPLODIU!",
+    "🏎️ {NOME} TÁ VOANDO!",
   ],
-  meta50: ["Metade da meta do mês já foi, {nome}! 💪", "50% da meta batida. Que ritmo! 💪"],
-  meta80: ["80% da meta! Tá logo ali, {nome} 👀", "Você já fez 80% da meta do mês 🔥"],
-  meta100: ["META BATIDA! Parabéns, {nome}! 🏆", "100% da meta! Você é fera, {nome} 🏆"],
-  lider: ["Você assumiu a liderança! 🥇", "{nome} no topo do ranking! 🥇"],
-  corrida: [
-    "{lider} tá na frente, hein! Vai deixar passar? 👀",
-    "{lider} assumiu a liderança. Bora buscar? 🏁",
-    "Mudou o topo do ranking: {lider} na frente! 👀",
-    "{lider} acelerou! A corrida tá aberta 🏎️",
-  ],
+  imparavel: ["👑 {vendas} VENDAS! LENDA!", "🌋 {vendas} HOJE! ERUPÇÃO!", "🦁 IMPARÁVEL! {vendas} HOJE!", "🤯🔥 {vendas} VENDAS! SURREAL!", "🎆 {vendas} HOJE! QUE SHOW!"],
+  meta50: ["💪 METADE JÁ FOI!", "⚡ 50% DA META!", "🔥 MEIA META NO BOLSO!"],
+  meta80: ["😱 80%! TÁ QUASE!", "🏁 RETA FINAL! 80%!", "👀 80%! FALTA POUCO!"],
+  meta100: ["🏆 META! META! META!", "🏆🎉 BATEU A META!", "👑 100%! {NOME} CONSEGUIU!", "🎆 META BATIDAAAA!"],
+  lider: ["🥇 Nº 1! É VOCÊ!", "👑 O TOPO É SEU!", "🏎️💨 ULTRAPASSOU!", "🚀 {NOME} NA PONTA!"],
+  corrida: ["👀 {LIDER} PASSOU!", "🚨 {LIDER} NA PONTA!", "🏎️💨 {LIDER} ACELEROU!", "👑 {LIDER} PEGOU A COROA!", "😏 {LIDER} TÁ NA FRENTE!", "🔥 {LIDER} NO TOPO!"],
+}
+
+const CORPOS = {
+  incentivo: ["🔥 {pct}% da meta!", "📈 {pct}% da meta já é sua!", "💚 {pct}% da meta. Mérito seu!", "⚡ {pct}% da meta e subindo!"],
+  semMeta: ["✨ Mérito seu!", "👏 Que momento!", "💚 Curte, é seu!"],
+  metaBatida: ["🥹 {pct}% da meta! COMEMORA!", "🍾 {pct}%! É TUDO SEU!"],
+  corrida: ["👀 Vai deixar? Você: {posicao}º, {pct}% da meta.", "🏁 Bora buscar! Você: {posicao}º, {pct}% da meta.", "💪 Dá o troco! Você: {posicao}º, {pct}% da meta."],
 }
 
 function escolher(lista, semente) {
@@ -53,7 +71,11 @@ function escolher(lista, semente) {
 }
 
 function preencher(frase, dados) {
-  return frase.replace(/\{(\w+)\}/g, (tudo, chave) => (dados[chave] != null ? String(dados[chave]) : tudo))
+  return frase.replace(/\{(\w+)\}/g, (tudo, chave) => {
+    if (dados[chave] != null) return String(dados[chave])
+    const valor = dados[chave.toLowerCase()]
+    return valor != null && chave === chave.toUpperCase() ? String(valor).toLocaleUpperCase("pt-BR") : tudo
+  })
 }
 
 function primeiroNome(nome) {
@@ -102,7 +124,7 @@ function escolherMarco({ mes, dia, antes, depois, vendasHoje, assumiuLideranca }
     if (depois != null && antes < alvo && depois >= alvo) return { frases: FRASES[`meta${alvo}`], chave: `meta:${mes}:${alvo}` }
   }
   if (assumiuLideranca) return { frases: FRASES.lider, chave: `lider:${dia}` }
-  if (vendasHoje >= 3) return { frases: FRASES.embalo, chave: `embalo:${dia}:${vendasHoje}`, geral: true }
+  if (vendasHoje >= 3) return { frases: vendasHoje >= 5 ? FRASES.imparavel : FRASES.embalo, chave: `embalo:${dia}:${vendasHoje}`, geral: true }
   if (vendasHoje === 1) return { frases: FRASES.primeira, chave: `primeira:${dia}` }
   return null
 }
@@ -179,7 +201,7 @@ async function processarVenda(io, { userId, atividadeId, valor, customerType, co
   // 1. Venda realizada: vendedor e dono(s).
   const tituloVenda = escolher(FRASES.venda, atividadeId)
   const tag = `venda-${atividadeId}`
-  const detalhe = [brl(centavos), tipoCliente, contatoNome].filter(Boolean).join(" · ")
+  const detalhe = [`💸 ${brl(centavos)}`, tipoCliente, contatoNome].filter(Boolean).join(" · ")
   await enviar(userId, "venda", `venda:${atividadeId}`, { titulo: tituloVenda, corpo: detalhe, tag })
   if (config.avisarDono) {
     const donos = await prisma.organizationMember.findMany({
@@ -187,7 +209,7 @@ async function processarVenda(io, { userId, atividadeId, valor, customerType, co
       select: { userId: true },
     })
     for (const d of donos) {
-      await enviar(d.userId, "venda", `venda:${atividadeId}`, { titulo: tituloVenda, corpo: `${nome} · ${detalhe}`, tag })
+      await enviar(d.userId, "venda", `venda:${atividadeId}`, { titulo: tituloVenda, corpo: `🙌 ${nome} · ${detalhe}`, tag })
     }
   }
 
@@ -203,7 +225,9 @@ async function processarVenda(io, { userId, atividadeId, valor, customerType, co
     if (jaHoje < MAX_INCENTIVOS_DIA || marco.chave.startsWith("meta:")) {
       const frases = marco.geral ? [...marco.frases, ...config.frasesIncentivo] : marco.frases
       const titulo = preencher(escolher(frases, `${userId}${marco.chave}`), { nome, vendas: vendasHoje })
-      const corpo = r.pctDepois != null ? `Você está em ${Math.floor(r.pctDepois)}% da sua meta do mês.` : "Continue assim!"
+      const pct = r.pctDepois != null ? Math.floor(r.pctDepois) : null
+      const corpos = pct == null ? CORPOS.semMeta : pct >= 100 ? CORPOS.metaBatida : CORPOS.incentivo
+      const corpo = preencher(escolher(corpos, `${userId}${marco.chave}`), { pct })
       await enviar(userId, "incentivo", marco.chave, { titulo, corpo, tag: "gamificacao-incentivo" })
     }
   }
@@ -217,7 +241,7 @@ async function processarVenda(io, { userId, atividadeId, valor, customerType, co
       const titulo = preencher(escolher(frases, `${l.userId}${dia}`), { lider: nome, nome: primeiroNome(l.nome) })
       await enviar(l.userId, "corrida", `corrida:${dia}`, {
         titulo,
-        corpo: `Você está em ${l.posicao}º, com ${Math.floor(l.pct)}% da sua meta.`,
+        corpo: preencher(escolher(CORPOS.corrida, `${l.userId}${dia}`), { posicao: l.posicao, pct: Math.floor(l.pct) }),
         tag: "gamificacao-corrida",
       })
     }
@@ -235,12 +259,31 @@ function aoRegistrarVenda(io, dados) {
 async function enviarTeste(io, userId, tipo) {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } })
   const nome = primeiroNome(user?.name)
+  // Sorteia a frase: cada toque em "Testar" mostra uma variação.
+  const sortear = (lista, dados) => preencher(lista[Math.floor(Math.random() * lista.length)], dados)
   const exemplos = {
-    venda: { titulo: FRASES.venda[0], corpo: "R$ 1.250,00 · cliente novo · Teste" },
-    incentivo: { titulo: preencher(FRASES.embalo[0], { nome, vendas: 3 }), corpo: "Você está em 62% da sua meta do mês. (teste)" },
-    corrida: { titulo: preencher(FRASES.corrida[0], { lider: "Ana" }), corpo: "Você está em 2º, com 62% da sua meta. (teste)" },
+    venda: { titulo: sortear(FRASES.venda), corpo: "💸 R$ 1.250,00 · cliente novo · Teste" },
+    incentivo: {
+      titulo: sortear(FRASES.embalo, { nome, vendas: 3 }),
+      corpo: `${sortear(CORPOS.incentivo, { pct: 62 })} (teste)`,
+    },
+    corrida: {
+      titulo: sortear(FRASES.corrida, { lider: "Ana", nome }),
+      corpo: `${sortear(CORPOS.corrida, { posicao: 2, pct: 62 })} (teste)`,
+    },
   }
   await entregar(io, userId, { tipo, ...exemplos[tipo], tag: `gamificacao-teste-${tipo}` })
 }
 
-module.exports = { aoRegistrarVenda, processarVenda, enviarTeste, lerPrefs, avisarChecklist, escolherMarco, PREF_PADRAO }
+module.exports = {
+  FRASES,
+  CORPOS,
+  preencher,
+  aoRegistrarVenda,
+  processarVenda,
+  enviarTeste,
+  lerPrefs,
+  avisarChecklist,
+  escolherMarco,
+  PREF_PADRAO,
+}
