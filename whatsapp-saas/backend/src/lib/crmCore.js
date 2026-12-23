@@ -704,6 +704,9 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
   const ecoDeDisparo =
     mapped.fromMe && source === "webhook" && require("./disparoEco").ehEcoDeDisparo(userId, mapped.body)
   if (ecoDeDisparo) source = "flow"
+  // Eco do vídeo de campanha do SDR que chegou antes da gravação: idem (senão viraria "atendimento humano").
+  const ecoDoSdr = mapped.fromMe && source === "webhook" && mapped.type === "video" && require("./crmAiSdrCampanhas").videoSaindo(userId)
+  if (ecoDoSdr) source = "agent_media"
 
   const pushName = !mapped.fromMe
     ? cleanIncomingPushName(record?.pushName, remoteJid)
@@ -785,6 +788,8 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
     ? { sentBySource: "lead", sentByUserId: null, flowId: null }
     : ecoDeDisparo
       ? { sentBySource: "campanha", sentByUserId: null, flowId: null }
+    : ecoDoSdr
+      ? { sentBySource: "agente_ia", sentByUserId: null, flowId: null }
     : existing?.sentBySource
       ? {}
       : source === "webhook" || source === "import"

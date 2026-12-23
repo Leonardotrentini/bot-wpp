@@ -9,6 +9,11 @@ const regra = (key, nome, descricao, palavras, extra = {}) => ({
 })
 const oferta = { key: 'mentoria', nome: 'Mentoria de vendas', estado: 'teste', paraQuem: 'Lojista que fatura menos de R$ 20 mil por mês.', preco: 497, parcelas: '3x de R$ 169', inclui: ['4 encontros ao vivo', 'Roteiros prontos', 'Grupo de apoio'], etapas: [{ nome: 'Entender', objetivo: 'Saber como vende hoje', texto: 'Hoje você vende mais pelo WhatsApp ou na loja?', pergunta: 'Quem responde as mensagens?', avancar: 'Contou como atende.' }, { nome: 'Apresentar', objetivo: 'Mostrar o valor', texto: 'A mentoria organiza seu atendimento em 4 semanas.', pergunta: 'Quer saber como funciona?', avancar: 'Demonstrou interesse.' }], precoAntes: 'Depois de entender como a loja vende.', faq: [{ pergunta: 'Fica gravado?', resposta: 'Sim, por 90 dias.' }], objecoes: [{ objecao: 'Não tenho tempo', resposta: 'São 40 minutos por semana.' }], nuncaPrometer: ['Resultado garantido'], regra: 'fechar', substitui: [] }
 
+const campanha = {
+  key: 'janeiro', nome: 'Oferta Janeiro', ativo: false, frases: ['Quero garantir minha vaga!'], tags: ['OFERTA JANEIRO'], etapaNome: '',
+  abertura: ['Oi! Você chegou na hora certa 😊', 'Me conta: você já tem loja?'], roteiro: 'Explique a oferta de janeiro em mensagens curtas e pergunte sobre a loja.', video: null, legenda: 'Faz sentido para a sua loja?'
+}
+
 /** key → [rótulo, tipo, valor padrão, extras] */
 const F = {
   'onde.modo': ['Modo de resposta', 'enum', 'auto', { options: [{ value: 'auto', label: 'Automático' }, { value: 'draft', label: 'Rascunho para aprovar' }] }],
@@ -20,6 +25,7 @@ const F = {
   'mensagens.foraDaAgenda': ['Lead pediu horário fora da agenda', 'long', 'Nesse horário não consigo. Tenho {{horarios}}, algum serve?', { requires: ['horarios'] }],
   'preco.corteDownsell': ['Faturamento mínimo para a consultoria (R$/mês)', 'money', 20000], 'preco.plano1Preco': ['Mensalidade da proposta 1', 'money', 1490], 'preco.corteTier2': ['Faturamento para a proposta 2', 'moneyOrEmpty', null],
   'ofertas.lista': ['Ofertas', 'offers', [oferta]],
+  'campanhas.lista': ['Campanhas', 'campaigns', [campanha], { stages: ['Novo lead', 'Qualificação', 'Negociação'] }],
   'regras.passagem': ['Regras', 'rules', [regra('fechar', 'Quer fechar', 'O lead aceitou a proposta ou perguntou como pagar.', ['fechar', 'contrato', 'como pago'], { etapa: 'Negociação', lembretes: true, condicao: { tipo: 'texto_enviado', valores: ['1.490'] }, naoDispara: ['quanto custa?', 'vou pensar'], dados: [{ chave: 'pagamento', nome: 'Forma de pagamento', descricao: 'PIX ou cartão' }] }), regra('ligacao', 'Pediu ligação', 'O lead quer falar por telefone.', ['ligar', 'ligação', 'me liga']), regra('reclamacao', 'Reclamação', 'O lead reclamou de algo.', ['reclamação', 'cancelar'])], { stages: S.stages.slice(0, 7).map((s) => s.name) }],
   'pendencia.prazoMin': ['Prazo para uma pessoa responder (min)', 'int', 30], 'pendencia.lembrar': ['Lembrar o responsável quando o prazo vencer', 'bool', true],
   'horarios.agendaSemanaAbre': ['Seg a sex, abre às', 'hour', 9], 'horarios.agendaSemanaFecha': ['Seg a sex, fecha às', 'hour', 18],
@@ -57,6 +63,7 @@ const panel = () => {
       { id: 'mensagens', title: 'Mensagens', items: ['mensagens.msg01', 'mensagens.msg02', 'mensagens.msg03', 'mensagens.pergunta1', 'mensagens.foraDaAgenda'].map((k) => item(k, { copy: true })) },
       { id: 'qualificacao_preco', title: 'Qualificação e preço', items: [item('preco.corteDownsell'), item('preco.plano1Preco'), item('preco.corteTier2')] },
       { id: 'ofertas', title: 'Ofertas com roteiro', items: [{ ...item('ofertas.lista'), kind: 'list', value: value('ofertas.lista').map((o) => `${o.nome} · R$ ${o.preco} · ${o.estado}`) }] },
+      { id: 'campanhas', title: 'Campanhas', items: [{ ...item('campanhas.lista'), kind: 'list', value: value('campanhas.lista').map((c) => `${c.nome} · ${c.ativo ? 'ligada' : 'desligada'}`) }] },
       { id: 'regras', title: 'Quando chamar uma pessoa', items: [{ ...item('regras.passagem'), kind: 'list', value: value('regras.passagem').map((r) => `${r.ativo ? '' : '(desligada) '}${r.nome}: ${r.descricao}`) }, item('pendencia.prazoMin'), item('pendencia.lembrar')] },
       { id: 'agenda', title: 'Agenda', items: [text('Google Agenda', google.connected ? `Conectada · ${google.email}` : 'Não conectada', { badge: google.connected ? 'success' : 'muted' }), item('horarios.agendaSemanaAbre'), item('horarios.agendaSemanaFecha')] },
       { id: 'follow_up', title: 'Follow-up', items: [item('cadencia.toques'), text('Cancelamento', 'Qualquer resposta do lead cancela os toques pendentes.')] },
@@ -83,6 +90,9 @@ export default function register(r) {
   r.post('/crm/sdr/config/publish', ({ body, user }) => { if (!draft) throw new HttpError(400, 'NO_CHANGE', 'Não há mudanças para publicar.'); return publish(user, { ...overrides, ...draft.changes }, body.note, diff(draft.changes)) })
   r.get('/crm/sdr/config/versions', () => ({ current: current(), versions: versions.map(({ snap, ...v }) => v) }))
   r.post('/crm/sdr/config/restore', ({ body, user }) => { const v = versions.find((x) => x.version === Number(body.version)); if (!v) throw notFound('Versão'); const keys = [...new Set([...Object.keys(overrides), ...Object.keys(v.snap)])]; const changes = keys.map((k) => ({ key: k, label: F[k][0], before: fmt(k, value(k)), after: fmt(k, v.snap[k] ?? defaults[k]) })).filter((c) => c.before !== c.after); return publish(user, clone(v.snap), `Voltou para a versão ${v.version}`, changes) })
+  let video = null
+  r.post('/crm/sdr/campanhas/video', ({ body }) => { video = Buffer.from(body.base64, 'base64'); return { video: { id: newId('vid'), nome: body.nome, tamanho: video.length } } })
+  r.get('/crm/sdr/campanhas/video/:id', () => { if (!video) throw notFound('Vídeo'); return { __raw: true, body: video, type: 'video/mp4' } })
   r.post('/crm/sdr/config/rule-preview', ({ body }) => rulePreview(body.rule || {}))
   r.post('/crm/sdr/config/test', ({ body }) => { const n = (body.messages || []).length; return { ok: true, simulated: true, balloons: n > 2 ? ['Pelo que você contou, faz sentido sim.', 'A mensalidade é de R$ 1.490. Quer que o Marcos te ligue pra explicar?'] : ['Que legal! 😊', 'Hoje você vende mais pelo WhatsApp ou na loja física?'], actions: n > 2 ? [{ what: 'Aplicaria a tag QUALIFICADO' }] : [], revenue: n > 2 ? { valor: 35000, faixa: 'R$ 20 a 50 mil' } : null, handoff: null, openingPhase: n <= 1, model: 'claude-sonnet-5-5', costUsd: 0.0043, usedDraft: Boolean(body.changes || draft), reason: null } })
   r.post('/crm/sdr/pause', ({ body, user }) => { Object.assign(pause, body.paused ? { paused: true, pausedAt: iso(Date.now()), pausedBy: user.name, reason: body.reason || null } : { paused: false, pausedAt: null, pausedBy: null, reason: null }); return { ok: true, paused: pause.paused } })

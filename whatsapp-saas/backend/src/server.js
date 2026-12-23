@@ -296,6 +296,7 @@ function needsLargeJsonBody(req) {
   return (
     /\/(send|quick-replies|flows|packs|templates|automations|agents|disparos)/.test(p) ||
     p.includes("/x1") ||
+    p.endsWith("/sdr/campanhas/video") ||
     p.includes("/message-templates")
   )
 }

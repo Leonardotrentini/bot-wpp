@@ -1,8 +1,9 @@
 // Textos do atendimento do sistema: valores para leitura e troca dos termos internos que vêm do servidor.
 import { offersAsText } from './OffersEditor.jsx'
+import { campaignsAsText } from './SdrCampaignsEditor.jsx'
 import { rulesAsText } from './SdrRulesEditor.jsx'
 
-export const STRUCTURED = ['list', 'phones', 'touches', 'rules', 'offers']
+export const STRUCTURED = ['list', 'phones', 'touches', 'rules', 'offers', 'campaigns']
 
 const WORDS = [
   [/Follow-up a partir das/g, 'Retomar contato a partir das'],
@@ -75,6 +76,7 @@ export function asText(edit, v) {
   }
   if (edit?.type === 'rules') return rulesAsText(v)
   if (edit?.type === 'offers') return offersAsText(v)
+  if (edit?.type === 'campaigns') return campaignsAsText(v)
   return displayValue(edit, v)
 }
 

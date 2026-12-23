@@ -44,6 +44,7 @@ const { textForAgentMessage } = require("./crmAiAudio")
 const { emitCrmEvent, formatConversationRow, CONVERSATION_INCLUDE } = require("./crmCore")
 const { logContactActivity } = require("./crmContactActivity")
 const { buildOpeningReply } = require("./crmAiSdrOpening")
+const campanhas = require("./crmAiSdrCampanhas")
 const {
   cancelPendingFollowUps,
   scheduleFollowUpCadence,
@@ -842,7 +843,7 @@ async function ensureVisionOnRecentImages(deps, conversation) {
   }
 }
 
-async function buildSdrMessages(prisma, conversation) {
+async function buildSdrMessages(prisma, conversation, { campanha = null } = {}) {
   const rows = await prisma.crmMessage.findMany({
     where: { conversationId: conversation.id },
     orderBy: { timestamp: "desc" },
@@ -866,7 +867,9 @@ async function buildSdrMessages(prisma, conversation) {
   let audioBudget = 4
   for (const row of chronological) {
     let text = ""
-    if (row.fromMe && row.source === "agent_media" && String(row.body || "").trim()) {
+    if (row.fromMe && row.source === "agent_media" && row.type === "video") {
+      text = `[vídeo "como funciona" enviado]`
+    } else if (row.fromMe && row.source === "agent_media" && String(row.body || "").trim()) {
       text = String(row.body).trim() // áudio do próprio SDR: o corpo é o texto falado
     } else if (row.type === "audio" || row.mediaMime?.includes("audio")) {
       if (audioBudget > 0) {
@@ -892,7 +895,7 @@ async function buildSdrMessages(prisma, conversation) {
     } else {
       text = String(row.body || "").trim() || `[${row.type || "msg"}]`
       // Frase pronta do anúncio: não é fala do lead (não vira "você comentou que…").
-      if (!row.fromMe && require("./crmAiSdrSettings").isAdPhrase(text)) {
+      if (!row.fromMe && (require("./crmAiSdrSettings").isAdPhrase(text) || campanhas.ehFrase(campanha, text))) {
         text = `[Mensagem automática do anúncio — o lead não escreveu isso: "${text}"]`
       }
     }
@@ -1041,14 +1044,17 @@ async function fuHoldFor24hLimit(prisma, conversationId) {
   })
   const isAd = require("./crmAiSdrSettings").isAdPhrase
   let ours = 0
+  let respondeu = false
   for (const m of recent) {
     if (!m.fromMe) {
       // Frase pronta do anúncio não é resposta: continua contando por cima dela.
       if ((!m.type || m.type === "text" || m.type === "conversation") && isAd(m.body)) continue
+      respondeu = true
       break
     }
     if (OUR_SOURCES.includes(m.source)) ours += 1
   }
+  if (ours >= limit && !respondeu) ours -= await campanhas.baloesExtrasDaAbertura(prisma, { id: conversationId })
   return ours >= limit ? new Date(end) : null
 }
 
@@ -1063,6 +1069,10 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
   if (simulate) dryRun = true
   await require("./crmAiSdrSettings").ensureFresh(prisma)
 
+  // Veio do anúncio de uma campanha? Aí vale a abertura e o roteiro dela (null = atendimento de sempre).
+  const daCampanha = await campanhas.daConversa(prisma, conversation, { simulado: Boolean(simulate) })
+  const campanha = daCampanha?.campanha || null
+
   // Roteiro fixo 01/02/03 (sem LLM) — só em respostas reativas, não em FU
   if (!followUpTouch) {
     const latestInbound = await prisma.crmMessage.findFirst({
@@ -1070,9 +1080,15 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
       orderBy: { timestamp: "desc" },
       select: { body: true },
     })
-    const opening = await buildOpeningReply(prisma, conversation, {
-      latestInboundText: latestInbound?.body || "",
-    })
+    let opening = null
+    if (!campanha) {
+      opening = await buildOpeningReply(prisma, conversation, {
+        latestInboundText: latestInbound?.body || "",
+      })
+    } else if (daCampanha.abrir) {
+      if (!dryRun || simulate) await campanhas.iniciar(deps, conversation, daCampanha, { executar: simulate?.executeTool || null })
+      opening = campanhas.abertura(campanha)
+    }
     if (opening) {
       if (!simulate && (opening.saveInstagram || opening.needsIgEval)) {
         const handle = opening.saveInstagram || opening.ig
@@ -1129,7 +1145,7 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
   }
 
   const knowledge = loadKnowledgeText()
-  const history = await buildSdrMessages(prisma, conversation)
+  const history = await buildSdrMessages(prisma, conversation, { campanha })
   if (!history.filter((m) => m.role === "user").length && !followUpTouch) {
     return { empty: true, reason: "sem_texto" }
   }
@@ -1236,11 +1252,13 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
   const sdrRules = require("./crmAiSdrRules")
 
   // FU: sem tools (evita thinking-block bind no loop) — só texto
-  const tools = followUpTouch || (dryRun && !simulate) ? [] : buildSdrTools()
+  const videoEnviado = campanha ? await campanhas.videoJaEnviado(prisma, conversation.id) : false
+  const tools = followUpTouch || (dryRun && !simulate) ? [] : buildSdrTools({ videoCampanha: Boolean(campanha?.video) && !videoEnviado })
   const rulesText = tools.length ? sdrRules.rulesPrompt() : ""
   const offersText = require("./crmAiSdrSettings").offersPrompt({ comFerramentas: tools.length > 0 })
   if (offersText) systemBlocks.push({ type: "text", text: offersText })
   if (rulesText) systemBlocks.push({ type: "text", text: rulesText })
+  if (campanha) systemBlocks.push({ type: "text", text: campanhas.prompt(campanha, { followUp: Boolean(followUpTouch), videoEnviado }) })
   let result = await callSdrModel({
     systemBlocks,
     messages: history,
@@ -1374,6 +1392,10 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
 
   let balloons = splitBalloons(result.content, { followUp: Boolean(followUpTouch) })
 
+  // Vídeo da campanha: aqui só fica planejado; quem envia é o materializeSdrDelivery, antes destes balões.
+  const video = [...toolResults].reverse().find((t) => t.name === campanhas.TOOL_VIDEO && t.out?.ok)?.out.video || null
+  if (video) balloons = campanhas.textoDepoisDoVideo(balloons, video, Number(stCfg["formato.maxBaloes"]) || 3)
+
   // Link do Meet é determinístico: usa SEMPRE o retornado pela tool (o modelo pode errar/copiar link antigo).
   const schedOut = [...toolResults]
     .reverse()
@@ -1431,6 +1453,7 @@ async function composeSdrReply(deps, conversation, { followUpTouch = null, follo
     costUsd: result.costUsd,
     model: result.model || PRIMARY_MODEL,
     toolResults,
+    ...(video ? { video } : {}),
   }
 }
 
@@ -1655,6 +1678,11 @@ async function materializeSdrDelivery(deps, delivery) {
     void usedScheduling
 
     if (mode === "draft") {
+      if (composed.video) {
+        // Rascunho é só texto: no lugar do vídeo vai a explicação escrita.
+        composed.balloons = [composed.video.explicacao, ...composed.balloons]
+        composed.text = composed.balloons.join("\n\n")
+      }
       if (prisma.crmAiSdrDraft) {
         await prisma.crmAiSdrDraft.updateMany({
           where: { conversationId: conversation.id, status: "pending" },
@@ -1702,7 +1730,7 @@ async function materializeSdrDelivery(deps, delivery) {
         : splitBalloons(composed.text)
     // Checagem no código, imediatamente antes do envio: abertura (msg 01/02) nunca em conversa com
     // histórico (nem em @lid que é a mesma pessoa de outra conversa); reforço do @ no máximo 1 vez.
-    const guarded = await openingGuard(prisma, conversation, rawParts.length ? rawParts : [composed.text])
+    const guarded = await openingGuard(prisma, conversation, rawParts.length ? rawParts : [composed.text], { campanha: composed.openingPhase === "campanha" })
     if (guarded.dropped.length) {
       await trackEvent(prisma, {
         conversationId: conversation.id,
@@ -1719,12 +1747,19 @@ async function materializeSdrDelivery(deps, delivery) {
       })
       return null
     }
-    const parts = guarded.parts
+    let parts = guarded.parts
+    // Vídeo da campanha primeiro. Não saiu: a explicação vai em texto.
+    let videoSaiu = false
+    if (composed.video) {
+      videoSaiu = (await campanhas.enviarVideo(deps, { conversation, video: composed.video, partes: parts.length })).ok
+      if (!videoSaiu) parts = [composed.video.explicacao, ...parts]
+      else if (!deps.noTyping) await new Promise((r) => setTimeout(r, require("./crmAiSdrConfig").randomActiveTypingGapMs()))
+    }
     // Seção Áudio do painel: um trecho pode sair falado. Desligada, é o mesmo burst de texto de sempre.
     const burst = await require("./crmAiSdrAudio").enviarResposta(deps, {
       conversation,
       parts,
-      reativa: !isFu && !composed.openingPhase,
+      reativa: !isFu && !composed.openingPhase && !videoSaiu,
       genStart,
       enviarTexto: (textos) =>
         sendCrmTextBurst(deps, {

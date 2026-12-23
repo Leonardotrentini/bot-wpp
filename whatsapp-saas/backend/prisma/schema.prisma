@@ -1738,12 +1738,27 @@ model CrmAiSdrState {
   calendarEventId    String?
   meetLink           String?
   lastEscalateReason String?
+  /// Campanha do anúncio que trouxe o lead (campanhas.lista[].key). null = atendimento de sempre
+  campanhaKey        String?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
   @@index([userId])
   @@index([pausedUntil])
   @@index([autoContinueUntil])
+}
+
+/// Vídeo "como funciona" das campanhas do SDR Vesto. A configuração guarda só a referência (id).
+model CrmAiSdrMidia {
+  id        String   @id @default(cuid())
+  userId    String
+  nome      String
+  mime      String
+  tamanho   Int
+  dados     Bytes
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 /// Rascunhos do SDR (AI_SDR_MODE=draft) — só saem com Enviar no painel.
