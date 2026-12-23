@@ -54,6 +54,11 @@ function Lista({ usuario }) {
   const toast = useToast()
   const buscar = useCallback(() => checklistApi.lista(usuario), [usuario])
   const { dados, erro, carregar, definir } = useAtualizado(buscar)
+  useEffect(() => {
+    if (!dados?.preparando) return undefined
+    const t = setTimeout(carregar, 5000)
+    return () => clearTimeout(t)
+  }, [dados, carregar])
   const mudar = async (item, acao) => {
     try {
       const { data } = await checklistApi.mudar(item.id, acao)

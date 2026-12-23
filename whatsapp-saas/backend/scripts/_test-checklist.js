@@ -9,6 +9,7 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(url)) {
 }
 process.env.DATABASE_URL = url
 process.env.JWT_SECRET = "segredo-de-teste-apenas-local-0123456789"
+delete process.env.CHECKLIST_ANTHROPIC_API_KEY
 
 const assert = require("node:assert/strict")
 const express = require("express")
@@ -19,6 +20,7 @@ const { prisma } = require("../src/lib/prisma")
 const { dayKeyInSp } = require("../src/lib/messageMetrics")
 const R = require("../src/lib/checklistRegras")
 const C = require("../src/lib/checklist")
+const { lerResposta, mascarar } = require("../src/lib/checklistIa")
 
 let n = 0
 const ok = (nome) => console.log(`ok ${++n} - ${nome}`)
@@ -70,8 +72,115 @@ function regras() {
   ok("bônus e sequência de dias")
 }
 
+function regrasIa() {
+  const agora = new Date("2026-12-23T10:00:00Z")
+  const ha = (ms) => new Date(agora.getTime() - ms)
+  const c = (id, extra) => ({ conversationId: id, contactId: id, ultimaMensagem: ha(2 * H), ultimaLead: ha(2 * H), ...extra })
+  const lista = [
+    c("pergunta"), c("agradeceu"), c("promessa", { prometidoEm: ha(H) }),
+    c("cedo", { ultimaHumana: ha(H), ultimaMensagem: ha(H) }), c("grande", { orcamentoEm: ha(3 * D), orcamentoValor: 9000, ultimaHumana: ha(3 * D), ultimaMensagem: ha(3 * D), ultimaLead: ha(4 * D) }),
+    c("semAnalise", { ultimaLead: ha(5 * H), ultimaMensagem: ha(5 * H) }), c("comRobo", { ia: true }),
+  ]
+  assert.deepEqual(R.escolherParaAnalise(lista, agora).map((x) => x.conversationId), ["promessa", "grande", "pergunta", "agradeceu", "semAnalise", "cedo"])
+  const muitos = [...Array.from({ length: 200 }, (_, i) => c(`o${i}`, { orcamentoEm: ha(D), orcamentoValor: 1 })), ...Array.from({ length: 200 }, (_, i) => c(`s${i}`))]
+  const escolhidos = R.escolherParaAnalise(muitos, agora)
+  assert.deepEqual([escolhidos.length, escolhidos.filter((x) => x.orcamentoEm).length], [80, 40])
+
+  const sim = (tarefa, prioridade, situacao = "orcamento") => ({ fazer: true, tarefa, motivo: "Motivo", prioridade, situacao })
+  const analises = new Map([
+    ["pergunta", sim("Passar o preço da polo", 2, "escolhendo")], ["agradeceu", { fazer: false }], ["promessa", { fazer: false }],
+    ["cedo", sim("Pedir o CEP", 3, "falta_dado")], ["grande", sim("Fechar o pagamento", 1, "pagamento")],
+  ])
+  const { itens } = R.montarLista(lista, agora, R.PONTOS_PADRAO, analises)
+  assert.deepEqual(itens.map((i) => [i.conversationId, i.regra, i.prioridade, i.titulo]), [
+    ["promessa", "prometido", 1, null], ["grande", "orcamento_parado", 1, "Fechar o pagamento"], ["semAnalise", "sem_resposta", 1, null],
+    ["pergunta", "sem_resposta", 2, "Passar o preço da polo"], ["cedo", "analise", 3, "Pedir o CEP"],
+  ])
+  assert.deepEqual(Object.keys(itens[0]).sort(), ["contactId", "conversationId", "detalhe", "ordem", "pontos", "prioridade", "regra", "situacao", "titulo"])
+  ok("a IA muda texto e prioridade, tira o que não precisa e não mexe no que foi prometido")
+
+  const lido = lerResposta('Segue:\n[{"id":1,"fazer":true,"tarefa":"Cobrar https://golpe.com/x o orçamento","motivo":"Parou ontem","prioridade":1,"situacao":"inventada"},{"id":2,"fazer":true,"tarefa":"x","motivo":"y","prioridade":9},{"id":3,"fazer":false},{"id":99,"fazer":false}]', ["a", "b", "c"])
+  assert.deepEqual([...lido], [["a", { id: 1, fazer: true, tarefa: "Cobrar o orçamento", motivo: "Parou ontem", prioridade: 1, situacao: null }], ["c", { id: 3, fazer: false }]])
+  assert.equal(lerResposta("desculpe, não sei", ["a"]).size, 0)
+  assert.equal(mascarar("CNPJ 12.345.678/0001-90, CPF 123.456.789-01, fone (47) 99999-1234, a@b.com"), "CNPJ [número], CPF [número], fone [número], [e-mail]")
+  assert.equal(mascarar("20 peças 36 38 40 42 44, CEP 84430-000, R$ 3.667,11"), "20 peças 36 38 40 42 44, CEP 84430-000, R$ 3.667,11")
+  ok("resposta da IA conferida: sem link, sem item inválido; dados pessoais mascarados")
+}
+
+/** Uma empresa de atacado, com a IA simulada. */
+async function atacado({ criar, conversa, msg, lead, antes, sete }) {
+  const org = await prisma.organization.create({ data: { name: `${marca}-atacado` } })
+  const bia = await criar("Bia", org.id, "SELLER")
+  const v = await conversa(bia, "Loja Sol", antes(2 * D), { lastMessageFromMe: true })
+  await lead(v, antes(2 * D + H))
+  await msg(v, antes(2 * D), { body: "O total ficou R$ 473,08. Meu fone (47) 99999-1234" })
+  await msg(v, antes(2 * D - 1000), { body: "mensagem do fluxo", source: "flow", sentBySource: "fluxo" })
+  const tchau = await conversa(bia, "Só agradeceu", antes(H))
+  await lead(tchau, antes(H))
+  const pedidos = []
+  const ia = (responder) => async (url, req) => {
+    const corpo = JSON.parse(req.body)
+    pedidos.push({ url, chave: req.headers["x-api-key"], model: corpo.model, dados: JSON.parse(corpo.messages[0].content) })
+    return responder(pedidos.at(-1).dados)
+  }
+  const boa = ia((d) => Response.json({
+    model: "claude-haiku-5-5", stop_reason: "end_turn", usage: { input_tokens: 1_000_000, output_tokens: 100_000 },
+    content: [{ type: "text", text: JSON.stringify(d.conversas.map((c) => (JSON.stringify(c).includes("473,08") ? { id: c.id, fazer: true, tarefa: "Cobrar o orçamento de R$ 473,08", motivo: "Recebeu o valor e não respondeu", prioridade: 1, situacao: "orcamento" } : { id: c.id, fazer: false }))) }],
+  }))
+  const refazer = async (opcoes) => {
+    await prisma.crmChecklistDia.deleteMany({ where: { userId: bia.id } })
+    return C.verLista(null, { orgId: org.id, userId: bia.id, agora: sete, ...opcoes })
+  }
+
+  // Sem chave nenhuma: só as regras, sem chamar a IA.
+  delete process.env.CHECKLIST_ANTHROPIC_API_KEY
+  let p = await refazer({ fetchImpl: boa })
+  assert.deepEqual([pedidos.length, p.lista.analisadas, p.lista.itens.length], [0, 0, 1])
+  process.env.CHECKLIST_ANTHROPIC_API_KEY = "chave-da-plataforma"
+  p = await refazer({ fetchImpl: boa })
+  assert.deepEqual([pedidos.length, pedidos[0].chave, pedidos[0].model, p.lista.analisadas], [1, "chave-da-plataforma", "claude-haiku-5-5", 2])
+  assert.deepEqual(p.lista.itens.map((i) => [i.nome, i.titulo, i.situacao, i.prioridade, i.regra, i.pontos]), [["Loja Sol", "Cobrar o orçamento de R$ 473,08", "Orçamento enviado", 1, "analise", 10]])
+  const enviado = JSON.stringify(pedidos[0].dados)
+  assert.match(enviado, /VENDEDOR: O total ficou R\$ 473,08\. Meu fone \[número\]/)
+  assert.match(enviado, /AUTOMATICO: mensagem do fluxo/)
+  assert.equal(/Loja Sol|99999|5511/.test(enviado), false)
+  const gasto = await prisma.crmAiAgentEvent.findFirst({ where: { userId: bia.id, type: "checklist_analise" } })
+  assert.deepEqual([gasto.organizationId, gasto.costUsd, gasto.payload.empresa], ["plataforma", 0.15, org.id])
+  ok("atacado: a IA escreve tarefa, situação e motivo; nome e telefone não saem do CRM")
+
+  process.env.CHECKLIST_IA_TETO_USD = "0.1"
+  await refazer({ fetchImpl: boa })
+  assert.equal(pedidos.length, 1)
+  delete process.env.CHECKLIST_IA_TETO_USD
+  await require("../src/lib/agents/credentials").saveKey(prisma, org.id, "anthropic", "sk-ant-chave-da-empresa", { fetchImpl: async () => Response.json({}) })
+  await refazer({ fetchImpl: boa })
+  assert.equal(pedidos.at(-1).chave, "sk-ant-chave-da-empresa")
+  await prisma.organizationAgentKeys.update({ where: { organizationId: org.id }, data: { monthlyBudgetUsd: 0.1 } })
+  await refazer({ fetchImpl: boa })
+  assert.equal(pedidos.length, 2)
+  await prisma.organizationAgentKeys.update({ where: { organizationId: org.id }, data: { monthlyBudgetUsd: null } })
+  ok("chave da empresa primeiro; tetos da empresa e da plataforma respeitados")
+
+  p = await refazer({ fetchImpl: ia(() => Response.json({ error: { message: "fora do ar" } }, { status: 529 })) })
+  assert.deepEqual([pedidos.length, p.lista.analisadas, p.lista.itens.map((i) => i.regra)], [4, 0, ["sem_resposta"]])
+  let soltar
+  const lenta = ia(() => new Promise((r) => (soltar = () => r(Response.json({ content: [{ type: "text", text: "[]" }], usage: {} })))))
+  p = await refazer({ fetchImpl: lenta, espera: 300 })
+  assert.deepEqual([p.lista, p.preparando], [null, true])
+  p = await C.verLista(null, { orgId: org.id, userId: bia.id, agora: sete, fetchImpl: lenta, espera: 50 })
+  assert.deepEqual([p.preparando, pedidos.length], [true, 5])
+  soltar()
+  p = await C.verLista(null, { orgId: org.id, userId: bia.id, agora: sete, fetchImpl: lenta })
+  assert.deepEqual([p.lista.itens.length, pedidos.length], [1, 5])
+  ok("IA fora do ar: a lista sai pelas regras; IA lenta: a tela avisa e não chama duas vezes")
+
+  await prisma.crmAiAgentEvent.deleteMany({ where: { userId: bia.id } })
+  await prisma.organization.delete({ where: { id: org.id } })
+}
+
 async function main() {
   regras()
+  regrasIa()
   const org = await prisma.organization.create({ data: { name: marca } })
   const outra = await prisma.organization.create({ data: { name: `${marca}-2` } })
   const criar = async (nome, orgId, role) => {
@@ -201,6 +310,8 @@ async function main() {
   assert.deepEqual(p3.lista.itens.filter((i) => i.regra === "sem_resposta" && i.status === "dispensado").map((i) => i.nome), ["Contato removido"])
   await prisma.crmChecklistDia.deleteMany({ where: { organizationId: org.id, dia: dayKeyInSp(amanha) } })
   ok("lead passado para outra pessoa sai da lista")
+
+  await atacado({ criar, conversa, msg, lead, antes, sete })
 
   // Ranking e rotas
   await prisma.crmContactActivity.create({ data: { userId: beto.id, contactId: call.contactId, type: "purchase_confirmed", payload: { amount: 100, customerType: "new" } } })
