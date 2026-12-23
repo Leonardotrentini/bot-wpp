@@ -1,0 +1,698 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Específico três coisas antes do preço",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mão puxando o cano da meia até o joelho e soltando. A meia fica no lugar.",
+    "fala": "Meia que desce no meio do dia atrapalha tudo.",
+    "textoNaTela": "Meia que desce"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close das mãos esticando o elástico do cano com os dedos e soltando. O cano volta ao lugar.",
+    "fala": "Primeiro, o elástico. Estica e solta. Volta no lugar.",
+    "textoNaTela": "Primeiro: elástico"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do dedão da meia, com o dedo do lojista apontando a ponta, de perto.",
+    "fala": "Depois, a ponta do dedão, de perto.",
+    "textoNaTela": "Depois: dedão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio com a meia sobre a mesa e as etiquetas de tamanho P, M e G lado a lado.",
+    "fala": "Por último, o tamanho: P, M ou G.",
+    "textoNaTela": "Por último: tamanho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mão segura um papel escrito com o preço e mostra para a câmera. Depois aponta para a meia.",
+    "fala": "Agora o preço: [seu preço].",
+    "textoNaTela": "Preço: [seu preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista olha para a câmera e aponta para o celular com a conversa do WhatsApp aberta.",
+    "fala": "Me manda o tamanho no WhatsApp.",
+    "textoNaTela": "Manda o tamanho"
+   }
+  ],
+  "legenda": "Meia que desce no meio do dia? Mostro elástico, dedão e tamanho antes do preço. Preço: [seu preço]. Me manda o tamanho no WhatsApp.",
+  "dica": "Grave só mãos e peça, com o celular num suporte, e fale olhando para a meia e não para a câmera. Se alguém aparecer segurando o celular, grave de novo sozinho.",
+  "nota": 7.4
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos segurando duas cuecas parecidas, uma em cada mão, à altura do peito, olhando para a câmera.",
+    "fala": "Essas duas são parecidas. Qual entra no kit?",
+    "textoNaTela": "Qual entra no kit?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do cós da cueca da mão esquerda. Os dedos puxam o cós para os lados e soltam, e ele volta ao lugar.",
+    "fala": "A da esquerda é de [composição]. O cós puxa e volta.",
+    "textoNaTela": "Esquerda: cós"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesmo gesto com a cueca da mão direita: os dedos puxam o cós e soltam, na mesma altura da cena anterior.",
+    "fala": "A da direita é de [composição]. Mesmo puxão no cós.",
+    "textoNaTela": "Direita: cós"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da costura da virilha da cueca da esquerda, de perto, e depois troca para a costura da cueca da direita.",
+    "fala": "Olha a costura da virilha de cada uma, de perto.",
+    "textoNaTela": "Costura da virilha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio das duas cuecas juntas sobre a mesa, lado a lado.",
+    "fala": "Se a costura incomoda, a outra entra no kit.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio das duas cuecas sobre a mesa, com a mão apontando para as duas.",
+    "fala": "A condição vale pras duas: [condição].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista olha para a câmera, com as duas peças na mão.",
+    "fala": "Vota no grupo. A mais votada entra no kit.",
+    "textoNaTela": "Vota no grupo"
+   }
+  ],
+  "legenda": "Duas cuecas parecidas, uma vai pro kit. A mais votada no grupo entra. Condição: [condição]. Vota aqui.",
+  "dica": "Grave os closes em takes separados e prenda o celular numa caixa para a mesa não tremer. Se precisar de outra pessoa para segurar a peça, avise antes e grave sem ela.",
+  "nota": 6.8
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido montado na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mesa de trabalho. Mão tira um kit de meias de dentro de uma caixa aberta e joga em cima da mesa.",
+    "fala": "Meia que não gira não paga a caixa.",
+    "textoNaTela": "Pedido de revenda"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio da mesa. Mão pega uma meia de cano curto, estica o elástico com os dedos e solta. A meia volta sozinha no lugar.",
+    "fala": "Elástico que volta no lugar. O cliente percebe na mão.",
+    "textoNaTela": "Elástico que volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close das cuecas dobradas em pilha. Mão puxa uma boxer e coloca do lado, ao lado das outras cores.",
+    "fala": "Essa boxer entra porque é modelo que o cliente pede.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Plano de cima. Mão separa as peças em pilhas por cor, uma pilha de cada lado da mesa.",
+    "fala": "Cada cor numa pilha, fácil de conferir na hora.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close das mãos fechando o pacote. Fita adesiva passa sobre o kit dobrado e a caixa é fechada.",
+    "fala": "Kit fechado, fita e pronto pra sair.",
+    "textoNaTela": "Kit fechado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano aberto da mesa cheia, com todas as pilhas e a caixa ao lado. A câmera para no papel com a condição escrita.",
+    "fala": "Fecha em [quantidade mínima] peças. Condição: [condição da oferta].",
+    "textoNaTela": "Fecha em [quantidade mínima]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão do lojista aponta para a câmera e depois para o próprio celular, com a tela de WhatsApp aberta.",
+    "fala": "Manda mensagem no WhatsApp que eu monto o seu.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de meia e cueca para revenda, montado na mesa. Fecha com [quantidade mínima] peças. [condição da oferta]. Chama no WhatsApp.",
+  "dica": "Com um celular só, prenda o aparelho em tripé ou apoie numa caixa e grave a mesa de cima; troque o ângulo só no fim.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Meia que some na máquina",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Gaveta aberta com meias de kit dentro. Uma meia é puxada pela mão em close e fica sozinha na tela.",
+    "fala": "Minha meia some na máquina. Sempre sobra uma.",
+    "textoNaTela": "Sempre sobra uma"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pé de tênis batendo no chão, parado na frente da câmera. A meia desce aos poucos até a sola, câmera baixa.",
+    "fala": "Tentei de tênis. Desceu logo no primeiro passo.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma meia enrolada no tornozelo com fita de embalagem, a mão puxando a fita para tirar. Close.",
+    "fala": "Aí prendi com fita. Ficou pior ainda.",
+    "textoNaTela": "Fita não resolve"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pé batendo no chão em frente à câmera, meia na altura do tornozelo. A mão puxa o cano para cima e solta, e ele volta ao lugar.",
+    "fala": "Bati o pé no chão e ela ficou no lugar.",
+    "textoNaTela": "Ficou no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Kit aberto na mesa com as cores lado a lado, em plano aberto.",
+    "fala": "Kit de [quantidade de pares] por [seu preço].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segurando o celular com a conversa do WhatsApp aberta, kit fora de foco ao fundo.",
+    "fala": "Me manda seu número de pé no WhatsApp.",
+    "textoNaTela": "Manda o número do pé"
+   }
+  ],
+  "legenda": "Meia de kit que some na máquina é chato. Essa fica no lugar quando você corre. Chama no WhatsApp e manda seu número de pé.",
+  "dica": "Filme com um celular só, apoiado numa caixa, e só com os seus pés. Se alguém passar no quadro, corte a cena e refaça sem ele.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim olhar",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Cliente na porta da loja com uma cueca na mão, olhando para a câmera e depois para o lado. A tela mostra escrito Cliente.",
+    "fala": "Só vim olhar, moça.",
+    "textoNaTela": "Cliente: só vim olhar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Vendedor atrás do balcão estende uma sacola. A tela mostra escrito Vendedor.",
+    "fala": "Claro, pode olhar. A sacola é pra você.",
+    "textoNaTela": "Vendedor: a sacola é sua"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cliente pega um kit de meia da prateleira, depois outra cueca, ainda com a mesma frase. A tela mostra escrito Cliente.",
+    "fala": "Só vim olhar, de verdade.",
+    "textoNaTela": "Cliente: de verdade"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Cliente segura uma cueca em cada mão e aponta para as peças enquanto fala. A tela mostra escrito Cliente.",
+    "fala": "Essa é do meu filho, essa é a minha.",
+    "textoNaTela": "Cliente: cada um a sua"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Vendedor olha a sacola já cheia e faz a conta em voz alta, em plano médio. A tela mostra escrito Vendedor.",
+    "fala": "Então fica o kit de [quantidade de pares] por [seu preço].",
+    "textoNaTela": "Kit de [quantidade de pares]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Vendedor com o celular na mão mostrando a conversa do WhatsApp. A tela mostra escrito Vendedor.",
+    "fala": "Me manda o tamanho que eu respondo.",
+    "textoNaTela": "Manda o tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Só vim olhar. Quem chega assim costuma sair com a sacola cheia. Manda seu tamanho no WhatsApp.",
+  "dica": "Faça os dois papéis com um celular só, apoiado numa caixa. Troque de lado sem tirar o aparelho do lugar e deixe a legenda de quem fala na tela.",
+  "nota": 6
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça narrando o dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Só mãos. Uma cueca sai de dentro de uma sacola de loja, em close, e fica estendida no ar.",
+    "fala": "Meu dia começa dentro de uma sacola.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cueca dobrada dentro de uma mochila aberta, junto de uma chave. O zíper fecha em close.",
+    "fala": "Depois vou pra mochila, junto com a chave.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cueca presa na borda do cesto da máquina de lavar, porta aberta, em plano médio.",
+    "fala": "Na máquina eu fico na beirada do cesto.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no cós da cueca. A mão puxa o elástico para os lados e solta, e ele volta ao lugar.",
+    "fala": "Puxa o cós. Ele volta sozinho.",
+    "textoNaTela": "Cós que volta no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Costura da virilha dobrada contra a janela, com a luz passando pelo tecido.",
+    "fala": "Olha a costura da virilha. Tá vendo a janela?",
+    "textoNaTela": "Costura da virilha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Kit fechado sobre a mesa, com as cores lado a lado, em plano aberto.",
+    "fala": "Vendo em kit de [quantidade de pares] por [seu preço].",
+    "textoNaTela": "Kit de [quantidade de pares]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Mão segurando o celular com a conversa do WhatsApp, a cueca dobrada na sacola ao lado.",
+    "fala": "Me chama e diz o tamanho.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Eu passo o dia na sacola, na mochila e na máquina. Me chama no WhatsApp e diz o tamanho.",
+  "dica": "Grave só com mãos e peça, com o celular apoiado numa pilha de sacolas. A fala entra depois, gravada com calma, então não precisa de ninguém ao lado.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão tira uma meia da caixa aberta e puxa o cano até o joelho, close na borda do cano.",
+    "fala": "Antes de embalar, eu puxo a meia até o joelho.",
+    "textoNaTela": "Puxo antes de embalar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close no cano esticado: a mão solta a meia e ela volta ao lugar, sem ondas no elástico.",
+    "fala": "Solto, e o cano volta sozinho.",
+    "textoNaTela": "Cano volta sozinho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Meia virada do avesso sobre a mesa, dedo passando pela costura até a ponta do pé.",
+    "fala": "Viro do avesso e passo o dedo na costura.",
+    "textoNaTela": "Costura passada no dedo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Etiqueta de tamanho em foco, com a fita métrica encostada no pé ao lado, no mesmo quadro.",
+    "fala": "Etiqueta do lado, fita no pé. Confere com a numeração.",
+    "textoNaTela": "Etiqueta bate com o pé"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão apontando para a câmera, com a meia dobrada na outra mão.",
+    "fala": "Me responde aqui no grupo com o seu tamanho.",
+    "textoNaTela": "Responde aqui com o tamanho"
+   }
+  ],
+  "legenda": "Puxo a meia até o joelho, solto e o cano volta. Viro do avesso e passo o dedo na costura. O tamanho é conferido na etiqueta e na fita do pé. Me responde aqui no grupo com o seu tamanho.",
+  "dica": "Apoie o celular na prateleira, na mesma altura da caixa, e não mexa o quadro; assim a mão fica sempre dentro da tela e você grava sozinho.",
+  "nota": 7
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na canela de quem veste a [nome do modelo]; uma fita crepe marca a borda do topo do cano.",
+    "fala": "Marquei a borda do cano com fita.",
+    "textoNaTela": "Fita marca a borda"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano fixo do corredor, mostrando da canela ao pé; a pessoa anda até o fim e a fita fica visível no cano.",
+    "fala": "Andei o corredor. A fita continua na borda.",
+    "textoNaTela": "Fita continua na borda"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano fixo na altura da canela: a pessoa senta, cruza a perna, levanta, e a fita aparece no mesmo lugar.",
+    "fala": "Sentei, cruzei a perna. Olha a fita, mesmo lugar.",
+    "textoNaTela": "Mesmo lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano fixo: a pessoa agacha para pegar uma sacola no chão, levanta e puxa o cano com a mão, fita na borda.",
+    "fala": "Agachei pra pegar a sacola. Ainda na borda.",
+    "textoNaTela": "Ainda na borda"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa em pé, de frente para a câmera, aponta para o lado com a meia na mão.",
+    "fala": "Me fala seu tamanho no direct.",
+    "textoNaTela": "Me fala seu tamanho"
+   }
+  ],
+  "legenda": "Marquei a borda do cano com fita e fiz três movimentos do dia a dia: andar, sentar e agachar. A fita continua no mesmo lugar em todos. Me fala seu tamanho no direct.",
+  "dica": "Use o temporizador, apoie o celular numa caixa na altura da canela e grave as três ações sem parar; se quem veste for outra pessoa, use o próprio lojista na tela e nunca corte entre as ações.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "O que eu olho antes de vender",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de mão segurando a meia pelo cano, de frente para a câmera, fundo da loja desfocado.",
+    "fala": "Essa meia parecia perfeita na prateleira.",
+    "textoNaTela": "Parecia perfeita"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da mão puxando o cano da meia até o joelho e soltando; o cano volta sozinho para o lugar.",
+    "fala": "Primeiro, puxo o cano. Ele volta, então não desce.",
+    "textoNaTela": "Cano volta no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close da meia virada do avesso, dedo passando devagar pela costura da virilha.",
+    "fala": "Depois viro do avesso e passo o dedo na costura da virilha.",
+    "textoNaTela": "Costura da virilha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da ponta da meia apoiada na lateral do dedão, dedo deslizando sobre a costura até a borda.",
+    "fala": "Por último, o dedão. Olha a costura, ela fica lisa.",
+    "textoNaTela": "Dedão sem costura alta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa de frente para a câmera, meia na mão, sorrindo de canto.",
+    "fala": "Quer o mesmo teste na sua sacola? Chama no WhatsApp.",
+    "textoNaTela": "WhatsApp [seu número]"
+   }
+  ],
+  "legenda": "Antes de vender, eu testo a peça assim: elástico, virilha e dedão. Quer o mesmo teste na sua sacola? Chama no WhatsApp [seu número].",
+  "dica": "Com um celular só, grave os closes de mão em plano fixo, apoiando o celular numa caixa na mesma altura, e grave a fala de frente depois, sem mudar a distância.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Meia e cueca: dúvidas na mão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de mão puxando o cós de uma cueca até esticar e soltar. Só mão e peça no quadro, fundo da loja desfocado.",
+    "fala": "Puxa e solta. Ele volta sozinho? Eu te mostro.",
+    "textoNaTela": "Cós estica e volta?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da costura da virilha com a peça aberta na palma, luz da janela de lado.",
+    "fala": "Costura da virilha. Passa o dedo e sente o relevo.",
+    "textoNaTela": "Costura pinica?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Meia esticada na mão, dedão apoiado na lateral, câmera sobe pelo cano.",
+    "fala": "Ponta do dedão. Passa o dedo e sente se tem emenda grossa.",
+    "textoNaTela": "Ponta do dedão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Meia puxada pelo cano com as duas mãos, solta, close no cano enquanto volta.",
+    "fala": "Cano puxado e solto. Volta no lugar.",
+    "textoNaTela": "Cano volta no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Kit aberto na mesa, cores lado a lado, câmera passando de uma para outra devagar.",
+    "fala": "Kit com [quantidade de pares] pares. Cores lado a lado, pra você comparar.",
+    "textoNaTela": "[quantidade de pares] no kit"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Peça segurada na frente da câmera, com o celular apoiado na caixa ao lado.",
+    "fala": "Me manda seu tamanho no WhatsApp que eu confirmo.",
+    "textoNaTela": "Manda seu tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Elástico, costura, cor e tamanho: as dúvidas de quem compra meia e cueca, mostradas na mão. Manda a sua no WhatsApp: [seu WhatsApp].",
+  "dica": "Sem outra pessoa: grave os closes apoiando o celular num pote e grave a fala depois, sozinho, num cômodo sem barulho, encaixando sobre as imagens.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Meia e cueca: de fora para dentro",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Você de frente para o celular, cueca na mão, costura da virilha virada para a câmera.",
+    "fala": "Essa cueca pinica na virilha? Vou virar e mostrar.",
+    "textoNaTela": "Pinica na virilha?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do cano da meia esticado com as duas mãos, solta e volta ao lugar.",
+    "fala": "Por fora, o cano. Esticou, soltou, voltou igual.",
+    "textoNaTela": "Cano volta igual"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Elástico do cós esticado entre duas mãos, câmera parada na altura da peça.",
+    "fala": "Elástico do cós. Ele é que segura a cueca na cintura.",
+    "textoNaTela": "Cós estica e volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Cueca virada do avesso, costura da virilha em close, peça segurada pelo cós.",
+    "fala": "Do avesso, costura fina e reta. Relevo grosso é o que incomoda sentado.",
+    "textoNaTela": "Relevo na virilha incomoda"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Meia virada do avesso, costura do dedão em close, janela ao fundo.",
+    "fala": "Dedão do avesso. Sem sobra de linha, a ponta fica lisa.",
+    "textoNaTela": "Costura do dedão"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Você de frente de novo, peça na mão, olhando para a câmera.",
+    "fala": "Qual peça você quer ver por dentro? Responde no grupo.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Cano, elástico e costura por dentro: o que pinica e o que segura, mostrado na peça. Qual você quer ver? Responde no grupo.",
+  "dica": "Você grava sozinho: apoie o celular num pote ou suporte para a fala de frente e grave os closes depois, sem repetir o mesmo corte.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio de hoje",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos dobrando um kit de meias sobre a mesa de envio, câmera parada, luz da janela.",
+    "fala": "Olha o que sai daqui hoje.",
+    "textoNaTela": "Pedido saindo hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos abrindo o kit e lado a lado as cores, conferindo uma a uma sobre a mesa.",
+    "fala": "Cada cor é conferida antes de fechar.",
+    "textoNaTela": "Conferido antes de fechar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Etiqueta de envio impressa colada na caixa, com o nome do cliente coberto por uma tarja.",
+    "fala": "O nome do cliente fica tapado.",
+    "textoNaTela": "Nome tapado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera passa devagar pelas caixas empilhadas na mesa, mostrando as etiquetas diferentes.",
+    "fala": "Tem [quantidade de pedidos] na mesa hoje.",
+    "textoNaTela": "Pedidos de hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita adesiva fechando a caixa, depois a caixa sendo levada até a porta.",
+    "fala": "Esse é o trabalho de hoje.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de uma meia de cor diferente sendo dobrada e colocada dentro da caixa.",
+    "fala": "Cor e tamanho saem como no pedido.",
+    "textoNaTela": "Cor e tamanho certos"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mãos segurando o celular com a conversa do WhatsApp aberta, tela virada para a câmera.",
+    "fala": "Chama no WhatsApp e pergunta o tamanho.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Mesa de envio de hoje, pedido saindo com nome tapado. Chama no WhatsApp e pergunta o tamanho que você precisa.",
+  "dica": "Grave só em dia de envio real, com pedidos de verdade na mesa, e não encene o trabalho.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Print autorizado, cano que volta",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Lojista de frente para a câmera, uma meia na mão, olhando para a lente.",
+    "fala": "Meia que desce no meio do dia. Quem usa sabe.",
+    "textoNaTela": "Desce no meio do dia"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de uma tela de celular com o print de uma mensagem, nome da cliente coberto por tarja, mão segurando o aparelho.",
+    "fala": "Olha: [mensagem da cliente].",
+    "textoNaTela": "Print autorizado, nome coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do cano da meia entre dois dedos, puxado e solto, voltando ao lugar.",
+    "fala": "Puxa, solta, vê se volta.",
+    "textoNaTela": "Cano volta no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da etiqueta de tamanho dentro da peça, com a mão apontando para ela.",
+    "fala": "Os tamanhos desta peça são [tamanhos disponíveis].",
+    "textoNaTela": "Tamanhos da peça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Lojista de frente, peça na mão, sem mexer, falando olhando para a câmera.",
+    "fala": "Desce na sua? Antes de comprar, confere o tamanho.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 6,
+    "imagem": "Lojista de frente, a meia ainda na mão, olhando para a câmera e apontando para baixo.",
+    "fala": "Manda seu tamanho aqui no grupo.",
+    "textoNaTela": "Manda o tamanho no grupo"
+   }
+  ],
+  "legenda": "Desce no meio do dia? Confere o tamanho antes de comprar e manda o seu aqui no grupo.",
+  "dica": "Grave sozinho, com o celular apoiado numa caixa; o print só entra se a cliente autorizou e o nome estiver coberto antes da gravação.",
+  "nota": 5.8
+ }
+]

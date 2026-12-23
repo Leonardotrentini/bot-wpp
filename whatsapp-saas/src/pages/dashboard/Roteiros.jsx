@@ -5,12 +5,14 @@ import { Button } from '../../components/common/Button.jsx'
 import { Select } from '../../components/common/Select.jsx'
 import { ListSkeleton } from '../../components/common/Skeleton.jsx'
 import { EmptyState, ErrorState, Notice } from '../../components/common/States.jsx'
-import { Tabs } from '../../components/common/Tabs.jsx'
+import { Segmented, Tabs } from '../../components/common/Tabs.jsx'
 import { Page } from '../../components/layout/Page.jsx'
+import { Chip } from '../../components/roteiros/Chip.jsx'
 import { RoteiroForm } from '../../components/roteiros/RoteiroForm.jsx'
 import { MensagemView } from '../../components/roteiros/MensagemView.jsx'
 import { RoteiroView } from '../../components/roteiros/RoteiroView.jsx'
-import { pedidoHint, pedidoTitle } from '../../components/roteiros/roteiroText.js'
+import { MOMENTOS, mensagensDe } from '../../components/roteiros/mensagensProntas.js'
+import { FORMATO, pedidoHint, pedidoTitle } from '../../components/roteiros/roteiroText.js'
 import { serverMessage } from '../../components/crm/funnel/funnelHelpers.js'
 import { useToast } from '../../contexts/ToastContext.jsx'
 import { roteirosApi } from '../../services/roteirosApi.js'
@@ -93,33 +95,74 @@ export function Roteiros() {
   )
 }
 
-/** Biblioteca: um segmento por vez, cinco ângulos. */
+/** Biblioteca: um segmento por vez, com várias versões de cada ângulo (vídeo) ou momento (mensagem). */
 function Prontos({ nichos, params, setParams }) {
   const nicho = nichos.some((n) => n.id === params.get('nicho')) ? params.get('nicho') : nichos[0].id
+  const formato = params.get('formato') === 'mensagem' ? 'mensagem' : 'video'
+  const go = (patch) => setParams({ aba: 'prontos', nicho, formato, ...patch }, { replace: true })
+  const ordenados = [...nichos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  return (
+    <>
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-4">
+        <Select label="Segmento" value={nicho} onChange={(e) => go({ nicho: e.target.value })} className="w-full lg:w-[300px]">
+          {ordenados.map((n) => (
+            <option key={n.id} value={n.id}>{n.nome}</option>
+          ))}
+        </Select>
+        <Segmented label="O que você quer ver" value={formato} onChange={(x) => go({ formato: x })} options={Object.entries(FORMATO).map(([value, label]) => ({ value, label }))} />
+      </div>
+      {formato === 'mensagem' ? <MensagensProntas nicho={nicho} /> : <VideosProntos nicho={nicho} />}
+    </>
+  )
+}
+
+function Versoes({ list, current, onChange }) {
+  if (list.length < 2) return null
+  return (
+    <fieldset className="mb-7 min-w-0">
+      <legend className="mb-1.5 text-sm font-semibold">Versões</legend>
+      <div className="flex flex-wrap gap-2">
+        {list.map((r) => <Chip key={r.id} type="radio" name="versao" on={r.id === current.id} onChange={() => onChange(r.id)}>{r.titulo}</Chip>)}
+      </div>
+    </fieldset>
+  )
+}
+
+function MensagensProntas({ nicho }) {
+  const [momento, setMomento] = useState(MOMENTOS[0].id)
+  const [titulo, setTitulo] = useState(null)
+  const list = mensagensDe(nicho).filter((m) => m.momento === momento)
+  const current = list.find((m) => m.titulo === titulo) || list[0]
+  return (
+    <>
+      <Select label="Momento" value={momento} onChange={(e) => setMomento(e.target.value)} className="mb-6 mt-5 w-full lg:w-[300px]">
+        {MOMENTOS.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+      </Select>
+      <Versoes list={list} current={current} onChange={(id) => setTitulo(list.find((m) => m.id === id).titulo)} />
+      <MensagemView key={current.id} mensagem={current} />
+    </>
+  )
+}
+
+function VideosProntos({ nicho }) {
   const load = useCallback(() => roteirosApi.prontos(nicho), [nicho])
   const { data, failed, retry } = useLoad(load)
   const [tipo, setTipo] = useState('oferta')
-  const list = data?.roteiros || []
-  const current = list.find((r) => r.tipo === tipo) || list[0]
+  const [id, setId] = useState(null)
+  if (failed) return <ErrorState onRetry={retry} />
+  if (!data) return <ListSkeleton rows={5} avatar={false} className="mt-6" />
+  const todos = data.roteiros
+  if (!todos.length) return <EmptyState title="Ainda não há roteiro pronto deste segmento" />
+  const tipos = [...new Map(todos.map((r) => [r.tipo, r.nome]))]
+  const atual = tipos.some(([t]) => t === tipo) ? tipo : tipos[0][0]
+  const list = todos.filter((r) => r.tipo === atual)
+  const current = list.find((r) => r.id === id) || list[0]
   return (
     <>
-      <Select label="Segmento" value={nicho} onChange={(e) => setParams({ aba: 'prontos', nicho: e.target.value }, { replace: true })} className="w-full lg:w-[300px]">
-        {nichos.map((n) => (
-          <option key={n.id} value={n.id}>{n.nome}</option>
-        ))}
-      </Select>
-      {failed ? (
-        <ErrorState onRetry={retry} />
-      ) : !data ? (
-        <ListSkeleton rows={5} avatar={false} className="mt-6" />
-      ) : current ? (
-        <>
-          <Tabs label="Tipo de vídeo" active={current.tipo} onChange={setTipo} tabs={list.map((r) => ({ id: r.tipo, label: r.nome }))} className="mb-6 mt-5" />
-          <RoteiroView key={current.id} roteiro={current} />
-        </>
-      ) : (
-        <EmptyState title="Ainda não há roteiro pronto deste segmento" />
-      )}
+      <Tabs label="Tipo de vídeo" active={atual} onChange={setTipo} tabs={tipos.map(([t, label]) => ({ id: t, label }))} className="mb-6 mt-5" />
+      <Versoes list={list} current={current} onChange={setId} />
+      <RoteiroView key={current.id} roteiro={current} />
+      <p className="mt-6 text-sm text-ink2">Antes de gravar, confira se tudo o que é dito vale para a sua loja.</p>
     </>
   )
 }

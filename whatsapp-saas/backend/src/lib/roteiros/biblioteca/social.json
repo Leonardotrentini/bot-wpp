@@ -1,325 +1,880 @@
 [
-  {
-    "tipo": "oferta",
-    "destino": "anuncio",
-    "titulo": "Convite na lapela",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Close na lapela de um blazer no manequim. A mão prende um convite de casamento nela com um alfinete.",
-        "fala": "Você foi chamado pro casamento. Eu visto você por [seu preço].",
-        "textoNaTela": "Terno pra convidado e padrinho"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "De cima, a mão põe na mesa o blazer, a calça e a camisa, uma peça por vez. Mostre só o que entra no preço.",
-        "fala": "Entra o que está caindo na mesa: blazer, calça e camisa.",
-        "textoNaTela": "O conjunto completo"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Você ao lado da mesa, com a mão em cima das peças, falando para a câmera.",
-        "fala": "E eu te conto de onde sai esse preço: [motivo da condição].",
-        "textoNaTela": "Condição explicada"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Uma pessoa veste o blazer. Close na costura do ombro e sua mão alisando a manga.",
-        "fala": "Vestiu, eu olho o ombro. Se sobra, dá cara de alugado.",
-        "textoNaTela": "Costura no fim do ombro"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Close na barra da calça sobre o sapato. A mão dobra o tecido e coloca o alfinete.",
-        "fala": "A barra eu marco com o sapato da festa. No preço, ela [entra ou é à parte].",
-        "textoNaTela": "Ajuste combinado antes"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mão solta o convite da lapela e aponta a data. Ao lado, o bloco de ajustes da loja.",
-        "fala": "Agora a data. O ajuste aqui leva [seu prazo de ajuste].",
-        "textoNaTela": "Conte os dias"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "Você segura o convite ao lado do rosto, com a arara de ternos atrás.",
-        "fala": "Manda a data da festa no WhatsApp. Respondo se dá tempo.",
-        "textoNaTela": "Qual é a data?"
-      }
-    ],
-    "legenda": "Tem casamento marcado e nada no cabide? O conjunto sai por [seu preço]. Manda a data da festa no WhatsApp e a gente vê se o ajuste fica pronto.",
-    "dica": "Use um convite de papel sem nome de gente aparecendo. Mostre na mesa só o que entra no preço e diga na cena da barra se o ajuste é cobrado.",
-    "nota": 9
-  },
-  {
-    "tipo": "humor",
-    "destino": "grupo",
-    "titulo": "O terno que não abraça",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Um rapaz de blazer apertado, braços colados no corpo. Um colega vem de braços abertos e ele não consegue abraçar.",
-        "fala": "O terno da formatura ainda serve. Só não dá pra abraçar o noivo.",
-        "textoNaTela": "Padrinho, modo estátua"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Ele tenta brindar: o braço para no meio e ele abaixa a cabeça até alcançar o copo.",
-        "fala": "Brindar eu brindo. O copo para aqui, eu vou até ele.",
-        "textoNaTela": "Tim-tim adaptado"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "O colega oferece o celular para a selfie. Ele olha o celular e olha o próprio braço preso.",
-        "fala": "Selfie? Tira você, que tem braço.",
-        "textoNaTela": "Fotógrafo oficial: o outro"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Corte seco. Ele veste um blazer do tamanho certo e a mão da vendedora acerta o ombro.",
-        "fala": "Aí provei um com o ombro no lugar.",
-        "textoNaTela": "Troca de blazer"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Ele sobe os dois braços, desce e sobe de novo, espantado, olhando para as mangas.",
-        "fala": "Subiu! Gente, o braço subiu!",
-        "textoNaTela": "Os braços voltaram"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Ele abraça o colega, depois a vendedora, depois o manequim, e não larga mais.",
-        "fala": "Abracei o noivo, a noiva e um senhor do casamento ao lado.",
-        "textoNaTela": "Alguém segura ele"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "Ainda agarrado ao manequim, ele fala por cima do ombro para a câmera.",
-        "fala": "E o terno que está guardado aí: abraça ou trava?",
-        "textoNaTela": "Responda: abraça ou trava"
-      }
-    ],
-    "legenda": "Todo guarda-roupa tem um terno que ainda serve, desde que ninguém peça um abraço. O seu abraça ou trava?",
-    "dica": "A graça está no braço preso, então use um blazer de numeração menor e nunca comente o corpo de quem grava.",
-    "nota": 9.3
-  },
-  {
-    "tipo": "diferenciais",
-    "destino": "anuncio",
-    "titulo": "O que a manga entrega",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 3,
-        "imagem": "Close em um aperto de mão: a manga do blazer cobre metade da mão de um dos dois.",
-        "fala": "Terno emprestado se entrega no aperto de mão.",
-        "textoNaTela": "Repara na manga"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "De costas, a pessoa veste um tamanho e depois o vizinho. No segundo, o dedo mostra a costura caindo bem onde o ombro termina.",
-        "fala": "Primeiro o ombro: a costura tem que cair onde ele acaba. No segundo tamanho, acertou.",
-        "textoNaTela": "Costura no fim do ombro"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mesma pessoa de braço solto. Sua mão dobra a manga até aparecer um dedo do punho da camisa.",
-        "fala": "Ombro certo, aí sim a gente sobe a manga até o punho.",
-        "textoNaTela": "Um dedo de punho"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Você prende a manga com alfinete e mostra os dois braços: um marcado, outro sem marcar.",
-        "fala": "Este braço a gente já marcou pra ajustar. Olha a diferença pro outro.",
-        "textoNaTela": "Compare os dois lados"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "A pessoa estica o braço com a manga marcada até a luz da janela. A mão gira o punho devagar, de um lado e do outro.",
-        "fala": "Agora a manga na janela. Se brilhasse, ia aparecer na foto. Esta não brilhou.",
-        "textoNaTela": "Brilho aparece na luz do dia"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Outro dia, com o ajuste costurado: a mesma pessoa, com o mesmo blazer, repete o aperto de mão. Close na manga e no punho aparecendo.",
-        "fala": "Voltou da costura em [seu prazo de ajuste]. Cumprimenta de novo: agora parece seu.",
-        "textoNaTela": "Mesmo blazer, manga ajustada"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 6,
-        "imagem": "Você na frente da arara com dois blazers iguais de tamanhos vizinhos, um em cada mão, ombro com ombro.",
-        "fala": "Me manda no WhatsApp seu tamanho de camisa. Te mostro dois blazers em vídeo.",
-        "textoNaTela": "Só o tamanho da camisa"
-      }
-    ],
-    "legenda": "O ombro se acerta na escolha, a manga se acerta na costura. Me manda seu tamanho de camisa que eu te mostro dois blazers em vídeo.",
-    "dica": "Só grave se a loja oferece o ajuste. Chame duas pessoas: uma veste o blazer, a outra aperta a mão. Sozinho, apoie o celular na bancada. Grave o último aperto de mão depois do ajuste costurado, no mesmo enquadramento do primeiro. Se o tecido brilhar na janela, escolha outro blazer.",
-    "nota": 9.2
-  },
-  {
-    "tipo": "detalhes",
-    "destino": "produto",
-    "titulo": "Calça depois da cadeira",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 3,
-        "imagem": "Uma pessoa de calça de alfaiataria levanta da cadeira. A câmera desce direto para o joelho.",
-        "fala": "Sentei, cruzei a perna, levantei. Vem no joelho.",
-        "textoNaTela": "Sem passar a mão"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Close no tecido atrás do joelho e no colo, com luz de janela de lado.",
-        "fala": "Saiu assim da cadeira. O que marcou, está aí.",
-        "textoNaTela": "Marca real de uso"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mão fecha o tecido da perna, conta em silêncio e solta. A câmera não corta.",
-        "fala": "Aperto forte e solto. Repara quanto volta sozinho.",
-        "textoNaTela": "Teste do amassado"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "A câmera segue o vinco da coxa até a barra, com a pessoa parada de lado.",
-        "fala": "Vinco que some na cadeira pede ferro todo dia. Este continua aqui.",
-        "textoNaTela": "O vinco depois de sentar"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A perna da calça vazia contra a janela, com a mão por dentro do tecido.",
-        "fala": "Minha mão está por dentro, contra a luz. Aparece?",
-        "textoNaTela": "Transparência"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A pessoa coloca a mão no bolso, tira, e gira para mostrar o cós atrás.",
-        "fala": "Mão no bolso. E o cós de trás, que o espelho esconde.",
-        "textoNaTela": "Bolso e cós"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Close nos pés: primeiro com salto, depois com tênis. A barra na mesma calça.",
-        "fala": "Com salto a barra para aqui. De tênis, sobra este tanto.",
-        "textoNaTela": "Mesma calça, dois sapatos"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Close na etiqueta de composição entre os dedos.",
-        "fala": "Na etiqueta: [composição da peça].",
-        "textoNaTela": "Composição"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "A pessoa com um sapato diferente em cada pé, olhando para baixo e depois para a câmera.",
-        "fala": "Me fala seu tamanho e o sapato. Eu vejo a barra.",
-        "textoNaTela": "Tamanho + salto ou tênis"
-      }
-    ],
-    "legenda": "Calça de alfaiataria testada na cadeira, na mão e na janela. Me manda seu tamanho e se vai usar com salto ou tênis.",
-    "dica": "Fique sentada por alguns minutos antes de gravar. Se amassar, mostre. A fala do vinco só vale se ele continuar marcado; se sumiu, corte a cena.",
-    "nota": 9.1
-  },
-  {
-    "tipo": "prova",
-    "destino": "grupo",
-    "titulo": "A arara das festas",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 3,
-        "imagem": "A mão passa pelos papéis presos nas peças da arara de ajustes, com os nomes cobertos por fita.",
-        "fala": "Cada papelzinho desse é a festa de alguém.",
-        "textoNaTela": "Arara de ajustes"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Você tira uma peça da arara e mostra a data no papel, com o nome coberto.",
-        "fala": "Esta sai pra [tipo de festa]. O dono deixou filmar sem o nome.",
-        "textoNaTela": "Nome coberto, data à mostra"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Foto ou vídeo real do dia da prova: a pessoa coloca a própria mão na folga entre o cós da calça e a camisa.",
-        "fala": "No dia da prova, a calça rodava. Cabia a mão no cós.",
-        "textoNaTela": "Antes do ajuste"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mesma calça do avesso na mesa. O dedo corre pela costura nova, no meio do cós, atrás.",
-        "fala": "Por dentro dá pra ver onde a gente mexeu: aqui atrás.",
-        "textoNaTela": "A costura nova"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mesma pessoa, vestida, tenta colocar a mão no cós do mesmo jeito.",
-        "fala": "Vestiu de novo. Agora a mão não passa.",
-        "textoNaTela": "Mesmo teste, depois"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Close no papel do ajuste, nome coberto. O dedo vai da data da prova até a data em que ficou pronto.",
-        "fala": "Da prova até ficar pronta foram [dias do ajuste].",
-        "textoNaTela": "As duas datas no papel"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "O papel sai da peça e ela entra na capa de terno. O zíper da capa sobe.",
-        "fala": "Papel fora, capa fechada, esta foi.",
-        "textoNaTela": "Pronta pra entrega"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Na edição, entra o print da mensagem autorizada, com nome, foto e número cobertos.",
-        "fala": "Depois da festa, chegou esta mensagem: [mensagem autorizada].",
-        "textoNaTela": "Mostrada com autorização"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "Você encosta na arara, com um alfinete na mão.",
-        "fala": "E a próxima festa de vocês, é casamento ou formatura?",
-        "textoNaTela": "Responda aqui no grupo"
-      }
-    ],
-    "legenda": "A calça que rodava, a costura por dentro e as datas no papel. A próxima festa de vocês é casamento ou formatura?",
-    "dica": "O vídeo é gravado em etapas: a mão no cós no dia da prova, a capa na entrega e o print depois da festa. Peça a autorização por escrito e cubra nome, rosto e número.",
-    "nota": 9
-  }
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "titulo": "Convite na lapela",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na lapela de um blazer no manequim. A mão prende um convite de casamento nela com um alfinete.",
+    "fala": "Você foi chamado pro casamento. Eu visto você por [seu preço].",
+    "textoNaTela": "Terno pra convidado e padrinho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "De cima, a mão põe na mesa o blazer, a calça e a camisa, uma peça por vez. Mostre só o que entra no preço.",
+    "fala": "Entra o que está caindo na mesa: blazer, calça e camisa.",
+    "textoNaTela": "O conjunto completo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Você ao lado da mesa, com a mão em cima das peças, falando para a câmera.",
+    "fala": "E eu te conto de onde sai esse preço: [motivo da condição].",
+    "textoNaTela": "Condição explicada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Uma pessoa veste o blazer. Close na costura do ombro e sua mão alisando a manga.",
+    "fala": "Vestiu, eu olho o ombro. Se sobra, dá cara de alugado.",
+    "textoNaTela": "Costura no fim do ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na barra da calça sobre o sapato. A mão dobra o tecido e coloca o alfinete.",
+    "fala": "A barra eu marco com o sapato da festa. No preço, ela [entra ou é à parte].",
+    "textoNaTela": "Ajuste combinado antes"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão solta o convite da lapela e aponta a data. Ao lado, o bloco de ajustes da loja.",
+    "fala": "Agora a data. O ajuste aqui leva [seu prazo de ajuste].",
+    "textoNaTela": "Conte os dias"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Você segura o convite ao lado do rosto, com a arara de ternos atrás.",
+    "fala": "Manda a data da festa no WhatsApp. Respondo se dá tempo.",
+    "textoNaTela": "Qual é a data?"
+   }
+  ],
+  "legenda": "Tem casamento marcado e nada no cabide? O conjunto sai por [seu preço]. Manda a data da festa no WhatsApp e a gente vê se o ajuste fica pronto.",
+  "dica": "Use um convite de papel sem nome de gente aparecendo. Mostre na mesa só o que entra no preço e diga na cena da barra se o ajuste é cobrado.",
+  "nota": 9
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "titulo": "O terno que não abraça",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Um rapaz de blazer apertado, braços colados no corpo. Um colega vem de braços abertos e ele não consegue abraçar.",
+    "fala": "O terno da formatura ainda serve. Só não dá pra abraçar o noivo.",
+    "textoNaTela": "Padrinho, modo estátua"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ele tenta brindar: o braço para no meio e ele abaixa a cabeça até alcançar o copo.",
+    "fala": "Brindar eu brindo. O copo para aqui, eu vou até ele.",
+    "textoNaTela": "Tim-tim adaptado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "O colega oferece o celular para a selfie. Ele olha o celular e olha o próprio braço preso.",
+    "fala": "Selfie? Tira você, que tem braço.",
+    "textoNaTela": "Fotógrafo oficial: o outro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Corte seco. Ele veste um blazer do tamanho certo e a mão da vendedora acerta o ombro.",
+    "fala": "Aí provei um com o ombro no lugar.",
+    "textoNaTela": "Troca de blazer"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Ele sobe os dois braços, desce e sobe de novo, espantado, olhando para as mangas.",
+    "fala": "Subiu! Gente, o braço subiu!",
+    "textoNaTela": "Os braços voltaram"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Ele abraça o colega, depois a vendedora, depois o manequim, e não larga mais.",
+    "fala": "Abracei o noivo, a noiva e um senhor do casamento ao lado.",
+    "textoNaTela": "Alguém segura ele"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Ainda agarrado ao manequim, ele fala por cima do ombro para a câmera.",
+    "fala": "E o terno que está guardado aí: abraça ou trava?",
+    "textoNaTela": "Responda: abraça ou trava"
+   }
+  ],
+  "legenda": "Todo guarda-roupa tem um terno que ainda serve, desde que ninguém peça um abraço. O seu abraça ou trava?",
+  "dica": "A graça está no braço preso, então use um blazer de numeração menor e nunca comente o corpo de quem grava.",
+  "nota": 9.3
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "titulo": "O que a manga entrega",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Close em um aperto de mão: a manga do blazer cobre metade da mão de um dos dois.",
+    "fala": "Terno emprestado se entrega no aperto de mão.",
+    "textoNaTela": "Repara na manga"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "De costas, a pessoa veste um tamanho e depois o vizinho. No segundo, o dedo mostra a costura caindo bem onde o ombro termina.",
+    "fala": "Primeiro o ombro: a costura tem que cair onde ele acaba. No segundo tamanho, acertou.",
+    "textoNaTela": "Costura no fim do ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mesma pessoa de braço solto. Sua mão dobra a manga até aparecer um dedo do punho da camisa.",
+    "fala": "Ombro certo, aí sim a gente sobe a manga até o punho.",
+    "textoNaTela": "Um dedo de punho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Você prende a manga com alfinete e mostra os dois braços: um marcado, outro sem marcar.",
+    "fala": "Este braço a gente já marcou pra ajustar. Olha a diferença pro outro.",
+    "textoNaTela": "Compare os dois lados"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A pessoa estica o braço com a manga marcada até a luz da janela. A mão gira o punho devagar, de um lado e do outro.",
+    "fala": "Agora a manga na janela. Se brilhasse, ia aparecer na foto. Esta não brilhou.",
+    "textoNaTela": "Brilho aparece na luz do dia"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Outro dia, com o ajuste costurado: a mesma pessoa, com o mesmo blazer, repete o aperto de mão. Close na manga e no punho aparecendo.",
+    "fala": "Voltou da costura em [seu prazo de ajuste]. Cumprimenta de novo: agora parece seu.",
+    "textoNaTela": "Mesmo blazer, manga ajustada"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 6,
+    "imagem": "Você na frente da arara com dois blazers iguais de tamanhos vizinhos, um em cada mão, ombro com ombro.",
+    "fala": "Me manda no WhatsApp seu tamanho de camisa. Te mostro dois blazers em vídeo.",
+    "textoNaTela": "Só o tamanho da camisa"
+   }
+  ],
+  "legenda": "O ombro se acerta na escolha, a manga se acerta na costura. Me manda seu tamanho de camisa que eu te mostro dois blazers em vídeo.",
+  "dica": "Só grave se a loja oferece o ajuste. Chame duas pessoas: uma veste o blazer, a outra aperta a mão. Sozinho, apoie o celular na bancada. Grave o último aperto de mão depois do ajuste costurado, no mesmo enquadramento do primeiro. Se o tecido brilhar na janela, escolha outro blazer.",
+  "nota": 9.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "titulo": "Calça depois da cadeira",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Uma pessoa de calça de alfaiataria levanta da cadeira. A câmera desce direto para o joelho.",
+    "fala": "Sentei, cruzei a perna, levantei. Vem no joelho.",
+    "textoNaTela": "Sem passar a mão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no tecido atrás do joelho e no colo, com luz de janela de lado.",
+    "fala": "Saiu assim da cadeira. O que marcou, está aí.",
+    "textoNaTela": "Marca real de uso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão fecha o tecido da perna, conta em silêncio e solta. A câmera não corta.",
+    "fala": "Aperto forte e solto. Repara quanto volta sozinho.",
+    "textoNaTela": "Teste do amassado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A câmera segue o vinco da coxa até a barra, com a pessoa parada de lado.",
+    "fala": "Vinco que some na cadeira pede ferro todo dia. Este continua aqui.",
+    "textoNaTela": "O vinco depois de sentar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A perna da calça vazia contra a janela, com a mão por dentro do tecido.",
+    "fala": "Minha mão está por dentro, contra a luz. Aparece?",
+    "textoNaTela": "Transparência"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A pessoa coloca a mão no bolso, tira, e gira para mostrar o cós atrás.",
+    "fala": "Mão no bolso. E o cós de trás, que o espelho esconde.",
+    "textoNaTela": "Bolso e cós"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close nos pés: primeiro com salto, depois com tênis. A barra na mesma calça.",
+    "fala": "Com salto a barra para aqui. De tênis, sobra este tanto.",
+    "textoNaTela": "Mesma calça, dois sapatos"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close na etiqueta de composição entre os dedos.",
+    "fala": "Na etiqueta: [composição da peça].",
+    "textoNaTela": "Composição"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A pessoa com um sapato diferente em cada pé, olhando para baixo e depois para a câmera.",
+    "fala": "Me fala seu tamanho e o sapato. Eu vejo a barra.",
+    "textoNaTela": "Tamanho + salto ou tênis"
+   }
+  ],
+  "legenda": "Calça de alfaiataria testada na cadeira, na mão e na janela. Me manda seu tamanho e se vai usar com salto ou tênis.",
+  "dica": "Fique sentada por alguns minutos antes de gravar. Se amassar, mostre. A fala do vinco só vale se ele continuar marcado; se sumiu, corte a cena.",
+  "nota": 9.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "titulo": "A arara das festas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "A mão passa pelos papéis presos nas peças da arara de ajustes, com os nomes cobertos por fita.",
+    "fala": "Cada papelzinho desse é a festa de alguém.",
+    "textoNaTela": "Arara de ajustes"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Você tira uma peça da arara e mostra a data no papel, com o nome coberto.",
+    "fala": "Esta sai pra [tipo de festa]. O dono deixou filmar sem o nome.",
+    "textoNaTela": "Nome coberto, data à mostra"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Foto ou vídeo real do dia da prova: a pessoa coloca a própria mão na folga entre o cós da calça e a camisa.",
+    "fala": "No dia da prova, a calça rodava. Cabia a mão no cós.",
+    "textoNaTela": "Antes do ajuste"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mesma calça do avesso na mesa. O dedo corre pela costura nova, no meio do cós, atrás.",
+    "fala": "Por dentro dá pra ver onde a gente mexeu: aqui atrás.",
+    "textoNaTela": "A costura nova"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mesma pessoa, vestida, tenta colocar a mão no cós do mesmo jeito.",
+    "fala": "Vestiu de novo. Agora a mão não passa.",
+    "textoNaTela": "Mesmo teste, depois"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no papel do ajuste, nome coberto. O dedo vai da data da prova até a data em que ficou pronto.",
+    "fala": "Da prova até ficar pronta foram [dias do ajuste].",
+    "textoNaTela": "As duas datas no papel"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "O papel sai da peça e ela entra na capa de terno. O zíper da capa sobe.",
+    "fala": "Papel fora, capa fechada, esta foi.",
+    "textoNaTela": "Pronta pra entrega"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Na edição, entra o print da mensagem autorizada, com nome, foto e número cobertos.",
+    "fala": "Depois da festa, chegou esta mensagem: [mensagem autorizada].",
+    "textoNaTela": "Mostrada com autorização"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Você encosta na arara, com um alfinete na mão.",
+    "fala": "E a próxima festa de vocês, é casamento ou formatura?",
+    "textoNaTela": "Responda aqui no grupo"
+   }
+  ],
+  "legenda": "A calça que rodava, a costura por dentro e as datas no papel. A próxima festa de vocês é casamento ou formatura?",
+  "dica": "O vídeo é gravado em etapas: a mão no cós no dia da prova, a capa na entrega e o print depois da festa. Peça a autorização por escrito e cubra nome, rosto e número.",
+  "nota": 9
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Duas peças, uma escolha no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close em duas peças penduradas em cabides, uma em cada mão de quem grava, na altura do peito.",
+    "fala": "Peça de casamento não pode parecer alugada.",
+    "textoNaTela": "Parecer alugado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão esquerda ergue a peça da esquerda e a câmera fecha no ombro e na manga.",
+    "fala": "Essa da esquerda é pra [ocasião da esquerda].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão direita abre o blazer da peça da direita e mostra o forro em close.",
+    "fala": "Essa da direita é pra [ocasião da direita]. Olha o forro.",
+    "textoNaTela": "Ombro e forro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "As duas mãos apertam o tecido de cada peça por um instante e soltam. A câmera fica parada até as duas voltarem.",
+    "fala": "Amassa na mão e solta, pra ver a reação de cada uma.",
+    "textoNaTela": "Amassou, soltou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano das duas peças lado a lado, com a mão apontando para cada uma.",
+    "fala": "A condição vale pras duas: [condição].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "As duas peças lado a lado, com o celular em close mostrando o grupo aberto na tela.",
+    "fala": "Responde no grupo com a peça que você leva.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Peça de casamento não pode parecer alugada. Duas opções, condição: [condição]. Responde no grupo com a que você leva.",
+  "dica": "Apoie o celular num suporte para a câmera ficar parada enquanto as mãos trocam de peça; sem outra pessoa segurando o aparelho.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim olhar no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos segurando um paletó preto no cabide, lapela virada para a câmera. Nenhum rosto aparece.",
+    "fala": "Só vim olhar, o casamento é sábado.",
+    "textoNaTela": "Casamento é sábado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão puxa o ombro do paletó para baixo e solta. O ombro volta a assentar sem onda nem enrugado.",
+    "fala": "O ombro tem que assentar sozinho. Senão parece alugado.",
+    "textoNaTela": "Ombro assenta sozinho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa a manga até o punho e dobra o punho para mostrar onde a manga termina.",
+    "fala": "E a manga tem que parar no punho, do jeito certo.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Balcão da loja. Paletó, camisa e gravata são colocados na sacola uma a uma, até a sacola fechar.",
+    "fala": "Só vim olhar, e saí com paletó, camisa e gravata.",
+    "textoNaTela": "Só vim olhar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Sacola fechada em cima do balcão, a mão aponta para o papel com a data do casamento escrita.",
+    "fala": "O ajuste fica pronto em [prazo de ajuste].",
+    "textoNaTela": "Ajuste em [prazo de ajuste]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Paletó segurado na frente da câmera, a outra mão aponta para baixo, para o próprio celular.",
+    "fala": "Me manda o tamanho no WhatsApp [seu número].",
+    "textoNaTela": "Manda o tamanho"
+   }
+  ],
+  "legenda": "Só vim olhar, todo mundo fala. Casamento no sábado pede ombro que assenta e manga no punho. Me manda o tamanho no WhatsApp [seu número].",
+  "dica": "Você sozinho: fale a narração como se fosse o cliente, sem apresentar isso como cliente real. Prenda o celular num suporte ou caixa e grave só as mãos com o paletó, sem outra pessoa em cena.",
+  "nota": 7.3
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Padrinho que deixou para sexta",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Lojista de camisa aberta em frente ao espelho da loja, celular apoiado numa caixa. Corte seco: ele ajeita a lapela com as duas mãos.",
+    "fala": "Casamento é sábado e eu deixei pra sexta.",
+    "textoNaTela": "Casamento é sábado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano médio. Veste o paletó sobre a camiseta, fecha o botão e abre os braços devagar. O ombro fica no lugar e a manga para na altura do pulso.",
+    "fala": "Primeira tentativa. Serve. Só falta sentar.",
+    "textoNaTela": "Primeira tentativa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mesma roupa, agora ele senta numa cadeira. Corte rápido no botão que estica e na costura das costas.",
+    "fala": "Segunda tentativa. Sentar já é outro problema.",
+    "textoNaTela": "Segunda: sentar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Ele levanta, tira esse paletó e pega outro do cabide. Veste, senta, levanta e fecha o botão sem olhar para o espelho.",
+    "fala": "Terceira. Esse eu sento, levanto e ainda tiro foto.",
+    "textoNaTela": "Terceira: esse aqui"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista de pé, fala para a câmera e aponta para baixo, para o número escrito na tela.",
+    "fala": "Chama no WhatsApp [seu número] e fala o que você precisa.",
+    "textoNaTela": "WhatsApp [seu número]"
+   }
+  ],
+  "legenda": "Casamento no sábado e ainda sem paletó? Chama no WhatsApp [seu número].",
+  "dica": "Como você grava sozinho, apoie o celular numa caixa na altura do peito e filme de frente. A cadeira precisa entrar no quadro na segunda tentativa, senão a piada da sentada não se entende.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Blazer no fim do dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão puxa o blazer da sacola, sacode e vira a lapela para a câmera. Nenhum rosto aparece.",
+    "fala": "Aperta a manga. Pode apertar, eu volto sozinho.",
+    "textoNaTela": "Aperta a manga"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na manga: a mão aperta o tecido por dois segundos e solta. A manga volta sem marca visível.",
+    "fala": "Amassei na mão, soltei, e o tecido voltou.",
+    "textoNaTela": "Aperta e solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Blazer no cabide, mão puxa a costura do ombro para baixo e solta. O ombro fica reto, sem cair nem subir.",
+    "fala": "O ombro assenta no lugar. Isso faz parecer seu, e não alugado.",
+    "textoNaTela": "Ombro reto no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mochila aberta no estoque, blazer dobrado no fundo. A mão tira o blazer e sacode. Nenhum vinco aparece.",
+    "fala": "Dia de trabalho na mochila, e saiu sem vinco.",
+    "textoNaTela": "Sem vinco na mochila"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Palma da mão passando devagar pelo peito do blazer, sem puxar o tecido.",
+    "fala": "O tecido é [composição]. Pergunta antes de comprar que eu explico.",
+    "textoNaTela": "Tecido: [composição]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Blazer pendurado no cabide na frente da câmera, a mão aponta para baixo, para o celular.",
+    "fala": "Me fala o tamanho e a cor no WhatsApp [seu número].",
+    "textoNaTela": "Tamanho e cor no WhatsApp"
+   }
+  ],
+  "legenda": "Blazer para casamento e dia de trabalho, com ombro que assenta e tecido que volta. Tecido: [composição]. Me fala o tamanho e a cor no WhatsApp [seu número].",
+  "dica": "Não há rosto nem voz de loja: prenda o celular num suporte, grave as mãos com o blazer e grave a narração depois, numa sala com pouco barulho.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia [nome da peça]",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Quem veste o blazer [nome da peça] fica de pé ao lado de uma cadeira, de frente para a câmera.",
+    "fala": "Sento, levanto e ando com ele. Olha o que acontece.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano fechado na frente do blazer enquanto a pessoa senta na cadeira e cruza as pernas.",
+    "fala": "Sentado, a lapela fica no lugar e o botão não repuxa.",
+    "textoNaTela": "Sentado: lapela no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Corte para a pessoa levantando e fechando o botão do meio na frente da câmera, sem sair do enquadramento.",
+    "fala": "Levanto, abotoo, e o tecido não puxa no peito.",
+    "textoNaTela": "Abotoado sem puxar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Corte para a pessoa andando até a janela e levantando o braço até a altura do ombro, com a câmera acompanhando a manga.",
+    "fala": "Andando e com o braço levantado, a manga não sobe muito.",
+    "textoNaTela": "Manga no lugar, andando"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Quem grava olha para a câmera com o blazer [nome da peça] vestido.",
+    "fala": "Me fala o tamanho e a cor que você quer.",
+    "textoNaTela": "Tamanho e cor no direct"
+   }
+  ],
+  "legenda": "Teste do dia a dia com o [nome da peça]: sento, levanto, abotoo e ando. Composição: [composição]. Quer tamanho e cor? Me fala no direct.",
+  "dica": "Use uma roupa por baixo de cor diferente do blazer para a câmera pegar a manga sem fundo confuso, e grave cada ação de uma vez sem parar, porque você é o único que filma.",
+  "nota": 6.8
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Antes de vender um blazer",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na lapela de um blazer seguro na mão, virando a peça sob a luz da janela para a câmera ver o acabamento.",
+    "fala": "Antes de vender um blazer, eu faço três testes.",
+    "textoNaTela": "Três testes antes de vender"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Quem grava veste o blazer no próprio corpo, de frente para o espelho, e aponta com a mão a costura do ombro caindo no osso.",
+    "fala": "Primeiro, o ombro. Se a costura passa do osso, já não serve.",
+    "textoNaTela": "Costura no osso do ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça virada do avesso sobre a mesa, close no forro e no bolso interno, com o dedo passando pelas costuras.",
+    "fala": "Segundo, o forro e o bolso. Costura solta aqui aparece logo no primeiro uso.",
+    "textoNaTela": "Forro e bolso interno"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na mão apertando um pedaço do tecido, soltando e mostrando o tecido voltando liso.",
+    "fala": "Terceiro, amasso um pedaço na mão. Se ele não volta, eu não vendo.",
+    "textoNaTela": "Amassou, voltou liso?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 6,
+    "imagem": "Quem grava olha para a câmera, com o blazer dobrado sobre o braço.",
+    "fala": "Me chama no WhatsApp com o tamanho que você usa, que eu faço esses testes na sua peça.",
+    "textoNaTela": "WhatsApp: [seu número]"
+   }
+  ],
+  "legenda": "Três testes que faço antes de vender um blazer: ombro, forro e tecido amassado. Quer que eu faça na peça que você escolheu? Chama no WhatsApp: [seu número].",
+  "dica": "Prenda o celular numa caixa de sapato e grave sem tremer, já que você sozinho não segura o celular e mexe na peça ao mesmo tempo.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mãos abrindo uma caixa vazia em cima da bancada, close no papel de seda sendo puxado.",
+    "fala": "Blazer não é camiseta. Olha como eu embalo.",
+    "textoNaTela": "Blazer não é camiseta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça tirada da arara, close na etiqueta de tamanho sendo conferida com o dedo antes de sair do cabide.",
+    "fala": "Primeiro, confiro o tamanho na etiqueta de novo, antes de tirar do cabide.",
+    "textoNaTela": "Confere o tamanho de novo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça virada do avesso sobre a bancada, close no forro e nas costuras sendo passados com a ponta dos dedos.",
+    "fala": "Vira do avesso, olha o forro. Se tiver fio puxado, a peça nem sai daqui.",
+    "textoNaTela": "Forro sem fio puxado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ombros dobrados para dentro, papel de seda sendo colocado entre as lapelas.",
+    "fala": "Ombro dobrado para dentro, papel de seda entre as lapelas, para não vincar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça dentro da caixa, papel por cima, tampa fechada e a fita passada com a mão.",
+    "fala": "Fecho a caixa sem nada solto dentro. Assim ela sai do estoque arrumada.",
+    "textoNaTela": "Caixa fechada, nada solto"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Quem grava segura a caixa fechada e olha para a câmera.",
+    "fala": "Manda o tamanho no privado que eu separo o seu.",
+    "textoNaTela": "Manda o tamanho no privado"
+   }
+  ],
+  "legenda": "Do pedido à caixa: confiro o tamanho, vejo o forro, dobro com papel de seda e fecho sem nada solto. Quer que eu separe o seu? Manda o tamanho no privado.",
+  "dica": "Prenda o celular numa caixa de sapato virada para cima e grave de cima para baixo, porque sozinho você não segura o celular e dobra a peça ao mesmo tempo.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Do ombro ao forro com a peça no corpo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Lojista de frente para a câmera, blazer vestido. Ele afasta a lapela do peito para mostrar o ombro.",
+    "fala": "Ombro sobrando faz parecer alugado.",
+    "textoNaTela": "Ombro sobrando"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no ombro vestido. Ele aponta a costura com o dedo, de lado.",
+    "fala": "A costura do ombro é o que o olho vê.",
+    "textoNaTela": "Costura do ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no forro por dentro, mão entrando pela manga e deslizando até o punho.",
+    "fala": "Passa a mão no forro. Desliza, senão puxa o braço.",
+    "textoNaTela": "Forro desliza"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no bolso interno e na costura por dentro. O dedo aponta o ponto de perto, sem pressa.",
+    "fala": "Por dentro, olha a costura do bolso.",
+    "textoNaTela": "Costura por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Lojista senta na cadeira do balcão com o blazer, mexe o braço, close no punho.",
+    "fala": "Senta, mexe o braço. Vê se o punho acompanha.",
+    "textoNaTela": "Sentado, punho junto"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista de frente, peça no cabide, olhando para a câmera.",
+    "fala": "Manda no grupo a peça que quer ver.",
+    "textoNaTela": "Manda no grupo"
+   }
+  ],
+  "legenda": "Vira o blazer do avesso antes de levar: ombro, forro e costura dizem mais que a frente. Manda no grupo a peça que você quer ver por dentro.",
+  "dica": "Grave as falas primeiro, com o celular no balcão na altura do seu rosto. Os closes depois, com a peça sozinha no mesmo lugar, para não precisar de outra pessoa.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Brilho, vinco e ombro antes de levar",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close numa lapela de blazer escuro pendurado no cabide. A mão passa o dedo pela lapela, devagar, e a luz da janela bate de lado.",
+    "fala": "Brilho barato aparece logo na foto.",
+    "textoNaTela": "Brilho barato aparece"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Lojista veste o blazer, câmera na altura do peito. Close na costura do ombro, de lado.",
+    "fala": "Olha onde a costura do ombro para.",
+    "textoNaTela": "Caimento no ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na manga apertada na mão do lojista por uns segundos, depois a mão solta devagar.",
+    "fala": "Aperta a manga antes de levar.",
+    "textoNaTela": "Aperta antes de levar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão abre a frente do blazer e passa pelo forro e pelo bolso interno, close nas duas partes.",
+    "fala": "Passa a mão no forro. Vê se desliza.",
+    "textoNaTela": "Forro desliza?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Lojista segura o cabide com o blazer na frente da lente, lapela em destaque, tela parada tempo suficiente para ler.",
+    "fala": "Manda a data no WhatsApp: [número].",
+    "textoNaTela": "WhatsApp: [número]"
+   }
+  ],
+  "legenda": "Brilho, vinco e ombro: o que você olha antes de levar um blazer. Tem data marcada? Manda a data no WhatsApp: [número].",
+  "dica": "Grave as mãos e a peça com o celular apoiado numa caixa, sem ninguém segurando. Depois grave a narração sozinho, no mesmo fundo, para a fala cair na mão certa.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Mede o ombro com a camisa de casa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close numa fita métrica passando pelo ombro de uma camisa social dobrada no balcão.",
+    "fala": "Mede o ombro da sua camisa.",
+    "textoNaTela": "Mede o ombro da camisa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Lojista veste a [peça], câmera na altura do peito. Braço estendido para frente, close na manga e no punho.",
+    "fala": "Braço pra frente. O punho acompanha?",
+    "textoNaTela": "O punho acompanha?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Lojista de costas, câmera no ombro da peça. A mão mede a distância da costura até a ponta do ombro.",
+    "fala": "Vê onde a costura para no seu ombro.",
+    "textoNaTela": "Costura no seu ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Lojista anda até a lente com a peça, depois para e segura a barra.",
+    "fala": "Anda e para. A barra fica no lugar?",
+    "textoNaTela": "Barra no lugar?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Lojista olha para a câmera com o celular na mão, mostrando a tela com a data.",
+    "fala": "Se a data é apertada, fala antes de pagar.",
+    "textoNaTela": "Data apertada? Fala antes"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Lojista de frente, fita métrica na mão, mostrando a tela do celular com o número.",
+    "fala": "Manda ombro e manga no WhatsApp: [número].",
+    "textoNaTela": "Manda ombro e manga"
+   }
+  ],
+  "legenda": "Não sabe o tamanho da [peça]? Mede o ombro e a manga de uma camisa que você já usa e manda no WhatsApp: [número].",
+  "dica": "Vista a peça você mesmo e grave com o celular apoiado numa caixa, na altura do peito, sem ninguém segurando.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Caixa com prazo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos colando a etiqueta de envio numa caixa, com a cidade visível e o nome tapado pela mão.",
+    "fala": "Esta caixa tem prazo, e ela não pode atrasar.",
+    "textoNaTela": "Caixa com prazo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera alta na mesa, caixas fechadas e abertas, a mão passa devagar pela fila.",
+    "fala": "Essa fila é o que saiu da mesa hoje.",
+    "textoNaTela": "Fila de caixas de hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do blazer dobrado sendo desdobrado, a mão puxa o ombro e depois a lapela.",
+    "fala": "Dobrado na caixa, vinco aparece. Confiro o ombro antes de fechar.",
+    "textoNaTela": "Confere o ombro antes"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão conferindo a lista impressa contra a peça dobrada.",
+    "fala": "Lista conferida antes de fechar a caixa.",
+    "textoNaTela": "Conferido antes de fechar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão fecha a caixa com fita e cola a etiqueta de envio, com a cidade virada para a câmera.",
+    "fala": "Uma caixa por pedido, cada uma com a sua etiqueta.",
+    "textoNaTela": "Uma caixa por pedido"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Caixa fechada na mesa, mão apoiada em cima, a pessoa olha para a câmera.",
+    "fala": "Me chama no WhatsApp e diz qual peça você precisa.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Caixa com prazo, pedido de hoje, lista conferida antes de fechar. Me chama no WhatsApp: [número do WhatsApp].",
+  "dica": "Grave só em dia de envio real, com pedidos de verdade e nomes tapados. Se outra pessoa aparecer na mesa, corte o quadro na altura das mãos.",
+  "nota": 6.1
+ }
 ]

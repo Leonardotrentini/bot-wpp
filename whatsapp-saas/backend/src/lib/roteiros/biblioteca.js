@@ -1,5 +1,5 @@
 /**
- * Roteiros prontos, um arquivo por nicho em ./biblioteca. A `nota` guardada veio da revisão feita na criação, com outra régua; não compare com a do gerador.
+ * Roteiros prontos, um arquivo por nicho em ./biblioteca, com várias versões de cada ângulo. A `nota` guardada veio da revisão feita na criação, com outra régua; não compare com a do gerador.
  * Servem para gravar na hora e como referência de qualidade para o gerador.
  */
 const fs = require("fs")
@@ -17,7 +17,7 @@ const BIBLIOTECA = fs
     const nicho = f.replace(/\.json$/, "")
     return JSON.parse(fs.readFileSync(path.join(PASTA, f), "utf8"))
       .sort((a, b) => ORDEM.indexOf(a.tipo) - ORDEM.indexOf(b.tipo))
-      .map((r) => ({ id: `${nicho}-${r.tipo}`, nicho, nome: TIPOS.find((t) => t.id === r.tipo)?.nome, ...r, duracao: duracaoDe(r), lacunas: lacunasDe(r) }))
+      .map((r, i) => ({ id: `${nicho}-${r.tipo}-${i}`, nicho, nome: TIPOS.find((t) => t.id === r.tipo)?.nome, ...r, duracao: duracaoDe(r), lacunas: lacunasDe(r) }))
   })
 
 /** Referências do mesmo ângulo: primeiro os nichos pedidos, depois os outros, para o estudo crescer a cada rodada. */

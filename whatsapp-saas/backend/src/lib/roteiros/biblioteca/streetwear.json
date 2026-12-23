@@ -1,311 +1,845 @@
 [
-  {
-    "tipo": "oferta",
-    "destino": "anuncio",
-    "titulo": "Só sobrou a grande",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Você puxa da arara uma peita boxy grande e estica de lado, na frente da câmera.",
-        "fala": "Só sobrou tamanho grande dessa boxy. Pra quem usa largo, sorte.",
-        "textoNaTela": "Quem veste largo paga menos"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "A etiqueta do tamanho e, logo depois, a mão colando o preço novo em cima do antigo.",
-        "fala": "Os outros tamanhos já foram, então ela cai de [preço normal] pra [preço promocional].",
-        "textoNaTela": "Tem em [tamanho que sobrou]"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Você veste a peita por cima da regata e mostra a etiqueta da roupa que usa normalmente.",
-        "fala": "Eu costumo vestir [seu tamanho]. Olha essa em mim.",
-        "textoNaTela": "Tenho [sua altura]"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "De frente, você abre os braços; a mão marca onde a barra para.",
-        "fala": "Boxy sobra pro lado. A barra para aqui.",
-        "textoNaTela": "Larga e curta"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Você anda até a câmera com calça larga.",
-        "fala": "Com calça larga, o fit é esse.",
-        "textoNaTela": "Sem ajustar nada"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Peita esticada na mesa com a fita métrica no peito.",
-        "fala": "De largura, dá [largura]. Mede uma sua antes de me pagar.",
-        "textoNaTela": "Pra não comprar no escuro"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "Você segura a peita no cabide, celular na outra mão.",
-        "fala": "Manda LARGA no WhatsApp e eu te mostro ela de perto.",
-        "textoNaTela": "Escreva LARGA"
-      }
-    ],
-    "legenda": "Sobrou só tamanho grande, por isso o preço caiu. Se você gosta de fit largo, manda LARGA no WhatsApp e eu te mostro a peça de perto.",
-    "dica": "Use uma peça que é boxy de verdade e da qual só restaram tamanhos grandes. O preço antigo tem de ser o que você cobrava. Vendeu a última, tire o anúncio do ar.",
-    "nota": 9
-  },
-  {
-    "tipo": "humor",
-    "destino": "grupo",
-    "titulo": "A peita que eu emprestei",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 3,
-        "imagem": "Cliente chega ao balcão e vira o celular com uma foto dele usando uma peita.",
-        "fala": "Cliente: quero outra dessa. A minha sumiu.",
-        "textoNaTela": "Desaparecida"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 2,
-        "imagem": "Vendedor procura a peça na arara sem olhar para trás.",
-        "fala": "Vendedor: perdeu?",
-        "textoNaTela": "Abrindo a ocorrência"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 2,
-        "imagem": "Close no cliente, olhar distante.",
-        "fala": "Cliente: emprestei.",
-        "textoNaTela": "Meus sentimentos"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "O amigo entra no quadro vestindo exatamente a mesma peita e apoia no balcão.",
-        "fala": "Amigo: pode levar, mano. Tenho a minha faz meses e não tiro.",
-        "textoNaTela": "Depoimento do suspeito"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Cliente encara a peita do amigo. O amigo ajeita a gola, orgulhoso.",
-        "fala": "Cliente: a sua?",
-        "textoNaTela": "Silêncio na loja"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Vendedor coloca uma segunda peita igual em cima da primeira no balcão.",
-        "fala": "Vendedor: vou separar logo duas.",
-        "textoNaTela": "Uma já tem dono"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "Vendedor sozinho, segurando uma peita em cada mão.",
-        "fala": "Responde aqui: quem é que tá com a sua peita?",
-        "textoNaTela": "Pode citar o nome"
-      }
-    ],
-    "legenda": "Empréstimo de peita não tem data de devolução. Conta aqui quem é que tá com a sua.",
-    "dica": "O amigo tem de entrar tranquilo, sem perceber nada. Use a mesma peça nas três pontas: foto, corpo e balcão.",
-    "nota": 9.1
-  },
-  {
-    "tipo": "diferenciais",
-    "destino": "anuncio",
-    "titulo": "A GG do meu pai",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Você sai do provador com uma camiseta comum enorme, braços abertos, barra na coxa.",
-        "fala": "Peguei a GG do meu pai e chamei de oversized.",
-        "textoNaTela": "Quase, hein"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Câmera desce até a barra e você puxa o tecido sobrando na coxa.",
-        "fala": "Largura eu ganhei. Só que ganhei um vestido junto.",
-        "textoNaTela": "Cresceu pra todo lado"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Corte seco: mesma posição, agora com a oversized da loja. A mão marca onde a barra para.",
-        "fala": "Agora a oversized, no meu tamanho. A barra para aqui.",
-        "textoNaTela": "Larga sem descer"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "De lado, o dedo segue a costura do ombro até o braço.",
-        "fala": "Aqui o ombro cai porque a costura já vem mais embaixo.",
-        "textoNaTela": "Modelagem"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "As duas camisetas esticadas na mesa, uma em cima da outra, ombro com ombro.",
-        "fala": "Uma em cima da outra, olha onde sobra pano.",
-        "textoNaTela": "Pai embaixo, street em cima"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mão entra na oversized e abre os dedos contra a luz da porta.",
-        "fala": "E a malha: mão por dentro, na luz. Tira sua conclusão.",
-        "textoNaTela": "Marca os dedos?"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "Você de corpo inteiro com a oversized, celular na mão.",
-        "fala": "Me manda sua altura no WhatsApp e eu digo que tamanho vestir.",
-        "textoNaTela": "Sua altura é?"
-      }
-    ],
-    "legenda": "Teste feito com a camiseta do pai, que já pediu de volta. Manda sua altura no WhatsApp e eu te digo o tamanho.",
-    "dica": "Escolha uma camiseta comum com largura parecida com a da sua oversized. Mantenha pé e câmera no mesmo lugar para o corte seco mostrar a diferença.",
-    "nota": 9.2
-  },
-  {
-    "tipo": "detalhes",
-    "destino": "produto",
-    "titulo": "Um soco por dentro da estampa",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "O punho empurra a estampa por dentro da peita, bem perto da lente.",
-        "fala": "Soco por dentro, com força. Vê se a estampa abre.",
-        "textoNaTela": "Teste do soco"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "O punho sai, a mão alisa a estampa e a câmera chega mais perto.",
-        "fala": "Soltei. Agora procura aí comigo.",
-        "textoNaTela": "Sem corte e sem filtro"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A peita é dobrada bem no meio da estampa, apertada com a palma e aberta de novo.",
-        "fala": "Agora dobro no meio, que é como ela vive na gaveta.",
-        "textoNaTela": "Dobra e abre"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "A unha passa pela borda do desenho.",
-        "fala": "Unha na borda, que é onde costuma levantar.",
-        "textoNaTela": "De pertinho"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Vira a peita do avesso na área da estampa e passa a palma.",
-        "fala": "Essa é [tipo de estampa]. Virei do avesso, porque é isso que fica na pele.",
-        "textoNaTela": "Avesso da estampa"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "No corpo, você levanta os braços e abaixa; a estampa enruga e volta.",
-        "fala": "No corpo, repara se ela acompanha ou fica dura.",
-        "textoNaTela": "Braço pra cima"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Close na etiqueta de lavagem ou em um cartão com a instrução.",
-        "fala": "Pra lavar: [cuidado de lavagem].",
-        "textoNaTela": "Salva essa parte"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "Peita aberta no balcão, etiqueta do tamanho virada para a câmera.",
-        "fala": "Me fala seu tamanho e eu te mando a medida dela.",
-        "textoNaTela": "Qual você veste?"
-      }
-    ],
-    "legenda": "Empurrei, dobrei e passei a unha na estampa. Me fala seu tamanho e eu mando a medida da peça.",
-    "dica": "Faça o teste em uma tomada só até a cena da unha. O soco mostra a peça nova; se você tiver uma igual já lavada, repita nela e avise na fala que é a lavada.",
-    "nota": 9.1
-  },
-  {
-    "tipo": "prova",
-    "destino": "grupo",
-    "titulo": "A mesma peita em duas alturas",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Dois clientes que toparam gravar entram juntos no quadro com a mesma peita, um bem mais alto que o outro.",
-        "fala": "Mesma peita, mesmo tamanho. Em qual dos dois ficou melhor?",
-        "textoNaTela": "[altura de um] e [altura do outro]"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Cada um puxa a etiqueta da própria peita para a câmera.",
-        "fala": "Pode conferir a etiqueta: [tamanho] nos dois.",
-        "textoNaTela": "Sem truque"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Close no ombro do mais baixo, dedo na costura.",
-        "fala": "No mais baixo, o ombro desce até aqui.",
-        "textoNaTela": "Repara na costura"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Mesmo close no ombro do mais alto.",
-        "fala": "No mais alto, ele para aqui.",
-        "textoNaTela": "Mesma costura, outro lugar"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Os dois andam em direção à câmera, que fica na altura da barra.",
-        "fala": "Agora andando, que barra parada engana.",
-        "textoNaTela": "Olha onde ela bate"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Você, atrás do celular, pergunta ao mais baixo; ele responde na hora.",
-        "fala": "E aí, trocaria de tamanho? [resposta real]",
-        "textoNaTela": "Quem vestiu é que sabe"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "A câmera vira para o mais alto, que também responde.",
-        "fala": "E você? [resposta real]",
-        "textoNaTela": "Agora o outro lado"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "Os dois lado a lado, cada um apontando para si mesmo.",
-        "fala": "Vota aqui: o fit do alto ou o do baixo?",
-        "textoNaTela": "Alto ou baixo?"
-      }
-    ],
-    "legenda": "Mesma peita, mesmo tamanho, dois fits. Vota aqui: o do alto ou o do baixo?",
-    "dica": "Peça autorização antes de filmar e deixe as respostas como saírem, até se alguém trocaria. O voto é no caimento da peça; corte brincadeira com o corpo de qualquer um dos dois.",
-    "nota": 9.2
-  }
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "titulo": "Só sobrou a grande",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Você puxa da arara uma peita boxy grande e estica de lado, na frente da câmera.",
+    "fala": "Só sobrou tamanho grande dessa boxy. Pra quem usa largo, sorte.",
+    "textoNaTela": "Quem veste largo paga menos"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A etiqueta do tamanho e, logo depois, a mão colando o preço novo em cima do antigo.",
+    "fala": "Os outros tamanhos já foram, então ela cai de [preço normal] pra [preço promocional].",
+    "textoNaTela": "Tem em [tamanho que sobrou]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Você veste a peita por cima da regata e mostra a etiqueta da roupa que usa normalmente.",
+    "fala": "Eu costumo vestir [seu tamanho]. Olha essa em mim.",
+    "textoNaTela": "Tenho [sua altura]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "De frente, você abre os braços; a mão marca onde a barra para.",
+    "fala": "Boxy sobra pro lado. A barra para aqui.",
+    "textoNaTela": "Larga e curta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Você anda até a câmera com calça larga.",
+    "fala": "Com calça larga, o fit é esse.",
+    "textoNaTela": "Sem ajustar nada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peita esticada na mesa com a fita métrica no peito.",
+    "fala": "De largura, dá [largura]. Mede uma sua antes de me pagar.",
+    "textoNaTela": "Pra não comprar no escuro"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Você segura a peita no cabide, celular na outra mão.",
+    "fala": "Manda LARGA no WhatsApp e eu te mostro ela de perto.",
+    "textoNaTela": "Escreva LARGA"
+   }
+  ],
+  "legenda": "Sobrou só tamanho grande, por isso o preço caiu. Se você gosta de fit largo, manda LARGA no WhatsApp e eu te mostro a peça de perto.",
+  "dica": "Use uma peça que é boxy de verdade e da qual só restaram tamanhos grandes. O preço antigo tem de ser o que você cobrava. Vendeu a última, tire o anúncio do ar.",
+  "nota": 9
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "titulo": "A peita que eu emprestei",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Cliente chega ao balcão e vira o celular com uma foto dele usando uma peita.",
+    "fala": "Cliente: quero outra dessa. A minha sumiu.",
+    "textoNaTela": "Desaparecida"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 2,
+    "imagem": "Vendedor procura a peça na arara sem olhar para trás.",
+    "fala": "Vendedor: perdeu?",
+    "textoNaTela": "Abrindo a ocorrência"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 2,
+    "imagem": "Close no cliente, olhar distante.",
+    "fala": "Cliente: emprestei.",
+    "textoNaTela": "Meus sentimentos"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "O amigo entra no quadro vestindo exatamente a mesma peita e apoia no balcão.",
+    "fala": "Amigo: pode levar, mano. Tenho a minha faz meses e não tiro.",
+    "textoNaTela": "Depoimento do suspeito"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Cliente encara a peita do amigo. O amigo ajeita a gola, orgulhoso.",
+    "fala": "Cliente: a sua?",
+    "textoNaTela": "Silêncio na loja"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Vendedor coloca uma segunda peita igual em cima da primeira no balcão.",
+    "fala": "Vendedor: vou separar logo duas.",
+    "textoNaTela": "Uma já tem dono"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Vendedor sozinho, segurando uma peita em cada mão.",
+    "fala": "Responde aqui: quem é que tá com a sua peita?",
+    "textoNaTela": "Pode citar o nome"
+   }
+  ],
+  "legenda": "Empréstimo de peita não tem data de devolução. Conta aqui quem é que tá com a sua.",
+  "dica": "O amigo tem de entrar tranquilo, sem perceber nada. Use a mesma peça nas três pontas: foto, corpo e balcão.",
+  "nota": 9.1
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "titulo": "A GG do meu pai",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Você sai do provador com uma camiseta comum enorme, braços abertos, barra na coxa.",
+    "fala": "Peguei a GG do meu pai e chamei de oversized.",
+    "textoNaTela": "Quase, hein"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera desce até a barra e você puxa o tecido sobrando na coxa.",
+    "fala": "Largura eu ganhei. Só que ganhei um vestido junto.",
+    "textoNaTela": "Cresceu pra todo lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Corte seco: mesma posição, agora com a oversized da loja. A mão marca onde a barra para.",
+    "fala": "Agora a oversized, no meu tamanho. A barra para aqui.",
+    "textoNaTela": "Larga sem descer"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "De lado, o dedo segue a costura do ombro até o braço.",
+    "fala": "Aqui o ombro cai porque a costura já vem mais embaixo.",
+    "textoNaTela": "Modelagem"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "As duas camisetas esticadas na mesa, uma em cima da outra, ombro com ombro.",
+    "fala": "Uma em cima da outra, olha onde sobra pano.",
+    "textoNaTela": "Pai embaixo, street em cima"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão entra na oversized e abre os dedos contra a luz da porta.",
+    "fala": "E a malha: mão por dentro, na luz. Tira sua conclusão.",
+    "textoNaTela": "Marca os dedos?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Você de corpo inteiro com a oversized, celular na mão.",
+    "fala": "Me manda sua altura no WhatsApp e eu digo que tamanho vestir.",
+    "textoNaTela": "Sua altura é?"
+   }
+  ],
+  "legenda": "Teste feito com a camiseta do pai, que já pediu de volta. Manda sua altura no WhatsApp e eu te digo o tamanho.",
+  "dica": "Escolha uma camiseta comum com largura parecida com a da sua oversized. Mantenha pé e câmera no mesmo lugar para o corte seco mostrar a diferença.",
+  "nota": 9.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "titulo": "Um soco por dentro da estampa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "O punho empurra a estampa por dentro da peita, bem perto da lente.",
+    "fala": "Soco por dentro, com força. Vê se a estampa abre.",
+    "textoNaTela": "Teste do soco"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "O punho sai, a mão alisa a estampa e a câmera chega mais perto.",
+    "fala": "Soltei. Agora procura aí comigo.",
+    "textoNaTela": "Sem corte e sem filtro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A peita é dobrada bem no meio da estampa, apertada com a palma e aberta de novo.",
+    "fala": "Agora dobro no meio, que é como ela vive na gaveta.",
+    "textoNaTela": "Dobra e abre"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "A unha passa pela borda do desenho.",
+    "fala": "Unha na borda, que é onde costuma levantar.",
+    "textoNaTela": "De pertinho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Vira a peita do avesso na área da estampa e passa a palma.",
+    "fala": "Essa é [tipo de estampa]. Virei do avesso, porque é isso que fica na pele.",
+    "textoNaTela": "Avesso da estampa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "No corpo, você levanta os braços e abaixa; a estampa enruga e volta.",
+    "fala": "No corpo, repara se ela acompanha ou fica dura.",
+    "textoNaTela": "Braço pra cima"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close na etiqueta de lavagem ou em um cartão com a instrução.",
+    "fala": "Pra lavar: [cuidado de lavagem].",
+    "textoNaTela": "Salva essa parte"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Peita aberta no balcão, etiqueta do tamanho virada para a câmera.",
+    "fala": "Me fala seu tamanho e eu te mando a medida dela.",
+    "textoNaTela": "Qual você veste?"
+   }
+  ],
+  "legenda": "Empurrei, dobrei e passei a unha na estampa. Me fala seu tamanho e eu mando a medida da peça.",
+  "dica": "Faça o teste em uma tomada só até a cena da unha. O soco mostra a peça nova; se você tiver uma igual já lavada, repita nela e avise na fala que é a lavada.",
+  "nota": 9.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "titulo": "A mesma peita em duas alturas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Dois clientes que toparam gravar entram juntos no quadro com a mesma peita, um bem mais alto que o outro.",
+    "fala": "Mesma peita, mesmo tamanho. Em qual dos dois ficou melhor?",
+    "textoNaTela": "[altura de um] e [altura do outro]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Cada um puxa a etiqueta da própria peita para a câmera.",
+    "fala": "Pode conferir a etiqueta: [tamanho] nos dois.",
+    "textoNaTela": "Sem truque"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close no ombro do mais baixo, dedo na costura.",
+    "fala": "No mais baixo, o ombro desce até aqui.",
+    "textoNaTela": "Repara na costura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mesmo close no ombro do mais alto.",
+    "fala": "No mais alto, ele para aqui.",
+    "textoNaTela": "Mesma costura, outro lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Os dois andam em direção à câmera, que fica na altura da barra.",
+    "fala": "Agora andando, que barra parada engana.",
+    "textoNaTela": "Olha onde ela bate"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Você, atrás do celular, pergunta ao mais baixo; ele responde na hora.",
+    "fala": "E aí, trocaria de tamanho? [resposta real]",
+    "textoNaTela": "Quem vestiu é que sabe"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "A câmera vira para o mais alto, que também responde.",
+    "fala": "E você? [resposta real]",
+    "textoNaTela": "Agora o outro lado"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Os dois lado a lado, cada um apontando para si mesmo.",
+    "fala": "Vota aqui: o fit do alto ou o do baixo?",
+    "textoNaTela": "Alto ou baixo?"
+   }
+  ],
+  "legenda": "Mesma peita, mesmo tamanho, dois fits. Vota aqui: o do alto ou o do baixo?",
+  "dica": "Peça autorização antes de filmar e deixe as respostas como saírem, até se alguém trocaria. O voto é no caimento da peça; corte brincadeira com o corpo de qualquer um dos dois.",
+  "nota": 9.2
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Parece réplica? Vira a gola",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos sobre o balcão: uma peça dobrada, a mão vira a gola para a câmera e mostra a etiqueta.",
+    "fala": "Parece réplica? Vira a gola comigo.",
+    "textoNaTela": "Parece réplica? Vira a gola"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close da etiqueta na gola; o dedo acompanha o texto impresso, de perto e bem iluminado pela janela.",
+    "fala": "Aqui na gola está escrito [texto da etiqueta].",
+    "textoNaTela": "Texto da etiqueta: [texto da etiqueta]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mão passa a palma pela estampa da frente, esticando de leve, e a câmera fecha no tecido.",
+    "fala": "Se a estampa racha, você vê agora e não depois da compra.",
+    "textoNaTela": "Veja a estampa agora"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Papel escrito com o preço colocado em cima da peça dobrada, a mão aponta para o papel.",
+    "fala": "Preço: [seu preço].",
+    "textoNaTela": "[seu preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Peça dobrada ao lado do celular apoiado, a mão aponta para a tela do WhatsApp.",
+    "fala": "Me manda o tamanho.",
+    "textoNaTela": "Manda o tamanho"
+   }
+  ],
+  "legenda": "Parece réplica? Vira a gola comigo. Preço: [seu preço]. Manda o tamanho.",
+  "dica": "Filme a etiqueta com o celular fixo e a janela de lado para o texto aparecer nítido; a mão entra e sai do quadro, e uma pessoa só consegue gravar tudo assim.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Sua mãe perguntou do tamanho",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de corpo inteiro, de lado, veste uma peça oversized e puxa a manga para baixo.",
+    "fala": "Sua mãe já perguntou se não tinha do tamanho certo?",
+    "textoNaTela": "Do tamanho certo?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close da lateral do ombro: a mão empurra o ombro para baixo e solta, o caimento fica no quadro.",
+    "fala": "Isso aqui é o ombro caído. Não é erro de tamanho.",
+    "textoNaTela": "Ombro caído, não é erro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa volta a olhar para a câmera e segura uma folha com a condição escrita.",
+    "fala": "Quem pedir no grupo entra na condição: [condição do pedido].",
+    "textoNaTela": "[condição do pedido]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Pessoa aponta para a câmera com a peça dobrada na outra mão.",
+    "fala": "Quem gosta do largo, me conta qual tamanho você usa.",
+    "textoNaTela": "Qual tamanho você usa?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa levanta o celular com a tela do grupo aberta, mostrando o campo de resposta.",
+    "fala": "Responde no grupo com o tamanho.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Quem já ouviu que o oversized está grande demais? Responde no grupo com o tamanho que você usa. Condição: [condição do pedido].",
+  "dica": "Grave de perfil, com o celular apoiado numa caixa, porque o ombro caído só aparece de lado; de frente a peça parece qualquer outra.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Oversized que não gira na rua",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos abrindo uma caixa sobre a mesa; uma peça oversized sai de dentro e cai na madeira com a manga para fora.",
+    "fala": "Oversized que é só número maior não gira na rua.",
+    "textoNaTela": "Oversized que é só número"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Câmera fixa em close lateral: a mão pega a manga, puxa e solta; o ombro para onde cai e fica visível.",
+    "fala": "Pega a manga, puxa e solta. Vê onde o ombro para.",
+    "textoNaTela": "Veja onde o ombro para"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesa com as peças dobradas lado a lado; a mão aponta para uma folha escrita com a condição do pedido.",
+    "fala": "Pedido mínimo de [quantidade mínima] peças, e a condição é [condição do pedido].",
+    "textoNaTela": "Mínimo: [quantidade mínima]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão passa por cima das peças dobradas, uma a uma, como quem monta o pedido da loja da esquina.",
+    "fala": "Monte o pedido pensando na sua rua, não só no número.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Celular apoiado na caixa, a mão aponta para a tela do WhatsApp aberta.",
+    "fala": "Chama no WhatsApp e diz qual peça você quer.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Oversized que é só número maior não gira na rua. Pedido mínimo de [quantidade mínima] peças, condição: [condição do pedido]. Chama no WhatsApp.",
+  "dica": "Prenda o celular numa caixa, de cima da mesa, e deixe a mão entrar no quadro sem sair dele; assim uma pessoa só consegue gravar as peças e o pedido.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Empresta essa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de camiseta segura um moletom no braço e aponta para o celular apoiado num tripé. Enquadramento da cintura para cima.",
+    "fala": "Me empresta essa? Devolvo amanhã.",
+    "textoNaTela": "Devolvo amanhã"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close num cabide vazio pendurado no quarto. A mão empurra o cabide e ele balança.",
+    "fala": "Faz tempo que ela não volta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa pega outra peça da mesma pilha e puxa a malha entre os dedos, mostrando o tecido de perto.",
+    "fala": "Por isso eu compro a minha. Pega a malha e sente o peso.",
+    "textoNaTela": "Malha pesada na mão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na estampa. Dois dedos esticam a estampa para os lados e depois soltam.",
+    "fala": "Estica a estampa. Confere você mesmo.",
+    "textoNaTela": "Estica a estampa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Pessoa veste a peça diante do espelho e vira de lado, mostrando a barra e o ombro.",
+    "fala": "Essa eu não empresto. Você pode provar.",
+    "textoNaTela": "Não empresto. Prova."
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segura um cabide com a peça pendurada, em frente à câmera, com a etiqueta do tamanho visível.",
+    "fala": "Me fala o tamanho no WhatsApp.",
+    "textoNaTela": "Fala o tamanho"
+   }
+  ],
+  "legenda": "Empréstimo, só se for pra devolver. Quer a sua? Me fala o tamanho no WhatsApp: [seu número]",
+  "dica": "Deixe o cabide vazio no quadro antes de gravar a fala do empréstimo, porque é o vazio que faz a piada funcionar; sem ele, a fala vira só uma pergunta.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Tamanho certo, mãe",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das costas no espelho do quarto. Camiseta larga caindo no ombro. Celular apoiado na cômoda, de frente para o espelho.",
+    "fala": "Tamanho errado, mãe? Não. É oversized.",
+    "textoNaTela": "Oversized, não tamanho errado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "De lado, a pessoa puxa a barra da camiseta até o meio da coxa e solta. A barra cai reta sozinha.",
+    "fala": "Olha a barra. Cai reta sozinha.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "De lado, a pessoa levanta o braço. A manga desce e o ombro fica caído, sem apertar.",
+    "fala": "Ombro caído de verdade, não número maior.",
+    "textoNaTela": "Ombro caído, não número maior"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa senta numa cadeira de costas para a parede. A camiseta não sobe na barriga.",
+    "fala": "Senta nela também. Não sobe.",
+    "textoNaTela": "Senta, não sobe"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close na malha. Dois dedos apertam a malha e soltam, e ela volta ao lugar.",
+    "fala": "Pega na malha. Sente o peso.",
+    "textoNaTela": "Malha pesada na mão"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Câmera parada numa mão segurando a peça dobrada, com o cabide pendurado ao lado.",
+    "fala": "Me fala seu tamanho no WhatsApp.",
+    "textoNaTela": "Manda seu tamanho"
+   }
+  ],
+  "legenda": "Oversized de verdade tem ombro caído e caimento reto. Manda seu tamanho no WhatsApp: [seu número]",
+  "dica": "Fixe o celular na cômoda e grave a barra e o ombro em planos separados, depois corte entre eles, porque com um plano só a troca de ângulo some e a graça da barra cai.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close do ombro de quem veste a peça, câmera de lado mostrando a queda do ombro",
+    "fala": "Repara no ombro. Ele cai assim, de lado.",
+    "textoNaTela": "Ombro caído de lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça vestida por cima do corpo, virando de costas na frente de uma parede, barra no comprimento final",
+    "fala": "Visto e viro de costas. A barra fica nessa altura.",
+    "textoNaTela": "Barra na altura certa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Sentado num banco, plano da cintura para baixo com a malha no joelho e no quadril",
+    "fala": "Sento. Olha a malha, ela volta sem marcar.",
+    "textoNaTela": "Sentado, sem marcar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Andando até a porta de costas para a câmera, barra balançando a cada passo",
+    "fala": "Ando até a porta. A barra não sobe nem vira.",
+    "textoNaTela": "Andando, barra fica"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Plano médio de quem usa a peça parado na frente do celular, mostrando a tela com o WhatsApp",
+    "fala": "Qual tamanho você veste? Me fala no WhatsApp [seu número].",
+    "textoNaTela": "Qual tamanho você veste?"
+   }
+  ],
+  "legenda": "[nome da peça] no corpo: sentando, virando e andando, sem corte no meio, para você ver o resultado. Qual tamanho você veste? Chama no WhatsApp [seu número].",
+  "dica": "Grave com a peça que você realmente vende e sem editar o teste; se alguém te ajudar, peça para ficar fora do quadro.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Estampa esticada e costura",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão puxando a estampa com os dedos abertos, câmera fixa no detalhe, peça estendida sobre o balcão",
+    "fala": "Puxo a estampa assim.",
+    "textoNaTela": "Puxa a estampa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão solta a estampa e o plano fica no detalhe até ela assentar de volta",
+    "fala": "Solto. Ela volta pro lugar.",
+    "textoNaTela": "Volta pro lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça virada do avesso, close na costura da barra, dedo correndo pela linha",
+    "fala": "Viro do avesso e passo o dedo na costura da barra.",
+    "textoNaTela": "Costura da barra"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça dobrada sobre a mesa, a mão alisa a estampa e a câmera fica no detalhe dela",
+    "fala": "Dobro e alizo com a mão. A estampa fica lisa.",
+    "textoNaTela": "Estampa lisa"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular na mão com a conversa do WhatsApp aberta, peça dobrada ao lado, rosto fora do quadro",
+    "fala": "Qual estampa você quer ver de perto? Me fala no WhatsApp [seu número].",
+    "textoNaTela": "Qual estampa você quer?"
+   }
+  ],
+  "legenda": "Estampa puxada, solta e alisada, costura da barra por dentro. Tudo filmado sem corte. Qual estampa você quer ver de perto? Me fala no WhatsApp [seu número].",
+  "dica": "Use a mesma peça do começo ao fim e não troque por outra no meio do teste; se a estampa não voltar lisa, mostre isso mesmo e fale o que você faria.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Medida sem chute",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de mão pousando a camiseta favorita dobrada na mesa, ao lado da peça da loja.",
+    "fala": "Oversized errado? Mede antes de pedir.",
+    "textoNaTela": "Mede antes de pedir"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close de fita métrica medindo a largura do peito da camiseta, deitada e lisa sobre a mesa.",
+    "fala": "Mede a camiseta que você mais usa, de axila a axila, deitada e sem esticar.",
+    "textoNaTela": "Axila a axila, deitada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mesma fita, mesma posição, medindo a peça da loja deitada ao lado da camiseta.",
+    "fala": "A peça da loja tem [medida do peito] de axila a axila. Compara com a sua.",
+    "textoNaTela": "Compara com a sua camiseta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Quem grava veste a peça. Celular apoiado numa caixa, a pessoa senta e levanta o braço e a câmera mostra a barra.",
+    "fala": "No corpo, a medida do peito decide a folga do ombro. Senta e levanta o braço.",
+    "textoNaTela": "Medida do peito decide a folga"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Peça dobrada na mesa com a fita métrica enrolada em cima.",
+    "fala": "Manda sua medida de peito no WhatsApp.",
+    "textoNaTela": "Manda sua medida no WhatsApp"
+   }
+  ],
+  "legenda": "Não sabe qual tamanho veste? Mede a camiseta que você mais usa, de axila a axila, e manda a medida no WhatsApp. [número do WhatsApp]",
+  "dica": "Use a mesma fita e a mesma mesa nas duas medidas, sem esticar nenhuma. Se uma for esticada e a outra deitada, a comparação engana quem compra.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Frente, costas e avesso",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de frente para a câmera com a peça no corpo, começa a girar devagar.",
+    "fala": "Todo mundo olha a frente. Vira aí comigo.",
+    "textoNaTela": "Todo mundo olha a frente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da estampa na frente. A mão estica a estampa e solta, ela volta sem marca.",
+    "fala": "Frente é a estampa. Passa a mão e vê se ela acompanha o corpo.",
+    "textoNaTela": "Passa a mão na estampa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Pessoa vira de costas. Close na costura do ombro e na barra, a peça cai reta.",
+    "fala": "Costas. O ombro cai na costura, e é isso que faz parecer feito e não só grande.",
+    "textoNaTela": "Ombro na costura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Pessoa segura a peça do avesso. Close na costura interna e no acabamento da barra, sem fiapo solto.",
+    "fala": "Por dentro, o acabamento. Olha a costura e decide sem chute.",
+    "textoNaTela": "Olha por dentro"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa de frente para a câmera, peça na mão, sem cortes.",
+    "fala": "Quer ver outra peça por dentro? Responde aqui no grupo.",
+    "textoNaTela": "Responde aqui no grupo"
+   }
+  ],
+  "legenda": "Frente, costas e avesso da mesma peça. Qual você quer ver por dentro? Responde aqui no grupo.",
+  "dica": "Grave o avesso na mesma luz da frente. Se a luz mudar entre as cenas, a costura parece outra peça e a conversa muda de assunto.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Dúvidas na mão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de mão segurando um oversized pendurado num gancho no estoque. A mão puxa o ombro da peça para baixo. Sem rosto na tela.",
+    "fala": "Acha que oversized é só número maior? Olha o ombro.",
+    "textoNaTela": "Oversized é só número maior?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close no ombro da peça. A mão puxa a costura do ombro e a linha desce até o braço, câmera parada.",
+    "fala": "A linha do ombro é o que cai no corpo. Ela separa oversized de peça só grande.",
+    "textoNaTela": "A linha do ombro cai"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close na malha da manga. A mão aperta a malha, solta, e a câmera mostra a malha em repouso.",
+    "fala": "Essa malha é [gramatura da malha]. Peso maior segura a forma no corpo.",
+    "textoNaTela": "Peso da malha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Peça segurada contra a luz de uma janela, sem nada atrás. Close no tecido com a luz passando ou não.",
+    "fala": "Contra a janela, se a luz passa, você decide se vai com camiseta por baixo.",
+    "textoNaTela": "Deixa passar luz? Pergunta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Peça dobrada sobre a mesa, etiqueta de preço visível, câmera parada.",
+    "fala": "Qual dúvida você quer ver na sua peça? Chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Dúvida de caimento, malha ou transparência? Chama no WhatsApp e a gente mostra na peça. [número do WhatsApp]",
+  "dica": "Grave as quatro cenas com a mesma luz de janela e o mesmo fundo liso. Se a cor da peça mudar entre uma cena e outra, a dúvida de quem assiste muda junto.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Câmera de cima numa mesa de envio. Duas mãos pegam uma pilha de peças dobradas e colocam na caixa aberta.",
+    "fala": "Isso aqui vai embora hoje.",
+    "textoNaTela": "Pedido saindo agora"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas mãos separando uma peça, virando a etiqueta e conferindo o tamanho.",
+    "fala": "Separo, confiro o tamanho e dobro cada peça.",
+    "textoNaTela": "Separar, conferir, dobrar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Plano médio da peça sendo dobrada e colocada dentro do saco plástico.",
+    "fala": "Depois fecho o saco e a caixa.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pilha de caixas fechadas sobre a mesa, com os nomes dos clientes cobertos por fita. A câmera passa devagar pela pilha.",
+    "fala": "Hoje saem [quantidade] pedidos.",
+    "textoNaTela": "Hoje saem [quantidade] pedidos"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close na etiqueta de envio colada na caixa, com o nome coberto.",
+    "fala": "Quem comprou recebe em [prazo].",
+    "textoNaTela": "Prazo: [prazo]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caixas empilhadas no canto da loja, a câmera anda ao lado da pilha.",
+    "fala": "Cada caixa dessas é alguém esperando a peça.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Tela do celular mostrando o WhatsApp da loja, com a mão apontando para a tela.",
+    "fala": "Chama no WhatsApp e escolhe a sua.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido saindo da mesa de envio hoje. Se quiser uma peça, chama no WhatsApp da loja.",
+  "dica": "Grave só em dia de envio real, com pedidos de verdade na mesa, para que a prova apareça na tela e não só na fala.",
+  "nota": 6.1
+ }
 ]

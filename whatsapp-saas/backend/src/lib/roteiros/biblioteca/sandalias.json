@@ -1,0 +1,744 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Preço depois das três coisas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos segurando a sandália com a sola virada para cima.",
+    "fala": "Antes do preço, olha três coisas nessa sandália.",
+    "textoNaTela": "Três coisas antes do preço"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa a tira do dedão e solta, a tira volta para o lugar.",
+    "fala": "Primeiro, a tira. Puxa e vê se ela volta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Solado dobrado na mão, em close, mostrando a borracha por inteiro.",
+    "fala": "Segundo, o solado. Dobra e olha a borracha.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Sandália calçada e andando no piso liso, câmera baixa acompanhando o pé.",
+    "fala": "Terceiro, o salto. Anda no piso liso e vê a altura.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos seguram a sandália em frente à câmera, sem mostrar rosto, parada por um instante.",
+    "fala": "Essas três coisas são o que a cliente olha antes de pedir.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão coloca um papel com o preço escrito ao lado da sandália.",
+    "fala": "O preço é [seu preço]. Me fala o tamanho que eu separo.",
+    "textoNaTela": "Preço: [seu preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segura o celular com a conversa do WhatsApp aberta e mostra a tela.",
+    "fala": "Manda o tamanho no WhatsApp.",
+    "textoNaTela": "Manda o tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Antes do preço, veja três coisas: tira, solado e salto. Preço: [seu preço]. Manda o tamanho no WhatsApp.",
+  "dica": "Como o rosto não aparece, grave com o celular preso numa caixa na altura da mesa e narre a fala depois, no mesmo lugar, para manter o som parecido com a cena.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fina ou larga no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa olha para a câmera segurando uma papete de tira fina na mão esquerda e uma de tira larga na direita.",
+    "fala": "Tira fina ou tira larga: qual você usa o dia todo?",
+    "textoNaTela": "Fina ou larga?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da papete de tira fina, passando a tira entre dois dedos para mostrar a largura.",
+    "fala": "Essa é a fina. Passa entre dois dedos e você vê a largura.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da papete de tira larga, com a tira cobrindo a frente do pé na tela.",
+    "fala": "Essa é a larga. Ela cobre mais o peito do pé.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "As duas papetes lado a lado no chão de piso liso, em plano aberto, com a pessoa calçando a primeira.",
+    "fala": "Em casa, calça as duas e anda no piso liso antes de decidir.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa levanta uma papete em cada mão na altura do rosto, olhando para a câmera.",
+    "fala": "Qual você leva? Responde com um pra fina e dois pra larga.",
+    "textoNaTela": "Responde: fina ou larga"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa aponta para a tela do celular com o grupo aberto.",
+    "fala": "Digita fina ou larga no grupo.",
+    "textoNaTela": "Digita fina ou larga no grupo"
+   }
+  ],
+  "legenda": "Tira fina ou tira larga: qual você usa o dia todo? Digita fina ou larga no grupo.",
+  "dica": "Grave de frente, com o celular apoiado numa caixa na altura do rosto, e faça os closes com a mesma mão que segura a peça, para não depender de ninguém.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido montado na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos separando papetes de cores diferentes sobre a mesa do estoque, pegando uma por uma e empilhando.",
+    "fala": "Esse pedido vai sendo montado peça por peça, olha.",
+    "textoNaTela": "Pedido montado peça por peça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos pegam uma rasteirinha de tira fina e dobram o solado para mostrar a borracha.",
+    "fala": "Essa entra no pedido porque [motivo da peça].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Papete de outra cor entra na pilha, a câmera acompanha a mão até ela cair no lugar.",
+    "fala": "Cada cor entra para completar a grade que a cliente pede.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Sandália de salto bloco colocada na mesa ao lado das outras, com a câmera baixa mostrando o solado.",
+    "fala": "Salto bloco no meio da pilha, para a cliente ver a altura.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão escreve o pedido mínimo num papel e encosta o papel na pilha de caixas.",
+    "fala": "O pedido mínimo é [pedido mínimo] peças.",
+    "textoNaTela": "Pedido mínimo [pedido mínimo]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera sobe devagar mostrando a mesa cheia de peças prontas para embalar.",
+    "fala": "Condição: [condição]. Sem tamanho escolhido, não fecha.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular fica parado na mesa, mão aponta para a tela com o WhatsApp aberto.",
+    "fala": "Me chama no WhatsApp com o tamanho da grade.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido montado peça por peça. Pedido mínimo [pedido mínimo]. Condição: [condição]. Chama no WhatsApp.",
+  "dica": "Prenda o celular numa pilha de caixas para filmar a mesa de cima, assim não precisa de outra pessoa para segurar a câmera.",
+  "nota": 6
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Papete na areia: três tentativas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano baixo na areia. Pé descalço anda e a papete de tira fina fica enterrada para trás. A pessoa não olha para trás.",
+    "fala": "Fui embora da praia e deixei a sandália.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nos pés no gramado. Salto fino afunda a cada passo e a câmera mostra o buraco de cada pisada.",
+    "fala": "Tentei salto fino no gramado. Afundou a cada passo.",
+    "textoNaTela": "Salto fino afundou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Piso molhado da cozinha. Chinelo de dedo escorrega e a mão segura a borda da pia.",
+    "fala": "Tentei chinelo de dedo na cozinha molhada. Quase fui ao chão.",
+    "textoNaTela": "Chinelo escorregou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesmo gramado da primeira tentativa. Salto bloco caminha em passo firme, sem parar, e a câmera acompanha o pé.",
+    "fala": "Terceira: salto bloco. Ele anda no gramado.",
+    "textoNaTela": "Salto bloco no gramado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão dobra o solado ao meio e solta. A sandália volta reta sobre o chão.",
+    "fala": "Dobro o solado na mão e ele volta reto.",
+    "textoNaTela": "Solado volta reto"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Sandália sobre o balcão, etiqueta virada para a câmera. Câmera fixa, sem movimento.",
+    "fala": "Me chama no WhatsApp e diz o tamanho e a cor.",
+    "textoNaTela": "Salto bloco: [seu preço]"
+   }
+  ],
+  "legenda": "Deixou a sandália na areia? Veja as três tentativas no vídeo. Me chama no WhatsApp com o tamanho e a cor. Preço: [seu preço].",
+  "dica": "Você grava sozinho: encoste o celular numa caixa no chão para o plano baixo e grave as três tentativas no mesmo lugar, senão a diferença do piso não aparece.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim olhar: vídeo para o grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio no balcão de loja. Cliente pega uma rasteirinha do expositor e segura na mão. Vendedora ao fundo com sacola vazia.",
+    "fala": "Só vim olhar, juro.",
+    "textoNaTela": "CLIENTE"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cliente puxa a tira com o dedo e olha para a vendedora. Close na tira.",
+    "fala": "Essa tira solta depois de duas semanas?",
+    "textoNaTela": "CLIENTE"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Vendedora vira a sandália, dobra o solado e puxa a tira com o dedo. A tira volta ao lugar.",
+    "fala": "Dobra o solado. Vê a tira, ela fica no lugar.",
+    "textoNaTela": "VENDEDORA"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cliente segura três pares no braço e aponta um de cada vez para a câmera.",
+    "fala": "Essa pra praia, essa pro shopping.",
+    "textoNaTela": "CLIENTE"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Vendedora ao balcão com a sacola aberta, esperando a resposta.",
+    "fala": "Você calça qual número?",
+    "textoNaTela": "Número do calçado"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Cliente pousa a sacola cheia no balcão, olha para a câmera e espera.",
+    "fala": "Manda no grupo seu número do calçado e a cor.",
+    "textoNaTela": "Número do calçado e cor"
+   }
+  ],
+  "legenda": "Quem aqui também disse que só ia olhar? Manda no grupo seu número do calçado e a cor que você quer.",
+  "dica": "Uma pessoa só: troque de lado, de camiseta e de posição a cada corte e escreva CLIENTE ou VENDEDORA na tela antes de cada fala, para ninguém achar que é cliente de verdade.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Três testes antes de vender sandália",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão segurando uma rasteirinha, solado virado para a câmera, o celular apoiado na altura da mão.",
+    "fala": "Antes de vender uma sandália, eu faço isso.",
+    "textoNaTela": "Antes de vender"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na tira do dedão, esticada entre dois dedos. A tira puxa e solta, e volta para o lugar.",
+    "fala": "Primeiro a tira. Puxo e solto. Se ela volta no lugar, passou.",
+    "textoNaTela": "Puxa e solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na mão dobrando o solado ao meio, a borracha virada para a câmera.",
+    "fala": "Depois o solado. Dobro e vejo se a borracha racha.",
+    "textoNaTela": "Dobra e olha a borracha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano dos pés andando no piso liso, salto bloco em destaque, sem cortar durante os passos.",
+    "fala": "Por último, ando com ela no piso liso. Salto bloco tem que firmar.",
+    "textoNaTela": "Anda no piso liso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano médio de você com a sandália na mão, olhando para a câmera.",
+    "fala": "Essa parte eu ensino para a cliente: ela faz o mesmo na loja antes de levar.",
+    "textoNaTela": "Faz o mesmo na loja"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close no rosto e na sandália na mão, sorrindo de canto, para fechar o vídeo.",
+    "fala": "Quer uma dessas? Me chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de vender, eu faço três testes: tira, solado e salto. Quer ver o resultado de cada um? Me chama no WhatsApp.",
+  "dica": "Com um celular só, grave cada teste parado numa posição. Para o close, aproxime a sandália do celular em vez de mexer no fundo, assim o corte fica limpo sem outra pessoa.",
+  "nota": 7
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia na sandália",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close no pé fechando a fivela no tornozelo, a fivela sendo travada com o dedo.",
+    "fala": "Vou fechar a fivela e andar com ela.",
+    "textoNaTela": "Fecha a fivela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano médio de corpo inteiro andando até a porta e voltando, sem corte, a tira do dedão em foco.",
+    "fala": "Ando até a porta e volto. Vê a tira, ela não sai do lugar.",
+    "textoNaTela": "Ida e volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close no salto bloco no piso liso, um passo firme e uma pausa de dois segundos.",
+    "fala": "Agora o salto bloco no piso liso. Ele firma no chão.",
+    "textoNaTela": "Salto firme no chão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Você senta, cruza a perna e mostra a sola de baixo para a câmera.",
+    "fala": "Sento e mostro a sola de baixo. É isso que vai pro chão.",
+    "textoNaTela": "A sola de baixo"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Plano médio de você com a sandália calçada, olhando para a câmera.",
+    "fala": "Quer pra você? Me manda o tamanho e a cor no WhatsApp.",
+    "textoNaTela": "Manda tamanho e cor"
+   }
+  ],
+  "legenda": "Teste do dia a dia: fecho a fivela, ando até a porta, subo no salto bloco e mostro a sola. Manda o tamanho e a cor no WhatsApp.",
+  "dica": "Filme cada ação inteira, sem parar, com o celular apoiado numa caixa ou tripé. Se o celular se mexer ou você parar para ajeitar, refaça a ação desde o começo.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Número contra o tênis",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão segurando a sandália pela tira, com a etiqueta de numeração virada para a câmera, sobre a bancada.",
+    "fala": "Na etiqueta está o número. No seu pé, cabe?",
+    "textoNaTela": "Número bate com o tênis?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano médio da bancada: a mão do lojista pousa um tênis de número conhecido ao lado da sandália, lado a lado.",
+    "fala": "Pego um tênis que já sei o número e coloco do lado.",
+    "textoNaTela": "Tênis de referência do lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na ponta da palmilha da sandália encostada na ponta do tênis, mostrando onde termina cada uma.",
+    "fala": "Encosto a palmilha na ponta do tênis e vejo a sobra.",
+    "textoNaTela": "Palmilha encostada na ponta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da tira do dedão esticada entre dois dedos da mão do lojista, sem forçar.",
+    "fala": "Depois olho a tira do dedão, sem apertar.",
+    "textoNaTela": "Tira do dedão sem apertar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do solado dobrado na mão, mostrando a borracha por inteiro.",
+    "fala": "Dobro o solado na mão para ver a borracha.",
+    "textoNaTela": "Borracha do solado"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão do lojista apontando para a câmera com o celular, em frente à sandália e ao tênis lado a lado.",
+    "fala": "Manda o número do seu tênis aqui no grupo.",
+    "textoNaTela": "Manda o número no grupo"
+   }
+  ],
+  "legenda": "O número da etiqueta é só um ponto de partida. Antes de dizer qual é o seu, comparo a sandália com um tênis de número conhecido, olho a sobra e a tira do dedão. Manda o número do seu tênis aqui no grupo que eu te respondo.",
+  "dica": "Grave com o celular apoiado na bancada, sem ninguém passando na frente, e com o tênis de referência já posicionado ao lado da sandália antes de começar, para não precisar largar o celular no meio da gravação.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Sandália: de fora para dentro",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de busto para cima, olhando para a câmera, segura a sandália pela tira na altura do peito. No primeiro quadro, ela já vira a sandália para mostrar o avesso.",
+    "fala": "Todo mundo olha a tira. Ninguém vira a sandália.",
+    "textoNaTela": "O avesso ninguém filma"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da tira fina e da fivela no tornozelo. A mão fecha a fivela no furo.",
+    "fala": "De fora: tira e fivela. Isso todo mundo vê.",
+    "textoNaTela": "De fora: tira e fivela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa dá uns passos no piso liso, close no pé, a fivela acompanhando o calcanhar.",
+    "fala": "Dá uns passos. A fivela fica no lugar.",
+    "textoNaTela": "Anda, a fivela fica"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Sandália virada de cabeça para baixo, close no solado. Uma gota de água cai na borracha e escorre pelos sulcos.",
+    "fala": "Agora vira. A água escorre pelos sulcos.",
+    "textoNaTela": "Virou: o solado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no avesso, na costura da tira com a sola. A mão puxa a tira e ela continua presa.",
+    "fala": "No avesso, a tira costurada na sola. Puxa, ela não sai.",
+    "textoNaTela": "Costura da tira na sola"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa de busto para cima, olha para a câmera e aponta para a sandália virada.",
+    "fala": "Me fala no grupo o número que você calça.",
+    "textoNaTela": "Fala o número no grupo"
+   }
+  ],
+  "legenda": "Quem revende já sabe: a parte de fora todo mundo vê. Pelo avesso, a gente mostra a costura e o solado. No grupo, manda o número que você calça.",
+  "dica": "Com um celular só, grave os closes do avesso separado, com a mesma luz e a mesma sandália, e encaixe por cima da fala da pessoa, para o corte não aparecer.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho: medir antes de pedir",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close do pé descalço no chão liso. A fita métrica encostada no calcanhar, a mão estica até a ponta do dedão.",
+    "fala": "Não chuta o número. Mede antes.",
+    "textoNaTela": "Mede antes de pedir"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da fita marcando o comprimento do calcanhar até a ponta do dedão, a câmera fixa na fita.",
+    "fala": "Do calcanhar até a ponta do dedão. Anota o número.",
+    "textoNaTela": "Calcanhar até o dedão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Sandália que a cliente já usa, deitada ao lado da fita, a sola encostada no molde do pé.",
+    "fala": "Sola do mesmo tamanho? A medida bate.",
+    "textoNaTela": "Compara com uma que serve"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pé calçando a sandália, em pé, de lado. Dá três passos no piso liso e para.",
+    "fala": "Dá uns passos. O calcanhar fica no lugar.",
+    "textoNaTela": "Anda, o calcanhar fica"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta dentro da sandália, com a numeração impressa.",
+    "fala": "Nossa numeração segue a grade: [numeração da grade].",
+    "textoNaTela": "Confere na etiqueta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pé no chão, mão ao lado da fita, celular na mão mostrando a tela de mensagem em branco.",
+    "fala": "Manda a medida em centímetros no direct.",
+    "textoNaTela": "Manda a medida"
+   }
+  ],
+  "legenda": "Antes de pedir, mede o pé do calcanhar até a ponta do dedão e compara com uma sandália que já serve. Manda a medida no direct.",
+  "dica": "Prenda a fita com fita crepe no chão para não precisar de ajuda, e apoie o celular numa caixa de frente para o pé, com a fita visível na tela.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Rasteira: tira, piso molhado e número",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos. A tira fina da rasteirinha entre dois dedos, puxada até o limite e solta de repente. Celular parado, fundo da loja desfocado.",
+    "fala": "Puxo a tira até o limite. Solto. Volta no lugar.",
+    "textoNaTela": "A tira volta no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do solado dobrado na mão, mostrando os sulcos da borracha. Depois a sandália molhada pinga na pia.",
+    "fala": "No molhado, olha os sulcos do solado.",
+    "textoNaTela": "Sulcos para piso molhado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da tira fina entre o dedão e o segundo dedo de quem calça, a mão mostra a largura da tira.",
+    "fala": "Dedão sensível? A tira passa aqui. Olha a largura.",
+    "textoNaTela": "Dedão: olha a largura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita métrica no pé, do calcanhar até a ponta do dedão, em close.",
+    "fala": "Na dúvida, mede o pé. Grade: [numeração da grade].",
+    "textoNaTela": "Mede antes de escolher"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Rasteira no estoque. A mão levanta pela tira e gira a peça devagar, a câmera acompanha.",
+    "fala": "Com isso você escolhe sem chute.",
+    "textoNaTela": "Escolhe sem chute"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão ao lado da peça, segurando o celular com a tela de mensagem em branco.",
+    "fala": "Manda no WhatsApp o número que você calça: [número do WhatsApp].",
+    "textoNaTela": "Manda seu número"
+   }
+  ],
+  "legenda": "Três dúvidas de quem compra rasteirinha: tira, piso molhado e número. Manda no WhatsApp o número que você calça.",
+  "dica": "Grave a voz depois, com o celular parado, e corte cada resposta no mesmo ponto de luz, para os closes parecerem uma sequência só.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio com pedidos reais",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mesa de envio. Uma mão tira duas rasteiras de dentro de uma caixa aberta. Nome e endereço da etiqueta estão cobertos com fita.",
+    "fala": "Olha o que sai daqui num dia de envio.",
+    "textoNaTela": "Dia de envio de verdade"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão dobrando o solado de uma papete para mostrar a borracha. Câmera fixa, mesa de madeira ao fundo.",
+    "fala": "Cada par é conferido antes de fechar a caixa.",
+    "textoNaTela": "Conferido antes de fechar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mãos colocam um salto bloco e um chinelo de dedo lado a lado dentro da mesma caixa, depois fecham a tampa.",
+    "fala": "No mesmo envio pode ir papete, rasteira e salto bloco.",
+    "textoNaTela": "Modelos misturados no mesmo envio"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Etiqueta colada na caixa fechada. Ao fundo, a pilha de caixas da fila de envio ocupa a prateleira.",
+    "fala": "Essa fila é a mesma que você vê na tela.",
+    "textoNaTela": "Fila de envio de verdade"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A câmera sobe até a mão segurando a caixa com a etiqueta virada para a lente.",
+    "fala": "Chama no WhatsApp e pergunta o preço das rasteiras.",
+    "textoNaTela": "WhatsApp: [seu WhatsApp]"
+   }
+  ],
+  "legenda": "Mesa de envio de hoje, com pedido saindo daqui. Chama no WhatsApp [seu WhatsApp] e pergunta a grade.",
+  "dica": "Grave só em dia de envio real, com as caixas que já existem na loja. Se o celular for o único, filme do mesmo ângulo, apoiado numa caixa, sem pedir ajuda de ninguém.",
+  "nota": 6
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça usada ao lado da nova",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de duas rasteiras lado a lado sobre o piso de cimento, mãos segurando as duas, uma com marcas de uso.",
+    "fala": "Duas rasteiras, uma nova e uma usada há [tempo de uso].",
+    "textoNaTela": "Compara as duas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Tira do dedão esticada entre dois dedos na peça usada e depois na nova, câmera parada.",
+    "fala": "Olha a tira do dedão nas duas. Vê o que mudou depois desse tempo.",
+    "textoNaTela": "Tira do dedão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Solado virado para cima, a peça usada ao lado da nova sobre a mesa, lado a lado.",
+    "fala": "Agora a sola. Compara o desenho do solado com o da nova.",
+    "textoNaTela": "Compara o solado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Salto bloco das duas no piso liso, uma ao lado da outra, só as bases aparecendo.",
+    "fala": "E o salto bloco, a base de cada uma.",
+    "textoNaTela": "Base do salto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão pega as duas pela tira e coloca lado a lado na prateleira da loja.",
+    "fala": "Para comparar, nada melhor que ver as duas juntas.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Duas rasteiras lado a lado. A mão aponta para a numeração gravada na tira.",
+    "fala": "Me fala seu tamanho no WhatsApp [seu WhatsApp].",
+    "textoNaTela": "Manda seu tamanho"
+   }
+  ],
+  "legenda": "Uma rasteira nova e uma usada lado a lado. Compara e me fala seu tamanho no WhatsApp [seu WhatsApp].",
+  "dica": "Use uma peça que alguém da loja realmente usou. Se a peça usada não existir, não grave este vídeo, porque a comparação precisa ser verdadeira.",
+  "nota": 6
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Foto de cliente com autorização",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na tela de um celular mostrando a foto de um pé de mulher com rasteira na calçada. O dedo rola a foto devagar.",
+    "fala": "Essa foto é de [apelido da cliente], com autorização dela.",
+    "textoNaTela": "Foto de cliente, autorizada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na tira do dedão da rasteira real, na mão de quem grava, ao lado do celular com a foto aberta.",
+    "fala": "Essa tira é a mesma peça que você vê na foto.",
+    "textoNaTela": "A mesma peça da foto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça real sobre a mesa. A mão puxa a tira do dedão para o lado e solta, a tira volta para o lugar.",
+    "fala": "Puxo a tira e ela volta para o lugar.",
+    "textoNaTela": "Ela volta para o lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Volta para a foto no celular, com zoom no salto bloco do pé da cliente.",
+    "fala": "No salto bloco, a base aparece inteira na foto.",
+    "textoNaTela": "Base do salto na foto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na sola real virada para a câmera. O dedo passa pela borracha, devagar.",
+    "fala": "A sola aparece inteira, sem falha de colagem.",
+    "textoNaTela": "Sola sem falha de colagem"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Lojista olha para a câmera segurando a rasteira ao lado do celular com a foto.",
+    "fala": "Chama no WhatsApp [seu WhatsApp] e fala seu número.",
+    "textoNaTela": "Manda seu número de calçar"
+   }
+  ],
+  "legenda": "Foto de cliente usando a rasteira, com autorização dela. Manda seu número de calçar no WhatsApp [seu WhatsApp].",
+  "dica": "Só grave se a cliente tiver autorizado a foto por escrito e a peça na mão for a mesma que aparece nela; sem isso, troque a cena por uma foto sua da peça.",
+  "nota": 5.8
+ }
+]

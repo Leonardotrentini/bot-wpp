@@ -1,297 +1,1018 @@
 [
-  {
-    "tipo": "oferta",
-    "destino": "anuncio",
-    "titulo": "Escolhe em cima, escolhe embaixo",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Duas fileiras na mesa: tops em cima, calcinhas embaixo. As mãos puxam uma peça de cada e juntam no centro.",
-        "fala": "Escolhe em cima. Escolhe embaixo. Montou, sai por [preço do conjunto].",
-        "textoNaTela": "Biquíni montado por você"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mão tira a cortininha do centro e coloca um top de alça larga, mantendo a mesma calcinha.",
-        "fala": "Quer mais sustentação? Sai a cortininha, entra a alça larga.",
-        "textoNaTela": "Troca de cima"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mão tira a calcinha asa-delta e coloca a hot pant.",
-        "fala": "Quer cobrir mais? Sai a asa-delta, entra a hot pant.",
-        "textoNaTela": "Troca de baixo"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Close nas etiquetas das duas peças, de tamanhos diferentes, lado a lado.",
-        "fala": "E tamanho, dá pra combinar assim: [sua regra de tamanhos].",
-        "textoNaTela": "Busto e quadril não são gêmeos"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "A mão molha a peça mais clara da mesa em uma bacia e mostra os dedos por dentro, contra a janela.",
-        "fala": "Molhei a mais clara da mesa, com a mão dentro: [o que aparece].",
-        "textoNaTela": "Antes que você pergunte"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "A pessoa que grava aparece de rosto, enxugando a mão, e vira a câmera para mostrar a loja inteira atrás dela.",
-        "fala": "O preço é esse porque [motivo da condição]. E a loja é essa aqui, ó.",
-        "textoNaTela": "Prazer!"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "A mesa vista de cima, com três combinações montadas. Ao lado de cada uma, um papel com a letra A, B ou C.",
-        "fala": "Me chama no WhatsApp e manda a letra da sua preferida.",
-        "textoNaTela": "Só a letra já serve"
-      }
-    ],
-    "legenda": "Cortininha com hot pant, alça larga com asa-delta, do jeito que você se sente bem. Qual letra é a sua?",
-    "dica": "Fala com a consumidora. Use peças que podem mesmo ser vendidas nessa combinação pelo preço dito. Se vende só pela internet, mostre o estoque no lugar da loja. Molhe a peça clara antes de gravar: se transparecer, escolha outra.",
-    "nota": 9.1
-  },
-  {
-    "tipo": "humor",
-    "destino": "grupo",
-    "titulo": "A toalha que ninguém emprestou",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Uma mulher de chapéu, sentada em cima de uma mala enorme, força o zíper. A amiga observa.",
-        "fala": "Amiga: Vocês não voltam domingo? Pra que essa mala na praia?",
-        "textoNaTela": "Fim de semana curto"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A amiga abre a mala e vai levantando peça por peça.",
-        "fala": "Amiga: Biquíni, biquíni, maiô, biquíni... cadê a toalha?",
-        "textoNaTela": "Revista de bagagem"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "A dona da mala pega os biquínis de volta e guarda com carinho.",
-        "fala": "Dona da mala: Toalha alguém empresta. Biquíni, não.",
-        "textoNaTela": "Tem lógica"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Corte. A mesma mala volta arrastada, com ela sem chapéu, cabelo molhado e areia no chinelo.",
-        "fala": "Amiga: Voltou! Ué, cadê o chapéu?",
-        "textoNaTela": "Domingo à noite"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Ela mostra na mão um top molhado e puxa o nó da alça, que não solta.",
-        "fala": "Dona da mala: A onda levou. O biquíni ficou, com nó e tudo.",
-        "textoNaTela": "Prioridades do mar"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 2,
-        "imagem": "A amiga cruza os braços, já sabendo a resposta.",
-        "fala": "Amiga: E a toalha, emprestaram?",
-        "textoNaTela": "Hm."
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "A dona da mala abre a mala: todos os biquínis estão molhados, pingando.",
-        "fala": "Dona da mala: Ninguém. Aí, em vez de me secar, eu trocava de biquíni.",
-        "textoNaTela": "A mala fez sentido"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "A vendedora aparece no balcão com vários biquínis em uma mão e uma toalha na outra.",
-        "fala": "O que fica de fora da sua mala pra caber mais um biquíni?",
-        "textoNaTela": "Toalha não vale"
-      }
-    ],
-    "legenda": "Ela esqueceu a toalha e nem fez falta. E você, o que tira da mala quando o zíper não fecha?",
-    "dica": "Fala com a consumidora do grupo. Dá para gravar tudo na loja: mala, chapéu, borrifador e um pouco de areia no chinelo. Molhe só biquínis de mostruário. Teste o nó molhado antes: ele precisa segurar no puxão.",
-    "nota": 9.1
-  },
-  {
-    "tipo": "diferenciais",
-    "destino": "anuncio",
-    "titulo": "Afogando o biquíni claro",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "A mão segura um biquíni claro em cima de um balde transparente e afunda ele de uma vez. Água espirra.",
-        "fala": "Calma, antes de falar desse biquíni eu preciso afogar ele.",
-        "textoNaTela": "Teste do balde"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "O biquíni sai pingando. A mão entra por dentro da calcinha, contra a janela.",
-        "fala": "Molhado, minha mão tá aqui atrás, e não dá pra ver.",
-        "textoNaTela": "Claro e encharcado"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Os dedos separam o forro do tecido de fora, bem perto da lente.",
-        "fala": "O que segura a transparência é esse forro aqui.",
-        "textoNaTela": "Tecido e forro"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "As mãos torcem o top molhado, abrem e deixam ele plano na mesa. Close no bojo.",
-        "fala": "Agora torci o top. Abri, e o bojo ficou no lugar, sem dobrar.",
-        "textoNaTela": "Bojo depois de torcer"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Close do elástico da calcinha molhada sendo puxado e solto algumas vezes.",
-        "fala": "Pra não descer na onda: puxei o elástico molhado, soltei, voltou.",
-        "textoNaTela": "Elástico encharcado"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "A mão pega o balde e aproxima da câmera.",
-        "fala": "Me chama no WhatsApp e escreve balde, que eu te mando os tamanhos.",
-        "textoNaTela": "Uma palavra só"
-      }
-    ],
-    "legenda": "Biquíni claro a gente só conhece molhado. Esse já foi pro balde. Escreve balde no WhatsApp e eu te mando os tamanhos.",
-    "dica": "Fala com a consumidora. Faça os três testes antes, sem câmera: se o claro transparecer, o bojo dobrar ou o elástico não voltar, escolha outro biquíni. Balde transparente e luz de janela deixam tudo visível. Seque a mesa entre uma tomada e outra.",
-    "nota": 9.1
-  },
-  {
-    "tipo": "detalhes",
-    "destino": "produto",
-    "titulo": "Maiô pra tronco comprido",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "A fita métrica cai esticada do ombro até embaixo de um maiô aberto na mesa.",
-        "fala": "Tem tronco comprido? Esquece a etiqueta e mede o maiô comigo.",
-        "textoNaTela": "Ele vai puxar no ombro?"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "A mão corre pela fita e aponta onde ela termina: na costura de baixo do maiô, entre as pernas. A câmera chega no número.",
-        "fala": "Do ombro até a costura entre as pernas, sem esticar, ele tem [altura do maiô].",
-        "textoNaTela": "A medida que falta no site"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "As mãos esticam o maiô no comprimento, ao lado da fita, e soltam.",
-        "fala": "Puxando, chega em [altura esticada]. Soltou, volta pro lugar.",
-        "textoNaTela": "Quanto ele acompanha"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Close do regulador da alça indo do mais curto ao mais longo, com o dedo marcando a diferença.",
-        "fala": "E a alça ainda solta mais esse tanto aqui.",
-        "textoNaTela": "Alívio no ombro"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "A frente do maiô é molhada com um copo de água, com a mão por dentro, contra a janela.",
-        "fala": "Molhei a frente, que tem forro. Com a mão atrás: [o que aparece].",
-        "textoNaTela": "Molhado conta mais"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Os dedos abrem o forro no busto e tiram metade do bojo pela abertura.",
-        "fala": "O bojo sai por aqui, se você preferir sem.",
-        "textoNaTela": "Com ou sem"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "A pessoa põe a ponta da fita no próprio ombro, deixa cair na frente do corpo e aponta na fita onde a medida termina, por cima da roupa.",
-        "fala": "Mede do ombro até entre as pernas e me manda quanto deu.",
-        "textoNaTela": "Fita por cima da roupa serve"
-      }
-    ],
-    "legenda": "Maiô se escolhe pelo comprimento do tronco. As medidas estão no vídeo. Mede a sua e me manda quanto deu.",
-    "dica": "Fala com a consumidora. Mesa, fita e mãos resolvem tudo, não precisa de modelo. Escolha um maiô com alça regulável, bojo que sai e forro na frente. O que não tiver, corte da gravação.",
-    "nota": 9
-  },
-  {
-    "tipo": "prova",
-    "destino": "grupo",
-    "titulo": "Um desses já tomou cloro",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Dois biquínis do mesmo modelo e cor, lado a lado na mesa. As mãos trocam os dois de lugar, como jogo de copinho.",
-        "fala": "Um desses já tomou muito cloro. O outro nunca saiu daqui.",
-        "textoNaTela": "Adivinha qual"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mão ergue o usado. A etiqueta interna gasta aparece em close.",
-        "fala": "O usado é este. Uma cliente emprestou pra eu filmar.",
-        "textoNaTela": "Com autorização dela"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "O biquíni usado é aberto na mesa, frente e costas.",
-        "fala": "Foi com ela pra piscina por [tempo de uso].",
-        "textoNaTela": "Vida real"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Os dois juntos na janela, tecido encostado no tecido.",
-        "fala": "Encostei um no outro na janela. Compara a cor.",
-        "textoNaTela": "Qual desbotou mais?"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "O dedo aponta de perto o ponto do usado em que houve mudança.",
-        "fala": "Onde o uso apareceu foi aqui: [diferença que você vê].",
-        "textoNaTela": "A gente mostra também"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Os dois elásticos são puxados ao mesmo tempo e soltos em cima da mesa.",
-        "fala": "Agora o elástico: puxei os dois juntos, e os dois voltaram.",
-        "textoNaTela": "Usado e novo no puxão"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "A mão coloca o biquíni usado na frente e o novo atrás.",
-        "fala": "Tem um nosso aí na gaveta? Manda foto dele no grupo.",
-        "textoNaTela": "Quanto mais usado, melhor"
-      }
-    ],
-    "legenda": "Biquíni novo todo mundo mostra. Quero ver o seu, com sol, mar e piscina nas costas. Manda a foto aqui.",
-    "dica": "Fala com a consumidora do grupo. Só grave com peça usada de verdade, lavada e emprestada com autorização. Mostre a diferença que existir: se desbotou bastante ou o elástico não voltou, guarde este roteiro para outro modelo.",
-    "nota": 9.1
-  }
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "titulo": "Escolhe em cima, escolhe embaixo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Duas fileiras na mesa: tops em cima, calcinhas embaixo. As mãos puxam uma peça de cada e juntam no centro.",
+    "fala": "Escolhe em cima. Escolhe embaixo. Montou, sai por [preço do conjunto].",
+    "textoNaTela": "Biquíni montado por você"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão tira a cortininha do centro e coloca um top de alça larga, mantendo a mesma calcinha.",
+    "fala": "Quer mais sustentação? Sai a cortininha, entra a alça larga.",
+    "textoNaTela": "Troca de cima"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão tira a calcinha asa-delta e coloca a hot pant.",
+    "fala": "Quer cobrir mais? Sai a asa-delta, entra a hot pant.",
+    "textoNaTela": "Troca de baixo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas etiquetas das duas peças, de tamanhos diferentes, lado a lado.",
+    "fala": "E tamanho, dá pra combinar assim: [sua regra de tamanhos].",
+    "textoNaTela": "Busto e quadril não são gêmeos"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A mão molha a peça mais clara da mesa em uma bacia e mostra os dedos por dentro, contra a janela.",
+    "fala": "Molhei a mais clara da mesa, com a mão dentro: [o que aparece].",
+    "textoNaTela": "Antes que você pergunte"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A pessoa que grava aparece de rosto, enxugando a mão, e vira a câmera para mostrar a loja inteira atrás dela.",
+    "fala": "O preço é esse porque [motivo da condição]. E a loja é essa aqui, ó.",
+    "textoNaTela": "Prazer!"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A mesa vista de cima, com três combinações montadas. Ao lado de cada uma, um papel com a letra A, B ou C.",
+    "fala": "Me chama no WhatsApp e manda a letra da sua preferida.",
+    "textoNaTela": "Só a letra já serve"
+   }
+  ],
+  "legenda": "Cortininha com hot pant, alça larga com asa-delta, do jeito que você se sente bem. Qual letra é a sua?",
+  "dica": "Fala com a consumidora. Use peças que podem mesmo ser vendidas nessa combinação pelo preço dito. Se vende só pela internet, mostre o estoque no lugar da loja. Molhe a peça clara antes de gravar: se transparecer, escolha outra.",
+  "nota": 9.1
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "titulo": "A toalha que ninguém emprestou",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Uma mulher de chapéu, sentada em cima de uma mala enorme, força o zíper. A amiga observa.",
+    "fala": "Amiga: Vocês não voltam domingo? Pra que essa mala na praia?",
+    "textoNaTela": "Fim de semana curto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A amiga abre a mala e vai levantando peça por peça.",
+    "fala": "Amiga: Biquíni, biquíni, maiô, biquíni... cadê a toalha?",
+    "textoNaTela": "Revista de bagagem"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "A dona da mala pega os biquínis de volta e guarda com carinho.",
+    "fala": "Dona da mala: Toalha alguém empresta. Biquíni, não.",
+    "textoNaTela": "Tem lógica"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Corte. A mesma mala volta arrastada, com ela sem chapéu, cabelo molhado e areia no chinelo.",
+    "fala": "Amiga: Voltou! Ué, cadê o chapéu?",
+    "textoNaTela": "Domingo à noite"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ela mostra na mão um top molhado e puxa o nó da alça, que não solta.",
+    "fala": "Dona da mala: A onda levou. O biquíni ficou, com nó e tudo.",
+    "textoNaTela": "Prioridades do mar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 2,
+    "imagem": "A amiga cruza os braços, já sabendo a resposta.",
+    "fala": "Amiga: E a toalha, emprestaram?",
+    "textoNaTela": "Hm."
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A dona da mala abre a mala: todos os biquínis estão molhados, pingando.",
+    "fala": "Dona da mala: Ninguém. Aí, em vez de me secar, eu trocava de biquíni.",
+    "textoNaTela": "A mala fez sentido"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A vendedora aparece no balcão com vários biquínis em uma mão e uma toalha na outra.",
+    "fala": "O que fica de fora da sua mala pra caber mais um biquíni?",
+    "textoNaTela": "Toalha não vale"
+   }
+  ],
+  "legenda": "Ela esqueceu a toalha e nem fez falta. E você, o que tira da mala quando o zíper não fecha?",
+  "dica": "Fala com a consumidora do grupo. Dá para gravar tudo na loja: mala, chapéu, borrifador e um pouco de areia no chinelo. Molhe só biquínis de mostruário. Teste o nó molhado antes: ele precisa segurar no puxão.",
+  "nota": 9.1
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "titulo": "Afogando o biquíni claro",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "A mão segura um biquíni claro em cima de um balde transparente e afunda ele de uma vez. Água espirra.",
+    "fala": "Calma, antes de falar desse biquíni eu preciso afogar ele.",
+    "textoNaTela": "Teste do balde"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "O biquíni sai pingando. A mão entra por dentro da calcinha, contra a janela.",
+    "fala": "Molhado, minha mão tá aqui atrás, e não dá pra ver.",
+    "textoNaTela": "Claro e encharcado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Os dedos separam o forro do tecido de fora, bem perto da lente.",
+    "fala": "O que segura a transparência é esse forro aqui.",
+    "textoNaTela": "Tecido e forro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "As mãos torcem o top molhado, abrem e deixam ele plano na mesa. Close no bojo.",
+    "fala": "Agora torci o top. Abri, e o bojo ficou no lugar, sem dobrar.",
+    "textoNaTela": "Bojo depois de torcer"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do elástico da calcinha molhada sendo puxado e solto algumas vezes.",
+    "fala": "Pra não descer na onda: puxei o elástico molhado, soltei, voltou.",
+    "textoNaTela": "Elástico encharcado"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A mão pega o balde e aproxima da câmera.",
+    "fala": "Me chama no WhatsApp e escreve balde, que eu te mando os tamanhos.",
+    "textoNaTela": "Uma palavra só"
+   }
+  ],
+  "legenda": "Biquíni claro a gente só conhece molhado. Esse já foi pro balde. Escreve balde no WhatsApp e eu te mando os tamanhos.",
+  "dica": "Fala com a consumidora. Faça os três testes antes, sem câmera: se o claro transparecer, o bojo dobrar ou o elástico não voltar, escolha outro biquíni. Balde transparente e luz de janela deixam tudo visível. Seque a mesa entre uma tomada e outra.",
+  "nota": 9.1
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "titulo": "Maiô pra tronco comprido",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "A fita métrica cai esticada do ombro até embaixo de um maiô aberto na mesa.",
+    "fala": "Tem tronco comprido? Esquece a etiqueta e mede o maiô comigo.",
+    "textoNaTela": "Ele vai puxar no ombro?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A mão corre pela fita e aponta onde ela termina: na costura de baixo do maiô, entre as pernas. A câmera chega no número.",
+    "fala": "Do ombro até a costura entre as pernas, sem esticar, ele tem [altura do maiô].",
+    "textoNaTela": "A medida que falta no site"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "As mãos esticam o maiô no comprimento, ao lado da fita, e soltam.",
+    "fala": "Puxando, chega em [altura esticada]. Soltou, volta pro lugar.",
+    "textoNaTela": "Quanto ele acompanha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do regulador da alça indo do mais curto ao mais longo, com o dedo marcando a diferença.",
+    "fala": "E a alça ainda solta mais esse tanto aqui.",
+    "textoNaTela": "Alívio no ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A frente do maiô é molhada com um copo de água, com a mão por dentro, contra a janela.",
+    "fala": "Molhei a frente, que tem forro. Com a mão atrás: [o que aparece].",
+    "textoNaTela": "Molhado conta mais"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Os dedos abrem o forro no busto e tiram metade do bojo pela abertura.",
+    "fala": "O bojo sai por aqui, se você preferir sem.",
+    "textoNaTela": "Com ou sem"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A pessoa põe a ponta da fita no próprio ombro, deixa cair na frente do corpo e aponta na fita onde a medida termina, por cima da roupa.",
+    "fala": "Mede do ombro até entre as pernas e me manda quanto deu.",
+    "textoNaTela": "Fita por cima da roupa serve"
+   }
+  ],
+  "legenda": "Maiô se escolhe pelo comprimento do tronco. As medidas estão no vídeo. Mede a sua e me manda quanto deu.",
+  "dica": "Fala com a consumidora. Mesa, fita e mãos resolvem tudo, não precisa de modelo. Escolha um maiô com alça regulável, bojo que sai e forro na frente. O que não tiver, corte da gravação.",
+  "nota": 9
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "titulo": "Um desses já tomou cloro",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Dois biquínis do mesmo modelo e cor, lado a lado na mesa. As mãos trocam os dois de lugar, como jogo de copinho.",
+    "fala": "Um desses já tomou muito cloro. O outro nunca saiu daqui.",
+    "textoNaTela": "Adivinha qual"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão ergue o usado. A etiqueta interna gasta aparece em close.",
+    "fala": "O usado é este. Uma cliente emprestou pra eu filmar.",
+    "textoNaTela": "Com autorização dela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "O biquíni usado é aberto na mesa, frente e costas.",
+    "fala": "Foi com ela pra piscina por [tempo de uso].",
+    "textoNaTela": "Vida real"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Os dois juntos na janela, tecido encostado no tecido.",
+    "fala": "Encostei um no outro na janela. Compara a cor.",
+    "textoNaTela": "Qual desbotou mais?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "O dedo aponta de perto o ponto do usado em que houve mudança.",
+    "fala": "Onde o uso apareceu foi aqui: [diferença que você vê].",
+    "textoNaTela": "A gente mostra também"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Os dois elásticos são puxados ao mesmo tempo e soltos em cima da mesa.",
+    "fala": "Agora o elástico: puxei os dois juntos, e os dois voltaram.",
+    "textoNaTela": "Usado e novo no puxão"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A mão coloca o biquíni usado na frente e o novo atrás.",
+    "fala": "Tem um nosso aí na gaveta? Manda foto dele no grupo.",
+    "textoNaTela": "Quanto mais usado, melhor"
+   }
+  ],
+  "legenda": "Biquíni novo todo mundo mostra. Quero ver o seu, com sol, mar e piscina nas costas. Manda a foto aqui.",
+  "dica": "Fala com a consumidora do grupo. Só grave com peça usada de verdade, lavada e emprestada com autorização. Mostre a diferença que existir: se desbotou bastante ou o elástico não voltou, guarde este roteiro para outro modelo.",
+  "nota": 9.1
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Três coisas antes do preço",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Só mãos em cena, sobre uma mesa de loja. A mão tira a peça dobrada de uma caixa e a estende para a câmera.",
+    "fala": "Não é o preço que decide essa peça.",
+    "textoNaTela": "Antes do preço, três coisas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mãos viram a peça do avesso e mostram o forro, com a luz da janela batendo na parte de dentro.",
+    "fala": "Primeiro o forro, que fica em contato com a pele.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão puxa a alça, ajusta até a posição que a pessoa usa e solta. A alça fica no lugar ou escorrega, e a câmera mostra isso sem cortar.",
+    "fala": "Segundo, a alça. Ajusta e vê se fica no lugar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão puxa o elástico da parte de baixo, estica devagar e solta. A câmera fica fechada no elástico.",
+    "fala": "Terceiro, o elástico. Puxa para ver como ele responde.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Um papel escrito à mão é colocado ao lado da peça na mesa, com a mão ajeitando as bordas.",
+    "fala": "O preço é este: [preço da peça].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A mão aponta para o papel e depois pega o celular, com o WhatsApp aberto na tela.",
+    "fala": "Me fala o tamanho e a cor que você quer no WhatsApp.",
+    "textoNaTela": "Tamanho e cor no WhatsApp"
+   }
+  ],
+  "legenda": "Peça de praia mostrada por dentro, pela alça e pelo elástico. Me chama no WhatsApp com o tamanho e a cor.",
+  "dica": "Grave só as mãos, com a luz da janela e sem mostrar o rosto. Grave a narração depois, sozinho, no mesmo lugar, para o som não mudar entre as cenas.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido de praia montado na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mesa de estoque. Uma mão tira um biquíni da pilha e joga na mesa do pedido, com a luz da janela entrando de lado.",
+    "fala": "Cliente de praia pergunta do forro antes do preço.",
+    "textoNaTela": "Forro antes do preço"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão vira a cortininha do avesso e mostra o forro por dentro, bem perto da lente.",
+    "fala": "Então eu viro a peça e mostro o forro primeiro.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa o elástico da hot pant, estica e solta. A peça volta para o lugar e a câmera fica parada nisso.",
+    "fala": "Puxa e solta. Se volta no lugar, ela aprova.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Três peças de modelos diferentes entram no pedido uma por uma. Cada uma recebe um papelzinho escrito à mão com um motivo curto para girar na venda.",
+    "fala": "Cada peça entra com um motivo para girar na venda.",
+    "textoNaTela": "Um motivo por peça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesa cheia de peças dobradas. A mão encosta um papel com as condições escritas ao lado do pedido.",
+    "fala": "Pedido mínimo: [mínimo de peças]. Preço do pedido: [preço do pedido].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close no celular com o WhatsApp aberto sobre a mesa cheia de peças. Um dedo digita o início de uma mensagem.",
+    "fala": "Me chama no WhatsApp com o seu pedido.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de praia montado peça por peça na mesa. Chama no WhatsApp e pede o seu.",
+  "dica": "Arrume a mesa antes de ligar a câmera e grave de cima, com o celular apoiado numa caixa, para não depender de ninguém segurando o aparelho.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Essas duas: fica ou vai",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Close no rosto de quem fala, olhando para a lente. Uma peça em cada mão, uma na direita e outra na esquerda, na altura do peito.",
+    "fala": "Essas duas parecem iguais, mas não são.",
+    "textoNaTela": "Parecem iguais? Não são."
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão esquerda levanta a peça e a vira do avesso, mostrando a parte de dentro.",
+    "fala": "Essa a gente vira do avesso para ver o forro.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão direita puxa o elástico da outra peça, estica e solta, e a câmera acompanha o movimento.",
+    "fala": "Essa aqui a gente estica o elástico e solta.",
+    "textoNaTela": "Estica e solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "As duas peças lado a lado na mesa. A pessoa aponta uma com cada mão, sem sair do quadro.",
+    "fala": "A da direita: [argumento da direita]. A da esquerda: [argumento da esquerda].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close no rosto, a pessoa segura as duas peças na altura do peito e olha para a lente.",
+    "fala": "A condição vale para as duas: [condição da oferta].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Close nas duas peças, uma em cada mão, a pessoa levanta uma e depois a outra.",
+    "fala": "Vota no grupo: a da direita ou a da esquerda.",
+    "textoNaTela": "Vota no grupo"
+   }
+  ],
+  "legenda": "Qual você levaria? Vota aí no grupo: direita ou esquerda.",
+  "dica": "Grave de frente para uma janela, com as duas peças na mão, e fale olhando para a lente. Sem ajudante: apoie o celular numa cadeira ou numa caixa à sua frente.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça que narra o dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close em mãos tirando uma saída de praia de dentro de uma mala aberta sobre a cama. Areia visível no fundo da mala.",
+    "fala": "Sou a saída, e areia em mim é problema seu.",
+    "textoNaTela": "Areia em mim é problema seu"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos enfiam a saída numa mochila cheia de toalha e garrafa, depois tiram e estendem a peça lisa sobre a cama.",
+    "fala": "Entro na mochila junto com a toalha. Saio assim.",
+    "textoNaTela": "Mochila, toalha, garrafa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos seguram a peça contra a janela da loja, com a luz atravessando o tecido.",
+    "fala": "Me olha contra a luz. Se passar a luz, você já sabe.",
+    "textoNaTela": "Contra a luz"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A peça aparece vestida por cima do biquíni, com a etiqueta de preço em foco.",
+    "fala": "Por cima do biquíni, sou a última a sair da mala. Por [seu preço].",
+    "textoNaTela": "[seu preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão mostra a saída para a câmera e depois aponta para a tela do celular com o WhatsApp.",
+    "fala": "Me chama no WhatsApp e fala o tamanho que você usa.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Sou a saída, e areia em mim é problema seu. Chama no WhatsApp e fala o tamanho que você usa.",
+  "dica": "Como não tem rosto, grave só mãos e peça, apoie o celular numa caixa e grave a fala depois, no mesmo lugar, para o som ficar parecido.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim ver cortininha",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mulher entra na loja com sacola vazia e vai direto à arara de cortininhas.",
+    "fala": "Só vim ver cortininha. Juro, a sacola ainda está vazia.",
+    "textoNaTela": "Só vim ver cortininha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ela segura uma cortininha contra a janela da loja. A luz atravessa o tecido e ela franze a testa, olhando para a câmera.",
+    "fala": "Mas e se ela ficar transparente molhada? Eu olho contra a luz primeiro.",
+    "textoNaTela": "Transparente molhada?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ela troca de peça na mesma cena: pega outra cortininha da arara, segura contra a janela e a luz não atravessa. Ela sorri.",
+    "fala": "Este passou no teste da janela, por isso entra na sacola.",
+    "textoNaTela": "Passou no teste da janela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Sacola já pesada. Ela pega uma saída de praia e veste por cima do biquíni, ajeitando a frente no espelho.",
+    "fala": "Biquíni eu já tenho. Quero a saída para cobrir na volta.",
+    "textoNaTela": "Biquíni já tenho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Ela entrega a sacola cheia ao caixa, dá de ombros e olha para a câmera.",
+    "fala": "Só vim ver cortininha. Olha o que deu.",
+    "textoNaTela": "Só vim ver, deu isso"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Ela olha para a câmera com a sacola no braço e o celular apoiado na pilha de sacolas.",
+    "fala": "Manda no grupo o modelo e o tamanho que você usa.",
+    "textoNaTela": "Manda no grupo"
+   }
+  ],
+  "legenda": "Só vim ver cortininha, juro. Qual dessas passou no teste da janela? Manda no grupo o modelo e o seu tamanho que eu te respondo.",
+  "dica": "Sem ninguém para filmar, prenda o celular numa pilha de sacolas, grave a cliente sozinha e use a própria sacola como cenário para as trocas de peça.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Bojo que sai do lugar",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close no espelho do provador. Mulher de biquíni puxa o bojo com as duas mãos e ele volta para o lugar errado.",
+    "fala": "Eu já prendi bojo com grampo de cabelo. Não recomendo.",
+    "textoNaTela": "Grampo de cabelo, não"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesma mulher, de costas, prende o bojo com um grampo. Ela solta a mão e o bojo cai de lado.",
+    "fala": "Depois tentei fita dupla face. Na loja, ela segurou até eu mexer no braço.",
+    "textoNaTela": "Fita dupla face, não"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na alça de regulagem. Ela ajusta a alça no ponto certo e aperta a peça contra o corpo com a palma da mão.",
+    "fala": "Dessa eu nem tento. Ela tem [o ajuste que sua peça tem].",
+    "textoNaTela": "Ajuste na alça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Ela para, vira para a câmera com a peça no corpo e a etiqueta de preço aparece na tela.",
+    "fala": "Por [seu preço]. Pode mexer, eu espero.",
+    "textoNaTela": "[seu preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Ela aponta para a câmera com o celular na outra mão, mostrando a tela do WhatsApp.",
+    "fala": "Me chama no WhatsApp e manda o seu tamanho.",
+    "textoNaTela": "Manda seu tamanho"
+   }
+  ],
+  "legenda": "Bojo que sai do lugar? Grampo eu já tentei. Chama no WhatsApp e manda o seu tamanho que eu te respondo.",
+  "dica": "Sem ninguém para filmar, apoie o celular numa caixa de frente para o espelho do provador e grave a cena toda de uma vez, sem trocar de posição.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Alça que regula",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma mão puxando a alça de um biquíni para o lado do ombro, o fecho aparecendo no quadro.",
+    "fala": "Alça que não regula direito estraga a praia.",
+    "textoNaTela": "Alça que não regula"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mão ajusta a alça no ponto mais curto, depois no ponto mais longo, câmera fechada na regulagem.",
+    "fala": "Essa regula no ponto mais curto e no mais longo.",
+    "textoNaTela": "Regula curto e longo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Com a peça no corpo, a mão puxa a alça de regulagem com força e solta. Câmera fecha no fecho, que fica no lugar.",
+    "fala": "Dou um puxão e o fecho fica no lugar.",
+    "textoNaTela": "Fecho segura o puxão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Pessoa de costas para a câmera, a alça presa no ombro, câmera fechando na alça e no fecho atrás.",
+    "fala": "De costas, a alça não escorrega do ombro.",
+    "textoNaTela": "Alça não escorrega"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Ela olha para a câmera, segura a peça na mão e aponta para a tela.",
+    "fala": "Me fala o tamanho que você veste.",
+    "textoNaTela": "Qual tamanho você veste?"
+   }
+  ],
+  "legenda": "Regulagem de alça, fecho e costas, sem corte. Tamanhos: [tamanhos disponíveis]. Me fala o seu no WhatsApp [seu WhatsApp].",
+  "dica": "Filme de costas com o celular numa caixa a um passo da peça, sem cortar, para a alça e o fecho aparecerem inteiros no quadro.",
+  "nota": 7
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "O que eu olho antes de vender",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mão segurando o biquíni pela alça, celular apoiado numa prateleira na altura do peito, sem ninguém no quadro.",
+    "fala": "Antes de vender biquíni, eu faço esse teste.",
+    "textoNaTela": "Antes de vender, eu testo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão puxa o elástico da calcinha até esticar bem e solta. Câmera fecha no elástico voltando.",
+    "fala": "Primeiro o elástico. Puxo, solto, e ele volta sozinho?",
+    "textoNaTela": "Elástico volta?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Dois dedos apertam o bojo de dentro para fora e soltam, sem mexer a peça de lugar.",
+    "fala": "Depois o bojo. Aperto e vejo se ele fica no lugar.",
+    "textoNaTela": "Bojo fica no lugar?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça esticada na frente da janela, a luz passando pelo tecido, câmera baixa na altura da peça.",
+    "fala": "Por último, contra a luz. Se aparece a pele, eu não vendo.",
+    "textoNaTela": "Aparece a pele?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão puxa a alça de regulagem até o fim, dá um puxão leve, e a peça segura.",
+    "fala": "A alça também. Regulo, dou um puxão, e tem que segurar.",
+    "textoNaTela": "Alça segura o puxão"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Ela olha para a câmera, segura a peça e aponta para baixo, onde fica o contato.",
+    "fala": "Faz esse teste em qualquer peça. Me chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de vender, eu faço esse teste em toda peça: elástico, bojo, contra a luz e alça. Quer ver o resultado de alguma? Chama no WhatsApp [seu WhatsApp].",
+  "dica": "Filme cada teste sem cortar no meio, com o celular parado numa prateleira, para a pessoa ver o elástico voltar sem edição.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "O lado de dentro",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de duas mãos virando a parte de cima de um biquíni do avesso, o forro aparecendo por dentro. Celular preso num suporte na altura da bancada.",
+    "fala": "Esse é o lado que ninguém vê antes de comprar.",
+    "textoNaTela": "O lado de dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Dedo passando devagar pela costura interna da parte de cima, câmera fechando na costura até ocupar o quadro.",
+    "fala": "Passo o dedo na costura. Olha o acabamento.",
+    "textoNaTela": "Costura por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mão abre o bojo e separa as duas camadas do forro lado a lado, câmera de cima, bem perto.",
+    "fala": "Aqui tem forro no bojo. Mostro a camada.",
+    "textoNaTela": "Forro no bojo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "A peça dobrada ao meio sobre a bancada, parte de cima e parte de baixo lado a lado, câmera de cima.",
+    "fala": "Parte de cima e de baixo, lado a lado, para você comparar.",
+    "textoNaTela": "Parte de cima e baixo"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Ela olha para a câmera segurando o biquíni aberto e aponta para a parte de dentro da peça.",
+    "fala": "Me fala qual modelo quer ver por dentro.",
+    "textoNaTela": "Qual modelo quer ver?"
+   }
+  ],
+  "legenda": "Forro, costura e acabamento por dentro, sem pressa. Me fala no WhatsApp [seu WhatsApp] qual modelo você quer ver assim.",
+  "dica": "Grave com a peça virada do avesso sobre a bancada e o celular num suporte na altura da mesa. Só mostre o forro se ele estiver limpo e sem fio solto.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Sentar e andar com a peça",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de pé diante do espelho de corpo inteiro, com a peça no corpo, dá um passo em direção à câmera.",
+    "fala": "Antes de pedir, eu sento e ando com ela.",
+    "textoNaTela": "Sentar, virar, andar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa senta na beirada da cama, de lado para a câmera, sem tirar as mãos da alça.",
+    "fala": "Se o bojo sai quando eu sento, você vê.",
+    "textoNaTela": "Bojo sai do lugar?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da calcinha, a pessoa vira de lado e o elástico aparece na cintura.",
+    "fala": "Virando, o elástico fica ou desce? Você vê aqui.",
+    "textoNaTela": "Elástico fica ou desce?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Celular apoiado num banquinho, a pessoa anda em direção à câmera sem ajustar a peça.",
+    "fala": "Ando sem ajustar nada e você vê o que acontece.",
+    "textoNaTela": "Sem ajustar nada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da tabela de medidas impressa, a mão apontando para ela.",
+    "fala": "Tamanho e medidas estão aqui: [tabela de medidas].",
+    "textoNaTela": "Medidas da peça"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa segura a peça de frente, olhando para a câmera.",
+    "fala": "Me manda o tamanho que você veste no WhatsApp.",
+    "textoNaTela": "Me manda o tamanho"
+   }
+  ],
+  "legenda": "Antes de pedir, veja a peça sentando e andando. Me chama no WhatsApp: [seu contato].",
+  "dica": "Como você filma sozinha, apoie o celular num banquinho à sua frente e faça o sentar e o andar num take só, sem cortes.",
+  "nota": 7
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Qual cobertura você usa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de pé segurando duas peças de cores diferentes lado a lado, à altura do peito, olhando para a câmera.",
+    "fala": "Duas peças, dois jeitos de cobrir. Qual você usaria?",
+    "textoNaTela": "Qual cobertura você usa?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa veste a cortininha e vira de lado, mostrando a lateral em close.",
+    "fala": "Uma pessoa prefere a lateral fechada, outra prefere aberta.",
+    "textoNaTela": "Lateral fechada ou aberta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da alça da asa-delta: a mão puxa a alça e solta, depois ajusta no fecho.",
+    "fala": "Puxa a alça. Se ela sai do lugar, você percebe.",
+    "textoNaTela": "Alça sai do lugar?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça virada do avesso sobre a mesa, a mão mostra o forro e a costura, em close.",
+    "fala": "Por dentro dá pra ver o forro e a costura.",
+    "textoNaTela": "Forro e costura por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa molha a parte de cima da peça num copo e a segura contra a luz da janela.",
+    "fala": "Molhada, a luz mostra o que o tecido deixa passar. Olha.",
+    "textoNaTela": "Molhada, contra a luz"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa segura as duas peças de novo, de frente, olhando para a câmera.",
+    "fala": "Responde no grupo: qual você usaria, cortininha ou asa-delta?",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Cortininha ou asa-delta, qual cobertura você usa? Responde aqui no grupo. Preço: [seu preço].",
+  "dica": "Com as duas peças na mão e um celular só, troque de peça no mesmo take, sem cortes, para não precisar de outra pessoa.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Molhada contra a luz",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma mão mergulhando a parte de cima de um biquíni num copo d'água e tirando, pingando, com a janela ao fundo.",
+    "fala": "Molhou, a peça muda? Olha contra a luz.",
+    "textoNaTela": "Molhada, contra a luz"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mesma peça molhada segurada contra a janela, dois dedos esticando o tecido devagar.",
+    "fala": "Se a luz passar, a pessoa vê a pele e não compra.",
+    "textoNaTela": "Transparência molhada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão vira a parte de cima do avesso e mostra o forro por dentro, em close.",
+    "fala": "Por dentro dá pra ver se tem forro e onde ele fica.",
+    "textoNaTela": "Forro por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da parte de baixo, mão puxa o elástico esticado e solta, devagar.",
+    "fala": "Puxa e solta. Se o elástico não volta, você vê.",
+    "textoNaTela": "Calcinha desce na onda?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close das mãos puxando a regulagem da alça e ajustando no fecho.",
+    "fala": "A alça regula aqui, antes de você sair da loja.",
+    "textoNaTela": "Regulagem da alça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da etiqueta de lavagem presa na peça, com a mão apontando para ela.",
+    "fala": "Cloro desbota? A etiqueta diz: [instrução de lavagem].",
+    "textoNaTela": "Cloro: o que a etiqueta diz"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Peça na mão com a etiqueta da loja aparecendo, olhando para a câmera parada.",
+    "fala": "Me chama no WhatsApp com a dúvida que você tem.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Dúvida sobre transparência, forro ou cloro? Me chama no WhatsApp e eu mostro a peça em close: [seu contato].",
+  "dica": "Grave os closes primeiro com o celular apoiado numa caixa, sem outra pessoa, e grave a fala depois, ouvindo o vídeo para encaixar as pausas.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "A peça já usada",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão puxando o elástico de uma calcinha de biquíni já usada, sem rosto na tela.",
+    "fala": "Essa aqui já passou por [tempo de uso] de praia.",
+    "textoNaTela": "Já usada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesma calcinha, close no elástico da cintura, a mão estica e solta.",
+    "fala": "Olha o elástico depois desse tempo.",
+    "textoNaTela": "Elástico depois do uso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Uma calcinha nova, do mesmo modelo, ao lado da usada, na mesma mesa.",
+    "fala": "Esta é nova, do mesmo modelo.",
+    "textoNaTela": "Nova ao lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na alça de um bojo novo e no mesmo ponto do bojo usado, a mão puxa as duas.",
+    "fala": "Mesmo ponto, duas peças.",
+    "textoNaTela": "Mesmo ponto de comparação"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão solta as duas peças e deixa elas lado a lado na mesa.",
+    "fala": "Compara com calma. O resto você vê.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Celular apoiado na mesa, a mão aponta para a tela, sem rosto.",
+    "fala": "Chama no WhatsApp e diz seu tamanho.",
+    "textoNaTela": "WhatsApp: [seu WhatsApp]"
+   }
+  ],
+  "legenda": "Uma peça usada e uma nova, lado a lado, no mesmo ponto de comparação. Chama no WhatsApp: [seu WhatsApp].",
+  "dica": "Use uma peça que realmente foi usada na praia pela pessoa da loja, e grave sem rosto. Narre a fala depois com o celular apoiado, sem precisar de outra pessoa.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Comprovante na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão puxando o elástico de uma calcinha de biquíni em cima da mesa de envio, sem rosto na tela. A mão solta e o elástico volta.",
+    "fala": "Antes de embalar, eu puxo o elástico assim e solto.",
+    "textoNaTela": "Elástico antes de embalar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no forro de dentro de uma cortininha virado para fora, a mão segura a peça na altura da câmera.",
+    "fala": "Forro por dentro. Olha antes de pedir.",
+    "textoNaTela": "Forro por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Comprovante de envio impresso sobre a mesa, data visível, nome e endereço cobertos com fita preta. Câmera parada no papel.",
+    "fala": "Comprovante do envio, com nome e endereço tapados.",
+    "textoNaTela": "Comprovante com nome tapado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pilha de caixas fechadas no canto da mesa, câmera faz um giro curto da esquerda para a direita.",
+    "fala": "Hoje saem [quantidade] caixas. Cada uma tem comprovante.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caixa aberta em cima da mesa, a mão tira uma peça e mostra o comprovante colado por dentro da tampa.",
+    "fala": "Dentro vai a peça e o comprovante.",
+    "textoNaTela": "Peça e comprovante"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular apoiado numa caixa na mesa, a tela mostra o WhatsApp, o dedo aponta para a câmera.",
+    "fala": "Me manda tamanho e modelo no WhatsApp.",
+    "textoNaTela": "WhatsApp: [seu WhatsApp]"
+   }
+  ],
+  "legenda": "Antes de embalar, eu puxo o elástico e mostro o comprovante com nome tapado. Hoje saem [quantidade] caixas. Me manda tamanho e modelo no WhatsApp: [seu WhatsApp].",
+  "dica": "Grave só em dia de envio real e apoie o celular numa caixa, porque você vai estar sozinho na mesa. Antes de gravar, confira se nome e endereço não aparecem em nenhuma etiqueta nem no comprovante.",
+  "nota": 6
+ }
 ]

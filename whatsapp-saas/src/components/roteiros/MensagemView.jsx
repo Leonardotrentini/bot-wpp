@@ -18,7 +18,7 @@ export function MensagemView({ mensagem: m, action }) {
         <div className="min-w-0 flex-1 basis-[260px]">
           <h2 className="v-title text-xl leading-7">{f(m.titulo)}</h2>
           <p className="v-num mt-1 text-sm text-ink2">
-            {many ? `${m.mensagens.length} mensagens em sequência` : '1 mensagem'} · nota {nota(m.nota)} de 10
+            {many ? `${m.mensagens.length} mensagens em sequência` : '1 mensagem'}{m.situacao ? ` · nota ${nota(m.nota)} de 10` : ''}
           </p>
         </div>
         <div className="flex gap-2">

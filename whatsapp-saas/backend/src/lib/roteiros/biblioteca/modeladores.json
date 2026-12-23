@@ -1,0 +1,857 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio, a pessoa de frente para a câmera segura duas cintas parecidas, uma em cada mão, na altura do peito.",
+    "fala": "Marca a roupa ou rola ao sentar?",
+    "textoNaTela": "Marca ou rola?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano médio de novo, a pessoa aproxima as duas cintas uma da outra na frente do corpo.",
+    "fala": "A condição vale pras duas: [condição da oferta].",
+    "textoNaTela": "Vale pras duas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na mão direita segurando a cinta da direita, a outra mão aponta a região do gancho.",
+    "fala": "Essa da direita tem [característica da direita].",
+    "textoNaTela": "A da direita"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na mão esquerda com a cinta da esquerda, o tecido esticado com os dedos e depois solto.",
+    "fala": "E a da esquerda tem [característica da esquerda].",
+    "textoNaTela": "A da esquerda"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de medida da cinta, com o dedo apontando a tabela da cintura.",
+    "fala": "Mede a cintura e confere a tabela, não a da calça.",
+    "textoNaTela": "Medida pela cintura"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A pessoa aponta para a câmera com as duas peças ao lado do rosto.",
+    "fala": "Responde no grupo: direita ou esquerda.",
+    "textoNaTela": "Direita ou esquerda?"
+   }
+  ],
+  "legenda": "Marca a roupa ou rola ao sentar? Responde no grupo: direita ou esquerda.",
+  "dica": "Grave cada close com o celular parado sobre a mesa e corte entre eles na edição. Assim você não precisa de ninguém filmando.",
+  "nota": 7.2
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido montado na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano fechado de cima, mesa de madeira. Uma mão de fora da tela tira uma cinta de cintura alta de dentro de uma caixa aberta e a coloca no centro da mesa, por cima de uma blusa clara sem marca.",
+    "fala": "Cinta que marca a blusa, a cliente percebe na hora.",
+    "textoNaTela": "Marca por fora?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Câmera de cima, mesa com peças dobradas em pilha e um papel com o pedido escrito a caneta ao lado.",
+    "fala": "Pedido fecha em [quantidade mínima], e a condição é [condição da oferta].",
+    "textoNaTela": "Mesa cheia, pedido montado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão vira a etiqueta de uma cinta e aponta a medida impressa, depois a mão coloca a peça na pilha.",
+    "fala": "Confere a medida na etiqueta, não a da calça.",
+    "textoNaTela": "Medida na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de uma mão puxando o tecido da cinta de cintura alta, esticando e soltando, o tecido volta ao lugar.",
+    "fala": "Puxa e solta. A cliente quer ver se marca na roupa.",
+    "textoNaTela": "Puxa e solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de um body modelador sendo dobrado e colocado sobre a pilha, a mão mostra o colchete de frente para a câmera.",
+    "fala": "No body, o colchete decide. Olha ele antes de pegar.",
+    "textoNaTela": "Colchete primeiro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa uma bermuda modeladora da pilha e a estica sobre a mesa para a câmera ver a costura da cintura.",
+    "fala": "Bermuda modeladora vai por baixo de vestido de festa.",
+    "textoNaTela": "Por baixo do vestido"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segura o celular com a conversa do WhatsApp da loja aberta, tela virada para a câmera.",
+    "fala": "Chama no WhatsApp e pede pra montar o seu.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido montado na mesa, peça por peça, com o motivo de cada uma para revender. Chama no WhatsApp.",
+  "dica": "Apoie o celular numa caixa de frente para a mesa, assim a câmera não treme e você não precisa de ninguém segurando.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Tecido, fechamento e medida",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Só mãos, mesa de madeira. Duas mãos seguram uma cinta pelas bordas, prontas para esticar.",
+    "fala": "Antes de falar de preço, puxa o tecido comigo.",
+    "textoNaTela": "Primeiro, o tecido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão esticando o tecido do meio da cinta, solta, e o tecido volta ao lugar.",
+    "fala": "Primeiro: o tecido estica com a mão e volta ao lugar.",
+    "textoNaTela": "Estica e volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na tira e no fechamento, com a mão abrindo e fechando o colchete ou zíper.",
+    "fala": "Segundo, o fechamento: quem usa sozinha abre com uma mão.",
+    "textoNaTela": "Fecha com uma mão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão com fita métrica medindo a cintura da peça, depois a mesma mão aponta a tabela de medidas.",
+    "fala": "Terceiro, a medida: mede a cintura e confere na tabela.",
+    "textoNaTela": "Medida pela cintura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão coloca um papel com o preço escrito a caneta ao lado da peça dobrada.",
+    "fala": "Agora o preço, escrito aqui: [preço da peça].",
+    "textoNaTela": "Preço: [preço da peça]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segura um papel com as palavras tamanho e cor, e aponta para o tamanho.",
+    "fala": "Me fala o tamanho que você usa.",
+    "textoNaTela": "Manda o seu tamanho pra gente"
+   }
+  ],
+  "legenda": "Tecido, fechamento e medida, nessa ordem. Preço: [preço da peça]. Me fala o tamanho que você usa.",
+  "dica": "Grave só as mãos com o celular apoiado sobre uma caixa e narre a fala depois, em um cômodo silencioso. Mostre o fechamento só se ele realmente abrir e fechar com uma mão.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Cinta antes do vestido",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close do espelho no quarto. A mulher está de cinta, tentando alcançar o colchete das costas com o braço torcido.",
+    "fala": "Tentei fechar a cinta de costas sozinha. Não consegui.",
+    "textoNaTela": "Colchete de costas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Só uma mão aparece no canto do quadro, puxando a fita do colchete. A mulher de costas, o resto fora da tela.",
+    "fala": "Chamei a amiga. Ela puxou, e o colchete abriu.",
+    "textoNaTela": "A amiga puxou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Ela tira a cinta, abre a gaveta e pega outra com zíper na frente, segurando para a câmera.",
+    "fala": "Dessa vez, zíper na frente.",
+    "textoNaTela": "Zíper na frente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no zíper de frente. A mão desliza o zíper até o quadril e volta devagar.",
+    "fala": "Fecho sozinha, sem ninguém puxando.",
+    "textoNaTela": "Fecho sozinha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ela veste sozinha e senta na cama, de frente para a câmera, depois levanta.",
+    "fala": "Sento, levanto, e ela fica no lugar.",
+    "textoNaTela": "Não rola ao sentar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Vestido por cima. Ela gira devagar e a saia cai reta, sem marca na frente.",
+    "fala": "Zíper de frente, forro liso, e por cima do vestido não marca.",
+    "textoNaTela": "Forro liso, sem marca"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Ela aponta para a câmera e encosta o celular no peito, com o WhatsApp aberto.",
+    "fala": "Manda sua medida no WhatsApp [seu WhatsApp].",
+    "textoNaTela": "Manda sua medida"
+   }
+  ],
+  "legenda": "Tentei fechar sozinha, chamei a amiga e o colchete abriu. Hoje a cinta tem zíper na frente. Manda sua medida no WhatsApp [seu WhatsApp].",
+  "dica": "A cena com a amiga pede outra pessoa no quadro. Se estiver sozinha, deixe só a mão aparecendo no canto e grave a fala depois, com o celular apoiado no guarda-roupa.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim olhar a cinta",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Cliente segura uma cinta preta de cintura alta de frente para o celular, sem sorrir.",
+    "fala": "Só vim olhar a de cintura alta.",
+    "textoNaTela": "Cliente: só olhar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Troca de lado: a mesma pessoa vira vendedora, pega a cinta e coloca na sacola de papel.",
+    "fala": "Olha à vontade. Essa tem bojo e forro.",
+    "textoNaTela": "Vendedora"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cliente volta ao seu lado, segura a cinta bege e encosta o dedo no forro por dentro.",
+    "fala": "Marca por fora? Esse forro eu confiro antes.",
+    "textoNaTela": "Marca por fora?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cliente veste a cinta por baixo de um vestido, senta numa cadeira e levanta.",
+    "fala": "Sentei e levantei. Ela não rolou.",
+    "textoNaTela": "Não rola ao sentar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Vendedora pega a cinta bege e coloca na sacola, sem tirar os olhos da cliente.",
+    "fala": "Então a bege vai junto. A sacola fica em [seu preço].",
+    "textoNaTela": "A bege vai junto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cliente segura a cinta bege de frente para a câmera, com o grupo aberto no celular ao lado.",
+    "fala": "Essa é pra quem usa por baixo do vestido.",
+    "textoNaTela": "Para quem usa por baixo"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Cliente aponta para o campo de mensagem do grupo, com o celular na mão.",
+    "fala": "Manda seu tamanho aqui no grupo.",
+    "textoNaTela": "Manda seu tamanho"
+   }
+  ],
+  "legenda": "Encenação de loja, não é cliente real. Quem tem medo de marcar por fora ou de rolar ao sentar, manda seu tamanho aqui no grupo.",
+  "dica": "A mesma pessoa faz os dois lados. Grave a cliente, pare, troque de lado sem trocar de roupa e grave a vendedora, e escreva na tela quem está falando em cada cena.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Fecho de costas sozinha",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma mão tentando alcançar o fecho das costas, em frente ao espelho. Um vestido preto está pendurado atrás, no cabide.",
+    "fala": "Chamei a amiga pra fechar as minhas costas.",
+    "textoNaTela": "Ajuda para fechar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Plano de costas no espelho. A mão passa por cima do ombro, não alcança o fecho e a cinta sobe um pouco.",
+    "fala": "Primeira, a mão não chega lá.",
+    "textoNaTela": "A mão não alcança"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Sentada de frente para a câmera na beira da cama, puxando a cinta pela barriga. Corte para a cinta subindo até o peito.",
+    "fala": "Segunda, sento pra puxar. Ela sobe até o peito.",
+    "textoNaTela": "Sobe até o peito"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano de costas no espelho. Terceira vez, com o modelador de [tipo de fecho]. A mão fecha de cima a baixo sem forçar o tecido e chega ao fecho sem esticar o ombro.",
+    "fala": "Terceira, com o de [tipo de fecho]. Dessa vez a mão chegou no fecho.",
+    "textoNaTela": "Fecho ao alcance da mão"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular de frente, a pessoa com o vestido já vestido, apontando para baixo da tela.",
+    "fala": "Manda sua cintura no WhatsApp.",
+    "textoNaTela": "Manda sua cintura"
+   }
+  ],
+  "legenda": "Quem já chamou a amiga pra fechar as costas levanta a mão. Manda sua cintura no WhatsApp.",
+  "dica": "Apoie o celular em cima de uma pilha de livros, de frente para o espelho, e grave a fala da amiga depois, em off, para não precisar de outra pessoa no quadro. Se a terceira tentativa não fechar de verdade, tire a cena e grave só o vestir, sem fala de fecho.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Cinta contando a vida",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close em duas mãos tirando uma cinta preta de uma sacola de papel, sobre o balcão.",
+    "fala": "Me compraram para a festa. Fui parar no mercado.",
+    "textoNaTela": "Festa e mercado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Duas mãos esticam o tecido da cinta na horizontal, soltam e o tecido volta à forma.",
+    "fala": "Me puxam e eu volto. Sou feita de [composição].",
+    "textoNaTela": "Puxa e volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no colchete de frente. A mão puxa a fita com força e o fecho continua travado.",
+    "fala": "Colchete que aguenta o puxão. Aqui eu seguro.",
+    "textoNaTela": "Colchete firme"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cinta encaixada por baixo de um vestido pendurado. A mão ajeita a barra e a câmera mostra a frente lisa.",
+    "fala": "Por baixo do vestido, o forro não marca por fora.",
+    "textoNaTela": "Forro não marca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close na etiqueta de medida. Uma fita métrica aparece ao lado, encostada na cintura da cinta.",
+    "fala": "Confere a etiqueta antes de pedir.",
+    "textoNaTela": "Confere a etiqueta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A mão empurra a cinta em direção à câmera, e a porta da loja aparece ao fundo.",
+    "fala": "Me pede no WhatsApp [seu WhatsApp] com sua medida.",
+    "textoNaTela": "Pede com sua medida"
+   }
+  ],
+  "legenda": "Festa, mercado e a cinta que volta no lugar. Pede no WhatsApp com a medida da etiqueta.",
+  "dica": "Como ninguém aparece, prenda o celular num tripé ou encoste numa caixa e grave só as mãos. Grave a narração depois, em lugar silencioso, lendo em voz natural para a fala caber no tempo de cada cena.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Cinta: o que eu olho antes de vender",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos esticando o tecido de uma cinta modeladora em frente à câmera, fundo de loja desfocado, pessoa olhando para a lente.",
+    "fala": "Se essa cinta marcar, não vai pra prateleira.",
+    "textoNaTela": "Teste antes de vender"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesma pessoa segura a cinta com as duas mãos, puxa o tecido na horizontal e solta; close mostra o tecido voltando sozinho.",
+    "fala": "Primeiro, puxo o tecido. Ele tem que voltar sozinho.",
+    "textoNaTela": "Tecido tem que voltar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa vira a cinta do avesso sobre uma mesa e fecha o colchete com a outra mão, puxando para testar; close no colchete.",
+    "fala": "Depois, fecho o colchete e puxo. Se abrir, não vendo.",
+    "textoNaTela": "Colchete não pode abrir"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da etiqueta de medida da cinta, depois a pessoa encosta a etiqueta na própria cintura para comparar.",
+    "fala": "Por último, a medida da etiqueta, não a da calça.",
+    "textoNaTela": "Número pela medida"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa olha para a câmera, segura a cinta de frente e aponta para a etiqueta de medida como quem ensina.",
+    "fala": "Você pode fazer igual antes de pagar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Cinta dobrada na mão, pessoa de frente para a câmera, close na peça.",
+    "fala": "Me chama no WhatsApp com a sua medida.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "O que eu olho antes de vender uma cinta: tecido, colchete e número pela medida. Chama no WhatsApp: [seu WhatsApp]",
+  "dica": "Prenda o celular numa caixa ou pote na altura da cintura e grave cada teste em uma tomada só, sem cortar a mão puxando o tecido.",
+  "nota": 7.2
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia da peça",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa já vestida em pé ao lado de uma cadeira, corpo inteiro enquadrado, olhando para a câmera.",
+    "fala": "Sento com ela como você senta no almoço.",
+    "textoNaTela": "Sentar de frente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Pessoa senta de frente para a câmera numa cadeira, fica sentada três segundos sem cortar e levanta; close na barra e na cintura durante o movimento.",
+    "fala": "Sentada, olha a barra e a cintura.",
+    "textoNaTela": "Sentar sem cortar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa vira de costas para a câmera, fecha o colchete ou zíper e puxa a cintura, sem interromper a gravação.",
+    "fala": "De costas, fecho o colchete e puxo a cintura.",
+    "textoNaTela": "Fechar de costas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Pessoa anda três passos em direção à câmera e volta, câmera acompanha em plano médio sem cortar.",
+    "fala": "Ando, e olha se ela rola ou sobe.",
+    "textoNaTela": "Ela rola ou sobe?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa parada de frente para a câmera com a peça no corpo, enquadramento da cintura para cima.",
+    "fala": "Me fala o tamanho no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Teste do dia a dia: sentar, fechar de costas e andar, tudo sem corte. Composição: [composição da peça]. Me fala o tamanho no WhatsApp: [seu WhatsApp]",
+  "dica": "Grave cada ação em uma tomada só e deixe no vídeo só o que aconteceu de verdade; se a peça subir ao sentar, refaça o roteiro em vez de cortar a cena.",
+  "nota": 6.8
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mãos viram uma peça do avesso sobre a mesa, close nas costuras e no tecido.",
+    "fala": "Antes de embalar, eu viro tudo do avesso.",
+    "textoNaTela": "Costura antes da caixa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão segura a etiqueta de medida com a fita métrica por cima, close na etiqueta e depois na fita.",
+    "fala": "Confiro a medida da etiqueta antes de tudo.",
+    "textoNaTela": "Medida da etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça dobrada devagar sobre a mesa, mãos alinhando as laterais, depois a peça entra na sacola.",
+    "fala": "Dobro devagar pra não amassar na caixa.",
+    "textoNaTela": "Dobra sem amassar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão fecha o colchete de uma cinta e puxa de leve para ver se segura; close no colchete.",
+    "fala": "Colchete eu fecho e puxo, pra ver se segura.",
+    "textoNaTela": "Colchete testado antes"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça dentro da caixa, fita sendo passada, pessoa escreve o tamanho na caixa com caneta.",
+    "fala": "Embalo e escrevo o tamanho por fora da caixa.",
+    "textoNaTela": "Tamanho escrito na caixa"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Caixa fechada em cima da mesa, pessoa olha para a câmera e aponta a caixa.",
+    "fala": "Se quiser um desses, responde aqui no grupo com o tamanho.",
+    "textoNaTela": "Responde aqui com o tamanho"
+   }
+  ],
+  "legenda": "Do pedido à caixa: confiro a medida, viro do avesso, dobro e embalo. Responde aqui no grupo com o tamanho.",
+  "dica": "Prenda o celular num suporte ou encoste numa caixa na altura da mesa e grave sem parar, para cada gesto aparecer inteiro e na ordem certa.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho pela cintura, peça no corpo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de um modelador na mão de quem grava, com a fita métrica passando por dentro da peça.",
+    "fala": "Modelador não segue o número da calça. Mede a cintura.",
+    "textoNaTela": "Mede a cintura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Fita métrica passando na cintura de quem grava, por cima da roupa, sem apertar. A mão ajusta a fita na parte mais fina.",
+    "fala": "Fita na parte mais fina, sem apertar. Esse é o número que vale.",
+    "textoNaTela": "Fita sem apertar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cinta deitada na mesa com a fita medindo da borda de cima até a borda de baixo, em close.",
+    "fala": "Deitada, mede a altura da cinta. Compara com a tabela.",
+    "textoNaTela": "Altura da cinta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Modelador vestido por baixo de um vestido pendurado. A câmera mostra a lateral de perto.",
+    "fala": "Por cima do vestido, olha a lateral. Marcou ou não marcou?",
+    "textoNaTela": "Marca por cima?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Quem grava senta de lado, sem sair do lugar, e a câmera fecha na barra da peça.",
+    "fala": "Senta e olha a barra. Ela subiu ou ficou no lugar?",
+    "textoNaTela": "Subiu ou ficou?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Fita na cintura, com a mão apontando para a tela onde o contato aparece escrito.",
+    "fala": "Manda a medida da cintura no WhatsApp [seu número].",
+    "textoNaTela": "Manda a cintura"
+   }
+  ],
+  "legenda": "Tamanho sem chute: mede a cintura com fita, sem apertar, e manda a medida no WhatsApp [seu número].",
+  "dica": "Use o celular apoiado num ponto fixo e grave o sentar e o vestido em tomadas separadas. Não mostre outra pessoa e troque só a posição da peça entre uma tomada e outra.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Dúvidas do modelador, só mãos",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos sobre a mesa da loja, puxando a tirinha lateral de um modelador preto. A câmera fica fixa, sem rosto.",
+    "fala": "Ele sobe quando a pessoa senta?",
+    "textoNaTela": "Sobe quando senta?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxando o tecido do bojo para a frente, esticando, e soltando. O tecido volta sozinho ao lugar.",
+    "fala": "Puxa o tecido e solta. Ele volta sozinho.",
+    "textoNaTela": "Volta ao lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do colchete da lateral sendo fechado com os dedos. A mão mostra que o tecido ao redor fica livre, sem repuxar.",
+    "fala": "O colchete fecha sem puxar o tecido ao redor.",
+    "textoNaTela": "Colchete sem repuxar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Modelador dobrado ao lado de uma etiqueta com a tabela de medidas impressa, em close.",
+    "fala": "Confira a medida na tabela [sua tabela de medidas].",
+    "textoNaTela": "Tabela de medidas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Modelador sendo colocado sobre uma calça deitada na mesa, para comparar o tamanho e a cintura.",
+    "fala": "O número da etiqueta segue a medida da cintura.",
+    "textoNaTela": "Medida da cintura"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Peça parada sobre a mesa, com a mão ao lado. Na tela aparece o contato do WhatsApp.",
+    "fala": "Mande a sua medida no WhatsApp [seu número].",
+    "textoNaTela": "Mande sua medida"
+   }
+  ],
+  "legenda": "Dúvida de modelador: aperta, sobe, marca? Mostramos na peça. Mande a sua medida no WhatsApp [seu número].",
+  "dica": "Como a narração é gravada depois, grave a voz em outro lugar silencioso e junte com as cenas de mãos, sem precisar de outra pessoa na tela.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Por fora e por dentro, no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da peça aberta na mão, vista pelo lado de fora, com a luz da loja iluminando o bojo.",
+    "fala": "Olha por fora primeiro. O que pesa está do lado de dentro.",
+    "textoNaTela": "Por fora primeiro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça virada do avesso na mão, mostrando a costura do gancho em close.",
+    "fala": "Vira do avesso. Essa costura do gancho é a que conta.",
+    "textoNaTela": "Costura do gancho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão esticando o forro por dentro e soltando. Um close mostra o forro voltando à forma.",
+    "fala": "Esticando o forro, dá para ver se ele volta ao lugar depois.",
+    "textoNaTela": "Forro que volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Duas cintas lado a lado, uma sobre tom de pele claro e outra sobre tom escuro, em close.",
+    "fala": "Cada cor fica diferente em cada pele. Veja os dois tons.",
+    "textoNaTela": "Tom de pele"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Modelador deitado na mesa com o gancho aberto, mostrando a abertura em close.",
+    "fala": "O gancho abre para ir ao banheiro sem tirar tudo.",
+    "textoNaTela": "Gancho que abre"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Peça na mão, olhando para a câmera, com o celular apoiado num ponto fixo.",
+    "fala": "Me responde aqui no grupo ou no privado com a sua dúvida.",
+    "textoNaTela": "Pergunte no grupo"
+   }
+  ],
+  "legenda": "Antes de comprar, olha por fora e por dentro. Qual detalhe você quer ver? Me responde aqui no grupo.",
+  "dica": "Sendo um celular só, apoie o aparelho numa caixa na altura do rosto e grave cada close separado, trocando só a posição da peça, e depois junte tudo na edição.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de fita métrica dando a volta numa cinta em cima da mesa de envio, enquanto a mão lê a medida na etiqueta.",
+    "fala": "Número de cinta não é o da sua calça.",
+    "textoNaTela": "Número pela medida"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio da mesa com pilha de caixas abertas. Mãos conferem a etiqueta de numeração antes de guardar a peça na caixa.",
+    "fala": "Antes de fechar a caixa, a medida é conferida.",
+    "textoNaTela": "Conferido antes de fechar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de uma etiqueta de endereço já coberta com fita. A câmera sobe e mostra a pilha de caixas fechadas ao lado.",
+    "fala": "Nome e endereço do cliente ficam cobertos.",
+    "textoNaTela": "Pedido real, nome coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close das mãos com a cinta: a mão puxa a cintura, solta, e o tecido volta sem marcar.",
+    "fala": "Puxa, solta, e o tecido volta sem marcar.",
+    "textoNaTela": "O tecido volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close dos dedos fechando o colchete e o gancho da cinta sobre a mesa.",
+    "fala": "Colchete e gancho também entram na conferência.",
+    "textoNaTela": "Colchete e gancho"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segura uma caixa fechada na frente da câmera, celular apoiado na mesa, sem rosto no quadro.",
+    "fala": "Me manda a sua medida no WhatsApp.",
+    "textoNaTela": "Manda sua medida"
+   }
+  ],
+  "legenda": "Número de cinta não é o da sua calça. A gente confere a medida antes de fechar a caixa. Me manda a sua medida no WhatsApp [seu WhatsApp].",
+  "dica": "Grave só em dia de envio real, com nome e endereço cobertos antes de ligar a câmera. Se for só um celular, apoie numa caixa de papelão e deixe a câmera fixa na mesa.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Mensagem da cliente",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mão segurando a cinta na frente da câmera, enquanto a outra mão mostra a tela do celular com a mensagem.",
+    "fala": "Olha o que a cliente escreveu sobre a cinta.",
+    "textoNaTela": "Mensagem real, nome coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na tela do celular com a mensagem da cliente, nome e foto cobertos com fita.",
+    "fala": "Ela escreveu: [mensagem da cliente].",
+    "textoNaTela": "Mensagem autorizada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio de um manequim sentado de frente para a câmera, com a cinta por baixo da blusa.",
+    "fala": "Sentada, a cinta fica no lugar. Olha.",
+    "textoNaTela": "Sentada de frente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da barra da cinta. A mão puxa o tecido da cintura e solta, e o tecido volta.",
+    "fala": "A barra não sobe nem marca.",
+    "textoNaTela": "A barra no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de numeração da cinta, com o dedo apontando para a medida impressa.",
+    "fala": "Escolhe o número pela sua medida.",
+    "textoNaTela": "Confere a medida impressa"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão com celular apoiado na mesa, a tela do chat aberta, sem rosto no quadro.",
+    "fala": "Responde aqui com a medida da cintura.",
+    "textoNaTela": "Responde com sua medida"
+   }
+  ],
+  "legenda": "Ela escreveu: [mensagem da cliente]. Número pela medida, não pela calça. Responde aqui com a medida da cintura.",
+  "dica": "Peça autorização por escrito antes de mostrar qualquer mensagem e cubra nome e foto. Se ela não autorizar, filme só a peça e a fala, sem o celular.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça já usada",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Mão puxa o elástico da cintura de uma cinta usada, a marca fica visível e a peça volta devagar.",
+    "fala": "O elástico cede antes do tecido. Olha.",
+    "textoNaTela": "Elástico gasto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da cinta usada e da nova lado a lado, na mesma luz, com as mãos girando cada uma devagar.",
+    "fala": "Esta foi usada por [tempo de uso]. Esta é nova.",
+    "textoNaTela": "Usada e nova lado a lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da cintura com a mão por dentro do tecido esticando a peça usada, depois a mesma coisa na nova.",
+    "fala": "Puxa por dentro e compara a força.",
+    "textoNaTela": "Mesma puxada, duas peças"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do colchete e do gancho da peça usada, com os dedos abrindo e fechando.",
+    "fala": "Colchete e gancho também dizem muito.",
+    "textoNaTela": "Colchete e gancho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Manequim sentado de frente para a câmera, com a peça usada na cintura. Depois troca para a nova.",
+    "fala": "Quando a peça sobe, é sentada que você percebe.",
+    "textoNaTela": "Teste sentada"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mãos seguram as duas cintas com o celular apoiado na mesa, sem rosto no quadro.",
+    "fala": "Manda sua medida da cintura no WhatsApp.",
+    "textoNaTela": "Manda sua medida da cintura"
+   }
+  ],
+  "legenda": "Mesma peça: uma usada por [tempo de uso], outra nova. Compara o elástico, o colchete e o gancho. Manda sua medida da cintura no WhatsApp.",
+  "dica": "Use uma peça que a loja realmente usou e filme antes de lavar, senão a comparação perde o sentido. Para a cena sentada, use um manequim, sem pessoa no quadro.",
+  "nota": 6.4
+ }
+]

@@ -1,0 +1,790 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Revendedora com pedido de queen",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão da revendedora segurando o celular com uma mensagem aberta, e a outra mão puxando um lençol de elástico de dentro da caixa.",
+    "fala": "Cliente pediu queen com lençol de elástico, e agora?",
+    "textoNaTela": "Queen com elástico"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas duas mãos encaixando o lençol de elástico no canto do colchão e puxando até o canto oposto.",
+    "fala": "Encaixa no canto e puxa. Vê se ele sai do lugar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesa com lençóis dobrados em pilha, cada um com a etiqueta virada para a câmera.",
+    "fala": "Queen, king e solteiro entram no mesmo pedido.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Caixa aberta ao lado da fita métrica esticada sobre o colchão, com a câmera subindo devagar.",
+    "fala": "Pedido mínimo é [pedido mínimo] peças, com [condição do pedido].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas mãos dobrando um lençol e colocando na caixa, com a etiqueta de tamanho aparecendo.",
+    "fala": "Cada peça sai com a etiqueta do tamanho escrita.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão pousa o celular sobre a caixa fechada e aponta para a câmera.",
+    "fala": "Manda o tamanho da cama no WhatsApp.",
+    "textoNaTela": "Manda o tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido mínimo é [pedido mínimo] peças. Queen, king e solteiro entram no mesmo pedido. Manda o tamanho da cama no WhatsApp.",
+  "dica": "Como você grava sozinho, apoie o celular em uma caixa fechada para a câmera ficar parada na cena do lençol, sem cortar os dedos.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Toalha que não solta fiapo na palma",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão passando sobre uma toalha branca dobrada em cima da mesa.",
+    "fala": "Toalha que solta fiapo, você nem quer ver.",
+    "textoNaTela": "Solta fiapo? Passa a mão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na toalha molhada sendo passada pela mão, com a toalha seca ao lado para comparação.",
+    "fala": "Essa vai para o chuveiro. Passa a mão molhada e vê.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na palma da mão que acabou de passar sobre a toalha úmida, virada para a câmera.",
+    "fala": "Na palma não ficou nada.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pilha de toalhas de banho e de rosto dobradas sobre a mesa, com a câmera parada.",
+    "fala": "Toalha de banho e de rosto em [gramatura da toalha]. A condição é [condição da oferta].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na etiqueta de composição de uma toalha, com a mão girando a peça para a câmera ler.",
+    "fala": "A composição está na etiqueta, confere antes de comprar.",
+    "textoNaTela": "Confere a etiqueta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segura o celular com a conversa do WhatsApp aberta e aponta para a câmera.",
+    "fala": "Quer testar? Manda a cor no WhatsApp.",
+    "textoNaTela": "Manda a cor no WhatsApp"
+   }
+  ],
+  "legenda": "Passa a mão e vê na loja. Toalha de banho e de rosto disponível. Manda a cor no WhatsApp.",
+  "dica": "Sem outra pessoa, prenda o celular no alto da pilha de toalhas e grave a cena da mão molhada com a mesma luz, sem mudar o ângulo.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Edredom para cama king com fita",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Fita métrica esticada sobre o colchão king, com um dedo marcando a medida na borda.",
+    "fala": "Edredom para cama king, mede antes de comprar.",
+    "textoNaTela": "Mede antes de comprar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Edredom dobrado sendo aberto sobre o colchão, com a mão alisando de um lado ao outro.",
+    "fala": "Abre sobre o colchão e vê se cobre os dois lados.",
+    "textoNaTela": "Cobre os dois lados?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta do edredom com a medida escrita, e o dedo apontando para ela.",
+    "fala": "A medida está na etiqueta: [medida do edredom].",
+    "textoNaTela": "[medida do edredom]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão sente o tecido de uma ponta do edredom, depois dobra e guarda na pilha.",
+    "fala": "Cliente que sente calor à noite pode pedir o modelo mais leve.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pilha de edredons na prateleira da loja, com a câmera passando devagar pelas peças.",
+    "fala": "Para cama king, a condição é [condição da oferta].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão pega o celular com o campo de mensagem aberto e aponta para a câmera.",
+    "fala": "Manda a medida da sua cama no WhatsApp.",
+    "textoNaTela": "Manda a medida no WhatsApp"
+   }
+  ],
+  "legenda": "Edredom para cama king. Mede antes de comprar. Manda a medida da sua cama no WhatsApp.",
+  "dica": "Grave a fita métrica em close com o celular apoiado num livro, mantendo a mesma altura para a medida ficar legível na tela.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Toalha narrando",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos tirando uma toalha de banho de uma pilha na prateleira. Só mãos e a peça em primeiro plano, sem rosto.",
+    "fala": "Passam a mão em mim o dia inteiro.",
+    "textoNaTela": "Toalha de banho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Uma mão passa a palma sobre a toalha e solta. O tecido volta no lugar. Plano fechado no tecido.",
+    "fala": "Vocês me apertam antes de pagar. Eu não reclamo.",
+    "textoNaTela": "Ela volta no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Toalha dobrada dentro de uma sacola de papel. A mão fecha a sacola e a câmera acompanha até o balcão.",
+    "fala": "Vou dobrada na sacola, chego torta e ninguém repara.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Toalha pendurada num gancho de banheiro, ainda pingando. A mão aperta a ponta para tirar a água e solta.",
+    "fala": "Me penduram molhada no gancho e eu ainda sirvo.",
+    "textoNaTela": "Pendurada molhada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Toalha dobrada na prateleira com a etiqueta virada para a câmera. A mão alinha a dobra sem tirar a etiqueta do quadro.",
+    "fala": "Na etiqueta está escrito [composição]. Ninguém lê, todo mundo passa a mão.",
+    "textoNaTela": "Ninguém lê a etiqueta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão pega a toalha de volta e coloca na sacola. Câmera no balcão, a loja ao fundo.",
+    "fala": "Me chama no WhatsApp com a cor e a quantidade.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Toalha de banho que todo mundo aperta antes de levar. Me chama no WhatsApp com a cor e a quantidade.",
+  "dica": "Grave só mãos e peças, sem rosto. Grave a narração depois, no mesmo lugar, para o áudio não ter eco da loja.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Lençol de elástico que só entra com duas pessoas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano fechado no canto de um lençol de elástico saindo do colchão. Só as mãos aparecem, com a cama desarrumada ao fundo.",
+    "fala": "Esse lençol só entra na cama com duas pessoas.",
+    "textoNaTela": "Só entra com duas pessoas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos prendem um canto na quina do colchão e o outro canto escapa do lado oposto. Celular apoiado num livro, plano médio da cama.",
+    "fala": "Prendo um canto e o outro escapa.",
+    "textoNaTela": "Prendo aqui, sai ali"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma cama. Subo de joelho e seguro o canto com a perna enquanto ajeito o outro. Plano médio, a cama toda no quadro.",
+    "fala": "Subo na cama e seguro com o joelho. Ainda escapa.",
+    "textoNaTela": "Joelho não resolve"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Corte. Lençol de elástico dobrado em cima do colchão. A mão puxa o canto de baixo e ele fica preso. Plano fechado na quina.",
+    "fala": "Este é de [medida da cama: queen, king ou solteiro]. Puxo o canto e ele fica.",
+    "textoNaTela": "Puxo e fica"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano fechado. A mão passa do canto de baixo para o de cima e o lençol não sai do lugar.",
+    "fala": "Passo a mão no canto e ele não sai.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Eu de pé ao lado da cama feita, olhando para a câmera, apontando para o canto que ficou no lugar.",
+    "fala": "Me chama no WhatsApp com a medida da sua cama.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Lençol de elástico que só entra na cama com duas pessoas. Me chama no WhatsApp com a medida da sua cama e eu te mostro o modelo que cabe.",
+  "dica": "Apoie o celular num tripé ou num livro, no mesmo ângulo nas três tentativas, e faça tudo sozinho com as mãos, sem pedir ajuda a ninguém na cena.",
+  "nota": 6
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim olhar",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "CLIENTE de frente, em plano médio, com o braço cheio de toalhas dobradas e a sacola escorregando no cotovelo. Olha para a câmera.",
+    "fala": "Eu só vim olhar, viu?",
+    "textoNaTela": "Só vim olhar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Corte para o VENDEDOR, de avental, pegando um jogo de lençol na prateleira e estendendo com as duas mãos para mostrar a trama.",
+    "fala": "Esse aqui é o jogo de lençol, pode sentir.",
+    "textoNaTela": "Pode sentir"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "CLIENTE de novo, agora com o jogo de lençol em cima das toalhas. Pega mais uma peça da prateleira e coloca no braço, sem largar o resto.",
+    "fala": "Só o lençol, então. E a fronha.",
+    "textoNaTela": "Só o lençol"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "VENDEDOR fecha a sacola grande no balcão e encaixa a fronha dentro, em silêncio.",
+    "fala": "",
+    "textoNaTela": "Mais uma sacola"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "CLIENTE segurando uma toalha de banho cinza esticada na frente do corpo, de lado para o banheiro da loja.",
+    "fala": "Essa cinza combina com qualquer banheiro. Pode levar a de rosto também.",
+    "textoNaTela": "Combina com qualquer banheiro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "VENDEDOR abre a sacola de cima e coloca um edredom dobrado dentro, olhando para o cliente sem dizer nada.",
+    "fala": "",
+    "textoNaTela": "Entrei só para ver"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "CLIENTE de pé ao lado do balcão, com as sacolas nas duas mãos, olhando para a câmera.",
+    "fala": "Me chama no WhatsApp e fala a cor que você quer.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Quem entra só para olhar costuma sair com a sacola cheia. Me chama no WhatsApp e fala a cor que você quer.",
+  "dica": "Quem grava faz os dois papéis. Use o tripé de mesa e troque de lado sem mexer na câmera, e escreva na imagem quem fala em cada corte.",
+  "nota": 5.8
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Três testes que dá para fazer",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão puxando o canto de um lençol de elástico, que escapa do colchão e fica solto na quina.",
+    "fala": "Lençol de elástico que escapa do canto, de novo.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close no canto do colchão: a mão estica o elástico até o limite e solta; ele volta e prende na quina.",
+    "fala": "Esticho até o limite e solto. Se volta firme, segura na cama.",
+    "textoNaTela": "Elástico volta firme"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas mãos: a mão passa na toalha seca e a câmera fecha na superfície de perto.",
+    "fala": "Passo a mão na toalha seca e olho de perto.",
+    "textoNaTela": "Toalha seca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma toalha, molhada: a mão passa de novo e a câmera fecha na mesma área, mostrando o que aparece.",
+    "fala": "Molhada, passo de novo: [o que aparece no seu teste].",
+    "textoNaTela": "Seca e molhada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na fronha: fecha o botão, puxa os dois cantos com as mãos e o botão continua fechado.",
+    "fala": "Fecho o botão e puxo pelos cantos. Continua fechado.",
+    "textoNaTela": "Fecha e puxa pelos cantos"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa olha para a câmera, segurando o lençol dobrado na altura do peito.",
+    "fala": "Quer um igual? Me chama no WhatsApp [seu número].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Lençol de elástico que escapa do canto? Veja três testes que dá para fazer em qualquer peça: elástico, toalha e fronha. Quer um igual? Me chama no WhatsApp [seu número].",
+  "dica": "Faça os três testes de verdade antes de gravar e filme o que acontecer; se uma peça não passar, tire a cena dela do roteiro.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Etiqueta, toque e costura",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na etiqueta costurada na barra do lençol; a mão vira a peça para a câmera ler.",
+    "fala": "Foto não mostra o que a etiqueta diz.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na etiqueta, luz de frente, sem sombra da mão, com o texto legível.",
+    "fala": "Aqui está a composição: [composição da peça].",
+    "textoNaTela": "Composição na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Dedos apertam o tecido entre o polegar e o indicador, soltam, e a câmera fecha no ponto apertado.",
+    "fala": "Puxo entre os dedos e solto. Volta sem marcar.",
+    "textoNaTela": "Volta sem marcar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close na barra: o dedo corre pela costura até a ponta e a câmera mostra a linha inteira.",
+    "fala": "Costura da barra, passo o dedo do começo ao fim.",
+    "textoNaTela": "Costura até a ponta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa olha para a câmera com a peça dobrada na mão.",
+    "fala": "Me chama no WhatsApp [seu número] e pergunta da peça.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Foto não mostra o que a etiqueta diz. Aqui ela aparece: [composição da peça]. Puxa o tecido entre os dedos e solta: volta sem marcar. Me chama no WhatsApp [seu número] e pergunta da peça.",
+  "dica": "Grave a etiqueta com a luz da janela de frente, sem sombra da mão, e publique só se o texto da etiqueta estiver legível.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Mão abrindo uma caixa de papelão com uma pilha de peças dobradas por dentro.",
+    "fala": "Esse pedido já tá indo pra caixa.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão pega a peça, vira do avesso e aproxima a câmera da costura.",
+    "fala": "Antes de dobrar, eu viro do avesso e olho a costura.",
+    "textoNaTela": "Vira do avesso e olha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita métrica sobre a peça dobrada, com a leitura da medida em close.",
+    "fala": "Tamanho eu confiro com a fita, não de cabeça.",
+    "textoNaTela": "Confere com a fita"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos dobrando o lençol em quadrado sobre a mesa e colocando dentro da embalagem.",
+    "fala": "Dobro e embalo como eu gostaria de receber.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão fecha o botão de uma fronha e puxa o tecido para conferir se segura.",
+    "fala": "A fronha eu fecho pra ver se o botão segura.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa olha para a câmera com a caixa fechada ao lado, pronta para sair.",
+    "fala": "Quer o seu pedido com essa conferência? Me responde aqui no grupo.",
+    "textoNaTela": "Responde aqui no grupo"
+   }
+  ],
+  "legenda": "Esse pedido passou pela conferência antes de sair. Quer um igual? Me responde aqui no grupo.",
+  "dica": "Grave com o celular parado e sem cortar cada gesto; se não tiver ninguém para filmar, apoie o celular numa caixa a um metro e fique na frente da mesa.",
+  "nota": 6
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho sem chute, produto específico",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de fita métrica esticada sobre a cabeceira de um colchão, com a mão segurando a ponta.",
+    "fala": "Lençol que não entra no colchão quase sempre é medida.",
+    "textoNaTela": "Medida antes de comprar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Fita atravessando o colchão de um lado ao outro, depois da cabeceira até os pés.",
+    "fala": "Mede de lado a lado e da cabeceira aos pés, em cima do colchão.",
+    "textoNaTela": "Lado a lado e cabeceira aos pés"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Lençol que a pessoa já tem em casa. A mão aponta a etiqueta com a medida.",
+    "fala": "Sem fita? Pega um lençol que já serve e lê a medida na etiqueta.",
+    "textoNaTela": "Sem fita, use a etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa senta na beirada da cama, deita e vira. O lençol continua preso no canto do colchão.",
+    "fala": "Senta, deita, vira. O elástico continua no canto.",
+    "textoNaTela": "Senta, deita, vira"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close das mãos fechando a fronha com o botão, sobre o travesseiro.",
+    "fala": "Esse é o [nome do produto] no tamanho que você mediu.",
+    "textoNaTela": "Na medida certa"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segurando a fita métrica enrolada, sem rosto, com a loja ao fundo.",
+    "fala": "Manda a medida do colchão no WhatsApp, que a gente indica o tamanho.",
+    "textoNaTela": "Manda a medida no WhatsApp"
+   }
+  ],
+  "legenda": "Lençol de elástico não entra? Quase sempre é medida. Mede o colchão antes e manda a medida no WhatsApp [número do WhatsApp] que a gente indica o tamanho do [nome do produto].",
+  "dica": "Se quem aparece deitada na cama não for você, peça que use a mesma cama e não mostre o rosto, porque a cena precisa só do colchão e do lençol.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Dúvidas na mão, anúncio para público frio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de mão puxando a borda de um lençol de elástico ao lado do colchão. Sem rosto, só mão e tecido.",
+    "fala": "Lençol que escapa do colchão de noite? Olha o canto.",
+    "textoNaTela": "Escapa do colchão?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mão puxa o canto do lençol de elástico, solta e o canto volta para o lugar, sobre o colchão.",
+    "fala": "Puxo o canto e solto. Ele volta e fica no lugar.",
+    "textoNaTela": "Volta e fica no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close de toalha seca. A mão passa pela superfície e depois pela borda, e a palma fica limpa.",
+    "fala": "Passo a mão na toalha. Na palma não fica fio solto.",
+    "textoNaTela": "Sem fio solto na palma"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Edredom dobrado ao lado de um travesseiro. A mão afunda o tecido e solta.",
+    "fala": "Esse edredom é [gramatura]. Para quem dorme com calor, o peso decide.",
+    "textoNaTela": "Peso: [gramatura]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Loja ao fundo. Mão segura um cartão com o número, sem rosto.",
+    "fala": "Dúvida sobre lençol, toalha ou edredom? Chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Lençol que escapa, toalha que solta fio, edredom quente demais. Manda a sua dúvida no WhatsApp [número do WhatsApp] que a gente responde com a peça na mão.",
+  "dica": "Grave o canto puxado só se o lençol de fato voltar ao lugar; se não voltar, troque essa cena por outra dúvida que a peça resolva.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Avesso da peça, vídeo para o grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de quem grava segurando uma toalha dobrada na altura do peito, olhando para a câmera.",
+    "fala": "Todo mundo olha a frente da toalha. Eu viro.",
+    "textoNaTela": "Olha o avesso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da mão passando o dedo na costura da borda de uma fronha.",
+    "fala": "Passo o dedo na costura. Se tiver falha, aparece aqui.",
+    "textoNaTela": "Costura da borda"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close de um tecido contra a janela, com a luz passando pela trama.",
+    "fala": "Contra a luz, vejo se o tecido deixa passar muita luz.",
+    "textoNaTela": "Transparência contra a luz"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do avesso do edredom. A mão levanta o forro e mostra a costura por dentro.",
+    "fala": "No avesso dá para ver se a costura segura o enchimento.",
+    "textoNaTela": "Costura por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close da mão passando o dedo pela costura de um lençol dobrado, depois no canto.",
+    "fala": "Costura reta e canto firme. Isso aparece antes de você levar para casa.",
+    "textoNaTela": "Canto firme"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Quem grava de volta para a câmera, com a peça dobrada na mão.",
+    "fala": "Quer ver o avesso de alguma peça? Me chama no privado com ela.",
+    "textoNaTela": "Chama no privado"
+   }
+  ],
+  "legenda": "Antes de levar, olha o avesso. A gente mostra costura, luz e tecido no grupo. Chama no privado com a peça que você quer ver.",
+  "dica": "Se estiver sozinho com o celular, apoie o aparelho numa caixa de frente para você e grave a fala primeiro, depois os closes com a peça na mão.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça já usada",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Duas toalhas do mesmo tipo lado a lado sobre uma bancada, uma dobrada e outra com marcas de uso, só mãos em cena",
+    "fala": "Compara as duas toalhas. Uma já foi usada.",
+    "textoNaTela": "Uma já foi usada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão seca passando pela toalha usada e depois pela nova, mesma sequência, câmera fixa",
+    "fala": "Passa a mão seca. Agora passa na nova.",
+    "textoNaTela": "Passa a mão nas duas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na borda das duas toalhas lado a lado, com a câmera a poucos centímetros",
+    "fala": "Olha a borda das duas, a usada tem [tempo de uso] de uso.",
+    "textoNaTela": "Borda das duas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no tecido puxado entre dois dedos, mostrando o fio de cada uma",
+    "fala": "Compara as duas e decide qual você quer no seu banho.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Toalha nova dobrada em cima da usada, mão ajustando a dobra, etiqueta de preço visível",
+    "fala": "Essa é a nova. Preço: [seu preço].",
+    "textoNaTela": "Preço: [seu preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segurando a toalha nova dobrada na altura do peito, olhando para a câmera",
+    "fala": "Me fala o tamanho e a cor que você quer.",
+    "textoNaTela": "Tamanho e cor no direct"
+   }
+  ],
+  "legenda": "Toalha usada e toalha nova lado a lado. Compara a borda e o toque. Me fala o tamanho e a cor que você quer.",
+  "dica": "Use uma peça que alguém da loja usa de verdade há [tempo de uso]; não grave com toalha que nunca saiu do pacote.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio com lençol de elástico",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das duas mãos puxando o canto de um lençol de elástico por baixo do colchão. Ao soltar, o canto fica preso no lugar.",
+    "fala": "Puxa pelo canto e solta. Ele fica no lugar.",
+    "textoNaTela": "Lençol de elástico"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano de cima da mesa de envio. Uma mão dobra o lençol, coloca na caixa e fecha com fita.",
+    "fala": "Dobra, confere e fecha a caixa aqui mesmo.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão abre uma caixa e mostra o jogo de cama dobrado, com a etiqueta de tamanho virada para a câmera.",
+    "fala": "A etiqueta mostra o tamanho antes de fechar.",
+    "textoNaTela": "Tamanho na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de envio com o nome do cliente coberto por fita. A câmera fica só na etiqueta.",
+    "fala": "Nome tapado. Esse pedido sai hoje.",
+    "textoNaTela": "Nome coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano aberto da mesa com as caixas fechadas e as etiquetas viradas para cima. A câmera passa devagar por elas.",
+    "fala": "Hoje saem [quantidade] pedidos daqui.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Celular apoiado em uma caixa, mostrando a mesa de frente. Ninguém mais no quadro.",
+    "fala": "Quer ver os modelos? Chama no WhatsApp [seu número].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Mesa de envio de hoje: lençol de elástico dobrado, conferido e com o nome do cliente tapado. Quer ver os modelos? Chama no WhatsApp [seu número].",
+  "dica": "Grave só em dia de envio com pedido que sai de verdade, tape o nome em toda etiqueta antes de filmar e grave sozinho, com um celular, sem outra pessoa na cena.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Pergunta de cliente com toalha na mão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da tela do celular com a conversa aberta. O nome da cliente está coberto por um quadrado.",
+    "fala": "Uma cliente perguntou: [dúvida da cliente].",
+    "textoNaTela": "Pergunta de cliente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Você aparece da cintura para cima, com uma toalha seca na mão. A câmera fica na altura do peito.",
+    "fala": "Respondo com a toalha na mão, sem enrolar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Você passa a palma da mão devagar pela toalha, de um lado a outro. A câmera fecha na palma.",
+    "fala": "Passei a mão. Olha a palma.",
+    "textoNaTela": "Passa a mão e olha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na etiqueta da toalha, com o dedo apontando para a composição escrita.",
+    "fala": "Composição na etiqueta: [composição da peça].",
+    "textoNaTela": "Composição na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Você abre a toalha no ar e dobra de novo, do jeito que a cliente faria em casa.",
+    "fala": "Abre e seca, do jeito que você faria em casa.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Você volta para a frente da câmera, com a toalha dobrada na mão.",
+    "fala": "Responde no grupo: qual tamanho de toalha você procura?",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Pergunta de cliente, respondida com a toalha na mão. Quer saber a composição de alguma peça? Pergunta aqui no grupo.",
+  "dica": "Use só uma mensagem real de cliente, com autorização e o nome coberto, na conversa aberta no seu próprio celular. Se a dúvida não for sobre fiapo ou toque, troque a cena da palma por outra que mostre a resposta.",
+  "nota": 5.8
+ }
+]

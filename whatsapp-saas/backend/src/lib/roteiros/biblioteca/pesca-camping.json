@@ -1,0 +1,656 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das duas camisas esticadas, uma em cada mão, na frente da câmera.",
+    "fala": "Essas duas parecem iguais. Não são.",
+    "textoNaTela": "Parecem iguais. Não são."
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão direita segura a camisa azul de manga longa e aproxima a manga da lente.",
+    "fala": "A da direita é manga longa, pro sol do barco.",
+    "textoNaTela": "Direita: manga longa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão esquerda segura a camisa de manga curta, com a manga aparecendo no quadro.",
+    "fala": "A da esquerda é manga curta, pra quem pesca de camiseta.",
+    "textoNaTela": "Esquerda: manga curta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close nas duas mãos puxando o tecido de cada camisa ao mesmo tempo e soltando. Os dois tecidos voltam na tela.",
+    "fala": "Puxa as duas e solta. Você vê como cada uma volta.",
+    "textoNaTela": "Puxa e solta as duas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de um papel com a condição escrita, colocado entre as duas camisas.",
+    "fala": "As duas entram na condição de [condição da oferta].",
+    "textoNaTela": "[condição da oferta]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Quem grava fala olhando para a câmera, com as duas camisas na frente do corpo.",
+    "fala": "No grupo, responde a da direita ou a da esquerda.",
+    "textoNaTela": "Responde: direita ou esquerda"
+   }
+  ],
+  "legenda": "Duas camisas de pesca, uma de manga longa e outra de manga curta. Condição: [condição da oferta]. No grupo, responde qual você levaria: a da direita ou a da esquerda.",
+  "dica": "Você é o único que grava: apoie o celular numa caixa de frente para as mãos e fale olhando a lente, sem pedir ajuda para segurar.",
+  "nota": 6.8
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido de revenda na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mesa de madeira com camisas de pesca dobradas. Uma mão empurra a primeira peça para o centro, sem rosto na tela.",
+    "fala": "Revendedor de pesca, olha essa mesa.",
+    "textoNaTela": "Mesa de revenda de pesca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão pega uma camisa de manga longa da pilha e coloca na mesa, de frente para a câmera.",
+    "fala": "Cada peça entra com um motivo para girar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na mão puxando o tecido de uma camisa esticada na mesa e soltando. O tecido volta na frente da câmera.",
+    "fala": "O cliente puxa o tecido e ele volta sozinho.",
+    "textoNaTela": "Puxa e volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Chapéu com aba jogado sobre a pilha de camisas. A mão vira a aba para o lado.",
+    "fala": "Chapéu com aba que protege a nuca também entra.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesa cheia de peças de modelos diferentes. A mão aponta para a pilha e depois para um papel em branco ao lado.",
+    "fala": "Fecha no mínimo de [quantidade mínima] peças.",
+    "textoNaTela": "Mínimo [quantidade mínima] peças"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Papel escrito à mão colocado sobre a pilha, com o preço em destaque.",
+    "fala": "Preço de revenda, [seu preço] por peça.",
+    "textoNaTela": "[seu preço] por peça"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Quem grava fala olhando para a câmera, com a mão apoiada na mesa cheia de peças.",
+    "fala": "Me chama no WhatsApp para montar o seu pedido.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido para revenda de pesca: camisa de manga longa, chapéu com aba e mais peças. Mínimo [quantidade mínima] peças, preço de revenda [seu preço] por peça. Chama no WhatsApp.",
+  "dica": "Você é o único que grava: encoste o celular numa caixa ou num tripé, de cima da mesa, e deixe as duas mãos livres para montar o pedido.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Preço só no fim",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão segura a camisa dobrada sobre a mesa de madeira. Não aparece rosto.",
+    "fala": "O preço dessa camisa vem só no fim.",
+    "textoNaTela": "Preço só no fim"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão abre a manga da camisa e estica até o pulso, em close.",
+    "fala": "Primeiro, a manga. Olha o comprimento antes de pensar no sol.",
+    "textoNaTela": "Primeiro: a manga"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa o tecido de uma camisa esticada e solta. O tecido volta na frente da câmera.",
+    "fala": "Segundo, o tecido. Puxa e solta, ele volta sozinho.",
+    "textoNaTela": "Segundo: o tecido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Camisa dobrada encostada sobre um colete de pesca na mesa, sem mostrar rosto.",
+    "fala": "Terceiro, o uso. Ela vai por baixo do colete sem apertar.",
+    "textoNaTela": "Terceiro: o uso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Papel escrito à mão colocado em cima da camisa dobrada.",
+    "fala": "O preço é [seu preço].",
+    "textoNaTela": "[seu preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão ao lado da camisa dobrada, com o papel do preço ainda na mesa.",
+    "fala": "Me fala o tamanho que você veste.",
+    "textoNaTela": "Me fala o tamanho"
+   }
+  ],
+  "legenda": "Camisa de pesca com preço [seu preço]. Me fala o tamanho que você veste no WhatsApp.",
+  "dica": "Grave só mãos e peças, sem rosto, e grave a narração depois num canto da loja sem barulho de estoque, para a fala caber nos tempos.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Camuflado que volta de camiseta branca",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na pessoa na beira do mato, com a jaqueta de camuflado aberta e a camiseta branca bem visível por baixo.",
+    "fala": "Fui de camuflado pro mato. Voltei de camiseta branca.",
+    "textoNaTela": "Camuflado e camiseta branca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio da pessoa parada entre as árvores. A camiseta branca aparece brilhando na abertura da jaqueta enquanto ela tenta se encolher.",
+    "fala": "Tentei sumir no mato. O passarinho me viu primeiro.",
+    "textoNaTela": "Tentativa um: a branca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos fechando a jaqueta sobre uma camisa de manga longa de camuflado vestida por baixo, com a branca escondida.",
+    "fala": "Dessa vez, manga longa de camuflado, por cima de tudo.",
+    "textoNaTela": "Tentativa dois: manga longa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera parada na borda do mato. A pessoa dá dois passos para dentro da folhagem e some, sem nenhuma parte branca à mostra.",
+    "fala": "A manga cobre o braço todo. A branca não aparece mais.",
+    "textoNaTela": "Manga longa cobre a branca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesmo enquadramento da folhagem. A pessoa volta ao quadro, ainda de camuflado, e encosta na árvore sem ser vista antes.",
+    "fala": "Ninguém me achou perto da árvore. Voltei de camuflado.",
+    "textoNaTela": "Ninguém me achou na árvore"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa de frente para a câmera, com a camisa de camuflado fechada, apontando para baixo como quem indica os comentários.",
+    "fala": "Me conta seu tamanho nos comentários.",
+    "textoNaTela": "Conta seu tamanho nos comentários"
+   }
+  ],
+  "legenda": "Já foi pro mato de camuflado e voltou com a camiseta branca aparecendo? Me conta seu tamanho nos comentários.",
+  "dica": "Como você grava sozinho, apoie o celular na mochila no chão e não mude o ângulo entre as cenas, para as tentativas ficarem no mesmo lugar do quadro.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim ver um chapéu",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão pegando um chapéu com aba de uma prateleira de loja. A pessoa olha para a câmera.",
+    "fala": "Vim só ver um chapéu. Só um.",
+    "textoNaTela": "Vim só ver um chapéu"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão virando o chapéu para mostrar a aba caindo por trás, cobrindo a nuca.",
+    "fala": "Essa aba cobre a nuca. Dia inteiro no barco.",
+    "textoNaTela": "Aba cobre a nuca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Sacola aberta sobre a mesa. A mão puxa uma camisa de pesca dobrada e estica a manga longa até o pulso.",
+    "fala": "Manga longa. Pra não voltar com o braço queimado.",
+    "textoNaTela": "Manga longa pro sol do barco"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão enfia mais uma camisa dobrada dentro da sacola, que já está cheia de peças.",
+    "fala": "Já coloquei o chapéu. Agora vai mais uma camisa.",
+    "textoNaTela": "Sacola cheia"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa segura a sacola cheia, encolhe os ombros e olha para a câmera com cara de quem não esperava aquilo.",
+    "fala": "Vim só ver um chapéu. Saí com quatro peças.",
+    "textoNaTela": "Saí com quatro peças"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa de frente para a câmera, segurando a sacola pelas alças e apontando para a tela.",
+    "fala": "Me conta o que você leva pro barco nos comentários.",
+    "textoNaTela": "Conta o que leva pro barco"
+   }
+  ],
+  "legenda": "Vim só ver um chapéu e saí com quatro peças. Me conta o que você leva pro barco nos comentários.",
+  "dica": "Como você grava sozinho, apoie o celular numa caixa ou na mochila e deixe a sacola entrar e sair do quadro sem mudar o enquadramento, para a cena parecer contínua.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Chapéu no vento",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Quem grava de chapéu na cabeça, de frente, com um ventilador de mesa ligado ao lado, apontado para o rosto.",
+    "fala": "Vou ligar o vento e não vou segurar o chapéu.",
+    "textoNaTela": "Sem segurar o chapéu"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da aba do chapéu com o vento batendo. A mão aparece só para mostrar que não está segurando.",
+    "fala": "Vento no rosto, a aba fica no lugar.",
+    "textoNaTela": "Aba no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Quem grava vira a cabeça devagar para a esquerda e para a direita, com o vento ligado.",
+    "fala": "Viro pra esquerda, pra direita. O chapéu segue a cabeça.",
+    "textoNaTela": "Virando a cabeça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da nuca com a aba virada, mostrando a sombra sobre o pescoço com a luz do sol vindo de lado.",
+    "fala": "Quem passa o dia no sol sente essa aba na nuca.",
+    "textoNaTela": "Sombra na nuca"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Quem grava de frente para a câmera, chapéu na cabeça, celular apoiado numa caixa.",
+    "fala": "Me fala o tamanho da cabeça e a cor no WhatsApp.",
+    "textoNaTela": "Tamanho e cor no WhatsApp"
+   }
+  ],
+  "legenda": "Testo o chapéu com vento de ventilador e mostro a aba na nuca. Me fala o tamanho e a cor no WhatsApp. Valor: [seu preço].",
+  "dica": "Ventilador de mesa apoiado numa caixa, ligado antes de começar e sem mudar a velocidade. Celular na altura do peito, sem mexer. Se o ventilador sair do lugar, o teste perde o valor.",
+  "nota": 6.8
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "O que eu olho antes de vender",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma gota d'água caindo sobre a manga esticada numa mesa de madeira.",
+    "fala": "Antes de vender, eu jogo água na manga.",
+    "textoNaTela": "Água na manga"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do tecido com a gota parada em cima. Um relógio de pulso aparece no quadro, marcando o tempo.",
+    "fala": "Eu cronometro. Quem pesca molhado sente essa diferença.",
+    "textoNaTela": "Cronômetro no teste"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da gota sumindo no tecido, com o relógio no mesmo quadro. Sem corte.",
+    "fala": "Sumiu em [tempo do seu teste], e é isso que eu olho.",
+    "textoNaTela": "Tempo do teste"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close da etiqueta interna com o fator UV impresso, o dedo apontando para ele.",
+    "fala": "Fator UV eu só falo se estiver na etiqueta e tiver laudo.",
+    "textoNaTela": "Fator UV com laudo"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Quem grava de frente para a câmera, camisa na mão, celular apoiado numa caixa.",
+    "fala": "Me chama no WhatsApp com o tamanho que você veste.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de vender uma camisa de pesca, eu molho a manga, cronometro e leio o fator UV na etiqueta. Me chama no WhatsApp: [seu preço].",
+  "dica": "Fixe o relógio de pulso no quadro e apoie o celular numa caixa, sem mexer nele. Se a câmera sair do lugar, o tempo do teste perde o valor.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Medida antes do envio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mesa de madeira, camisa de pesca dobrada de um lado e fita métrica do outro. A mão pega a fita.",
+    "fala": "Por baixo do colete, eu meço antes.",
+    "textoNaTela": "Medida antes do envio"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da fita passando sobre o peito da camisa esticada, com o número da fita legível.",
+    "fala": "Peito, de um lado a outro: [medida do peito].",
+    "textoNaTela": "Peito na fita"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Duas camisas lado a lado, barra alinhada na mesma linha: a da loja e uma camisa de referência do estoque.",
+    "fala": "Comparo com uma camisa que você já tem, manga com manga.",
+    "textoNaTela": "Lado a lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mão dobrando a camisa em quadrado, envolvendo em saco plástico, com a caixa aberta ao lado.",
+    "fala": "Dobro, envolvo e só então fecho a caixa. A peça não fica solta lá dentro.",
+    "textoNaTela": "Dobrada e envolvida"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Quem grava fala para o celular apoiado na caixa, olhando de frente.",
+    "fala": "Manda a medida do seu peito aqui no grupo.",
+    "textoNaTela": "Manda a medida no grupo"
+   }
+  ],
+  "legenda": "Por baixo do colete a camisa tem que caber. Antes de enviar eu meço o peito e comparo com uma camisa de referência. Manda a medida do seu peito aqui no grupo.",
+  "dica": "Filme de cima, na mesma mesa, com a fita aparecendo no quadro. Apoie o celular numa caixa e não mexa nele. Sem ajudante, cada gesto precisa ficar no mesmo enquadramento.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho na fita, peça no corpo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na fita de costura enrolada no peito de quem filma, sobre uma camisa que ele já tem em casa.",
+    "fala": "Camisa que aperta debaixo do colete? Pega a fita.",
+    "textoNaTela": "Pega a fita antes"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A peça vestida no corpo, de lado. A mão puxa a barra para baixo para mostrar até onde ela chega.",
+    "fala": "Mede a barra e compara com a barra da sua camisa.",
+    "textoNaTela": "Veste de lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "A pessoa senta numa cadeira, levanta os braços e depois puxa uma linha de pesca com as mãos. A câmera acompanha a manga.",
+    "fala": "Sentou, levantou o braço, puxou a linha. Vê se a manga sobe.",
+    "textoNaTela": "A manga sobe?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na fita no peito, com a marca da medida visível. Sem corte, só a fita e a peça.",
+    "fala": "Medida do peito: [medida do peito]. Você mede a sua do mesmo jeito.",
+    "textoNaTela": "Medida do peito: [medida do peito]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close no celular com a conversa aberta. A pessoa digita enquanto a fita fica no pescoço.",
+    "fala": "Manda a sua medida do peito no WhatsApp.",
+    "textoNaTela": "Manda a medida do peito"
+   }
+  ],
+  "legenda": "[nome da peça] para quem não quer chutar o tamanho. Manda a sua medida do peito no WhatsApp.",
+  "dica": "Filme com o celular no tripé; se não tiver fita em casa, use a camisa que você já usa e marque a largura com a mão, gravando só isso.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Do avesso para a frente",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de frente para a câmera segurando a camisa na altura do peito. Ela vira a camisa do avesso num movimento só.",
+    "fala": "Frente todo mundo vê. Eu viro e mostro o ombro.",
+    "textoNaTela": "Olha o avesso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na costura do ombro pelo lado de dentro. O dedo passa devagar por dentro da linha.",
+    "fala": "Passa o dedo por dentro. É isso que encosta na pele quando você veste.",
+    "textoNaTela": "Lado de dentro, na pele"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A pessoa veste um colete de pesca por cima da camisa, fecha o colete e levanta um braço para frente.",
+    "fala": "Com o colete fechado, levantei o braço. Olha o que a manga faz.",
+    "textoNaTela": "Manga com colete"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Camisa segurada contra a luz da janela, sem filtro, para a cor aparecer no natural.",
+    "fala": "Na água, cor clara aparece de longe. Essa é [cor da peça].",
+    "textoNaTela": "Cor: [cor da peça]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A pessoa olha para a câmera, aponta para a tela do celular com o grupo aberto e sorri pouco.",
+    "fala": "Me responde no grupo onde você pesca. Eu te indico a cor.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Do avesso para a frente: costura, colete e cor. Me responde no grupo onde você pesca que eu indico a cor.",
+  "dica": "Apoie o celular numa caixa para ter as duas mãos livres; se a peça não tiver costura de ombro visível, filme só o avesso e fale o que aparece.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Dúvidas na mão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos sobre a madeira do balcão. Uma camisa de pesca dobrada, ninguém aparece. Na tela, a pergunta aparece escrita.",
+    "fala": "Horas de sol no barco. Essa camisa aguenta?",
+    "textoNaTela": "Aguenta horas de sol?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na manga contra a janela. A mão estica a manga de leve para a luz atravessar a trama. A câmera fica parada.",
+    "fala": "Contra a luz, você vê o que a trama deixa passar. Esse tecido é [composição do tecido].",
+    "textoNaTela": "Tecido: [composição do tecido]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na etiqueta costurada na gola. A mão vira a etiqueta para a câmera e o dedo aponta o fator escrito no laudo.",
+    "fala": "O fator UV está no laudo: [fator UV do laudo]. Leia antes de pagar.",
+    "textoNaTela": "Fator UV: [fator UV do laudo]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Camisa estendida sobre a mesa de madeira. Uma fita de costura mede a largura do peito, de lado a lado.",
+    "fala": "Medida do peito: [medida da peça]. Mede a sua do mesmo jeito e compara.",
+    "textoNaTela": "Medida: [medida da peça]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Close na tela do celular com a conversa do WhatsApp aberta. A mão toca o campo de mensagem.",
+    "fala": "Chama no WhatsApp e diz o tamanho que você usa.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Tecido, fator UV e medida: as três dúvidas de quem vai pro barco. Chama no WhatsApp com o tamanho que você usa.",
+  "dica": "Grave a etiqueta do laudo só com o documento real em mãos; se a peça não tiver laudo, tire essa cena e a palavra UV do vídeo.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Camisa usada contra a nova",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão segurando duas camisas de pesca iguais, uma dobrada e outra com cabide, close no punho",
+    "fala": "Essa camisa de pesca eu usei por [tempo de uso].",
+    "textoNaTela": "Uma usada, uma nova"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Duas camisas lado a lado na mesa de madeira, a mão aponta a gola e o punho de cada uma",
+    "fala": "Olha a gola e o punho das duas.",
+    "textoNaTela": "Gola e punho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas duas camisas molhadas escorrendo na pia, a mão espreme o tecido",
+    "fala": "Molha as duas e compara a cor no sol.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "As duas camisas secando lado a lado no varal, close na cor de cada uma",
+    "fala": "Agora a cor depois de secar. Olha as duas.",
+    "textoNaTela": "Cor depois de secar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Lojista pendura a camisa usada no mesmo cabide da nova, câmera fixa no cabide",
+    "fala": "Compara com a sua camisa de pesca em casa.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista pega a camisa usada e olha para a câmera",
+    "fala": "Me conta o tamanho no WhatsApp.",
+    "textoNaTela": "Me conta o tamanho"
+   }
+  ],
+  "legenda": "Uma camisa usada e uma nova, lado a lado. Compara a gola, o punho e a cor depois de molhar e secar. Me conta o tamanho no WhatsApp.",
+  "dica": "Grave só com a peça que você realmente usou, nunca com peça parada no estoque, e deixe o cabide da peça usada no quadro. Como o celular é o único, apoie num pote e grave a comparação de cima, sem ninguém segurando.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedidos reais na mesa de envio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos dobrando um chapéu com aba e colocando na caixa aberta sobre a mesa de envio",
+    "fala": "Esse chapéu com aba está indo para a caixa agora.",
+    "textoNaTela": "Embalado agora, pedido real"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano de cima da mesa com as caixas e as etiquetas de envio, nome do cliente coberto com fita",
+    "fala": "Essas caixas são pedidos de verdade, com o nome tapado.",
+    "textoNaTela": "Nome tapado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão virando a aba do chapéu sobre a mesa, a aba fica de frente para a câmera",
+    "fala": "Olha a aba virada. É o que quem pesca de barco pergunta.",
+    "textoNaTela": "A aba em close"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Camuflado dobrado sendo colocado na mesma caixa do chapéu e da camisa",
+    "fala": "Camuflado vai na mesma caixa e passa pela mesma conferência.",
+    "textoNaTela": "Camuflado na mesma caixa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera sobe devagar mostrando a mesa inteira com as caixas fechadas",
+    "fala": "Tem [quantidade de pedidos] caixas nessa mesa hoje.",
+    "textoNaTela": "Pedidos reais na mesa"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Lojista olha para a câmera com a mão em cima da pilha de caixas fechadas",
+    "fala": "Manda o tamanho no WhatsApp [número do WhatsApp] e diz qual peça.",
+    "textoNaTela": "Manda o tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Chapéu com aba e camuflado embalados agora, na mesma mesa de envio. Pedido de verdade, nome tapado. Manda o tamanho no WhatsApp [número do WhatsApp].",
+  "dica": "Grave só em dia de envio real, com caixas que já estão fechadas para sair. Como você grava sozinho, apoie o celular numa pilha de caixas e deixe a mesa inteira no quadro; se alguém da casa entrar na cena, pare e regrave.",
+  "nota": 5.9
+ }
+]

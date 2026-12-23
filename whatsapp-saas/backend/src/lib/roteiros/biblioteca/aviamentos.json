@@ -1,0 +1,719 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Close de duas mãos levantadas à mesma altura, uma com zíper de metal e a outra com zíper de plástico.",
+    "fala": "Só uma dessas duas entra no meu pedido.",
+    "textoNaTela": "Só uma entra no pedido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão esquerda com o zíper de metal. A corrediça fecha e abre duas vezes.",
+    "fala": "Essa aqui é de metal. Você usaria na jaqueta?",
+    "textoNaTela": "Esquerda: metal"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão direita com o zíper de plástico. A corrediça fecha e abre duas vezes.",
+    "fala": "Essa é de plástico. Você usaria em malha?",
+    "textoNaTela": "Direita: plástico"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close das duas peças lado a lado sobre um tecido, com a luz da janela batendo nelas.",
+    "fala": "A condição vale pras duas: [condição da oferta].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Carretel de linha ao lado da peça escolhida, com a etiqueta do número aparecendo.",
+    "fala": "Confere a linha de dia, ao lado do tecido.",
+    "textoNaTela": "Confere a cor de dia"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Papel escrito à mão com o pedido mínimo, posto ao lado das duas peças sobre a mesa.",
+    "fala": "Pedido mínimo é [pedido mínimo].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Close das duas mãos com as peças à frente da câmera, sem rosto na cena.",
+    "fala": "Responde no grupo: qual dessas você leva?",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Duas peças, uma de metal e outra de plástico. Qual você levaria? Responde no grupo.",
+  "dica": "Você grava sozinho: filma cada peça em tomadas separadas, com o celular apoiado num livro, e depois encaixa as tomadas uma depois da outra.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de pedido",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma mesa com cartelas de botão abertas. Uma mão segura um zíper de metal e outro de plástico, um ao lado do outro.",
+    "fala": "Pediu metal e veio plástico? Acontece com quem revende.",
+    "textoNaTela": "Pedido de revenda, peça por peça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesa com as peças do pedido empilhadas. Um papel escrito à mão aparece ao lado, com a condição em destaque.",
+    "fala": "O pedido mínimo é [pedido mínimo]. Condição: [condição da oferta].",
+    "textoNaTela": "Mínimo: [pedido mínimo]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão fecha o zíper de metal, abre e fecha de novo, com a corrediça aparecendo inteira no quadro.",
+    "fala": "Fecha, abre, fecha de novo. Assim você vê antes de levar.",
+    "textoNaTela": "Fecha e abre duas vezes"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Carretel de linha colocado ao lado de um tecido perto da janela, com a etiqueta do número da linha virada para a câmera.",
+    "fala": "Antes de levar a linha, põe ao lado do tecido na janela.",
+    "textoNaTela": "Número da linha na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peças de modelos diferentes entram na mesa uma por uma, cada uma com uma etiqueta de uso escrita à mão.",
+    "fala": "Cada peça que entra na mesa tem um motivo pra girar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mesa cheia de peças organizadas, vista de cima.",
+    "fala": "Quando a mesa encher, o pedido está fechado.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Mão ao lado da mesa cheia, segurando o celular com a conversa do WhatsApp aberta.",
+    "fala": "Manda no WhatsApp o tipo de peça e a quantidade.",
+    "textoNaTela": "Manda tipo de peça e quantidade"
+   }
+  ],
+  "legenda": "Pedido de revenda montado peça por peça. Manda no WhatsApp o tipo de peça e a quantidade.",
+  "dica": "Você grava sozinho: apoie o celular num livro na altura da mesa, com a janela de lado, e filme as mãos com o zíper de frente para a câmera.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Elástico narrando",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Close de um rolo de elástico de cintura sobre a mesa, com a ponta solta na mão puxando até o dobro.",
+    "fala": "Volta ou não volta depois de lavar?",
+    "textoNaTela": "Elástico de cintura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Régua de costura ao lado do rolo. A mão encosta o elástico na régua mostrando a largura.",
+    "fala": "A largura você confere na régua antes de cortar.",
+    "textoNaTela": "Confere a largura na régua"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa o elástico até o dobro do tamanho e solta devagar, mostrando a ponta voltando.",
+    "fala": "Puxa até o dobro e solta. Veja a ponta voltando.",
+    "textoNaTela": "Puxa até o dobro, solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Tesoura cortando o elástico na medida marcada num papel ao lado.",
+    "fala": "Corta na medida que você usa, sem sobra.",
+    "textoNaTela": "Corta na medida"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Papel escrito à mão com o preço, posto em cima do rolo de elástico.",
+    "fala": "O preço é [seu preço].",
+    "textoNaTela": "[seu preço]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mãos dobram o elástico cortado e colocam sobre o papel com a medida.",
+    "fala": "Se a medida bate, a gente fecha o pedido.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Mão escreve a largura num papel, depois o celular aparece com o WhatsApp aberto.",
+    "fala": "Manda no WhatsApp só a largura que você precisa.",
+    "textoNaTela": "Manda a largura no WhatsApp"
+   }
+  ],
+  "legenda": "Elástico de cintura: largura na régua, força e corte na medida. Manda no WhatsApp a largura que você precisa.",
+  "dica": "Você grava sozinho: prende o celular num tripé ou num livro, na altura das mãos, e narra depois num cômodo sem eco.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Linha que some na janela",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close em dois carretéis de linha, bege e areia, lado a lado sobre um tecido. A mão aproxima os dois.",
+    "fala": "Parecem iguais aqui dentro. Não são.",
+    "textoNaTela": "Parecem iguais aqui dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pano de algodão claro encostado no balcão, perto da vitrine. A pessoa encosta uma linha no tecido e levanta o carretel contra a luz.",
+    "fala": "Lá dentro, a luz amarela engana.",
+    "textoNaTela": "Luz amarela engana"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesmo tecido, agora junto da janela. Os dois carretéis lado a lado: um fica visível no pano, o outro some nele.",
+    "fala": "Na janela, a da direita some no tecido. Essa é a que combina.",
+    "textoNaTela": "A da direita combina"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na linha da direita sobre o tecido. A mão passa um fio por cima do pano e ele quase não aparece.",
+    "fala": "Antes de levar, leva o tecido até a janela.",
+    "textoNaTela": "Testa na janela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta do carretel certo, com o número da linha virado para a câmera.",
+    "fala": "A etiqueta tem o número da linha. Anota ele.",
+    "textoNaTela": "Anota o número da linha"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A pessoa com o tecido na mão, olhando para a câmera e sorrindo de lado.",
+    "fala": "Me manda foto do tecido na janela, eu escolho a linha.",
+    "textoNaTela": "Manda foto do tecido"
+   }
+  ],
+  "legenda": "Linha que parece igual no balcão nem sempre combina na janela. Manda foto do tecido no WhatsApp que a gente escolhe junto.",
+  "dica": "Grave a parte da janela com o celular apoiado numa caixa e com a sombra da sua cabeça fora do tecido, uma linha de cada vez.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Zíper que trava no espelho",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close no zíper de uma jaqueta na cintura, em frente ao espelho. A mão puxa a corrediça e ela não sobe.",
+    "fala": "Trava no espelho, a dois minutos de sair.",
+    "textoNaTela": "Trava no espelho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma jaqueta. A mão puxa a corrediça com força, o tecido franze e o zíper continua parado.",
+    "fala": "Primeira tentativa: puxo com força.",
+    "textoNaTela": "Tentativa um"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A pessoa tira a jaqueta, vira do avesso e sacode, depois olha para o zíper parado.",
+    "fala": "Segunda: tiro, viro do avesso, sacudo.",
+    "textoNaTela": "Tentativa dois"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "De costas para o espelho, a pessoa respira fundo e puxa devagar. O zíper não anda.",
+    "fala": "Terceira: respiro fundo e nada.",
+    "textoNaTela": "Tentativa três"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na mesma peça, agora com zíper de metal. A mão desce a corrediça de cima a baixo sem parar.",
+    "fala": "Com zíper de metal de [comprimento], desce liso até o fim.",
+    "textoNaTela": "Zíper de metal liso"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A pessoa ao lado da prateleira, segurando um carretel com a etiqueta do comprimento virada para a câmera.",
+    "fala": "Me manda o comprimento que você precisa no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Zíper que trava na hora de sair. Manda o comprimento que você precisa no WhatsApp: [comprimento].",
+  "dica": "Apoie o celular num livro ou copo na altura do espelho, para gravar só você e a peça, sem precisar de ninguém segurando a câmera.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Zíper, linha e elástico antes de vender",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma peça na mão. A mão puxa a corrediça do zíper devagar, de baixo para cima.",
+    "fala": "Antes de vender, eu puxo o zíper até o fim.",
+    "textoNaTela": "Puxo até o fim"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da corrediça subindo e descendo na mão, sem parar no meio do dente.",
+    "fala": "Se trava no meio, a cliente devolve a peça.",
+    "textoNaTela": "Zíper sem travar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da linha de costura encostada no tecido, perto da janela, com a luz do dia batendo.",
+    "fala": "Depois a linha. Encosto no tecido e olho na janela.",
+    "textoNaTela": "Confere na luz do dia"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do elástico esticado com a mão até quase o dobro, depois soltando.",
+    "fala": "Elástico eu estico quase o dobro, e ele volta.",
+    "textoNaTela": "Volta ao tamanho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "A pessoa olha para a câmera com as três peças lado a lado sobre a mesa.",
+    "fala": "Testa esses três pontos antes de pagar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close na tela do WhatsApp com o campo de mensagem aberto.",
+    "fala": "Me chama no WhatsApp e fala o que você precisa.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de vender, eu puxo o zíper, confiro a cor da linha na janela e estico o elástico. Chama no WhatsApp [seu WhatsApp] e fala o que você precisa.",
+  "dica": "Grave perto da janela, de dia. A cor da linha só aparece direito com luz natural, então, se gravar à noite, tire essa cena para não mostrar uma cor errada.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da fita métrica encostada na corrediça do zíper, com o pedido aberto ao lado na mesa.",
+    "fala": "Zíper eu meço com a fita antes de embalar.",
+    "textoNaTela": "Meço antes de embalar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da fita marcando o comprimento do zíper, com a ponta da fita no fim do dente.",
+    "fala": "Confiro com o que está escrito no pedido.",
+    "textoNaTela": "Comprimento confere"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do carretel de linha com a etiqueta do número virada para a câmera.",
+    "fala": "O número da linha eu leio na etiqueta.",
+    "textoNaTela": "Número na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do pedido na mesa, com a mão apontando a medida do zíper e o número da linha escrito.",
+    "fala": "Bate com o pedido, a caixa fecha.",
+    "textoNaTela": "Bate com o pedido"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close do celular com a conversa aberta, mão digitando.",
+    "fala": "Manda no WhatsApp o comprimento que você precisa.",
+    "textoNaTela": "Manda o comprimento"
+   }
+  ],
+  "legenda": "Antes de embalar, eu meço o zíper com a fita e leio o número da linha na etiqueta. Manda o comprimento que você precisa no WhatsApp [seu WhatsApp].",
+  "dica": "Apoie o celular numa caixa de papelão em cima da mesa e não mexa nele. Grave os gestos da mesma posição, porque com um celular só cada troca de ângulo vira corte.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste de uso da peça",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de quem veste [nome da peça] em frente ao espelho, com a mão subindo o zíper.",
+    "fala": "Esse zíper sobe até o fim, olha só.",
+    "textoNaTela": "Sobe até o fim"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Zíper subindo de ponta a ponta, sem parada, câmera fixa no espelho.",
+    "fala": "Eu puxo do começo ao fim, sem parar no meio.",
+    "textoNaTela": "Sem travar no meio"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa sentada numa cadeira, o elástico da cintura acompanha o movimento do corpo.",
+    "fala": "Agora eu sento, e a cintura vai junto.",
+    "textoNaTela": "Elástico acompanha o corpo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "O corpo abaixa e a câmera fecha no botão da frente, que segue fechado.",
+    "fala": "Eu abaixo, e o botão continua no lugar.",
+    "textoNaTela": "Botão fica no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da peça de volta ao corpo, com a mão puxando zíper e costura para ver se algo soltou.",
+    "fala": "Depois de tudo isso, nada soltou.",
+    "textoNaTela": "Nada soltou"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Tela do celular com a conversa aberta, mão digitando.",
+    "fala": "Responde no WhatsApp o tamanho e a cor.",
+    "textoNaTela": "Tamanho e cor no WhatsApp"
+   }
+  ],
+  "legenda": "Veja a peça do jeito que você usa: zíper, elástico e botão. Responde no WhatsApp [seu WhatsApp] o tamanho e a cor que você quer.",
+  "dica": "Não tem quem filme? Apoie o celular numa cadeira com o temporizador e faça as três ações sem parar a gravação, porque, se parar, a cena vira corte e perde o efeito.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Aviamento na mão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Close de uma mão puxando a corrediça de um zíper invisível pela lateral da peça, a outra mão segurando o tecido, a corrediça parando no meio do dente.",
+    "fala": "Zíper travou no meio do caminho?",
+    "textoNaTela": "Zíper travou?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma corrediça voltando ao começo e passando devagar até o fim, a câmera acompanhando o dente do zíper.",
+    "fala": "Corre liso até o fim, sem prender.",
+    "textoNaTela": "Corre liso até o fim"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Carretel de linha encostado no tecido sobre a mesa perto da janela, a câmera fechando na cor.",
+    "fala": "Linha confere na janela, com luz do dia.",
+    "textoNaTela": "Cor na luz do dia"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça erguida contra a janela, a luz atravessando o tecido em close, a mão girando de leve.",
+    "fala": "Contra a janela, dá para ver se transparece.",
+    "textoNaTela": "Transparece? Olha na janela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Elástico esticado entre os dedos até o dobro, depois soltando devagar.",
+    "fala": "Estica até o dobro e volta. Depois de lavar, confira.",
+    "textoNaTela": "Confira depois de lavar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Botão encaixado na casa do tecido, o dedo empurrando até o botão entrar.",
+    "fala": "O furo do botão tem que bater com a agulha.",
+    "textoNaTela": "Furo certo para a agulha"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Peça dobrada em cima da mesa, a mão encostando na etiqueta.",
+    "fala": "Manda a foto da etiqueta no WhatsApp.",
+    "textoNaTela": "WhatsApp [número do WhatsApp]"
+   }
+  ],
+  "legenda": "Zíper que trava, linha que não confere, elástico que perde a volta? Manda a foto da etiqueta no WhatsApp [número do WhatsApp] que a gente olha com a peça na mão.",
+  "dica": "Trave o foco no primeiro close antes de começar, com a luz da janela. Como você está sozinho com um celular só, grave a narração depois, num canto sem barulho, e encaixe sobre as cenas de mão.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "De fora para dentro",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de frente para a câmera, com a fita métrica enrolada numa mão e um zíper aberto na outra, mostrando os dois para a câmera.",
+    "fala": "Mede o zíper com a fita antes de pagar.",
+    "textoNaTela": "Mede antes de pagar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa segura a peça aberta na frente do corpo, a mão alisando o tecido na barriga, a câmera fechando no caimento.",
+    "fala": "Por fora eu vejo se o tecido cai sem puxar.",
+    "textoNaTela": "Cai sem puxar?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas mãos medindo a cintura da peça com fita, de frente e de costas.",
+    "fala": "Medida tira com fita, de frente e de costas.",
+    "textoNaTela": "Fita de frente e costas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa vira a peça do avesso, a câmera na borda do overloque, o dedo passando pela costura.",
+    "fala": "Por dentro, passo o dedo na borda do overloque.",
+    "textoNaTela": "Borda do overloque"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de um botão encaixando na casa do tecido, a pessoa empurrando devagar até entrar.",
+    "fala": "Botão tem que entrar na casa sem forçar.",
+    "textoNaTela": "Entra sem forçar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do zíper com a corrediça correndo do começo ao fim, a pessoa soltando o dente no final.",
+    "fala": "E o zíper corre liso do começo ao fim.",
+    "textoNaTela": "Corre liso do começo ao fim"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa de frente para a câmera com a peça no ombro, sorrindo de leve.",
+    "fala": "Manda no grupo a cor da linha que você procura.",
+    "textoNaTela": "Manda no grupo"
+   }
+  ],
+  "legenda": "Antes de levar, eu olho por fora, na medida, por dentro e no zíper. Me conta no grupo qual parte você olha primeiro.",
+  "dica": "Grave primeiro a pessoa falando de frente, depois regrave cada close sozinho com o celular no mesmo lugar e encaixe na edição; sem outra pessoa segurando o celular, é esse jeito que mantém a peça na mesma posição.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho e caimento produto no corpo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa segurando uma peça que já serve, a cintura voltada para a câmera, a mão puxando o cós de leve.",
+    "fala": "Essa peça que você já tem serve?",
+    "textoNaTela": "Mede a que já serve"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da fita métrica passando pela cintura da peça, sem apertar, a mão lendo a medida.",
+    "fala": "Mede a cintura com fita, sem apertar.",
+    "textoNaTela": "Fita sem apertar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do elástico entre os dedos esticado até o dobro, depois soltando.",
+    "fala": "Se tiver elástico, estica e solta. Volta na hora.",
+    "textoNaTela": "Volta ao soltar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa em pé vestindo a peça, andando devagar em direção à câmera, a barra à vista.",
+    "fala": "No corpo, anda e senta. Aí vê o caimento.",
+    "textoNaTela": "Anda e senta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa de frente para a janela, a peça no corpo sob a luz do dia, a câmera fechando na cor.",
+    "fala": "A cor confere na janela, com a luz do dia.",
+    "textoNaTela": "Cor na janela"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa parada de frente para a câmera, segurando a fita métrica na altura da cintura.",
+    "fala": "Me manda a medida da cintura no WhatsApp.",
+    "textoNaTela": "Manda a medida da cintura"
+   }
+  ],
+  "legenda": "Antes de pedir, mede com fita a cintura de uma peça que já serve em você, sem apertar. Me manda a medida pelo WhatsApp [número do WhatsApp] que eu te ajudo a escolher.",
+  "dica": "Apoie o celular numa caixa de sapato na altura da cintura e não mude o ângulo; como você grava sozinho, faça a fita e o elástico primeiro e a volta da peça por último, para não parar no meio da cena.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio, pedido real",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos abrindo uma caixinha de aviamentos sobre a mesa de envio, luz da janela, rosto fora do quadro.",
+    "fala": "Zíper menor que o pedido, eu confiro antes.",
+    "textoNaTela": "Confere antes de fechar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Lista impressa do pedido ao lado de um zíper, a fita métrica medindo o comprimento na frente da câmera.",
+    "fala": "A lista pede [comprimento do zíper], então eu meço.",
+    "textoNaTela": "Medido contra a lista"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close das mãos colocando zíper, linha e elástico juntos num saquinho plástico, nome do cliente coberto com fita.",
+    "fala": "Zíper, linha e elástico, cada pedido no seu saquinho.",
+    "textoNaTela": "Nome do cliente coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera de cima, caixas abertas com pedidos enfileirados na mesa, a mão passando de um pedido para o outro.",
+    "fala": "Hoje saem [quantidade de pedidos] pedidos desta mesa.",
+    "textoNaTela": "Pedidos reais na mesa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Linha ao lado do tecido perto da janela, a etiqueta com o número da linha virada para a câmera.",
+    "fala": "Linha ao lado do tecido, na luz do dia.",
+    "textoNaTela": "Cor conferida na luz do dia"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Close na mão segurando o celular com a conversa aberta, polegar pronto para enviar.",
+    "fala": "Manda a lista e eu confirmo o tipo e a cor.",
+    "textoNaTela": "Manda a lista no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de aviamento na mesa de envio, com o nome do cliente coberto. Manda sua lista no WhatsApp que eu confirmo tipo e cor antes de fechar.",
+  "dica": "Grave só em dia com pedidos que vão mesmo sair; se a caixa estiver vazia, não filme a mesa, porque a câmera mostra a verdade e o público percebe.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Mensagem de cliente lida na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Lojista pega uma folha impressa da mesa e a levanta diante da câmera, olhando para a lente.",
+    "fala": "Essa mensagem é de uma cliente, leio pra você.",
+    "textoNaTela": "Mensagem de cliente, nome coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da folha impressa com a mensagem, tarja preta cobrindo o nome da cliente.",
+    "fala": "Ela escreveu: [trecho da mensagem].",
+    "textoNaTela": "Nome da cliente coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Lojista segura a peça que a cliente levou, com a etiqueta do número aparecendo para a câmera.",
+    "fala": "Ela levou essa linha, [cor e número da linha].",
+    "textoNaTela": "Peça que ela levou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão levando a linha até a janela, o tecido ao lado, sem sombra da lâmpada sobre a cor.",
+    "fala": "Na luz da janela você vê se bate.",
+    "textoNaTela": "Cor vista na luz do dia"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na corrediça do zíper puxada até o fim do dente, sem travar no meio.",
+    "fala": "Zíper que trava no meio eu testo antes.",
+    "textoNaTela": "Testado até o fim"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista de frente para a câmera, peça na mão, apontando para o celular com o grupo aberto.",
+    "fala": "Me conta no grupo qual linha você procura.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Mensagem de uma cliente, com o nome coberto. Qual linha você procura? Me conta aqui no grupo ou no privado.",
+  "dica": "Imprima a mensagem e leia só se a cliente autorizou; sem autorização, pule a folha e grave só a linha na janela, porque uma prova inventada derruba a confiança de quem já conhece a loja.",
+  "nota": 6
+ }
+]
