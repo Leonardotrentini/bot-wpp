@@ -1,25 +1,31 @@
-// Editor do agente v2 (tela cheia). Rascunho → publicar; nada muda no atendimento até publicar.
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { X, Save, Upload, Undo2, AlertTriangle, CheckCircle2, Power } from 'lucide-react'
+// Editor do agente: grupos à esquerda, formulário no meio, conversa de teste à direita.
+// Tudo vai para o rascunho; nada muda no atendimento até publicar.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Activity, ChevronRight, CircleX, Copy, Download, FileText, History, MessageSquareText, Trash2, Undo2 } from 'lucide-react'
 import { Button } from '../../common/Button.jsx'
-import { Modal } from '../../common/Modal.jsx'
-import { Spinner } from '../../common/Spinner.jsx'
+import { ConfirmModal, Modal } from '../../common/Modal.jsx'
+import { Menu } from '../../common/Menu.jsx'
+import { Tabs } from '../../common/Tabs.jsx'
+import { ListSkeleton, Skeleton } from '../../common/Skeleton.jsx'
+import { ErrorState } from '../../common/States.jsx'
+import { Page } from '../../layout/Page.jsx'
 import { useToast } from '../../../contexts/ToastContext.jsx'
-import { agentsV2, apiError, STATUS_LABEL } from '../../../services/agentsV2Api.js'
-import { setPath, Callout, SectionCard, TextInput, TextArea } from './ui.jsx'
-import { SECTIONS, SectionBody, errorsInSection } from './sections.jsx'
-import { AgentV2Simulator } from './AgentV2Simulator.jsx'
-import { AgentScenarios } from '../AgentScenarios.jsx'
+import { useHideBottomBar } from '../../../contexts/SidebarContext.jsx'
+import { useMediaQuery } from '../../../hooks/useMediaQuery.js'
+import { agentsV2, apiError } from '../../../services/agentsV2Api.js'
 import { agentScenarios } from '../../../services/scenariosApi.js'
+import { AgentScenarios } from '../AgentScenarios.jsx'
 import { AgentV2Activity, AgentV2Versions } from './AgentV2Activity.jsx'
+import { AgentV2Simulator, PromptText, useTestChat } from './AgentV2Simulator.jsx'
+import { ChangeList, changeRows, metaNames } from './Changes.jsx'
+import { friendly, friendlyList, groupOf, GROUPS } from './groups.js'
+import { GroupBody } from './sections.jsx'
+import { readinessText, STATUS } from './status.jsx'
+import { Callout, Field, FormContext, plural, RadioRows, setPath, TextInput, under } from './ui.jsx'
+import { useLeaveGuard } from './useLeaveGuard.js'
 
-const TABS = [
-  { key: 'config', label: 'Configurar' },
-  { key: 'test', label: 'Testar (13)' },
-  { key: 'activity', label: 'Atividade (14)' },
-  { key: 'versions', label: 'Versões (15)' },
-]
+const LIST = '/dashboard/crm?tab=agentes'
 
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
@@ -30,417 +36,696 @@ function fileToBase64(file) {
   })
 }
 
-export function AgentV2Editor({ agentId, meta, keys, onClose, onChanged, reloadMeta }) {
-  const toast = useToast()
-  const [agent, setAgent] = useState(null)
-  const [cfg, setCfg] = useState(null)
-  const [name, setName] = useState('')
-  const [dirty, setDirty] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [tab, setTab] = useState('config')
-  const [section, setSection] = useState('escopo')
-  const [diffOpen, setDiffOpen] = useState(false)
-  const [diff, setDiff] = useState(null)
-  const [note, setNote] = useState('')
-  const [publishing, setPublishing] = useState(false)
-  const [promptText, setPromptText] = useState(null)
-  const [alertPreview, setAlertPreview] = useState('')
-  const [syncing, setSyncing] = useState(false)
-  const [closeAsk, setCloseAsk] = useState(false)
+async function downloadAgent(agent, from) {
+  const { data } = await agentsV2.exportJson(agent.id, from)
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+  a.download = `agente-${agent.name.replace(/\W+/g, '-').toLowerCase()}-${from === 'draft' ? 'rascunho' : 'publicado'}.json`
+  a.click()
+  URL.revokeObjectURL(a.href)
+}
 
-  const applyAgent = useCallback((a) => {
-    setAgent(a)
-    setCfg(a.draft)
-    setName(a.name)
-    setDirty(false)
-  }, [])
+export function AgentV2Editor({ agentId, meta, keys, isOwner, onChanged, reloadMeta, onDuplicate, onDelete }) {
+  const [agent, setAgent] = useState(null)
+  const [error, setError] = useState('')
+  const [tries, setTries] = useState(0)
 
   useEffect(() => {
     let alive = true
     agentsV2
       .get(agentId)
-      .then(({ data }) => alive && applyAgent(data))
-      .catch((err) => toast.error(apiError(err, 'Falha ao abrir o agente.')))
+      .then(({ data }) => alive && setAgent(data))
+      .catch((err) => alive && setError(apiError(err, 'Não deu para abrir o agente.')))
     return () => {
       alive = false
     }
-  }, [agentId, applyAgent, toast])
+  }, [agentId, tries])
 
+  useHideBottomBar(true)
+  if (!agent) {
+    return (
+      <Page title="Agente de IA" back={LIST}>
+        {error ? (
+          <ErrorState
+            onRetry={() => {
+              setError('')
+              setTries((n) => n + 1)
+            }}
+          >
+            {error}
+          </ErrorState>
+        ) : (
+          <div className="grid gap-8 lg:grid-cols-[240px_minmax(0,540px)]">
+            <ListSkeleton rows={6} avatar={false} />
+            <div className="space-y-6">
+              <Skeleton className="h-14 w-full" />
+              <Skeleton className="h-14 w-full" />
+              <Skeleton className="h-32 w-full" />
+            </div>
+          </div>
+        )}
+      </Page>
+    )
+  }
+  if (!isOwner) {
+    return (
+      <Page title={agent.name} back={LIST}>
+        <AgentV2Activity agent={agent} />
+      </Page>
+    )
+  }
+  return <Editor key={agent.id} first={agent} meta={meta} keys={keys} onChanged={onChanged} reloadMeta={reloadMeta} onDuplicate={onDuplicate} onDelete={onDelete} />
+}
+
+function Editor({ first, meta, keys, onChanged, reloadMeta, onDuplicate, onDelete }) {
+  const toast = useToast()
+  const navigate = useNavigate()
+  const { state } = useLocation()
+  const [params, setParams] = useSearchParams()
+  const [agent, setAgent] = useState(first)
+  const [cfg, setCfg] = useState(first.draft)
+  const [name, setName] = useState(first.name)
+  const [dirty, setDirty] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [diff, setDiff] = useState(null)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(null)
+  const [promptText, setPromptText] = useState(null)
+  const [alertPreview, setAlertPreview] = useState('')
+  const [turnOn, setTurnOn] = useState(false)
+  const [discardAsk, setDiscardAsk] = useState(false)
+  const [jump, setJump] = useState(null)
+  const chat = useTestChat(agent.id)
+
+  const wide = useMediaQuery('(min-width: 1280px)')
+  const phone = useMediaQuery('(max-width: 699px)')
+  const desktop = useMediaQuery('(min-width: 1024px)')
+  const view = params.get('ver')
+  const chosen = GROUPS.find((g) => g.key === params.get('grupo'))
+  const group = chosen || (phone ? null : GROUPS[0])
+  const id = agent.id
+  const names = useMemo(() => metaNames(meta), [meta])
+  const errors = useMemo(() => agent.errors || [], [agent])
+  const form = useMemo(() => ({ errors, jump }), [errors, jump])
+
+  const go = useCallback(
+    (patch, replace = false) => {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          for (const [k, v] of Object.entries(patch)) v ? next.set(k, v) : next.delete(k)
+          return next
+        },
+        { replace, state: replace ? state : { inside: true } },
+      )
+      window.scrollTo(0, 0)
+    },
+    [setParams, state],
+  )
+
+  const guard = useLeaveGuard(dirty, (url) => url.pathname === '/dashboard/crm' && url.searchParams.get('agente') === id)
+
+  const apply = useCallback((a) => {
+    setAgent(a)
+    setCfg(a.draft)
+    setName(a.name)
+    setDirty(false)
+  }, [])
   const set = useCallback((path, value) => {
     setCfg((prev) => setPath(prev, path, value))
     setDirty(true)
   }, [])
 
-  const save = useCallback(
-    async ({ quiet = false } = {}) => {
-      if (!dirty) return agent
-      setSaving(true)
-      try {
-        const { data } = await agentsV2.saveDraft(agentId, { config: cfg, name: name !== agent.name ? name : undefined })
-        applyAgent(data)
-        onChanged?.()
-        if (!quiet) toast.success(data.errors?.length ? `Rascunho salvo com ${data.errors.length} pendência(s).` : 'Rascunho salvo.')
-        return data
-      } catch (err) {
-        toast.error(apiError(err, 'Falha ao salvar.'))
-        throw err
-      } finally {
-        setSaving(false)
-      }
-    },
-    [dirty, agentId, cfg, name, agent, applyAgent, onChanged, toast],
-  )
+  const live = useRef({})
+  useEffect(() => {
+    live.current = { cfg, name }
+  }, [cfg, name])
 
-  const discard = async () => {
+  const save = async ({ quiet = false } = {}) => {
+    if (!dirty) return agent
+    setSaving(true)
     try {
-      const { data } = await agentsV2.discardDraft(agentId)
-      applyAgent(data)
-      toast.success('Rascunho descartado: voltou ao que está publicado.')
+      const { data } = await agentsV2.saveDraft(id, { config: cfg, name: name !== agent.name ? name : undefined })
+      // O que foi digitado enquanto salvava continua na tela, ainda por salvar.
+      if (live.current.cfg === cfg && live.current.name === name) apply(data)
+      else setAgent(data)
+      onChanged?.()
+      if (!quiet) toast.success(data.errors?.length ? `Rascunho salvo. Falta corrigir ${plural(data.errors.length, 'campo', 'campos')} para publicar.` : 'Rascunho salvo.')
+      return data
     } catch (err) {
-      toast.error(apiError(err))
+      toast.error(apiError(err, 'Não deu para salvar.'))
+      return null
+    } finally {
+      setSaving(false)
     }
   }
 
-  const openPublish = async () => {
+  // Leva ao campo com erro: abre o grupo, o bloco e o item, e põe o foco nele.
+  const goTo = (path) => {
+    const key = groupOf(path)
+    if (key !== group?.key || view) go({ grupo: key, ver: null }, !phone)
+    setJump((j) => ({ path, n: (j?.n || 0) + 1 }))
+  }
+  useEffect(() => {
+    if (!jump) return undefined
+    const t = setTimeout(() => {
+      const best = [...document.querySelectorAll('[data-path]')].filter((el) => under(jump.path, el.dataset.path)).sort((a, b) => b.dataset.path.length - a.dataset.path.length)[0]
+      if (!best) return
+      best.scrollIntoView({ block: 'center' })
+      best.querySelector('input,textarea,button,select')?.focus({ preventScroll: true })
+    }, 120)
+    return () => clearTimeout(t)
+  }, [jump])
+
+  const act = async (key, fn, fallback) => {
+    setBusy(key)
     try {
-      await save({ quiet: true })
-      const { data } = await agentsV2.diff(agentId)
-      setDiff(data)
-      setDiffOpen(true)
+      return await fn()
     } catch (err) {
-      if (err?.response) toast.error(apiError(err))
+      toast.error(apiError(err, fallback))
+      return null
+    } finally {
+      setBusy(null)
     }
   }
+
+  const openPublish = () =>
+    act(
+      'diff',
+      async () => {
+        const saved = await save({ quiet: true })
+        if (!saved) return
+        if (saved.errors?.length) {
+          toast.error(`Falta corrigir ${plural(saved.errors.length, 'campo', 'campos')} antes de publicar.`)
+          goTo(saved.errors[0].path)
+          return
+        }
+        const { data } = await agentsV2.diff(id)
+        setNote('')
+        setDiff(data)
+      },
+      'Não deu para ver o que mudou.',
+    )
 
   const publish = async () => {
-    setPublishing(true)
+    setBusy('publish')
     try {
-      const { data } = await agentsV2.publish(agentId, note || null)
-      applyAgent(data)
-      setDiffOpen(false)
-      setNote('')
+      const { data } = await agentsV2.publish(id, note.trim() || null)
+      apply(data)
+      setDiff(null)
       onChanged?.()
-      toast.success(`Versão ${data.publishedNow} publicada.${data.status === 'desligado' ? ' Ligue o agente quando quiser.' : ' Já vale no atendimento.'}`)
+      toast.success(`Versão ${data.publishedNow} publicada. ${data.status === 'desligado' ? 'Ligue o agente quando quiser.' : 'Já vale no atendimento.'}`)
     } catch (err) {
+      const list = err?.response?.data?.errors
       toast.error(apiError(err, 'Não deu para publicar.'))
+      if (list?.[0]?.path) {
+        setDiff(null)
+        setAgent((a) => ({ ...a, errors: list }))
+        goTo(list[0].path)
+      }
     } finally {
-      setPublishing(false)
+      setBusy(null)
     }
   }
 
-  const setStatus = async (status) => {
-    try {
-      const { data } = await agentsV2.setStatus(agentId, status)
-      applyAgent({ ...data, draft: dirty ? cfg : data.draft })
-      if (dirty) setDirty(true)
-      onChanged?.()
-      toast.success(status === 'desligado' ? 'Agente desligado.' : status === 'auto' ? 'Agente ligado no automático.' : 'Agente ligado no modo sugestão.')
-    } catch (err) {
-      toast.error(apiError(err, 'Não deu para mudar o status.'))
-    }
-  }
+  const setStatus = (status) =>
+    act(
+      'status',
+      async () => {
+        const { data } = await agentsV2.setStatus(id, status)
+        // O que está sendo digitado continua na tela.
+        setAgent(data)
+        onChanged?.()
+        setTurnOn(false)
+        toast.success({ desligado: 'Agente desligado. Não responde mais ninguém.', auto: 'Agente ligado. Responde sozinho.', rascunho: 'Agente ligado. Ele sugere e você aprova.' }[status])
+      },
+      'Não deu para mudar o atendimento.',
+    )
 
-  const createMissing = async () => {
-    try {
-      await save({ quiet: true })
-      const { data } = await agentsV2.createMissingStages(agentId)
-      applyAgent(data.agent)
-      await reloadMeta?.()
-      toast.success(`${data.created?.length || 0} etapa(s) criada(s) no Kanban e mapeada(s).`)
-    } catch (err) {
-      if (err?.response) toast.error(apiError(err))
-    }
-  }
+  const discard = () =>
+    act(
+      'discard',
+      async () => {
+        const { data } = await agentsV2.discardDraft(id)
+        apply(data)
+        onChanged?.()
+        setDiscardAsk(false)
+        toast.success('Mudanças descartadas.')
+      },
+      'Não deu para descartar.',
+    )
 
-  const catalogSync = async (slug) => {
-    setSyncing(true)
-    try {
-      await save({ quiet: true })
-      const { data } = await agentsV2.catalogSync(agentId, slug)
-      const fresh = await agentsV2.get(agentId)
-      applyAgent(fresh.data)
-      const r = data.resumo
-      toast.success(`Catálogo: ${r.total} produtos (${r.novos.length} novos, ${r.removidos.length} removidos, ${r.precoMudou.length} com preço novo). Publique para valer.`)
-    } catch (err) {
-      if (err?.response) toast.error(apiError(err, 'Falha ao sincronizar o catálogo.'))
-    } finally {
-      setSyncing(false)
-    }
-  }
+  const createMissing = () =>
+    act(
+      'stages',
+      async () => {
+        if (!(await save({ quiet: true }))) return
+        const { data } = await agentsV2.createMissingStages(id)
+        apply(data.agent)
+        await reloadMeta?.()
+        toast.success(data.created?.length ? `${plural(data.created.length, 'etapa criada', 'etapas criadas')} no Funil e já ligadas ao agente.` : 'As etapas foram ligadas às que já existem no Funil.')
+      },
+      'Não deu para criar as etapas.',
+    )
+
+  const catalogSync = (slug) =>
+    act(
+      'catalog',
+      async () => {
+        if (!(await save({ quiet: true }))) return
+        const { data } = await agentsV2.catalogSync(id, slug)
+        const fresh = await agentsV2.get(id)
+        apply(fresh.data)
+        const r = data.resumo
+        toast.success(`Catálogo com ${plural(r.total, 'produto', 'produtos')}: ${plural(r.novos.length, 'novo', 'novos')}, ${plural(r.removidos.length, 'removido', 'removidos')}, ${r.precoMudou.length} com preço novo. Publique para valer.`)
+      },
+      'Não deu para atualizar o catálogo.',
+    )
 
   const extractDoc = async (file) => {
     try {
       const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
       const body = isPdf ? { name: file.name, type: 'pdf', base64: await fileToBase64(file), mimeType: file.type } : { name: file.name, type: 'text', contentText: await file.text() }
-      const { data } = await agentsV2.extractDocument(agentId, body)
-      set('conhecimento.documentos', [...(cfg.conhecimento.documentos || []), { nome: data.nome, texto: data.texto }])
-      toast.success(`${data.nome}: ${data.chars.toLocaleString('pt-BR')} caracteres adicionados ao rascunho.`)
+      const { data } = await agentsV2.extractDocument(id, body)
+      setCfg((c) => setPath(c, 'conhecimento.documentos', [...(c.conhecimento.documentos || []), { nome: data.nome, texto: data.texto }]))
+      setDirty(true)
+      toast.success(`${data.nome} entrou no rascunho.`)
     } catch (err) {
-      toast.error(apiError(err, 'Falha ao ler o documento.'))
+      toast.error(apiError(err, 'Não deu para ler o arquivo.'))
     }
   }
 
-  const previewPrompt = async () => {
-    try {
-      await save({ quiet: true })
-      const { data } = await agentsV2.promptPreview(agentId)
-      setPromptText(data)
-    } catch (err) {
-      if (err?.response) toast.error(apiError(err))
-    }
-  }
+  const previewPrompt = () =>
+    act(
+      'prompt',
+      async () => {
+        if (!(await save({ quiet: true }))) return
+        const { data } = await agentsV2.promptPreview(id)
+        setPromptText(data)
+      },
+      'Não deu para montar as instruções.',
+    )
+  const previewAlert = () =>
+    act(
+      'alert',
+      async () => {
+        const { data } = await agentsV2.alertPreview(id, cfg)
+        setAlertPreview(data.text)
+      },
+      'Não deu para gerar o exemplo.',
+    )
+  const exportAs = (from) => act('export', () => downloadAgent(agent, from), 'Não deu para baixar o arquivo.')
 
-  const previewAlert = async () => {
-    try {
-      const { data } = await agentsV2.alertPreview(agentId, cfg)
-      setAlertPreview(data.text)
-    } catch (err) {
-      toast.error(apiError(err))
-    }
-  }
+  const pending = agent.draftChanges || 0
+  const neverPublished = !agent.publishedVersion
+  const canPublish = dirty || pending > 0 || neverPublished
+  const canDiscard = !neverPublished && (pending > 0 || dirty)
+  const situation = dirty ? 'Mudanças não salvas' : neverPublished ? 'Ainda não publicado' : pending ? plural(pending, 'mudança não publicada', 'mudanças não publicadas') : ''
+  const on = agent.status !== 'desligado'
+  const scope = (agent.scopeUserIds || []).map((u) => meta?.accounts?.find((a) => a.userId === u)).filter(Boolean)
+  const offline = on ? scope.filter((a) => !a.connected) : []
+  const blocked = !on && agent.readiness?.length > 0
 
-  const errors = useMemo(() => agent?.errors || [], [agent])
-  const warnings = agent?.warnings || []
-  const sectionErrorCount = useMemo(() => Object.fromEntries(SECTIONS.map((s) => [s.key, errorsInSection(errors, s.key).length])), [errors])
-
-  const tryClose = () => (dirty ? setCloseAsk(true) : onClose())
-
-  if (typeof document === 'undefined') return null
-  return createPortal(
-    <div className="fixed inset-0 z-[150] flex flex-col bg-brand-950">
-      {/* Topo */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-brand-800 px-4 py-3">
-        <button type="button" onClick={tryClose} className="rounded-lg p-1.5 text-stone-400 hover:bg-white/5 hover:text-stone-100">
-          <X className="h-5 w-5" />
-        </button>
-        {!agent ? (
-          <Spinner />
-        ) : (
-          <>
-            <input
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value)
-                setDirty(true)
-              }}
-              className="min-w-0 max-w-xs flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-lg font-semibold text-stone-100 outline-none hover:border-brand-700 focus:border-accent-500/50"
-            />
-            <span className={`rounded-full px-2 py-0.5 text-xs ${agent.status === 'desligado' ? 'bg-brand-800 text-stone-400' : agent.status === 'auto' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}`}>
-              {STATUS_LABEL[agent.status]}
-            </span>
-            <span className="text-xs text-stone-500">
-              {agent.publishedVersion ? `v${agent.publishedVersion} no ar` : 'nunca publicado'}
-              {agent.draftChanges ? ` · ${agent.draftChanges} mudança(s) no rascunho` : ''}
-              {dirty ? ' · não salvo' : ''}
-            </span>
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={discard} disabled={!agent.publishedVersion || (!agent.draftChanges && !dirty)}>
-                <Undo2 className="h-4 w-4" /> Descartar rascunho
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => save()} disabled={!dirty || saving}>
-                <Save className="h-4 w-4" /> {saving ? 'Salvando…' : 'Salvar rascunho'}
-              </Button>
-              <Button size="sm" onClick={openPublish} disabled={saving}>
-                <Upload className="h-4 w-4" /> Publicar
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
-
-      {agent && cfg && (
-        <>
-          {/* Status (seção 1: kill switch) */}
-          <div className="flex flex-wrap items-center gap-2 border-b border-brand-800 bg-brand-900/40 px-4 py-2 text-xs">
-            <Power className="h-4 w-4 text-stone-400" />
-            <span className="text-stone-300">Atendimento:</span>
-            {['desligado', 'rascunho', 'auto'].map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => s !== agent.status && setStatus(s)}
-                className={`rounded-full border px-3 py-1 ${agent.status === s ? 'border-accent-500 bg-accent-500/15 text-accent-200' : 'border-brand-700 text-stone-400 hover:text-stone-200'}`}
-              >
-                {s === 'desligado' ? 'Desligado' : s === 'rascunho' ? 'Só sugere (humano aprova)' : 'Automático'}
-              </button>
-            ))}
-            {agent.readiness?.length > 0 ? (
-              <span className="flex items-center gap-1 text-amber-300">
-                <AlertTriangle className="h-3.5 w-3.5" /> Para ligar: {agent.readiness.join(' · ')}
-              </span>
-            ) : (
-              <span className="flex items-center gap-1 text-emerald-300">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Pronto para ligar
-              </span>
-            )}
-          </div>
-
-          <div className="flex gap-1 border-b border-brand-800 px-4">
-            {TABS.map((t) => (
-              <button key={t.key} type="button" onClick={() => setTab(t.key)} className={`border-b-2 px-3 py-2 text-sm ${tab === t.key ? 'border-accent-500 text-stone-100' : 'border-transparent text-stone-400 hover:text-stone-200'}`}>
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex min-h-0 flex-1">
-            {tab === 'config' && (
-              <nav className="hidden w-56 shrink-0 overflow-y-auto border-r border-brand-800 p-2 md:block">
-                {SECTIONS.map((s) => (
-                  <button
-                    key={s.key}
-                    type="button"
-                    onClick={() => setSection(s.key)}
-                    className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${section === s.key ? 'bg-accent-500/15 text-accent-200' : 'text-stone-300 hover:bg-white/5'}`}
-                  >
-                    <span className="w-5 text-[11px] text-stone-500">{s.n}</span>
-                    <span className="flex-1">{s.label}</span>
-                    {sectionErrorCount[s.key] > 0 && <span className="rounded-full bg-red-500/20 px-1.5 text-[10px] text-red-300">{sectionErrorCount[s.key]}</span>}
-                  </button>
-                ))}
-              </nav>
-            )}
-            <div className="min-w-0 flex-1 overflow-y-auto p-4">
-              <div className="mx-auto max-w-4xl space-y-4">
-                {tab === 'config' && (
-                  <>
-                    <div className="md:hidden">
-                      <select value={section} onChange={(e) => setSection(e.target.value)} className="w-full rounded-xl border border-brand-700 bg-brand-900 px-3 py-2 text-sm text-stone-100">
-                        {SECTIONS.map((s) => (
-                          <option key={s.key} value={s.key}>
-                            {s.n}. {s.label}
-                            {sectionErrorCount[s.key] ? ` (${sectionErrorCount[s.key]})` : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {errorsInSection(errors, section).length > 0 && (
-                      <Callout tone="error">
-                        <ul className="space-y-0.5">
-                          {errorsInSection(errors, section).map((e) => (
-                            <li key={e.path}>• {e.msg}</li>
-                          ))}
-                        </ul>
-                        {dirty && <p className="mt-1 opacity-75">(Salve o rascunho para reconferir.)</p>}
-                      </Callout>
-                    )}
-                    {(section === 'escopo' ? warnings : errorsInSection(warnings, section)).length > 0 && (
-                      <Callout tone="warn">
-                        {(section === 'escopo' ? warnings : errorsInSection(warnings, section)).map((w) => (
-                          <div key={w.path + w.msg}>• {w.msg}</div>
-                        ))}
-                      </Callout>
-                    )}
-                    <SectionBody
-                      section={section}
-                      cfg={cfg}
-                      set={set}
-                      meta={meta}
-                      keys={keys}
-                      errors={errors}
-                      agentId={agentId}
-                      onCreateMissing={createMissing}
-                      onCatalogSync={catalogSync}
-                      syncing={syncing}
-                      onExtractDoc={extractDoc}
-                      onPreviewPrompt={previewPrompt}
-                      onPreviewAlert={previewAlert}
-                      onPreviewRule={async (rule) => (await agentsV2.rulePreview(agentId, cfg, rule.key)).data.regra}
-                      alertPreview={alertPreview}
-                    />
-                  </>
-                )}
-                {tab === 'test' && (
-                  <>
-                    {dirty && <Callout tone="warn">Há mudanças não salvas: o teste usa o rascunho salvo. <button className="underline" onClick={() => save()}>Salvar agora</button></Callout>}
-                    <AgentV2Simulator agent={agent} config={cfg} />
-                    <SectionCard title="Cenários salvos">
-                      <AgentScenarios key={agent.draftUpdatedAt || agentId} api={agentScenarios(agentId)} />
-                    </SectionCard>
-                  </>
-                )}
-                {tab === 'activity' && <AgentV2Activity agent={agent} />}
-                {tab === 'versions' && <AgentV2Versions agent={agent} onChanged={(d) => { applyAgent(d); onChanged?.() }} />}
-              </div>
-            </div>
-          </div>
-        </>
+  const statusControl = (
+    <Field label="Atendimento" hint={blocked ? null : 'Vale na hora, sem precisar publicar.'}>
+      <RadioRows
+        label="Atendimento"
+        value={agent.status}
+        disabled={busy === 'status'}
+        onChange={(s) => (s === 'auto' ? setTurnOn(true) : setStatus(s))}
+        options={Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label, hint: s.hint, disabled: value !== 'desligado' && blocked }))}
+      />
+      {blocked && (
+        <Callout tone="warn" className="mt-2.5">
+          Para ligar: {readinessText(agent.readiness)}.
+        </Callout>
       )}
+      {offline.length > 0 && (
+        <Callout tone="warn" className="mt-2.5">
+          O agente está ligado, mas não responde sem o WhatsApp conectado: {offline.map((a) => a.name).join(', ')}.
+        </Callout>
+      )}
+    </Field>
+  )
 
-      <Modal
-        isOpen={diffOpen}
-        onClose={() => setDiffOpen(false)}
-        title="Publicar nova versão"
-        size="xl"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setDiffOpen(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={publish} disabled={publishing || errors.length > 0 || !diff?.changes?.length}>
-              {publishing ? 'Publicando…' : `Publicar v${(agent?.publishedVersion || 0) + 1}`}
-            </Button>
-          </div>
+  const warnings = (agent.warnings || []).filter((w) => groupOf(w.path) === group?.key)
+  const wrongIn = (key) => errors.filter((e) => groupOf(e.path) === key).length
+  const body = group ? (
+    <>
+      {errors.length > 0 && wrongIn(group.key) > 0 && (
+        <Callout tone="error" className="mb-6">
+          <p className="font-semibold">Falta corrigir para publicar</p>
+          <ul>
+            {errors
+              .filter((e) => groupOf(e.path) === group.key)
+              .map((e) => (
+                <li key={e.path + e.msg}>
+                  <button type="button" onClick={() => goTo(e.path)} className="py-0.5 text-left underline decoration-line underline-offset-4 hover:decoration-current max-lg:py-2.5">
+                    {friendly(e.msg)}
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </Callout>
+      )}
+      {warnings.length > 0 && (
+        <Callout tone="warn" className="mb-6">
+          {friendlyList(warnings.map((w) => w.msg)).map((t) => (
+                <p key={t}>{t}</p>
+              ))}
+        </Callout>
+      )}
+      <GroupBody
+        key={group.key}
+        group={group.key}
+        cfg={cfg}
+        set={set}
+        meta={meta}
+        keys={keys}
+        errors={errors}
+        name={name}
+        onName={(v) => {
+          setName(v)
+          setDirty(true)
+        }}
+        statusControl={phone ? null : statusControl}
+        onCreateMissing={createMissing}
+        onCatalogSync={catalogSync}
+        syncing={busy === 'catalog'}
+        onExtractDoc={extractDoc}
+        onPreviewPrompt={previewPrompt}
+        onPreviewAlert={previewAlert}
+        onPreviewRule={async (rule) => (await agentsV2.rulePreview(id, cfg, rule.key)).data.regra}
+        alertPreview={alertPreview}
+      />
+    </>
+  ) : null
+
+  const menu = (
+    <Menu
+      title={agent.name}
+      items={[
+        !wide && { label: 'Atividade', icon: Activity, onSelect: () => go({ ver: 'atividade' }) },
+        !wide && { label: 'Versões', icon: History, onSelect: () => go({ ver: 'versoes' }) },
+        !wide && !phone && { label: 'Conversa de teste', icon: MessageSquareText, onSelect: () => go({ ver: 'teste' }) },
+        { label: 'Ver instruções completas', icon: FileText, onSelect: previewPrompt },
+        !neverPublished && { label: 'Baixar versão no ar', icon: Download, hint: 'Sem contas, números e avisos', onSelect: () => exportAs('published') },
+        { label: 'Baixar rascunho', icon: Download, hint: 'Sem contas, números e avisos', onSelect: () => exportAs('draft') },
+        { label: 'Duplicar', icon: Copy, onSelect: () => onDuplicate(agent) },
+        { divider: true },
+        canDiscard && { label: 'Descartar mudanças', icon: Undo2, onSelect: () => setDiscardAsk(true) },
+        { label: 'Excluir agente', icon: Trash2, danger: true, onSelect: () => onDelete(agent) },
+      ]}
+    />
+  )
+  const publishButton = (
+    <Button onClick={openPublish} disabled={!canPublish || saving} loading={busy === 'diff'} className={phone ? '!bg-transparent !px-2 !text-go' : ''} variant={phone ? 'ghost' : 'primary'}>
+      Publicar
+    </Button>
+  )
+  const saveButton = dirty ? (
+    <Button variant="secondary" onClick={() => save()} loading={saving}>
+      {saving ? 'Salvando' : 'Salvar rascunho'}
+    </Button>
+  ) : null
+
+  const windows = (
+    <>
+      <PublishWindow agent={agent} diff={diff} names={names} note={note} setNote={setNote} busy={busy === 'publish'} onClose={() => busy !== 'publish' && setDiff(null)} onPublish={publish} />
+      <Modal isOpen={Boolean(promptText)} onClose={() => setPromptText(null)} title="Instruções completas" size="xl">
+        <PromptText data={promptText} />
+      </Modal>
+      <ConfirmModal
+        isOpen={turnOn}
+        onClose={() => setTurnOn(false)}
+        onConfirm={() => setStatus('auto')}
+        loading={busy === 'status'}
+        loadingLabel="Ligando"
+        variant="primary"
+        title="Ligar agente"
+        message={`O agente vai responder clientes reais em ${plural(agent.scopeUserIds?.length || 0, 'conta', 'contas')}, sem você aprovar.`}
+        confirmLabel="Ligar"
+      />
+      <ConfirmModal
+        isOpen={discardAsk}
+        onClose={() => setDiscardAsk(false)}
+        onConfirm={discard}
+        loading={busy === 'discard'}
+        loadingLabel="Descartando"
+        title="Descartar mudanças"
+        message="As mudanças não publicadas somem. O que está no ar não muda."
+        confirmLabel="Descartar mudanças"
+      />
+      <ConfirmModal
+        isOpen={guard.asking}
+        onClose={guard.stay}
+        onConfirm={guard.leave}
+        title="Sair sem salvar"
+        message="O que você mudou desde o último salvamento se perde."
+        confirmLabel="Sair sem salvar"
+        extraAction={
+          <Button
+            variant="secondary"
+            loading={saving}
+            onClick={async () => {
+              if (await save()) guard.leave()
+              else guard.stay()
+            }}
+          >
+            Salvar e sair
+          </Button>
         }
-      >
-        <div className="space-y-3">
-          {errors.length > 0 && (
-            <Callout tone="error">
-              Corrija antes de publicar: {errors.slice(0, 6).map((e) => e.msg).join(' · ')}
-              {errors.length > 6 ? ` (+${errors.length - 6})` : ''}
+      />
+    </>
+  )
+
+  const test = (hideTitle) => <AgentV2Simulator agent={agent} config={cfg} chat={chat} dirty={dirty} saving={saving} onSave={() => save()} hideTitle={hideTitle} />
+  // Veio de dentro do editor: volta de verdade, para o Voltar do navegador não ficar indo e vindo.
+  const back = () => (state?.inside ? navigate(-1) : go({ ver: null, grupo: phone ? null : params.get('grupo') }, true))
+  const page = (title, content, extra = {}) => (
+    <FormContext.Provider value={form}>
+      <Page title={title} docTitle={typeof title === 'string' ? `${title}, ${agent.name}` : agent.name} {...extra}>
+        {content}
+      </Page>
+      {windows}
+    </FormContext.Provider>
+  )
+
+  if (view === 'atividade') return page('Atividade', <AgentV2Activity agent={agent} />, { back })
+  if (view === 'versoes') {
+    return page(
+      'Versões',
+      <div className="lg:max-w-[920px]">
+        <AgentV2Versions
+          agent={agent}
+          names={names}
+          onChanged={(d) => {
+            apply(d)
+            onChanged?.()
+          }}
+        />
+      </div>,
+      { back },
+    )
+  }
+
+  if (phone) {
+    if (view === 'teste') {
+      return page('Conversa de teste', <div className="h-[calc(100dvh-var(--top-h,0px)-var(--safe-top,0px)-84px)] pb-[env(safe-area-inset-bottom)]">{test(true)}</div>, { back, contentClassName: '!pb-0' })
+    }
+    if (group) {
+      return page(
+        group.label,
+        <>
+          {body}
+          {dirty && (
+            <div data-selection-bar className="sticky bottom-0 z-20 -mx-4 mt-8 border-t border-line bg-bg px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+              <Button className="w-full" onClick={() => save()} loading={saving}>
+                {saving ? 'Salvando' : 'Salvar rascunho'}
+              </Button>
+            </div>
+          )}
+        </>,
+        { back, contentClassName: dirty ? '!pb-0' : '' },
+      )
+    }
+    return page(
+      agent.name,
+      <div className="flex min-h-[calc(100dvh-var(--top-h,0px)-var(--safe-top,0px)-76px)] flex-col">
+        <div className="flex-1 space-y-7 pb-6">
+          {situation && (
+            <div className="flex min-h-10 items-center gap-3 text-sm text-ink2">
+              <span className="flex-1">{situation}</span>
+              {saveButton}
+            </div>
+          )}
+          {statusControl}
+          <nav aria-label="Configuração do agente" className="divide-y divide-line border-y border-line">
+            {GROUPS.map((g) => (
+              <button key={g.key} type="button" onClick={() => go({ grupo: g.key })} className="flex min-h-[64px] w-full items-center gap-3 py-2.5 text-left focus-visible:-outline-offset-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-semibold text-ink">{g.label}</span>
+                  <span className="block text-sm text-ink2">{g.hint}</span>
+                </span>
+                <Wrong n={wrongIn(g.key)} />
+                <ChevronRight size={20} strokeWidth={1.6} className="shrink-0 text-ink3" aria-hidden />
+              </button>
+            ))}
+          </nav>
+        </div>
+        <div data-selection-bar className="sticky bottom-0 -mx-4 bg-bg px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+          <Button variant="secondary" size="lg" className="w-full" onClick={() => go({ ver: 'teste' })}>
+            <MessageSquareText size={20} strokeWidth={1.6} aria-hidden /> Testar conversa
+          </Button>
+        </div>
+      </div>,
+      {
+        back: LIST,
+        contentClassName: '!pb-0',
+        actions: (
+          <>
+            {publishButton}
+            {menu}
+          </>
+        ),
+      },
+    )
+  }
+
+  return page(
+    agent.name,
+    <div className="flex items-start gap-9 max-lg:block">
+      {desktop && (
+        <nav aria-label="Configuração do agente" className="sticky top-[calc(var(--top-h,0px)+76px)] -ml-3 w-60 shrink-0 space-y-0.5">
+          {GROUPS.map((g) => {
+            const here = g.key === group.key
+            return (
+              <button
+                key={g.key}
+                type="button"
+                aria-current={here ? 'page' : undefined}
+                onClick={() => go({ grupo: g.key }, true)}
+                className={`flex min-h-14 w-full items-center gap-2 rounded-lg px-3.5 py-2 text-left transition-colors duration-[120ms] ${here ? 'v-cut-y bg-sel' : 'hover:bg-s2'}`}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-ink">{g.label}</span>
+                  <span className={`block text-xs ${here ? 'text-ink2' : 'text-ink3'}`}>{g.hint}</span>
+                </span>
+                <Wrong n={wrongIn(g.key)} />
+              </button>
+            )
+          })}
+        </nav>
+      )}
+      <div className="min-w-0 max-w-[620px] flex-1 max-lg:max-w-none">{desktop && !wide && situation ? <p className="mb-4 text-sm text-ink2">{situation}</p> : null}{body}</div>
+      {wide && <aside className="sticky top-[calc(var(--top-h,0px)+68px)] -mb-10 h-[calc(100dvh-var(--top-h,0px)-68px)] w-80 shrink-0 border-l border-line pb-8 pl-6">{test(false)}</aside>}
+      {!wide && (
+        <Modal isOpen={view === 'teste'} onClose={() => go({ ver: null }, true)} title="Conversa de teste" size="lg">
+          <div className="h-[min(62dvh,560px)]">{test(true)}</div>
+        </Modal>
+      )}
+    </div>,
+    {
+      back: LIST,
+      tabs: desktop ? null : <Tabs label="Configuração do agente" active={group.key} onChange={(k) => go({ grupo: k }, true)} tabs={GROUPS.map((g) => ({ id: g.key, label: g.label, count: wrongIn(g.key) || null }))} />,
+      actions: (
+        <>
+          {desktop && (
+            <>
+              {wide ? (
+                <>
+                  <Button variant="ghost" onClick={() => go({ ver: 'atividade' })}>
+                    <Activity size={18} strokeWidth={1.6} aria-hidden /> Atividade
+                  </Button>
+                  <Button variant="ghost" onClick={() => go({ ver: 'versoes' })}>
+                    <History size={18} strokeWidth={1.6} aria-hidden /> Versões
+                  </Button>
+                </>
+              ) : (
+                <Button variant="ghost" onClick={() => go({ ver: 'teste' })}>
+                  <MessageSquareText size={18} strokeWidth={1.6} aria-hidden /> Testar
+                </Button>
+              )}
+              <span className="mx-1 h-5 w-px bg-line" aria-hidden />
+            </>
+          )}
+          {(wide || !desktop) && situation && <span className="whitespace-nowrap pr-1 text-sm text-ink2">{situation}</span>}
+          {saveButton}
+          {publishButton}
+          {menu}
+        </>
+      ),
+    },
+  )
+}
+
+function Wrong({ n }) {
+  if (!n) return null
+  return (
+    <span className="v-num flex shrink-0 items-center gap-1 text-xs text-err">
+      <CircleX size={14} aria-hidden /> {n}
+      <span className="sr-only"> para corrigir</span>
+    </span>
+  )
+}
+
+function PublishWindow({ agent, diff, names, note, setNote, busy, onClose, onPublish }) {
+  const changes = diff?.changes || []
+  const firstTime = !diff?.publishedVersion
+  const count = diff ? changeRows(changes).length : 0
+  return (
+    <Modal
+      isOpen={Boolean(diff)}
+      onClose={onClose}
+      title={`Publicar versão ${(agent.publishedVersion || 0) + 1}`}
+      size="lg"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Cancelar
+          </Button>
+          <Button onClick={onPublish} loading={busy} disabled={!changes.length}>
+            {busy ? 'Publicando' : 'Publicar'}
+          </Button>
+        </>
+      }
+    >
+      {diff && (
+        <div className="space-y-6">
+          {!changes.length ? (
+            <p className="text-sm text-ink2">Nada mudou em relação à versão que está no ar.</p>
+          ) : firstTime ? (
+            <div className="text-sm text-ink2">
+              <p>É a primeira versão: tudo o que está no rascunho entra no ar. O agente continua desligado até você ligar.</p>
+              <details className="mt-2">
+                <summary className="inline-flex min-h-9 cursor-pointer items-center underline decoration-line underline-offset-4 hover:text-ink max-lg:min-h-11">Ver tudo o que entra</summary>
+                <div className="mt-2">
+                  <ChangeList changes={changes} names={names} />
+                </div>
+              </details>
+            </div>
+          ) : (
+            <div>
+              <p className="mb-2 text-sm text-ink2">
+                {plural(count, 'mudança', 'mudanças')} em relação à versão {diff.publishedVersion}, que está no ar:
+              </p>
+              <ChangeList changes={changes} names={names} />
+            </div>
+          )}
+          {agent.warnings?.length > 0 && (
+            <Callout tone="warn">
+              {friendlyList(agent.warnings.map((w) => w.msg)).map((t) => (
+                <p key={t}>{t}</p>
+              ))}
             </Callout>
           )}
-          {diff?.changes?.length === 0 && <Callout>Nada mudou em relação à versão no ar.</Callout>}
-          <p className="text-xs text-stone-400">{diff?.changes?.length || 0} mudança(s) em relação a {diff?.publishedVersion ? `v${diff.publishedVersion}` : 'nada (primeira versão)'}:</p>
-          <div className="max-h-80 overflow-y-auto rounded-lg bg-brand-950/60 p-2 text-[11px]">
-            {(diff?.changes || []).slice(0, 300).map((d) => (
-              <div key={d.path} className="border-b border-brand-800 py-1">
-                <span className="text-stone-400">{d.path}</span>
-                <div className="text-red-300">− {JSON.stringify(d.antes)?.slice(0, 300)}</div>
-                <div className="text-emerald-300">+ {JSON.stringify(d.depois)?.slice(0, 300)}</div>
-              </div>
-            ))}
-          </div>
-          {diffOpen && <AgentScenarios api={agentScenarios(agentId)} compact />}
-          <TextInput value={note} onChange={setNote} placeholder="Nota da versão (opcional): o que mudou e por quê" />
-          {agent?.status !== 'desligado' && <Callout tone="warn">O agente está ligado: a versão nova vale no atendimento assim que publicar.</Callout>}
+          <AgentScenarios api={agentScenarios(agent.id)} compact />
+          <Field label="O que mudou e por quê (opcional)">
+            <TextInput value={note} onChange={setNote} maxLength={300} />
+          </Field>
+          {agent.status !== 'desligado' && <Callout tone="warn">O agente está ligado: a versão nova vale no atendimento assim que você publicar.</Callout>}
         </div>
-      </Modal>
-
-      <Modal isOpen={Boolean(promptText)} onClose={() => setPromptText(null)} title="Prompt que o agente recebe (rascunho)" size="xl">
-        <p className="mb-2 text-xs text-stone-500">
-          {promptText?.chars?.toLocaleString('pt-BR')} caracteres · ~{promptText?.tokensAprox?.toLocaleString('pt-BR')} tokens. O bloco da base de conhecimento vai em cache (fica mais barato a partir da 2ª mensagem).
-        </p>
-        <TextArea value={promptText?.text || ''} onChange={() => {}} rows={24} mono />
-      </Modal>
-
-      <Modal
-        isOpen={closeAsk}
-        onClose={() => setCloseAsk(false)}
-        title="Sair sem salvar?"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => onClose()}>
-              Sair sem salvar
-            </Button>
-            <Button
-              onClick={async () => {
-                try {
-                  await save()
-                  onClose()
-                } catch {
-                  /* toast já mostrou */
-                }
-              }}
-            >
-              Salvar e sair
-            </Button>
-          </div>
-        }
-      >
-        <p className="text-sm text-stone-300">Há mudanças no rascunho que ainda não foram salvas.</p>
-      </Modal>
-    </div>,
-    document.body,
+      )}
+    </Modal>
   )
 }

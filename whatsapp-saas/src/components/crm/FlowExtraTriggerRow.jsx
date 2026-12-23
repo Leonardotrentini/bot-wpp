@@ -1,166 +1,31 @@
 import { X } from 'lucide-react'
-import { Button } from '../common/Button.jsx'
-import { Input } from '../common/Input.jsx'
-import { Select } from '../common/Select.jsx'
-import {
-  EXTRA_TRIGGER_OPTIONS,
-  extraTriggerOptionsForPrimary,
-  emptyExtraTrigger,
-  buildNoReplyTriggerPatch,
-  getNoReplyDelayUi,
-} from '../../lib/flowTriggers.js'
-import { MAX_NO_REPLY_MINUTES } from '../../lib/flowNoReplyDelay.js'
+import { IconButton } from '../common/Button.jsx'
+import { KeywordChips } from './flows/KeywordChips.jsx'
+import { InlineSelect, NoReplyField, StageSelect, TagChecks, TagSelect } from './flows/fields.jsx'
+import { EXTRAS, STATUS } from './flows/flowText.js'
+import { emptyExtraTrigger } from '../../lib/flowTriggers.js'
 
-export function FlowExtraTriggerRow({
-  extra,
-  index,
-  primaryType,
-  tags,
-  stages,
-  onChange,
-  onRemove,
-  KeywordChipsInput,
-}) {
-  const options = extraTriggerOptionsForPrimary(primaryType)
-
-  const setType = (type) => {
-    onChange(index, emptyExtraTrigger(type))
-  }
-
-  const patch = (data) => onChange(index, data)
-
-  const type = extra?.type || 'has_tag'
-
+/** Uma condição a mais: "Não tem a tag VIP", "Está na etapa Negociação". */
+export function FlowExtraTriggerRow({ extra, index, primaryType, tags, stages, onChange, onRemove, error, omit }) {
+  const type = extra?.type === 'tag_added' ? 'has_tag' : extra?.type || 'has_tag'
+  const options = EXTRAS.filter(([id]) => id === type || (id !== primaryType && id !== omit))
+  if (type === 'status_is') options.push(['status_is', 'A conversa está'])
+  const set = (data) => onChange(index, data)
   return (
-    <div className="space-y-2 rounded-lg border border-brand-800/60 bg-brand-900/30 p-2">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-[180px] flex-1">
-          <p className="mb-1 text-xs font-medium text-stone-400">Gatilho</p>
-          <Select value={type} onChange={(e) => setType(e.target.value)}>
-            {options.map((t) => (
-              <option key={t.type} value={t.type}>
-                {t.label}
-              </option>
-            ))}
-          </Select>
+    <div data-problem={error ? '' : undefined} className="border-t border-line py-2.5 first:border-t-0">
+      <div className="flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <InlineSelect label="Condição" value={type} menu={270} options={options} onChange={(next) => next !== type && onChange(index, emptyExtraTrigger(next))} />
+          {type === 'has_tag' || type === 'not_has_tag' ? <TagSelect tags={tags} value={extra.tagId} onChange={(tagId) => set({ tagId })} error={error} /> : null}
+          {type === 'stage_change' ? <StageSelect stages={stages} value={extra.stageId} lead={[['', 'Escolher etapa'], ['__none__', 'Sem etapa']]} onChange={(stageId) => set({ stageId })} error={error} /> : null}
+          {type === 'status_is' ? <InlineSelect label="Situação" value={extra.status} options={STATUS} onChange={(status) => set({ status })} /> : null}
+          {type === 'no_reply' ? <NoReplyField trigger={extra} onChange={set} /> : null}
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="text-stone-400 hover:text-red-300"
-          aria-label="Remover gatilho adicional"
-          onClick={() => onRemove(index)}
-        >
-          <X className="h-4 w-4" />
-        </Button>
+        <IconButton icon={X} size={18} label="Tirar condição" onClick={() => onRemove(index)} />
       </div>
-
-      {(type === 'has_tag' || type === 'not_has_tag' || type === 'tag_added') && (
-        <div>
-          <p className="mb-1 text-xs font-medium text-stone-400">Tag</p>
-          <Select value={extra.tagId || ''} onChange={(e) => patch({ tagId: e.target.value || '' })}>
-            <option value="">Selecione a tag…</option>
-            {tags.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </Select>
-          {type === 'tag_added' ? (
-            <p className="mt-1 text-[11px] text-stone-500">Verifica se o contato possui essa tag no momento do disparo.</p>
-          ) : null}
-        </div>
-      )}
-
-      {type === 'keyword' && KeywordChipsInput ? (
-        <KeywordChipsInput keywords={extra.keywords || []} onChange={(keywords) => patch({ keywords })} />
-      ) : null}
-
-      {type === 'no_reply' && (() => {
-        const delay = getNoReplyDelayUi(extra)
-        const max = delay.unit === 'minutes' ? MAX_NO_REPLY_MINUTES : 720
-        return (
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="min-w-[100px] flex-1">
-              <Input
-                label="Tempo sem resposta"
-                type="number"
-                min={1}
-                max={max}
-                value={delay.value}
-                onChange={(e) => {
-                  const n = Math.max(1, Number(e.target.value) || 1)
-                  patch(buildNoReplyTriggerPatch(n, delay.unit))
-                }}
-              />
-            </div>
-            <div className="w-32">
-              <p className="mb-1 text-xs font-medium text-stone-400">Unidade</p>
-              <Select
-                value={delay.unit}
-                onChange={(e) => {
-                  const unit = e.target.value === 'minutes' ? 'minutes' : 'hours'
-                  patch(buildNoReplyTriggerPatch(Math.max(1, Number(delay.value) || 1), unit))
-                }}
-              >
-                <option value="minutes">Minutos</option>
-                <option value="hours">Horas</option>
-              </Select>
-            </div>
-          </div>
-        )
-      })()}
-
-      {type === 'stage_change' && (
-        <div>
-          <p className="mb-1 text-xs font-medium text-stone-400">Estágio</p>
-          <Select value={extra.stageId || ''} onChange={(e) => patch({ stageId: e.target.value || '' })}>
-            <option value="">Selecione…</option>
-            <option value="__none__">Sem estágio</option>
-            {stages.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-      )}
-
-      {type === 'contact_reply' && (
-        <div>
-          <p className="mb-1 text-xs font-medium text-stone-400">Filtro por tag(s)</p>
-          <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-brand-700/70 bg-brand-950/40 p-2">
-            {tags.length === 0 ? (
-              <p className="text-xs text-stone-500">Crie tags no CRM.</p>
-            ) : (
-              tags.map((t) => {
-                const checked = (extra.tagIds || []).includes(t.id)
-                return (
-                  <label
-                    key={t.id}
-                    className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm text-stone-200 hover:bg-white/5"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => {
-                        const current = extra.tagIds || []
-                        const next = current.includes(t.id)
-                          ? current.filter((id) => id !== t.id)
-                          : [...current, t.id]
-                        patch({ tagIds: next })
-                      }}
-                      className="h-3.5 w-3.5 rounded border-brand-600 bg-brand-900 text-accent-500"
-                    />
-                    <span className="truncate">{t.name}</span>
-                  </label>
-                )
-              })
-            )}
-          </div>
-        </div>
-      )}
+      {type === 'keyword' ? <div className="mt-2"><KeywordChips keywords={extra.keywords || []} onChange={(keywords) => set({ keywords })} error={error} /></div> : null}
+      {type === 'contact_reply' ? <div className="mt-2"><TagChecks label="Tags" tags={tags} value={extra.tagIds} onChange={(tagIds) => set({ tagIds })} /></div> : null}
+      {error && type !== 'keyword' ? <p role="alert" className="mt-1.5 text-xs text-err">{error}</p> : null}
     </div>
   )
 }

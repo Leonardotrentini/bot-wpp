@@ -1,111 +1,115 @@
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
 import { DashboardSidebar } from './DashboardSidebar.jsx'
-import { DashboardHeader } from './DashboardHeader.jsx'
+import { BottomBar } from './BottomBar.jsx'
+import { CommandMenu } from './CommandMenu.jsx'
+import { StatusStrips } from './StatusStrips.jsx'
 import { ReminderAlertsProvider } from '../../contexts/ReminderAlertsContext.jsx'
 import { SdrDraftAlertsProvider } from '../../contexts/SdrDraftAlertsContext.jsx'
+import { AttentionProvider } from '../../contexts/AttentionContext.jsx'
+import { GamificacaoAvisos } from '../metas/GamificacaoAvisos.jsx'
 import { MetaPixelLoader } from '../integrations/MetaPixelLoader.jsx'
-import { useEffect, useMemo } from 'react'
 import { useSidebar } from '../../contexts/SidebarContext.jsx'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import { resolveUseRealApi } from '../../lib/runtimeEnv.js'
 import { syncWebPushIfGranted } from '../../lib/webPushClient.js'
-import { GamificacaoAvisos } from '../metas/GamificacaoAvisos.jsx'
 import { PushEnablePrompt } from '../pwa/PushEnablePrompt.jsx'
-import { Button } from '../common/Button.jsx'
-import { Eye } from 'lucide-react'
-
-const titles = {
-  '/dashboard': 'Visão geral',
-  '/dashboard/connect': 'Conectar WhatsApp',
-  '/dashboard/groups': 'Grupos',
-  '/dashboard/chat': 'Conversas',
-  '/dashboard/disparos': 'Disparos',
-  '/dashboard/crm': 'CRM',
-  '/dashboard/metas': 'Metas',
-  '/dashboard/sales': 'Vendas',
-  '/dashboard/analysis': 'Análise IA',
-  '/dashboard/messages': 'Mensagens',
-  '/dashboard/automations': 'Automações',
-  '/dashboard/members': 'Lista de Leads',
-  '/dashboard/integrations': 'Integrações',
-  '/dashboard/settings': 'Configurações',
-  '/dashboard/admin': 'Administração',
-}
+import { ErrorBoundary } from '../common/ErrorBoundary.jsx'
+import { Spinner } from '../common/Spinner.jsx'
+import { markNavigated } from '../../hooks/useOverlay.js'
+import { useVisualViewportHeight } from '../../hooks/useVisualViewport.js'
 
 export function DashboardLayout() {
-  const { pathname, search } = useLocation()
-  const navigate = useNavigate()
-  const { width, isMobile } = useSidebar()
-  const { user, isImpersonating, impersonation, exitImpersonation, isReadOnly } = useAuth()
-  const demoMode = !resolveUseRealApi()
-
+  const { user, isImpersonating } = useAuth()
   useEffect(() => {
-    if (!user?.id || demoMode || isImpersonating) return
+    if (!user?.id || !resolveUseRealApi() || isImpersonating) return
     void syncWebPushIfGranted()
-  }, [user?.id, demoMode, isImpersonating])
-
-  const title = useMemo(() => {
-    if (pathname.startsWith('/dashboard/groups/') && pathname !== '/dashboard/groups') return 'Detalhes do grupo'
-    if (pathname.startsWith('/dashboard/automations/library')) return 'Automações · Biblioteca'
-    if (pathname.startsWith('/dashboard/automations/cadences')) return 'Automações · Cadências'
-    if (pathname.startsWith('/dashboard/automations')) return 'Automações'
-    return titles[pathname] || 'Painel'
-  }, [pathname])
-
-  const isChatRoute = pathname.startsWith('/dashboard/chat')
-  const chatThreadOpen = isChatRoute && new URLSearchParams(search).has('c')
-  // No mobile, esconde o header da página quando a thread está aberta (header do Chat assume).
-  const hideHeaderForMobileThread = isMobile && isChatRoute && chatThreadOpen
+  }, [user?.id, isImpersonating])
 
   return (
-    // Remonta lembretes + páginas ao trocar de conta (impersonação) — zero residual.
+    // Remonta avisos e telas ao trocar de conta: nada de uma aparece na outra.
     <ReminderAlertsProvider key={user?.id || 'anon'}>
       <SdrDraftAlertsProvider>
-      <MetaPixelLoader />
-      <div className="min-h-dvh min-h-screen overflow-x-hidden bg-brand-950">
-        <DashboardSidebar />
-        <div className="min-w-0 transition-[margin] duration-300" style={{ marginLeft: width }}>
-        {demoMode && !hideHeaderForMobileThread && (
-          <div className="sticky top-0 z-40 border-b border-amber-500/30 bg-amber-500/10 px-3 py-2 backdrop-blur-md lg:px-6 lg:py-2.5">
-            <p className="text-xs leading-snug text-amber-100 sm:text-sm">
-              Modo demonstração — dados simulados. Em produção o painel usa a API real automaticamente.
-            </p>
-          </div>
-        )}
-        {isImpersonating && (
-          <div className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-3 border-b border-accent-500/30 bg-accent-500/10 px-3 py-2.5 backdrop-blur-md lg:px-6">
-            <p className="inline-flex items-center gap-2 text-sm text-accent-200">
-              <Eye className="h-4 w-4 shrink-0" />
-              Visualizando conta de <strong className="font-semibold text-accent-100">{impersonation?.name}</strong>
-              <span className="rounded-full border border-accent-500/40 px-2 py-0.5 text-xs">
-                {isReadOnly ? 'Somente leitura' : 'Controle total'}
-              </span>
-            </p>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                exitImpersonation()
-                navigate('/dashboard/admin')
-              }}
-            >
-              Voltar ao admin
-            </Button>
-          </div>
-        )}
-        <DashboardHeader title={title} hideOnMobileChatThread={hideHeaderForMobileThread} />
-        <main
-          className={`w-full max-w-full min-w-0 p-3 sm:p-4 lg:p-6 ${
-            isChatRoute ? 'max-lg:p-0' : 'max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]'
-          }`}
-        >
-          <Outlet key={user?.id || 'anon'} />
-        </main>
-        </div>
-        <PushEnablePrompt />
-        <GamificacaoAvisos />
-      </div>
+        <AttentionProvider>
+          <Shell userKey={user?.id || 'anon'} />
+        </AttentionProvider>
       </SdrDraftAlertsProvider>
     </ReminderAlertsProvider>
+  )
+}
+
+function Shell({ userKey }) {
+  const { pathname, search } = useLocation()
+  const { width, isMobile, barHidden } = useSidebar()
+  const { keyboardOpen } = useVisualViewportHeight(isMobile)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const stripsRef = useRef(null)
+  const params = new URLSearchParams(search)
+  const threadOpen = pathname.startsWith('/dashboard/chat') && params.has('c')
+  const showBar = isMobile && !threadOpen && !barHidden && !keyboardOpen
+
+  useEffect(() => {
+    markNavigated()
+    if (!pathname.startsWith('/dashboard/chat')) window.scrollTo(0, 0)
+  }, [pathname])
+
+  // Medidas que as telas usam para grudar coisas no topo e no rodapé.
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const apply = () => {
+      const strips = stripsRef.current?.offsetHeight || 0
+      root.style.setProperty('--top-h', `${strips}px`)
+      root.style.setProperty('--safe-top', strips ? '0px' : 'env(safe-area-inset-top, 0px)')
+      root.style.setProperty('--bar-h', showBar ? 'calc(61px + env(safe-area-inset-bottom, 0px))' : '0px')
+    }
+    apply()
+    const ro = new ResizeObserver(apply)
+    if (stripsRef.current) ro.observe(stripsRef.current)
+    return () => {
+      ro.disconnect()
+      for (const v of ['--top-h', '--safe-top', '--bar-h']) root.style.removeProperty(v)
+    }
+  }, [showBar])
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearchOpen((v) => !v)
+      }
+    }
+    const onOpen = () => setSearchOpen(true)
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('vesto:search', onOpen)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('vesto:search', onOpen)
+    }
+  }, [])
+
+  return (
+    <div className="min-h-dvh bg-bg">
+      <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:h-auto focus:w-auto focus:left-4 focus:top-4 focus:z-[300] focus:rounded-lg focus:bg-s3 focus:px-4 focus:py-2">
+        Ir para o conteúdo
+      </a>
+      <MetaPixelLoader />
+      <GamificacaoAvisos />
+      {isMobile ? null : <DashboardSidebar onSearch={() => setSearchOpen(true)} />}
+      <div className="flex min-h-dvh min-w-0 flex-col transition-[margin] duration-200" style={{ marginLeft: width }}>
+        <div ref={stripsRef} className="sticky top-0 z-[46] max-lg:[&:not(:empty)]:bg-bg max-lg:[&:not(:empty)]:pt-[env(safe-area-inset-top)]">
+          <StatusStrips onlyImpersonation={isMobile && threadOpen} />
+        </div>
+        <main id="conteudo" tabIndex={-1} className="flex w-full min-w-0 max-w-full flex-1 flex-col outline-none" style={{ paddingBottom: 'var(--bar-h, 0px)' }}>
+          <ErrorBoundary resetKey={`${userKey}${pathname}`}>
+            <Suspense fallback={<div className="grid flex-1 place-items-center"><Spinner /></div>}>
+              <Outlet key={userKey} />
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+      </div>
+      {showBar ? <BottomBar /> : null}
+      <CommandMenu open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <PushEnablePrompt />
+    </div>
   )
 }

@@ -8,9 +8,13 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "start": "node scripts/serve-dist.mjs"
+    "start": "node scripts/serve-dist.mjs",
+    "dev:v2": "node scripts/dev-v2.mjs",
+    "test:v2": "node scripts/test-v2.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource-variable/mona-sans": "^5.3.1",
     "axios": "^1.15.2",
     "lucide-react": "^1.11.0",
     "react": "^19.2.5",
@@ -31,6 +35,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.5.0",
+    "playwright-core": "^1.66.1",
     "tailwindcss": "^4.2.4",
     "vite": "^8.0.10"
   }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getReportDashboard, refreshOverview } from '../services/api.js'
+import { rangeOf } from '../lib/period.js'
 import {
   encodeFunnelTagGroups,
   funnelStepsToTagGroups,
@@ -28,12 +29,14 @@ export function useReportDashboard({ filters, groupIds = EMPTY_GROUP_IDS, seller
   )
 
   const fetchDashboard = useCallback(async () => {
+    // Dias inteiros, como no Início: "7d" no servidor são 7 x 24 h e os totais não bateriam.
+    const range = rangeOf({ period: filters.period, start: filters.startDate, end: filters.endDate })
     const res = await getReportDashboard({
-      period: filters.period,
-      startDate: filters.startDate,
-      endDate: filters.endDate,
+      period: range ? 'custom' : filters.period,
+      startDate: range?.start,
+      endDate: range?.end,
       groupIds: groupIdsKey ? groupIdsKey.split(',') : [],
-      metaPeriod: filters.metaPeriod,
+      metaPeriod: range ? 'custom' : filters.metaPeriod,
       sellerUserId: sellerUserId || undefined,
       funnelTagGroups: funnelTagGroupsParam || undefined,
     })

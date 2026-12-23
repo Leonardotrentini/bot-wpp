@@ -76,7 +76,7 @@ export function AdminCompaniesTab({ days, onDays, situation, onSituation, compan
       <th className={`px-3 py-3 font-medium ${right ? 'text-right' : ''} ${extra}`} aria-sort={active ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
         <button
           type="button"
-          className="inline-flex items-center gap-1 whitespace-nowrap hover:text-stone-100"
+          className="inline-flex items-center gap-1 whitespace-nowrap hover:text-ink max-lg:min-h-11"
           onClick={() => setSort({ key: id, dir: active ? -sort.dir : id === 'name' || id === 'situation' ? 1 : -1 })}
         >
           {label} {active && <Icon className="h-3.5 w-3.5" />}
@@ -115,44 +115,44 @@ export function AdminCompaniesTab({ days, onDays, situation, onSituation, compan
         {() => (
           <Card padding={false} className={tableCardClass}>
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-brand-800 text-stone-400">
+              <thead className="border-b border-line text-ink2">
                 <tr>
                   {head('name', 'Empresa')}
                   {head('situation', 'Situação')}
-                  <th className="px-3 py-3 font-medium">WhatsApp</th>
-                  {head('messages', 'Mensagens', true)}
-                  {head('contacts', 'Contatos novos', true)}
-                  {showSales && head('sales', 'Vendas', true)}
-                  {head('lastSeen', 'Último acesso')}
+                  <th className="px-3 py-3 font-medium max-lg:hidden">WhatsApp</th>
+                  {head('messages', 'Mensagens', true, 'max-lg:hidden')}
+                  {head('contacts', 'Contatos novos', true, 'max-lg:hidden')}
+                  {showSales && head('sales', 'Vendas', true, 'max-lg:hidden')}
+                  {head('lastSeen', 'Último acesso', false, 'max-lg:hidden')}
                   {head('createdAt', 'Criada em', false, 'hidden 2xl:table-cell')}
-                  <th className={actionCellClass}>
+                  <th className={`${actionCellClass} max-lg:hidden`}>
                     <span className="sr-only">Ações</span>
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-brand-800/80 text-stone-300">
+              <tbody className="divide-y divide-line text-ink2">
                 {rows.map((c) => (
-                  <tr key={c.id} className="hover:bg-white/[0.03]">
+                  <tr key={c.id} className="hover:bg-s2">
                     <td className="px-3 py-3">
-                      <button type="button" className="block max-w-48 truncate text-left font-medium text-stone-100 hover:text-accent-300 hover:underline" onClick={() => onOpenCompany(c.id)}>
+                      <button type="button" className="block max-w-48 truncate text-left font-medium max-lg:min-h-11 text-ink hover:text-go hover:underline" onClick={() => onOpenCompany(c.id)}>
                         {c.name}
                       </button>
-                      <span className="block max-w-48 truncate text-xs text-stone-400">{c.owner?.email || 'Sem dono'}</span>
+                      <span className="block max-w-48 truncate text-xs text-ink2">{c.owner?.email || 'Sem dono'}</span>
                     </td>
                     <td className="px-3 py-3">
                       <Situation situation={c.situation} />
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 tabular-nums">
+                    <td className="whitespace-nowrap px-3 py-3 tabular-nums max-lg:hidden">
                       {c.whatsapp.connected} de {c.whatsapp.total}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
+                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums max-lg:hidden">
                       {fmtNumber(c.messages?.total)} <Delta current={c.messages?.total} previous={c.messages?.previous} />
                     </td>
-                    <td className="px-3 py-3 text-right tabular-nums">{fmtNumber(c.contacts?.current)}</td>
-                    {showSales && <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{fmtMoney(c.sales?.amount)}</td>}
-                    <td className="whitespace-nowrap px-3 py-3">{c.lastSeenAt ? fmtAgo(c.lastSeenAt) : '—'}</td>
+                    <td className="px-3 py-3 text-right tabular-nums max-lg:hidden">{fmtNumber(c.contacts?.current)}</td>
+                    {showSales && <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums max-lg:hidden">{fmtMoney(c.sales?.amount)}</td>}
+                    <td className="whitespace-nowrap px-3 py-3 max-lg:hidden">{c.lastSeenAt ? fmtAgo(c.lastSeenAt) : '–'}</td>
                     <td className="hidden whitespace-nowrap px-3 py-3 2xl:table-cell">{fmtDate(c.createdAt)}</td>
-                    <td className={actionCellClass}>
+                    <td className={`${actionCellClass} max-lg:hidden`}>
                       <div className="flex justify-end gap-2">
                         {!c.owner?.isStaff && <EnterButtons userId={c.owner?.id} onEnter={enter} disabled={entering} compact />}
                       </div>
@@ -161,7 +161,7 @@ export function AdminCompaniesTab({ days, onDays, situation, onSituation, compan
                 ))}
               </tbody>
             </table>
-            {!rows.length && <p className="py-12 text-center text-sm text-stone-400">Nenhuma empresa com esses filtros.</p>}
+            {!rows.length && <p className="py-12 text-center text-sm text-ink2">Nenhuma empresa com esses filtros.</p>}
           </Card>
         )}
       </DataState>

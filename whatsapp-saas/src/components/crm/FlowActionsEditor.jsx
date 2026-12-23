@@ -1,274 +1,98 @@
-import { useState } from 'react'
-import { GripVertical, Plus, Trash2 } from 'lucide-react'
-import { Button } from '../common/Button.jsx'
-import { Select } from '../common/Select.jsx'
+import { ArrowDown, ArrowUp, Bot, CircleDot, Clock, Columns3, MessageSquareText, OctagonX, Plus, Tag, Tags, Trash2 } from 'lucide-react'
+import { Menu } from '../common/Menu.jsx'
 import { FlowActionDelay } from './FlowActionDelay.jsx'
-import { FlowRecordingDelay } from './FlowRecordingDelay.jsx'
 import { FlowMessageMedia } from './FlowMessageMedia.jsx'
-import { emptyFlowMessageMedia } from '../../lib/flowMedia.js'
+import { InlineSelect, StageSelect, TagSelect } from './flows/fields.jsx'
+import { STATUS, newAction } from './flows/flowText.js'
+import { move } from './funnel/funnelHelpers.js'
+import { useRowDrag } from './funnel/pieces.jsx'
+import { resolveActionDelayMs } from '../../lib/flowActionDelay.js'
 
-export function FlowActionsEditor({ actions, tags, stages, agents, onChange, onError }) {
-  const [dragIdx, setDragIdx] = useState(null)
-  const [overIdx, setOverIdx] = useState(null)
+const MAX = 10
+const STEPS = [
+  ['send_message', 'Enviar mensagem', MessageSquareText],
+  ['add_tag', 'Pôr a tag', Tag],
+  ['remove_tag', 'Tirar a tag', Tags],
+  ['move_stage', 'Mover para a etapa', Columns3],
+  ['assign_ai', 'Ligar o atendimento por IA', Bot],
+  ['set_status', 'Mudar a situação', CircleDot],
+  ['stop_flows', 'Parar todos os fluxos', OctagonX],
+]
+const titleOf = (type) => STEPS.find((s) => s[0] === type)?.[1] || 'Passo'
 
-  const setAction = (i, patch) => {
-    onChange(actions.map((a, idx) => (idx === i ? { ...a, ...patch } : a)))
-  }
+/** Passos do fluxo: até 10, em ordem, por arrasto ou pelo "…". */
+export function FlowActionsEditor({ actions, tags, stages, agents, onChange, onError, problems = {}, empty = '' }) {
+  const patch = (i, data) => onChange(actions.map((a, k) => (k === i ? { ...a, ...data } : a)))
+  const reorder = (from, to) => onChange(move(actions, from, to))
+  const drag = useRowDrag(reorder, actions.length < 2)
 
-  const moveAction = (from, to) => {
-    if (from === to || from < 0 || to < 0 || from >= actions.length || to >= actions.length) return
-    const next = [...actions]
-    const [item] = next.splice(from, 1)
-    next.splice(to, 0, item)
-    onChange(next)
-  }
-
-  const addAction = () => {
-    onChange([
-      ...actions,
-      {
-        type: 'send_message',
-        body: '',
-        bodyVariants: [],
-        delayValue: 0,
-        delayUnit: 'minutes',
-        ...emptyFlowMessageMedia(),
-      },
-    ])
-  }
-
-  const setBodyVariant = (actionIndex, variantIndex, value) => {
-    const action = actions[actionIndex]
-    const current = Array.isArray(action.bodyVariants) ? [...action.bodyVariants] : []
-    while (current.length <= variantIndex) current.push('')
-    current[variantIndex] = value
-    setAction(actionIndex, { bodyVariants: current.slice(0, 2) })
-  }
-
-  const addBodyVariant = (actionIndex) => {
-    const action = actions[actionIndex]
-    const current = Array.isArray(action.bodyVariants) ? [...action.bodyVariants] : []
-    if (current.length >= 2) return
-    setAction(actionIndex, { bodyVariants: [...current, ''] })
-  }
-
-  const removeBodyVariant = (actionIndex, variantIndex) => {
-    const action = actions[actionIndex]
-    const current = Array.isArray(action.bodyVariants) ? [...action.bodyVariants] : []
-    current.splice(variantIndex, 1)
-    setAction(actionIndex, { bodyVariants: current })
-  }
-
-  const removeAction = (i) => {
-    onChange(actions.filter((_, idx) => idx !== i))
+  const field = (a, i, bad) => {
+    const set = (data) => patch(i, data)
+    if (a.type === 'add_tag' || a.type === 'remove_tag') return <TagSelect tags={tags} value={a.tagId} onChange={(tagId) => set({ tagId })} error={bad} />
+    if (a.type === 'move_stage') return <StageSelect stages={stages} value={a.stageId} lead={[['', 'Escolher etapa']]} onChange={(stageId) => set({ stageId })} error={bad} />
+    if (a.type === 'assign_ai')
+      return <InlineSelect label="Agente" value={a.agentId || ''} options={[['', 'Agente padrão'], ...agents.map((x) => [x.id, x.name])]} onChange={(agentId) => set({ agentId: agentId || undefined })} error={bad} />
+    if (a.type === 'set_status') return <InlineSelect label="Situação" value={a.value || ''} options={[['', 'Escolher situação'], ...STATUS]} onChange={(value) => set({ value })} error={bad} />
+    return null
   }
 
   return (
     <div>
-      <div className="mb-1.5 flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium text-stone-300">Então (ações)</p>
-          <p className="text-[11px] text-stone-500">Arraste pelo ícone ≡ para reordenar a sequência.</p>
-        </div>
-        <Button size="sm" variant="ghost" onClick={addAction} disabled={actions.length >= 10}>
-          <Plus className="h-3.5 w-3.5" /> Ação
-        </Button>
-      </div>
-      <div className="space-y-3">
-        {actions.map((action, i) => (
-          <div
-            key={`flow-action-${i}`}
-            draggable
-            onDragStart={() => setDragIdx(i)}
-            onDragEnd={() => {
-              setDragIdx(null)
-              setOverIdx(null)
-            }}
-            onDragOver={(e) => {
-              e.preventDefault()
-              setOverIdx(i)
-            }}
-            onDragLeave={() => setOverIdx((v) => (v === i ? null : v))}
-            onDrop={(e) => {
-              e.preventDefault()
-              if (dragIdx != null) moveAction(dragIdx, i)
-              setDragIdx(null)
-              setOverIdx(null)
-            }}
-            className={`rounded-xl border bg-brand-900/50 p-3 transition ${
-              dragIdx === i ? 'opacity-50' : ''
-            } ${
-              overIdx === i && dragIdx !== i
-                ? 'border-accent-500/50 ring-1 ring-accent-500/30'
-                : 'border-brand-700/70'
-            }`}
-          >
-            <div className="mb-2 flex items-center gap-2">
-              <button
-                type="button"
-                draggable={false}
-                className="cursor-grab rounded p-1 text-stone-500 hover:bg-white/5 hover:text-stone-300 active:cursor-grabbing"
-                title="Arrastar para reordenar"
-                aria-label={`Reordenar ação ${i + 1}`}
-              >
-                <GripVertical className="h-4 w-4" />
-              </button>
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
-                Ação {i + 1}
-              </span>
-            </div>
-
-            <FlowActionDelay action={action} onChange={(patch) => setAction(i, patch)} isFirst={i === 0} />
-
-            <div className="mt-3 flex items-center gap-2">
-              <div className="flex-1">
-                <Select
-                  value={action.type}
-                  onChange={(e) =>
-                    setAction(i, {
-                      type: e.target.value,
-                      body: '',
-                      bodyVariants: [],
-                      tagId: '',
-                      stageId: '',
-                      value: '',
-                      ...emptyFlowMessageMedia(),
-                    })
-                  }
-                >
-                  <option value="send_message">Enviar mensagem</option>
-                  <option value="add_tag">Adicionar tag ao contato</option>
-                  <option value="remove_tag">Remover tag do contato</option>
-                  <option value="move_stage">Mover no Kanban</option>
-                  <option value="assign_ai">Ativar agente de IA</option>
-                  <option value="set_status">Mudar status da conversa</option>
-                  <option value="stop_flows">Parar automações (STOP)</option>
-                </Select>
+      <ol className="grid gap-2.5">
+        {actions.map((a, i) => {
+          const key = a._key || i
+          const bad = problems[key]
+          const control = field(a, i, bad)
+          const waits = resolveActionDelayMs(a) > 0
+          const title = titleOf(a.type)
+          return (
+            <li key={key} data-step={a.type} data-problem={bad ? '' : undefined} {...drag.row(i)} className={`rounded-xl border bg-s1 px-3.5 py-2 ${bad ? 'border-err' : 'border-line'} ${drag.rowClass(i)}`}>
+              <div className="flex min-h-10 flex-wrap items-center gap-x-1.5 gap-y-2 max-lg:min-h-11">
+                <span className="-ml-2 contents">{drag.handle(i, 'Arrastar para mudar a ordem')}</span>
+                <h3 className="min-w-0 flex-1 text-sm font-semibold max-lg:text-[15px]">{title}</h3>
+                {control ? <div className="max-w-full max-[480px]:order-last max-[480px]:w-full max-[480px]:pb-1.5 max-[480px]:[&>div]:w-full">{control}</div> : null}
+                <Menu
+                  label={`Mais opções do passo ${i + 1}`}
+                  title={title}
+                  className="-mr-2"
+                  items={[
+                    i > 0 && { label: 'Subir', icon: ArrowUp, onSelect: () => reorder(i, i - 1) },
+                    i < actions.length - 1 && { label: 'Descer', icon: ArrowDown, onSelect: () => reorder(i, i + 1) },
+                    !waits && { label: 'Esperar antes', icon: Clock, onSelect: () => patch(i, { delayValue: 5, delayUnit: 'minutes' }) },
+                    actions.length > 1 && { label: 'Tirar passo', icon: Trash2, danger: true, onSelect: () => onChange(actions.filter((_, k) => k !== i)) },
+                  ]}
+                />
               </div>
-              {actions.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => removeAction(i)}
-                  className="rounded-lg p-2 text-stone-500 hover:bg-white/5 hover:text-red-400"
-                  aria-label="Remover ação"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-
-            <div className="mt-2">
-              {action.type === 'send_message' && (
-                <>
-                  <FlowMessageMedia
-                    action={action}
-                    onChange={(patch) => setAction(i, patch)}
-                    onError={onError}
-                  />
-                  <p className="mt-1.5 text-[11px] text-stone-500">
-                    Variáveis: <span className="text-stone-400">{'{nome}'}</span> (nome salvo ou pushName) e{' '}
-                    <span className="text-stone-400">{'{primeiro_nome}'}</span>. Se o nome estiver vazio, a vírgula/espaço
-                    sobrando é removido.
-                  </p>
-                  <div className="mt-2 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-medium text-stone-400">Variações (até 3 no total)</p>
-                      {(action.bodyVariants || []).length < 2 && (
-                        <Button type="button" size="sm" variant="ghost" onClick={() => addBodyVariant(i)}>
-                          <Plus className="h-3.5 w-3.5" /> Variação
-                        </Button>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-stone-500">
-                      O sistema sorteia uma versão por envio. A mensagem principal conta como a 1ª.
-                    </p>
-                    {(action.bodyVariants || []).map((variant, vi) => (
-                      <div key={`variant-${i}-${vi}`} className="flex items-start gap-2">
-                        <textarea
-                          value={variant || ''}
-                          onChange={(e) => setBodyVariant(i, vi, e.target.value)}
-                          rows={2}
-                          placeholder={`Variação ${vi + 2}`}
-                          className="min-h-[56px] flex-1 rounded-xl border border-brand-700/70 bg-brand-950/40 px-3 py-2 text-sm text-stone-200 placeholder:text-stone-600 focus:border-accent-500/50 focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removeBodyVariant(i, vi)}
-                          className="rounded-lg p-2 text-stone-500 hover:bg-white/5 hover:text-red-400"
-                          aria-label={`Remover variação ${vi + 2}`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                  {action.mediaType === 'audio' ? (
-                    <FlowRecordingDelay action={action} onChange={(patch) => setAction(i, patch)} />
-                  ) : null}
-                </>
-              )}
-              {action.type === 'add_tag' && (
-                <Select value={action.tagId || ''} onChange={(e) => setAction(i, { tagId: e.target.value })}>
-                  <option value="">Escolha a tag…</option>
-                  {tags.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-              {action.type === 'remove_tag' && (
-                <Select value={action.tagId || ''} onChange={(e) => setAction(i, { tagId: e.target.value })}>
-                  <option value="">Escolha a tag…</option>
-                  {tags.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-              {action.type === 'move_stage' && (
-                <Select value={action.stageId || ''} onChange={(e) => setAction(i, { stageId: e.target.value })}>
-                  <option value="">Escolha o estágio…</option>
-                  {stages.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-              {action.type === 'assign_ai' && (
-                <Select
-                  value={action.agentId || ''}
-                  onChange={(e) => setAction(i, { agentId: e.target.value || undefined })}
-                >
-                  <option value="">Agente padrão</option>
-                  {agents.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-              {action.type === 'set_status' && (
-                <Select value={action.value || ''} onChange={(e) => setAction(i, { value: e.target.value })}>
-                  <option value="">Escolha o status…</option>
-                  <option value="open">Aberta</option>
-                  <option value="pending">Pendente</option>
-                  <option value="resolved">Resolvida</option>
-                  <option value="archived">Arquivada</option>
-                </Select>
-              )}
-              {action.type === 'stop_flows' && (
-                <p className="text-xs leading-relaxed text-stone-500">
-                  Interrompe <span className="text-stone-300">todos os fluxos</span> para este contato: cancela mensagens
-                  na fila e impede novos disparos (follow-ups, palavra-chave, sem resposta, etc.).
-                </p>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
+              {waits ? <div className="pb-2 pt-1"><FlowActionDelay action={a} onChange={(d) => patch(i, d)} /></div> : null}
+              {a.type === 'send_message' ? (
+                <div className="pb-1.5 pt-1">
+                  <FlowMessageMedia action={a} onChange={(d) => patch(i, d)} onError={onError} error={bad} />
+                </div>
+              ) : null}
+              {a.type === 'stop_flows' ? <p className="pb-2 text-sm text-ink2">Cancela o que está esperando para sair e nenhum fluxo começa de novo para este contato.</p> : null}
+              {bad ? <p role="alert" className="pb-1.5 text-xs text-err">{bad}</p> : null}
+            </li>
+          )
+        })}
+      </ol>
+      {empty ? <p role="alert" className="text-sm text-err">{empty}</p> : null}
+      {actions.length < MAX ? (
+        <Menu
+          label="Adicionar passo"
+          title="Adicionar passo"
+          align="start"
+          width="min-w-[260px]"
+          items={STEPS.map(([type, label, icon]) => ({ label, icon, onSelect: () => onChange([...actions, newAction(type)]) }))}
+          trigger={(props) => (
+            <button type="button" {...props} className="mt-2.5 inline-flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-ink2 hover:bg-s2 hover:text-ink max-lg:h-11 max-lg:text-base">
+              <Plus size={18} strokeWidth={1.6} aria-hidden />
+              Adicionar passo
+            </button>
+          )}
+        />
+      ) : (
+        <p className="mt-2.5 text-xs text-ink3">Um fluxo tem no máximo 10 passos.</p>
+      )}
     </div>
   )
 }

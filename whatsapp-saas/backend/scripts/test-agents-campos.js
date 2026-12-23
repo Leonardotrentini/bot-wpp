@@ -171,7 +171,7 @@ function checkFields() {
   // Resposta em áudio: em teste. Liberar para todos os clientes exige mudar a trava, a tela e esta checagem.
   check("áudio travado nos telefones do piloto", require("../src/lib/agents/voiceReply").SO_TELEFONES_DO_PILOTO === true)
   const telaVoz = fs.readFileSync(path.join(__dirname, "../../src/components/crm/agentsV2/VoiceReplyFields.jsx"), "utf8")
-  check("a tela avisa que o áudio só sai para o piloto", telaVoz.includes("só para os números do piloto"))
+  check("a tela avisa que o áudio só sai para o piloto", telaVoz.includes("só para os números de teste"))
   const vozCfg = (voz) => cfgLib.validateConfig({ ...base, midia: { ...base.midia, voz: { ...base.midia.voz, ...voz } } })
   const vozErros = (voz) => vozCfg(voz).errors.filter((e) => e.path.startsWith("midia.voz")).map((e) => e.path.split(".").pop())
   check("áudio nasce desligado, inclusive em agente antigo", cfgLib.blankConfig().midia.voz.ativo === false && base.midia.voz.ativo === false && cfgLib.normalizeConfig({ midia: { audio: { ativo: true } } }).midia.voz.ativo === false)

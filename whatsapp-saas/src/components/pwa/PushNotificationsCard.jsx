@@ -1,176 +1,107 @@
 import { useEffect, useState } from 'react'
-import { Bell, BellOff, Share, Smartphone } from 'lucide-react'
-import { Card } from '../common/Card.jsx'
+import { Share } from 'lucide-react'
 import { Button } from '../common/Button.jsx'
-import { Badge } from '../common/Badge.jsx'
+import { Skeleton } from '../common/Skeleton.jsx'
+import { ErrorState } from '../common/States.jsx'
+import { Row, RowList, SectionHead } from '../settings/parts.jsx'
 import { useToast } from '../../contexts/ToastContext.jsx'
 import { resolveUseRealApi } from '../../lib/runtimeEnv.js'
-import {
-  disableWebPush,
-  enableWebPush,
-  getPushStatus,
-  isStandalonePwa,
-  pushSupported,
-} from '../../lib/webPushClient.js'
+import { disableWebPush, enableWebPush, getPushStatus, isStandalonePwa, pushSupported } from '../../lib/webPushClient.js'
 
 function isIos() {
   if (typeof navigator === 'undefined') return false
   return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 }
+const permissionNow = () => (typeof Notification !== 'undefined' ? Notification.permission : 'default')
 
 export function PushNotificationsCard() {
   const toast = useToast()
-  const [loading, setLoading] = useState(true)
+  const [status, setStatus] = useState(null)
+  const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState({
-    supported: pushSupported(),
-    configured: false,
-    subscribed: false,
-    devices: 0,
-    permission: typeof Notification !== 'undefined' ? Notification.permission : 'default',
-  })
-  const standalone = isStandalonePwa()
-  const ios = isIos()
   const demoMode = !resolveUseRealApi()
+  const needsHomeScreen = isIos() && !isStandalonePwa()
 
   const refresh = async () => {
-    setLoading(true)
+    if (demoMode) return setStatus({ supported: pushSupported(), configured: false, subscribed: false, permission: permissionNow() })
+    setFailed(false)
     try {
-      if (demoMode) {
-        setStatus({
-          supported: pushSupported(),
-          configured: false,
-          subscribed: false,
-          devices: 0,
-          permission: typeof Notification !== 'undefined' ? Notification.permission : 'default',
-        })
-        return
-      }
-      const next = await getPushStatus()
-      setStatus(next)
-    } finally {
-      setLoading(false)
+      setStatus(await getPushStatus())
+    } catch {
+      setFailed(true)
     }
+    return undefined
   }
 
   useEffect(() => {
     void refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const onEnable = async () => {
+  const turnOn = async () => {
     setBusy(true)
     try {
       await enableWebPush()
-      toast.success('Notificações ativadas neste aparelho.')
       await refresh()
+      toast.success('Notificações ligadas neste aparelho.')
     } catch (err) {
-      if (err?.code === 'PERMISSION_DENIED') {
-        toast.error('Permissão negada. Ative notificações nas configurações do Safari/sistema.')
-      } else {
-        toast.error(err?.message || 'Não foi possível ativar as notificações.')
-      }
+      if (err?.code !== 'PERMISSION_DENIED') toast.error('Não deu para ligar as notificações. Tente de novo.')
+      setStatus((s) => ({ ...s, permission: permissionNow() }))
     } finally {
       setBusy(false)
     }
   }
-
-  const onDisable = async () => {
+  const turnOff = async () => {
     setBusy(true)
     try {
       await disableWebPush()
-      toast.success('Notificações desativadas neste aparelho.')
       await refresh()
+      toast.success('Notificações desligadas neste aparelho.')
     } catch {
-      toast.error('Falha ao desativar.')
+      toast.error('Não deu para desligar. Tente de novo.')
     } finally {
       setBusy(false)
     }
   }
 
-  const needsHomeScreen = ios && !standalone
+  if (failed) return <ErrorState onRetry={refresh} />
+  const denied = status?.permission === 'denied'
+  const why = !status
+    ? null
+    : demoMode
+      ? 'Na demonstração as notificações ficam desligadas.'
+      : needsHomeScreen
+        ? 'No iPhone, coloque o Vesto na tela de início primeiro.'
+        : !status.supported
+          ? 'Este navegador não mostra notificações. Tente pelo Chrome.'
+          : status.subscribed
+            ? 'Ligadas. Você recebe aviso mesmo com o celular bloqueado.'
+            : denied
+              ? 'Você bloqueou os avisos do Vesto. Libere nas permissões do navegador e volte aqui.'
+              : !status.configured
+                ? 'As notificações não estão disponíveis agora. Tente mais tarde ou fale com o suporte.'
+                : 'Receba aviso de mensagem nova mesmo com o celular bloqueado.'
+  const canTurnOn = status && !demoMode && !needsHomeScreen && status.supported && status.configured && !denied
 
   return (
-    <Card className="space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Bell className="h-5 w-5 text-accent-400" />
-          <div>
-            <h3 className="font-semibold text-stone-50">Notificações de mensagens</h3>
-            <p className="text-xs text-stone-500">
-              Receba alerta mesmo com o celular bloqueado ou o app fechado.
-            </p>
-          </div>
-        </div>
-        {status.subscribed ? (
-          <Badge variant="success">Ativo</Badge>
-        ) : (
-          <Badge variant="warning">Desligado</Badge>
-        )}
-      </div>
-
-      {needsHomeScreen && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-3 text-sm text-amber-100">
-          <p className="font-medium text-amber-50">No iPhone, adicione à Tela de Início:</p>
-          <ol className="mt-2 list-decimal space-y-1 pl-4 text-amber-100/90">
-            <li className="inline-flex flex-wrap items-center gap-1">
-              Toque em <Share className="inline h-3.5 w-3.5" /> Compartilhar no Safari
-            </li>
-            <li>
-              Escolha <strong>Adicionar à Tela de Início</strong>
-            </li>
-            <li>
-              Abra o ícone <Smartphone className="inline h-3.5 w-3.5" /> Vesto e ative as notificações aqui
-            </li>
-          </ol>
-        </div>
-      )}
-
-      {demoMode && (
-        <p className="text-sm text-stone-400">
-          Em modo demonstração o push fica desligado. No ambiente real (celular/Chrome), após o login
-          aparece o pedido para <strong className="font-medium text-stone-200">Permitir</strong> e as
-          mensagens novas notificam neste aparelho.
-        </p>
-      )}
-
-      {!demoMode && !status.supported && (
-        <p className="text-sm text-stone-400">Este navegador não suporta notificações push.</p>
-      )}
-
-      {!demoMode && status.supported && !status.configured && !loading && (
-        <p className="text-sm text-stone-400">
-          Servidor ainda sem configuração de push. Se acabou de publicar, aguarde o deploy do backend.
-        </p>
-      )}
-
-      <div className="flex flex-wrap gap-2">
-        {!status.subscribed ? (
-          <Button
-            onClick={onEnable}
-            disabled={
-              busy ||
-              loading ||
-              demoMode ||
-              !status.supported ||
-              needsHomeScreen ||
-              status.configured === false
-            }
-          >
-            {busy ? 'Ativando…' : 'Ativar notificações'}
-          </Button>
-        ) : (
-          <Button variant="secondary" onClick={onDisable} disabled={busy}>
-            <span className="inline-flex items-center gap-1.5">
-              <BellOff className="h-4 w-4" />
-              {busy ? 'Desativando…' : 'Desativar neste aparelho'}
-            </span>
-          </Button>
-        )}
-      </div>
-
-      {standalone && (
-        <p className="text-xs text-stone-500">App instalado na tela inicial — push disponível neste dispositivo.</p>
-      )}
-    </Card>
+    <section>
+      <SectionHead>Notificações</SectionHead>
+      <RowList>
+        <Row title="Neste aparelho" detail={why || <Skeleton className="mt-1.5 h-3 w-60 max-w-full" />}>
+          {status?.subscribed ? (
+            <Button variant="secondary" loading={busy} onClick={turnOff}>Desligar</Button>
+          ) : canTurnOn ? (
+            <Button loading={busy} onClick={turnOn}>Ligar</Button>
+          ) : null}
+        </Row>
+      </RowList>
+      {needsHomeScreen && !demoMode ? (
+        <ol className="mt-6 list-decimal space-y-2.5 pl-6 text-sm marker:font-semibold marker:text-go max-lg:text-[15px]">
+          <li>No Safari, toque em <b className="font-semibold">Compartilhar</b> <Share size={16} strokeWidth={1.6} className="inline align-[-2px]" aria-hidden />.</li>
+          <li>Escolha <b className="font-semibold">Adicionar à Tela de Início</b>.</li>
+          <li>Abra o Vesto pelo ícone novo e volte aqui para ligar.</li>
+        </ol>
+      ) : null}
+    </section>
   )
 }

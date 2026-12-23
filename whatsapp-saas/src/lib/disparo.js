@@ -1,9 +1,9 @@
 export const STATUS_DISPARO = {
-  agendado: { label: 'Agendado', classe: 'border-sky-500/30 bg-sky-500/10 text-sky-300' },
-  rodando: { label: 'Enviando', classe: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' },
-  pausado: { label: 'Pausado', classe: 'border-amber-500/30 bg-amber-500/10 text-amber-300' },
-  concluido: { label: 'Concluído', classe: 'border-brand-600 bg-white/5 text-stone-300' },
-  cancelado: { label: 'Cancelado', classe: 'border-brand-700 bg-white/5 text-stone-500' },
+  agendado: { label: 'Agendado', classe: 'border-info bg-info-bg text-info' },
+  rodando: { label: 'Enviando', classe: 'border-go bg-sel text-go' },
+  pausado: { label: 'Pausado', classe: 'border-warn-line bg-warn-bg text-warn' },
+  concluido: { label: 'Concluído', classe: 'border-field bg-s2 text-ink2' },
+  cancelado: { label: 'Cancelado', classe: 'border-line bg-s2 text-ink3' },
 }
 
 /** Situação mostrada ao lado do nome: separa quem envia agora de quem espera a vez ou o horário. */
@@ -14,9 +14,9 @@ export function situacaoDisparo(d) {
 }
 
 export const RISCO = {
-  baixo: { label: 'Risco baixo', classe: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' },
-  medio: { label: 'Risco médio', classe: 'border-amber-500/30 bg-amber-500/10 text-amber-300' },
-  alto: { label: 'Risco alto', classe: 'border-red-500/40 bg-red-500/10 text-red-300' },
+  baixo: { label: 'Risco baixo', classe: 'border-go bg-sel text-go' },
+  medio: { label: 'Risco médio', classe: 'border-warn-line bg-warn-bg text-warn' },
+  alto: { label: 'Risco alto', classe: 'border-err bg-err-bg text-err' },
 }
 
 export const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']

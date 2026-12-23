@@ -1,27 +1,20 @@
-/**
- * Logo VESTO + nome do produto Vesto Group.
- * Imagem: public/vesto-logo-gold.jpg
- */
-export function BrandLogo({ collapsed = false, className = '' }) {
-  if (collapsed) {
-    return (
-      <div
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-800 ring-1 ring-accent-500/25 ${className}`}
-      >
-        <img src="/vesto-logo-gold.jpg" alt="Vesto" className="max-h-7 max-w-[1.85rem] rounded object-cover" />
-      </div>
-    )
-  }
+/** V de metal: quatro facetas, o corte de 35° que dá origem ao Trilho. */
+export function BrandMark({ size = 26, className = '' }) {
   return (
-    <div className={`flex items-center gap-2.5 min-w-0 ${className}`}>
-      <img
-        src="/vesto-logo-gold.jpg"
-        alt=""
-        className="h-9 w-auto max-h-9 shrink-0 rounded object-cover object-left"
-      />
-      <span className="font-serif text-lg font-semibold tracking-tight text-stone-100 truncate">
-        Vesto <span className="text-accent-400">Group</span>
-      </span>
-    </div>
+    <svg width={size} height={size} viewBox="0 0 64 64" className={className} aria-hidden>
+      <path fill="#A8843C" d="M8 12l5 3 19 37v5z" />
+      <path fill="#E4CB8C" d="M8 12h11l13 29v11L13 15z" />
+      <path fill="#C9A95A" d="M56 12l-5 3-19 37v5z" />
+      <path fill="#F0DDA9" d="M56 12H45L32 41v11l19-37z" />
+    </svg>
+  )
+}
+
+export function BrandLogo({ collapsed = false, className = '' }) {
+  return (
+    <span className={`flex min-w-0 items-center gap-2 ${className}`}>
+      <BrandMark />
+      {collapsed ? <span className="sr-only">Vesto</span> : <span className="v-title text-lg leading-6 text-ink">Vesto</span>}
+    </span>
   )
 }

@@ -2,20 +2,27 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
     <link rel="icon" type="image/jpeg" href="/vesto-logo-gold.jpg" />
     <link rel="apple-touch-icon" href="/pwa-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#070f0c" />
+    <meta name="theme-color" content="#0B0D0C" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Vesto" />
     <meta name="description" content="Vesto Group — gestão e automação de grupos do WhatsApp" />
-    <title>Vesto Group — Automação de grupos WhatsApp</title>
+    <title>Vesto</title>
+    <script>
+      // Tema antes da primeira pintura, para a tela não piscar.
+      try {
+        var t = localStorage.getItem('vesto_theme') || 'dark'
+        var claro = t === 'light' || (t === 'auto' && matchMedia('(prefers-color-scheme: light)').matches)
+        document.documentElement.dataset.theme = claro ? 'light' : 'dark'
+        document.querySelector('meta[name="theme-color"]').content = claro ? '#F4F6F4' : '#0B0D0C'
+      } catch (e) {}
+    </script>
+    <style>html{background:#0B0D0C}html[data-theme=light]{background:#F4F6F4}</style>
   </head>
   <body>
     <div id="root"></div>

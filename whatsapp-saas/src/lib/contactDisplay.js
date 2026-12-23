@@ -1,14 +1,15 @@
+/** Todo telefone do Brasil aparece como (11) 98765-4321; de fora, com o código do país. */
 export function formatPhoneBr(digits) {
   const d = String(digits || '').replace(/\D/g, '')
   if (!d) return ''
   if (d.length === 13 && d.startsWith('55')) {
-    return `+55 (${d.slice(2, 4)}) ${d.slice(4, 9)}-${d.slice(9)}`
+    return `(${d.slice(2, 4)}) ${d.slice(4, 9)}-${d.slice(9)}`
   }
   if (d.length === 12 && d.startsWith('55')) {
-    return `+55 (${d.slice(2, 4)}) ${d.slice(4, 8)}-${d.slice(8)}`
+    return `(${d.slice(2, 4)}) ${d.slice(4, 8)}-${d.slice(8)}`
   }
-  if (d.length === 11) return `+55 (${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
-  if (d.length === 10) return `+55 (${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`
   return `+${d}`
 }
 

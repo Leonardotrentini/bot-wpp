@@ -28,7 +28,7 @@ export function useMidiaDoDisparo(id) {
 }
 
 export function VerMidia({ tipo, url, className = '' }) {
-  if (!url) return <div className={`animate-pulse rounded-lg bg-brand-800 ${className || 'h-40 w-40'}`} />
+  if (!url) return <div className={`animate-pulse rounded-lg bg-track ${className || 'h-40 w-40'}`} />
   return tipo === 'video' ? (
     <video src={url} controls className={`rounded-lg bg-black ${className}`} />
   ) : (
@@ -71,12 +71,12 @@ export function MidiaDisparo({ midia, url, onMudar, limites, toast }) {
           type="button"
           disabled={lendo}
           onClick={() => campo.current?.click()}
-          className="flex w-full items-center gap-3 rounded-xl border border-dashed border-brand-600 px-4 py-4 text-left text-sm text-stone-300 hover:border-accent-500/60"
+          className="flex w-full items-center gap-3 rounded-xl border border-dashed border-field px-4 py-4 text-left text-sm text-ink2 hover:border-go"
         >
-          {lendo ? <Loader2 className="h-5 w-5 animate-spin text-accent-400" /> : <ImagePlus className="h-5 w-5 text-accent-400" />}
+          {lendo ? <Loader2 className="h-5 w-5 animate-spin text-go" /> : <ImagePlus className="h-5 w-5 text-go" />}
           <span>
             Adicionar foto ou vídeo (opcional)
-            <span className="block text-xs text-stone-500">JPG, PNG ou vídeo MP4 de até {Math.round(limites.video / 1048576)} MB. O texto vai como legenda.</span>
+            <span className="block text-xs text-ink3">JPG, PNG ou vídeo MP4 de até {Math.round(limites.video / 1048576)} MB. O texto vai como legenda.</span>
           </span>
         </button>
       )}

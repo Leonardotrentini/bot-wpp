@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell } from 'lucide-react'
 import { useAuth } from './AuthContext.jsx'
 import { onSocketEvent, connectSocket } from '../services/socket.js'
-import { dismissCrmReminderAlert, getCrmReminderAlerts } from '../services/api.js'
-import { ensureNotificationPermission, showBrowserReminderNotification } from '../lib/browserNotifications.js'
+import { createCrmContactReminder, dismissCrmReminderAlert, getCrmReminderAlerts } from '../services/api.js'
+import { showBrowserReminderNotification } from '../lib/browserNotifications.js'
 import { Modal } from '../components/common/Modal.jsx'
 import { Button } from '../components/common/Button.jsx'
+import { UserAvatar } from '../components/common/UserAvatar.jsx'
+import { useToast } from './ToastContext.jsx'
 import { resolveUseRealApi } from '../lib/runtimeEnv.js'
 
 const ReminderAlertsContext = createContext(null)
@@ -31,9 +32,11 @@ export function ReminderAlertsProvider({ children }) {
   const [alerts, setAlerts] = useState([])
   const [popupAlert, setPopupAlert] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [snoozing, setSnoozing] = useState(false)
+  const toast = useToast()
   const seenRef = useRef(new Set())
   const popupQueueRef = useRef([])
-  const permissionAskedRef = useRef(false)
   const scopeRef = useRef({ userId: user?.id, isOrgOwner })
   scopeRef.current = { userId: user?.id, isOrgOwner }
 
@@ -80,10 +83,10 @@ export function ReminderAlertsProvider({ children }) {
 
       mergeAlerts([alert])
 
-      const title = `Lembrete: ${alert.contactName || 'Lead'}`
+      const title = `Lembrete: ${alert.contactName || 'Contato'}`
       const body = alert.note
         ? `${alert.note} · ${formatWhen(alert.scheduledAt)}`
-        : `Retornar ao lead · ${formatWhen(alert.scheduledAt)}`
+        : `Hora de retornar · ${formatWhen(alert.scheduledAt)}`
 
       showBrowserReminderNotification({
         title,
@@ -105,6 +108,10 @@ export function ReminderAlertsProvider({ children }) {
     try {
       const { data } = await getCrmReminderAlerts()
       const rows = data.alerts || []
+      setFailed(false)
+      // O servidor manda a lista atual: o que foi concluído em outra tela sai. O que tocou agora há pouco fica.
+      const recent = Date.now() - 60_000
+      setAlerts((prev) => prev.filter((a) => rows.some((r) => alertKey(r) === alertKey(a)) || new Date(a.triggeredAt || 0) > recent))
       mergeAlerts(rows)
       for (const alert of rows) {
         notifyReminder(alert, { showPopup: false })
@@ -119,7 +126,7 @@ export function ReminderAlertsProvider({ children }) {
         }
       }
     } catch {
-      // silencioso — polling de fallback
+      setFailed(true)
     } finally {
       setLoading(false)
     }
@@ -146,10 +153,29 @@ export function ReminderAlertsProvider({ children }) {
     [],
   )
 
-  const closePopup = useCallback(() => {
-    if (!popupAlert) return
-    void dismissAlert(popupAlert)
-  }, [popupAlert, dismissAlert])
+  /** Fechar só fecha: o lembrete continua no sino até Concluir. */
+  const closePopup = useCallback(() => setPopupAlert(popupQueueRef.current.shift() || null), [])
+
+  /** Adiar cria outro lembrete para daqui a 1 hora e conclui o atual. */
+  const snoozeAlert = useCallback(
+    async (alert) => {
+      if (!alert?.contactId) return
+      setSnoozing(true)
+      try {
+        await createCrmContactReminder(alert.contactId, {
+          scheduledAt: new Date(Date.now() + 3600_000).toISOString(),
+          note: alert.note || '',
+        })
+        await dismissAlert(alert)
+        toast.success('Lembrete adiado para daqui a 1 hora.')
+      } catch {
+        toast.error('Não deu para adiar o lembrete. Tente de novo.')
+      } finally {
+        setSnoozing(false)
+      }
+    },
+    [dismissAlert, toast],
+  )
 
   const goToConversation = useCallback(
     (alert) => {
@@ -166,11 +192,6 @@ export function ReminderAlertsProvider({ children }) {
   useEffect(() => {
     if (!user || !resolveUseRealApi()) return undefined
     connectSocket()
-    if (!permissionAskedRef.current) {
-      permissionAskedRef.current = true
-      void ensureNotificationPermission()
-    }
-
     refreshAlerts()
     const poll = setInterval(() => {
       if (document.visibilityState === 'visible') refreshAlerts()
@@ -193,9 +214,12 @@ export function ReminderAlertsProvider({ children }) {
       refreshAlerts,
       dismissAlert,
       goToConversation,
+      snoozeAlert,
+      openAlert: openPopup,
+      failed,
       unreadCount: alerts.length,
     }),
-    [alerts, loading, refreshAlerts, dismissAlert, goToConversation],
+    [alerts, loading, failed, refreshAlerts, dismissAlert, goToConversation, snoozeAlert, openPopup],
   )
 
   return (
@@ -208,32 +232,29 @@ export function ReminderAlertsProvider({ children }) {
         size="sm"
         footer={
           <>
-            <Button variant="ghost" onClick={closePopup}>
-              Fechar
+            {popupAlert?.contactId ? (
+              <Button variant="ghost" onClick={() => snoozeAlert(popupAlert)} loading={snoozing}>
+                Adiar 1 h
+              </Button>
+            ) : null}
+            <Button variant="secondary" onClick={() => dismissAlert(popupAlert)}>
+              Concluir
             </Button>
             {popupAlert?.conversationId ? (
               <Button onClick={() => goToConversation(popupAlert)}>Abrir conversa</Button>
-            ) : (
-              <Button onClick={closePopup}>Entendi</Button>
-            )}
+            ) : null}
           </>
         }
       >
         {popupAlert && (
-          <div className="flex gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-500/15 text-accent-300">
-              <Bell className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-base font-semibold text-stone-100">{popupAlert.contactName || 'Lead'}</p>
-              <p className="mt-1 text-sm text-stone-400">{formatWhen(popupAlert.scheduledAt)}</p>
-              {popupAlert.note ? (
-                <p className="mt-2 rounded-xl border border-brand-800 bg-brand-950/60 px-3 py-2 text-sm text-stone-200">
-                  {popupAlert.note}
-                </p>
-              ) : (
-                <p className="mt-2 text-sm text-stone-500">Hora de retornar a este lead.</p>
-              )}
+          <div className="flex items-start gap-3">
+            <UserAvatar name={popupAlert.contactName} size="list" autoFetch={false} />
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-semibold text-ink">{popupAlert.contactName || 'Contato'}</p>
+              <p className="text-sm text-ink3">{formatWhen(popupAlert.scheduledAt)}</p>
+              <p className="mt-2 whitespace-pre-wrap text-[15px] leading-[22px] text-ink2">
+                {popupAlert.note || 'Hora de retornar a este contato.'}
+              </p>
             </div>
           </div>
         )}

@@ -1,726 +1,276 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  Activity,
-  AlertTriangle,
-  Building2,
-  CheckCircle2,
-  Plus,
-  RefreshCw,
-  Search,
-  ServerCrash,
-} from 'lucide-react'
-import { Card } from '../common/Card.jsx'
-import { Button } from '../common/Button.jsx'
-import { useAuth } from '../../contexts/AuthContext.jsx'
-import { Spinner } from '../common/Spinner.jsx'
-import { Modal, ConfirmModal } from '../common/Modal.jsx'
-import {
-  createAdminEvoHost,
-  getAdminEvoHost,
-  getAdminEvoUsage,
-} from '../../services/api.js'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { Check, Search } from 'lucide-react'
 import { useToast } from '../../contexts/ToastContext.jsx'
+import { ago } from '../../lib/relativeTime.js'
+import { useAuth } from '../../contexts/AuthContext.jsx'
+import { createAdminEvoHost, getAdminEvoHost, getAdminEvoUsage } from '../../services/api.js'
+import { Button } from '../common/Button.jsx'
+import { Input } from '../common/Input.jsx'
+import { ConfirmModal } from '../common/Modal.jsx'
+import { Select } from '../common/Select.jsx'
+import { ListSkeleton } from '../common/Skeleton.jsx'
+import { ErrorState, NoResults, Notice } from '../common/States.jsx'
+import { Toggle } from '../common/Toggle.jsx'
+import { CutBar } from '../common/Trilho.jsx'
+import { Fold } from '../integrations/ui.jsx'
+import { errorText } from '../settings/helpers.js'
+import { Dot } from '../settings/parts.jsx'
+import { useSearch } from './useSearch.js'
 
-function levelStyles(level) {
-  if (level === 'red') {
-    return {
-      card: 'border-rose-500/50 bg-rose-950/25',
-      badge: 'bg-rose-500 text-white',
-      bar: 'bg-rose-400',
-      barTrack: 'bg-rose-950/80',
-      ring: '#fb7185',
-      label: 'SOBRECARGA',
-      accent: 'text-rose-300',
-      icon: ServerCrash,
-    }
-  }
-  if (level === 'yellow') {
-    return {
-      card: 'border-amber-500/40 bg-amber-950/20',
-      badge: 'bg-amber-400 text-brand-950',
-      bar: 'bg-amber-400',
-      barTrack: 'bg-amber-950/70',
-      ring: '#fbbf24',
-      label: 'ATENÇÃO',
-      accent: 'text-amber-300',
-      icon: AlertTriangle,
-    }
-  }
-  return {
-    card: 'border-emerald-500/30 bg-emerald-950/15',
-    badge: 'bg-emerald-500/90 text-white',
-    bar: 'bg-emerald-400',
-    barTrack: 'bg-emerald-950/70',
-    ring: '#34d399',
-    label: 'OK',
-    accent: 'text-emerald-300',
-    icon: CheckCircle2,
-  }
+const LEVEL = { red: ['bg-err', 'Lotado'], yellow: ['bg-warn', 'Quase cheio'], green: ['bg-go', 'Tudo certo'] }
+const STEPS = {
+  queued: 'Na fila',
+  load_source_vars: 'Lendo a configuração',
+  create_service: 'Criando o servidor',
+  create_volume: 'Criando o espaço de dados',
+  create_domain: 'Criando o endereço',
+  set_variables: 'Configurando',
+  waiting_ready: 'Esperando o servidor responder',
 }
+const num = (n) => Number(n || 0).toLocaleString('pt-BR')
+const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`
 
-function HealthRing({ pct, color }) {
-  const value = Math.max(0, Math.min(100, Number(pct) || 0))
-  const r = 34
-  const c = 2 * Math.PI * r
-  const offset = c - (value / 100) * c
-  return (
-    <div className="relative h-[88px] w-[88px] shrink-0">
-      <svg viewBox="0 0 80 80" className="h-full w-full -rotate-90">
-        <circle cx="40" cy="40" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7" />
-        <circle
-          cx="40"
-          cy="40"
-          r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth="7"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={offset}
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-lg font-bold text-stone-50">{value}%</span>
-        <span className="text-[9px] uppercase tracking-wide text-stone-500">saúde</span>
-      </div>
-    </div>
-  )
-}
-
-function healthBadge(syncHealth, signal, syncState) {
-  const state = String(syncState || '').toLowerCase()
-  const h = String(syncHealth || '').toUpperCase()
-  if (signal === 'reconnect' || state === 'needs_qr') {
-    return 'bg-rose-500/20 text-rose-200 ring-1 ring-rose-500/40'
-  }
-  if (state === 'dead' || h === 'STALE') {
-    return 'bg-orange-500/20 text-orange-200 ring-1 ring-orange-500/40'
-  }
-  if (state === 'recovering' || state === 'delayed' || h === 'RECOVERING' || signal === 'recovering') {
-    return 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-500/40'
-  }
-  if (signal === 'offline' || state === 'disconnected') return 'bg-stone-500/20 text-stone-400 ring-1 ring-stone-600/40'
-  if (state === 'ok' || h === 'HEALTHY') return 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
-  return 'bg-stone-500/20 text-stone-300 ring-1 ring-stone-600/30'
-}
-
-function signalLabel(signal) {
-  if (signal === 'reconnect') return 'Reconectar'
-  if (signal === 'recovering') return 'Recuperando'
-  if (signal === 'offline') return 'Offline'
-  if (signal === 'watch') return 'Observar'
-  return 'Ok'
-}
-
-function healthLabel(syncHealth, signal, syncState) {
-  const state = String(syncState || '').toLowerCase()
-  const h = String(syncHealth || '').toUpperCase()
-  if (signal === 'reconnect' || state === 'needs_qr') return 'Precisa QR'
-  if (state === 'dead' || (h === 'STALE' && signal !== 'reconnect')) return 'Sync morta'
-  if (state === 'recovering' || h === 'RECOVERING' || signal === 'recovering') return 'Recuperando'
-  if (state === 'delayed') return 'Sync atrasada'
-  if (state === 'conflict') return 'Número em outra conta'
-  if (signal === 'offline' || state === 'disconnected') return 'Desconectada'
-  if (state === 'ok' || h === 'HEALTHY') return 'Conectado'
-  return h || 'Desconhecida'
-}
-
-function formatRelative(iso) {
-  if (!iso) return '—'
-  const t = new Date(iso).getTime()
-  if (!Number.isFinite(t)) return '—'
-  const diff = Date.now() - t
-  if (diff < 60_000) return 'agora'
-  if (diff < 3_600_000) return `${Math.round(diff / 60_000)} min`
-  if (diff < 86_400_000) return `${Math.round(diff / 3_600_000)} h`
-  return `${Math.round(diff / 86_400_000)} d`
-}
-
-function provisionStepLabel(step) {
-  const map = {
-    queued: 'Na fila…',
-    load_source_vars: 'Lendo config da Evo2…',
-    create_service: 'Criando serviço no Railway…',
-    create_volume: 'Criando volume…',
-    create_domain: 'Gerando domínio…',
-    set_variables: 'Aplicando variáveis…',
-    waiting_ready: 'Aguardando Evolution responder…',
-    ready: 'Pronto',
-    error: 'Erro',
-  }
-  return map[step] || step || 'Em andamento…'
+/** Situação da conexão em uma palavra e uma cor, na ordem de gravidade. */
+function health(row) {
+  const state = String(row.syncState || '').toLowerCase()
+  const sync = String(row.syncHealth || '').toUpperCase()
+  if (state === 'conflict') return ['bg-err', 'Número em outra conta']
+  if (row.signal === 'reconnect' || state === 'needs_qr') return ['bg-err', 'Precisa ler o QR']
+  if (state === 'dead' || sync === 'STALE') return ['bg-err', 'Parou de receber mensagens']
+  if (state === 'recovering' || sync === 'RECOVERING' || row.signal === 'recovering') return ['bg-warn', 'Recuperando']
+  if (state === 'delayed') return ['bg-warn', 'Mensagens atrasadas']
+  if (row.signal === 'offline' || state === 'disconnected' || row.connected === false) return ['bg-ink3', 'Desconectado']
+  if (state === 'ok' || sync === 'HEALTHY') return ['bg-go', 'Tudo certo']
+  return ['bg-ink3', 'Sem informação']
 }
 
 function groupByCompany(connections) {
   const map = new Map()
   for (const row of connections) {
     const key = row.orgId || `solo:${row.userId}`
-    const name = row.orgName || row.name || 'Sem empresa'
-    if (!map.has(key)) {
-      map.set(key, {
-        key,
-        orgId: row.orgId,
-        name,
-        rows: [],
-        heavy: 0,
-        unhealthy: 0,
-        healthyLines: 0,
-        offline: 0,
-        hosts: new Set(),
-      })
-    }
+    if (!map.has(key)) map.set(key, { key, name: row.orgName || row.name || 'Sem empresa', rows: [], heavy: 0, unhealthy: 0, healthy: 0 })
     const g = map.get(key)
     g.rows.push(row)
     if (row.weight === 'heavy') g.heavy += 1
-    const bad =
-      row.signal === 'reconnect' ||
-      row.signal === 'recovering' ||
-      row.syncHealth === 'STALE' ||
-      row.syncHealth === 'RECOVERING'
-    if (!row.connected) g.offline += 1
-    if (bad) g.unhealthy += 1
-    else if (row.syncHealth === 'HEALTHY' && row.connected) g.healthyLines += 1
-    g.hosts.add(row.hostLabel || row.evolutionHost)
+    if (['reconnect', 'recovering'].includes(row.signal) || ['STALE', 'RECOVERING'].includes(row.syncHealth)) g.unhealthy += 1
+    else if (row.syncHealth === 'HEALTHY' && row.connected) g.healthy += 1
   }
-
-  return Array.from(map.values())
-    .map((g) => ({
-      ...g,
-      hosts: Array.from(g.hosts),
-      healthyPct: g.rows.length ? Math.round((g.healthyLines / g.rows.length) * 100) : 0,
-      severity: g.unhealthy > 0 ? 0 : g.heavy > 0 ? 1 : 2,
-    }))
-    .sort((a, b) => {
-      if (a.severity !== b.severity) return a.severity - b.severity
-      return a.name.localeCompare(b.name, 'pt-BR')
-    })
+  const rank = (g) => (g.unhealthy ? 0 : g.heavy ? 1 : 2)
+  return [...map.values()].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'pt-BR'))
 }
 
-function HostCard({ host }) {
-  const styles = levelStyles(host.level)
-  const Icon = styles.icon
+function Host({ host, name }) {
   const cap = Math.max(1, Number(host.heavyCap) || 12)
-  const heavyPct = Math.min(100, Math.round((Number(host.heavy) / cap) * 100))
-  const unhealthy = Number(host.stale || 0) + Number(host.recovering || 0)
-  const healthPct = Number(host.healthPct ?? (host.level === 'red' ? 40 : host.level === 'yellow' ? 65 : 90))
-
+  const [dot, label] = host.configured ? LEVEL[host.level] || LEVEL.green : ['bg-ink3', 'Desligado']
+  const problems = Number(host.stale || 0) + Number(host.recovering || 0)
   return (
-    <Card padding={false} className={`overflow-hidden ${styles.card}`}>
-      <div className="flex items-start justify-between gap-3 border-b border-white/5 px-4 py-3">
-        <div className="flex items-start gap-3">
-          <HealthRing pct={host.configured ? healthPct : 0} color={styles.ring} />
-          <div className="pt-1">
-            <div className="text-base font-semibold text-stone-50">{host.label}</div>
-            <div className="mt-0.5 text-xs text-stone-500">
-              API <span className="font-mono text-stone-400">{host.id}</span>
-            </div>
-            <div className={`mt-2 inline-flex items-center gap-1.5 text-xs font-medium ${host.configured ? styles.accent : 'text-stone-400'}`}>
-              {host.configured && <Icon className="h-3.5 w-3.5" />}
-              {host.configured ? styles.label : 'Não configurado'}
-            </div>
-          </div>
-        </div>
+    <li className="py-5">
+      <div className="flex items-center gap-3">
+        <Dot className={dot} />
+        <p className="min-w-0 flex-1 text-sm font-semibold max-lg:text-[15px]">{name}</p>
+        <p className="text-sm text-ink2">{label}{host.configured && host.healthPct != null ? <span className="v-num">, saúde {host.healthPct}%</span> : null}</p>
       </div>
-
-      {!host.configured ? (
-        <p className="px-4 py-5 text-sm text-stone-500">Sem endereço cadastrado neste ambiente.</p>
-      ) : (
-        <div className="space-y-4 px-4 py-4">
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-lg bg-black/20 px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wide text-stone-500">Conectadas</div>
-              <div className="mt-0.5 text-lg font-semibold text-stone-50">
-                {host.open}
-                <span className="text-sm font-normal text-stone-500">/{host.total}</span>
-              </div>
-            </div>
-            <div className="rounded-lg bg-black/20 px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wide text-stone-500">Problemas</div>
-              <div className={`mt-0.5 text-lg font-semibold ${unhealthy ? 'text-rose-300' : 'text-stone-50'}`}>
-                {unhealthy}
-              </div>
-            </div>
-            <div className="rounded-lg bg-black/20 px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wide text-stone-500">Saudáveis</div>
-              <div className="mt-0.5 text-lg font-semibold text-emerald-300">{host.healthy}</div>
-            </div>
+      {host.configured ? (
+        <>
+          <p className="v-num mt-1.5 text-sm text-ink2">
+            {num(host.open)} de {num(host.total)} conectados, {num(host.healthy)} sem problema{problems ? `, ${num(problems)} com problema` : ''}
+          </p>
+          <div className="mt-3 max-w-[420px]">
+            <p className="v-num mb-1.5 text-sm">{num(host.heavy)} de {cap} contas pesadas, {plural(Math.max(0, cap - host.heavy), 'vaga', 'vagas')}</p>
+            <CutBar value={host.heavy} max={cap} />
           </div>
-
-          <div>
-            <div className="mb-1.5 flex items-center justify-between text-xs">
-              <span className="font-medium text-stone-300">Contas pesadas</span>
-              <span className={`font-semibold ${styles.accent}`}>
-                {host.heavy} de {cap} ({heavyPct}%)
-              </span>
-            </div>
-            <div className={`h-3 overflow-hidden rounded-full ${styles.barTrack}`}>
-              <div className={`h-full rounded-full ${styles.bar}`} style={{ width: `${heavyPct}%` }} />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 text-xs text-stone-400">
-            <div>
-              Capacidade livre:{' '}
-              <span className="text-stone-200">{Math.max(0, cap - host.heavy)} slots</span>
-            </div>
-            <div>
-              Store vazio 7d: <span className="text-stone-200">{host.emptyStorePartials7d}</span>
-            </div>
-          </div>
-
-          <div
-            className={`rounded-lg px-3 py-2.5 text-sm font-medium leading-snug ${
-              host.level === 'red'
-                ? 'bg-rose-500/15 text-rose-100 ring-1 ring-rose-500/30'
-                : host.level === 'yellow'
-                  ? 'bg-amber-500/15 text-amber-100 ring-1 ring-amber-500/30'
-                  : 'bg-emerald-500/10 text-emerald-100 ring-1 ring-emerald-500/20'
-            }`}
-          >
-            {host.advice}
-          </div>
-        </div>
-      )}
-    </Card>
+        </>
+      ) : null}
+    </li>
   )
 }
 
-function CompanyBlock({ group }) {
-  const worst = group.unhealthy > 0 ? 'bad' : group.heavy > 0 ? 'heavy' : 'ok'
-  const border =
-    worst === 'bad'
-      ? 'border-rose-500/35'
-      : worst === 'heavy'
-        ? 'border-amber-500/25'
-        : 'border-brand-800'
-
+function Details({ hosts, provision, canManage }) {
   return (
-    <Card padding={false} className={`overflow-hidden ${border}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-800 bg-brand-900/60 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="rounded-lg bg-accent-500/10 p-2">
-            <Building2 className="h-4 w-4 text-accent-400" />
-          </div>
-          <div className="min-w-0">
-            <div className="truncate text-base font-semibold text-stone-50">{group.name}</div>
-            <div className="mt-0.5 text-xs text-stone-500">
-              {group.rows.length} {group.rows.length === 1 ? 'linha' : 'linhas'} · {group.hosts.join(', ')} ·{' '}
-              {group.healthyPct}% saudáveis
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {group.heavy > 0 ? (
-            <span className="rounded-md bg-amber-500/15 px-2 py-1 text-[11px] font-semibold text-amber-200 ring-1 ring-amber-500/30">
-              {group.heavy} pesada{group.heavy > 1 ? 's' : ''}
-            </span>
-          ) : (
-            <span className="rounded-md bg-stone-500/15 px-2 py-1 text-[11px] font-medium text-stone-400">
-              só leves
-            </span>
-          )}
-          {group.unhealthy > 0 ? (
-            <span className="rounded-md bg-rose-500/20 px-2 py-1 text-[11px] font-semibold text-rose-200 ring-1 ring-rose-500/40">
-              {group.unhealthy} com problema
-            </span>
-          ) : group.offline > 0 ? (
-            <span className="rounded-md bg-stone-500/15 px-2 py-1 text-[11px] font-medium text-stone-300">
-              {group.offline} desconectada{group.offline > 1 ? 's' : ''}
-            </span>
-          ) : (
-            <span className="rounded-md bg-emerald-500/15 px-2 py-1 text-[11px] font-medium text-emerald-300 ring-1 ring-emerald-500/25">
-              estável
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="divide-y divide-brand-900/80">
-        {group.rows.map((row) => (
-          <div
-            key={row.userId}
-            className={`grid gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1.4fr)_auto_auto_auto] sm:items-center ${
-              row.signal === 'reconnect' || row.syncHealth === 'STALE'
-                ? 'bg-rose-950/20'
-                : row.signal === 'recovering' || row.syncHealth === 'RECOVERING'
-                  ? 'bg-amber-950/15'
-                  : ''
-            }`}
-          >
-            <div className="min-w-0">
-              <div className="font-medium text-stone-100">{row.name || '—'}</div>
-              <div className="truncate text-xs text-stone-500">{row.email}</div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-md bg-brand-950 px-2 py-1 text-xs font-medium text-accent-300 ring-1 ring-brand-700">
-                {row.hostLabel}
-              </span>
-              <span
-                className={`rounded-md px-2 py-1 text-xs font-semibold ${
-                  row.weight === 'heavy'
-                    ? 'bg-amber-500/15 text-amber-200 ring-1 ring-amber-500/30'
-                    : 'bg-stone-500/10 text-stone-400 ring-1 ring-stone-600/30'
-                }`}
-              >
-                {row.weight === 'heavy' ? 'Pesada' : 'Leve'}
-              </span>
-              <span className="text-xs text-stone-500">
-                {row.contacts.toLocaleString('pt-BR')} contatos · {row.msgs24h} msgs/24h
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${healthBadge(row.syncHealth, row.signal, row.syncState)}`}>
-                {healthLabel(row.syncHealth, row.signal, row.syncState)}
-              </span>
-              <span className="text-xs text-stone-500">
-                {row.connected ? 'conectada' : 'offline'} · webhook {formatRelative(row.lastWebhookAt)}
-              </span>
-            </div>
-
-            <div className="sm:justify-self-end">
-              <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${healthBadge(row.syncHealth, row.signal, row.syncState)}`}>
-                {signalLabel(row.signal)}
-              </span>
-            </div>
-          </div>
+    <Fold title="Ver detalhes" hint="Nomes técnicos dos servidores">
+      <ul className="space-y-3 text-sm text-ink2">
+        {hosts.map((h) => (
+          <li key={h.id} className="break-words">
+            <b className="font-semibold text-ink">{h.label}</b> ({h.id}). {String(h.advice || '').replace(' — ', ', ').replace(/\.$/, '')}. Carregamentos vazios em 7 dias: {num(h.emptyStorePartials7d)}.
+          </li>
         ))}
-      </div>
-    </Card>
+        {canManage && provision.enabled && provision.missingEnv?.length ? <li className="break-words">Falta configurar para criar servidor: {provision.missingEnv.join(', ')}.</li> : null}
+      </ul>
+    </Fold>
   )
 }
 
-export function AdminEvoUsageTab() {
+/** Uso dos servidores de WhatsApp. `ref` dá ao "…" da página Atualizar e Criar servidor. */
+export function AdminEvoUsageTab({ ref, onProvision }) {
   const toast = useToast()
   const { can } = useAuth()
-  const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
+  const { text, setText, q } = useSearch()
   const [data, setData] = useState(null)
-  const [q, setQ] = useState('')
-  const [appliedQ, setAppliedQ] = useState('')
+  const [failed, setFailed] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [host, setHost] = useState('')
   const [weight, setWeight] = useState('')
   const [unhealthy, setUnhealthy] = useState(false)
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [creating, setCreating] = useState(false)
-  const [provisionJob, setProvisionJob] = useState(null)
+  const [job, setJob] = useState(null)
+  const seq = useRef(0)
 
   const load = useCallback(
-    async ({ soft = false, refresh = false } = {}) => {
-      if (soft) setRefreshing(true)
-      else setLoading(true)
+    async (refresh = false) => {
+      const mine = ++seq.current
+      setRefreshing(true)
       try {
-        const params = {}
-        if (appliedQ.trim()) params.q = appliedQ.trim()
-        if (host) params.host = host
-        if (weight) params.weight = weight
-        if (unhealthy) params.unhealthy = '1'
-        if (refresh) params.refresh = '1'
-        const { data: payload } = await getAdminEvoUsage(params)
-        setData(payload)
-      } catch (err) {
-        toast.error(err?.response?.data?.message || err?.message || 'Falha ao carregar uso das Evos')
+        const { data: d } = await getAdminEvoUsage({ ...(q ? { q } : {}), ...(host ? { host } : {}), ...(weight ? { weight } : {}), ...(unhealthy ? { unhealthy: '1' } : {}), ...(refresh ? { refresh: '1' } : {}) })
+        if (mine !== seq.current) return true
+        setData(d)
+        setFailed(false)
+        return true
+      } catch {
+        if (mine === seq.current) setFailed(true)
+        return false
       } finally {
-        setLoading(false)
-        setRefreshing(false)
+        if (mine === seq.current) setRefreshing(false)
       }
     },
-    [appliedQ, host, weight, unhealthy, toast],
+    [q, host, weight, unhealthy],
   )
-
   useEffect(() => {
     load()
+    const t = setInterval(() => load(), 60_000)
+    return () => clearInterval(t)
   }, [load])
 
+  const jobId = job?.id
+  const pending = Boolean(jobId && job.status !== 'ready' && job.status !== 'error')
   useEffect(() => {
-    const id = setInterval(() => load({ soft: true }), 60_000)
-    return () => clearInterval(id)
-  }, [load])
-
-  useEffect(() => {
-    if (!provisionJob?.id || provisionJob.status === 'ready' || provisionJob.status === 'error') return undefined
-    let cancelled = false
+    if (!pending) return undefined
+    let alive = true
     const tick = async () => {
       try {
-        const { data: payload } = await getAdminEvoHost(provisionJob.id)
-        if (cancelled) return
-        setProvisionJob(payload.host)
-        if (payload.host?.status === 'ready') {
-          toast.success(`${payload.host.label} pronta — novas conexões podem usá-la`)
-          load({ soft: true, refresh: true })
-        } else if (payload.host?.status === 'error') {
-          toast.error(payload.host.lastError || 'Falha ao provisionar Evolution')
-        }
-      } catch {
-        /* ignore poll errors */
-      }
+        const { data: d } = await getAdminEvoHost(jobId)
+        if (!alive || !d.host) return
+        setJob(d.host)
+        if (d.host.status === 'ready') load(true)
+      } catch { /* tenta de novo na próxima volta */ }
     }
-    const id = setInterval(tick, 2500)
-    tick()
+    const t = setInterval(tick, 2500)
     return () => {
-      cancelled = true
-      clearInterval(id)
+      alive = false
+      clearInterval(t)
     }
-  }, [provisionJob?.id, provisionJob?.status, load, toast])
+  }, [jobId, pending, load])
 
-  const summary = data?.summary
-  const hosts = data?.hosts || []
-  const connections = data?.connections || []
-  const provision = data?.provision || { canProvision: false, missingEnv: [] }
-  // Sem suporte no servidor ou sem permissão, o botão nem aparece.
-  const showProvision = Boolean(provision.enabled) && can('infra.manage')
+  const canProvision = Boolean(data?.provision?.canProvision) && !pending && can('infra.manage')
+  useEffect(() => {
+    onProvision?.(canProvision)
+    return () => onProvision?.(false)
+  }, [canProvision, onProvision])
+  useImperativeHandle(ref, () => ({ refresh: async () => ((await load(true)) ? toast.success('Dados atualizados.') : toast.error('Não deu para atualizar. Tente de novo.')), create: () => setAsking(true) }), [load, toast])
 
-  const companies = useMemo(() => groupByCompany(connections), [connections])
-
-  const worstHost = useMemo(() => {
-    if (hosts.some((h) => h.configured && h.level === 'red')) return 'red'
-    if (hosts.some((h) => h.configured && h.level === 'yellow')) return 'yellow'
-    return 'green'
-  }, [hosts])
-
-  const generatedLabel = data?.generatedAt ? formatRelative(data.generatedAt) : ''
-
-  const alertHost = hosts.find((h) => h.configured && (h.level === 'red' || h.level === 'yellow'))
-  const hostOptions = hosts.filter((h) => h.configured)
-
-  async function handleCreateConfirm() {
+  const create = async () => {
     setCreating(true)
     try {
-      const { data: payload } = await createAdminEvoHost()
-      setProvisionJob(payload.host)
-      setConfirmOpen(false)
-      toast.success('Provisionamento iniciado')
+      const { data: d } = await createAdminEvoHost()
+      setJob(d.host)
     } catch (err) {
-      toast.error(err?.response?.data?.message || err?.message || 'Falha ao criar Evolution')
+      toast.error(errorText(err, 'Não deu para criar o servidor. Tente de novo.'))
     } finally {
       setCreating(false)
+      setAsking(false)
     }
   }
 
+  const companies = useMemo(() => groupByCompany(data?.connections || []), [data])
+  if (failed && !data) return <ErrorState onRetry={() => load()} />
+  if (!data) return <ListSkeleton rows={8} avatar={false} />
+
+  const hosts = data.hosts || []
+  const provision = data.provision || { missingEnv: [] }
+  const nameOf = (id) => { const i = hosts.findIndex((h) => h.id === id); return i < 0 ? 'Servidor' : `Servidor ${i + 1}` }
+  const live = hosts.filter((h) => h.configured)
+  const worst = live.find((h) => h.level === 'red') || live.find((h) => h.level === 'yellow')
+  const s = data.summary
+  const filtered = Boolean(q || host || weight || unhealthy)
+  const clear = () => { setText(''); setHost(''); setWeight(''); setUnhealthy(false) }
+
   return (
-    <div className="space-y-4">
-      {worstHost !== 'green' && alertHost ? (
-        <div
-          className={`flex flex-wrap items-start gap-3 rounded-xl border px-4 py-3 ${
-            worstHost === 'red'
-              ? 'border-rose-500/50 bg-rose-950/40 text-rose-50'
-              : 'border-amber-500/40 bg-amber-950/35 text-amber-50'
-          }`}
+    <>
+      {failed ? <Notice tone="warn" title="Não deu para atualizar. Estes são os últimos dados." className="mb-4" /> : null}
+      {job ? (
+        <Notice
+          tone={job.status === 'error' ? 'err' : 'info'}
+          icon={job.status === 'ready' ? Check : undefined}
+          title={job.status === 'error' ? 'O servidor não foi criado.' : job.status === 'ready' ? 'Servidor pronto.' : 'Criando servidor. Leva de 2 a 5 minutos.'}
+          className="mb-4"
+          action={pending ? null : <Button size="sm" variant="ghost" onClick={() => setJob(null)}>Fechar</Button>}
         >
-          {worstHost === 'red' ? (
-            <ServerCrash className="mt-0.5 h-5 w-5 shrink-0 text-rose-300" />
-          ) : (
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
-          )}
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-bold tracking-wide">
-              {worstHost === 'red' ? 'SOBRECARGA DETECTADA' : 'CAPACIDADE EM ATENÇÃO'}
-            </div>
-            <p className="mt-1 text-sm leading-relaxed opacity-90">{alertHost.advice}</p>
-          </div>
-          {showProvision && (
-            <Button
-              type="button"
-              disabled={!provision.canProvision || creating || provisionJob?.status === 'provisioning'}
-              onClick={() => setConfirmOpen(true)}
-              className="shrink-0"
-            >
-              <Plus className="h-4 w-4" />
-              Criar nova Evolution
-            </Button>
-          )}
-        </div>
+          <span role="status">{job.status === 'error' ? job.lastError || 'Tente de novo.' : job.status === 'ready' ? 'As próximas conexões já podem usá-lo.' : STEPS[job.provisionStep] || 'Em andamento'}</span>
+        </Notice>
+      ) : worst ? (
+        <Notice tone={worst.level === 'red' ? 'err' : 'warn'} title={worst.level === 'red' ? `O ${nameOf(worst.id)} está lotado.` : `O ${nameOf(worst.id)} está quase cheio.`} className="mb-4" action={canProvision ? <Button size="sm" variant="secondary" onClick={() => setAsking(true)}>Criar servidor</Button> : null}>
+          {worst.level === 'red' ? 'Crie outro para as próximas conexões.' : 'Planeje o próximo.'}
+        </Notice>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-sm text-stone-400">
-          <Activity className="h-4 w-4 text-accent-400" />
-          <span className="font-medium text-stone-300">
-            {summary
-              ? `${summary.open} conectadas · ${summary.heavy} pesadas · ${summary.unhealthy} com problema · saúde média ${summary.avgHealthPct ?? '—'}%`
-              : 'Uso das Evolutions'}
-          </span>
-          {generatedLabel ? <span className="text-stone-600">· atualizado {generatedLabel}</span> : null}
+      <p className="v-num text-sm text-ink2" role="status">
+        {s ? `${plural(s.open, 'conectado', 'conectados')}, ${plural(s.heavy, 'conta pesada', 'contas pesadas')}, ${num(s.unhealthy)} com problema${s.avgHealthPct != null ? `, saúde média ${s.avgHealthPct}%` : ''}. ` : ''}
+        <span className="text-ink3">{refreshing ? 'Atualizando' : data.generatedAt ? `Atualizado ${ago(data.generatedAt)}` : ''}</span>
+      </p>
+
+      <section className="mt-7 max-w-[760px]">
+        <h2 className="text-base font-semibold">Servidores</h2>
+        <ul className="divide-y divide-line">{hosts.map((h) => <Host key={h.id} host={h} name={nameOf(h.id)} />)}</ul>
+        <Details hosts={hosts} provision={provision} canManage={can('infra.manage')} />
+      </section>
+
+      <section className="mt-9">
+        <h2 className="mb-3 text-base font-semibold">Conexões por empresa</h2>
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <div className="w-72 max-md:w-full"><Input icon={Search} type="search" aria-label="Buscar conexão" placeholder="Empresa ou e-mail" value={text} onChange={(e) => setText(e.target.value)} /></div>
+          <div className="w-44 max-md:w-[calc(50%-6px)]"><Select aria-label="Servidor" value={host} onChange={(e) => setHost(e.target.value)}><option value="">Todos os servidores</option>{live.map((h) => <option key={h.id} value={h.id}>{nameOf(h.id)}</option>)}</Select></div>
+          <div className="w-44 max-md:w-[calc(50%-6px)]"><Select aria-label="Tamanho" value={weight} onChange={(e) => setWeight(e.target.value)}><option value="">Todos os tamanhos</option><option value="heavy">Só pesadas</option><option value="light">Só leves</option></Select></div>
+          <Toggle label="Só com problema" checked={unhealthy} onChange={setUnhealthy} />
         </div>
-        <div className="flex flex-wrap gap-2">
-          {worstHost === 'green' && showProvision ? (
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={!provision.canProvision || creating || provisionJob?.status === 'provisioning'}
-              onClick={() => setConfirmOpen(true)}
-            >
-              <Plus className="h-4 w-4" />
-              Criar nova Evolution
-            </Button>
-          ) : null}
-          <Button
-            variant="secondary"
-            type="button"
-            disabled={refreshing || loading}
-            onClick={() => load({ soft: true, refresh: true })}
-          >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-            Atualizar
-          </Button>
-        </div>
-      </div>
-
-      {showProvision && !provision.canProvision ? (
-        <Card className="border border-amber-500/25 bg-amber-950/20 px-4 py-3 text-sm text-amber-100/90">
-          Botão de criar Evolution indisponível neste ambiente.
-          {provision.missingEnv?.length ? (
-            <span className="mt-1 block text-xs text-amber-200/70">
-              Falta configurar: {provision.missingEnv.join(', ')}
-            </span>
-          ) : null}
-          {provision.mock ? null : null}
-        </Card>
-      ) : null}
-
-      {provisionJob ? (
-        <Card
-          className={`border px-4 py-3 ${
-            provisionJob.status === 'error'
-              ? 'border-rose-500/40 bg-rose-950/30'
-              : provisionJob.status === 'ready'
-                ? 'border-emerald-500/40 bg-emerald-950/20'
-                : 'border-accent-500/30 bg-brand-900/60'
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="text-sm font-semibold text-stone-100">
-                {provisionJob.label || provisionJob.slug} — {provisionJob.status}
+        {!companies.length ? (
+          <NoResults title={q ? `Nenhuma empresa com "${q}".` : 'Nenhuma conexão aqui.'} onClear={filtered ? clear : undefined} />
+        ) : (
+          <div className="space-y-7">
+            {companies.map((g) => (
+              <div key={g.key}>
+                <p className="flex flex-wrap items-baseline gap-x-3 pb-2 text-sm">
+                  <b className="font-semibold">{g.name}</b>
+                  <span className="v-num text-ink2">{plural(g.rows.length, 'conexão', 'conexões')}, {Math.round((g.healthy / g.rows.length) * 100)}% sem problema{g.heavy ? `, ${plural(g.heavy, 'pesada', 'pesadas')}` : ''}</span>
+                </p>
+                <ul className="divide-y divide-line border-y border-line">
+                  {g.rows.map((r) => {
+                    const [dot, label] = health(r)
+                    return (
+                      <li key={r.userId} className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1fr)] items-center gap-x-6 gap-y-1 py-2.5 text-sm max-md:grid-cols-1">
+                        <div className="min-w-0"><p className="truncate font-medium">{r.name || 'Sem nome'}</p><p className="truncate text-ink2">{r.email}</p></div>
+                        <div className="v-num text-ink2"><p>{nameOf(r.evolutionHost)}, conta {r.weight === 'heavy' ? 'pesada' : 'leve'}</p><p>{plural(r.contacts, 'contato', 'contatos')}, {num(r.msgs24h)} mensagens em 24 h</p></div>
+                        <div><p className="flex items-center gap-2 font-medium"><Dot className={dot} />{label}</p><p className="v-num text-ink2">{r.lastWebhookAt ? `Última atividade ${ago(r.lastWebhookAt)}` : 'Sem atividade ainda'}</p></div>
+                      </li>
+                    )
+                  })}
+                </ul>
               </div>
-              <div className="mt-1 text-xs text-stone-400">
-                {provisionStepLabel(provisionJob.provisionStep)}
-                {provisionJob.baseUrl ? (
-                  <span className="ml-2 font-mono text-stone-500">{provisionJob.baseUrl}</span>
-                ) : null}
-              </div>
-              {provisionJob.lastError ? (
-                <div className="mt-1 text-xs text-rose-300">{provisionJob.lastError}</div>
-              ) : null}
-            </div>
-            {provisionJob.status === 'provisioning' ? <Spinner className="h-5 w-5" /> : null}
+            ))}
           </div>
-        </Card>
-      ) : null}
-
-      {loading && !data ? (
-        <div className="flex justify-center py-16">
-          <Spinner />
-        </div>
-      ) : (
-        <>
-          <div>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">
-              Saúde por API Evolution
-            </h3>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {hosts.map((h) => (
-                <HostCard key={h.id} host={h} />
-              ))}
-            </div>
-          </div>
-
-          <Card className="p-3">
-            <div className="flex flex-wrap gap-2">
-              <div className="relative min-w-[200px] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-600" />
-                <input
-                  type="search"
-                  placeholder="Buscar empresa, e-mail, instância…"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') setAppliedQ(q)
-                  }}
-                  className="w-full rounded-xl border border-brand-700 bg-brand-900/80 py-2 pl-9 pr-3 text-sm text-stone-200 placeholder:text-stone-600 focus:border-accent-500/50 focus:outline-none focus:ring-1 focus:ring-accent-500/30"
-                />
-              </div>
-              <Button variant="secondary" type="button" onClick={() => setAppliedQ(q)}>
-                Pesquisar
-              </Button>
-              <select
-                value={host}
-                onChange={(e) => setHost(e.target.value)}
-                className="rounded-xl border border-brand-700 bg-brand-900/80 px-3 py-2 text-sm text-stone-200"
-              >
-                <option value="">Todos os hosts</option>
-                {hostOptions.map((h) => (
-                  <option key={h.id} value={h.id}>
-                    {h.label}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={weight}
-                onChange={(e) => setWeight(e.target.value)}
-                className="rounded-xl border border-brand-700 bg-brand-900/80 px-3 py-2 text-sm text-stone-200"
-              >
-                <option value="">Todo peso</option>
-                <option value="heavy">Só pesadas</option>
-                <option value="light">Só leves</option>
-              </select>
-              <label className="inline-flex items-center gap-2 rounded-xl border border-brand-700 bg-brand-900/80 px-3 py-2 text-sm text-stone-300">
-                <input
-                  type="checkbox"
-                  checked={unhealthy}
-                  onChange={(e) => setUnhealthy(e.target.checked)}
-                  className="rounded border-brand-600"
-                />
-                Só com problema
-              </label>
-            </div>
-          </Card>
-
-          <div>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">
-              Empresas ({companies.length})
-            </h3>
-            <div className="space-y-3">
-              {companies.map((g) => (
-                <CompanyBlock key={g.key} group={g} />
-              ))}
-              {companies.length === 0 && (
-                <Card className="px-4 py-12 text-center text-stone-500">
-                  Nenhuma empresa com esses filtros.
-                </Card>
-              )}
-            </div>
-          </div>
-        </>
-      )}
+        )}
+      </section>
 
       <ConfirmModal
-        isOpen={confirmOpen}
-        onClose={() => !creating && setConfirmOpen(false)}
-        onConfirm={handleCreateConfirm}
+        isOpen={asking}
+        onClose={() => !creating && setAsking(false)}
+        onConfirm={create}
         loading={creating}
-        title="Criar nova Evolution?"
-        message="Vai subir um novo serviço no Railway (Evo3+), gerar domínio e registrar no app. Custo estimado ~US$ 15–40/mês. Demora cerca de 2–5 minutos. Novas conexões WhatsApp poderão usar essa API automaticamente."
+        variant="primary"
+        title="Criar servidor?"
+        message="Custa de US$ 15 a US$ 40 por mês e leva de 2 a 5 minutos. Depois de pronto, as próximas conexões de WhatsApp podem usá-lo."
+        confirmLabel="Criar servidor"
+        loadingLabel="Criando"
       />
-
-      <Modal
-        isOpen={Boolean(provisionJob && provisionJob.status === 'ready')}
-        onClose={() => setProvisionJob(null)}
-        title={`${provisionJob?.label || 'Evolution'} pronta`}
-        footer={
-          <Button type="button" onClick={() => setProvisionJob(null)}>
-            Fechar
-          </Button>
-        }
-      >
-        <p className="text-sm text-stone-300">
-          Host <span className="font-mono text-accent-300">{provisionJob?.slug}</span> disponível.
-        </p>
-        {provisionJob?.baseUrl ? (
-          <p className="mt-2 break-all font-mono text-xs text-stone-500">{provisionJob.baseUrl}</p>
-        ) : null}
-      </Modal>
-    </div>
+    </>
   )
 }

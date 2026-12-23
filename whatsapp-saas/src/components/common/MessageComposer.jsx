@@ -1,37 +1,32 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { AtSign, Link2, Users, User, Shield, X } from 'lucide-react'
-import { MentionTextarea } from './MentionTextarea.jsx'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { AtSign, Link2, Users, X } from 'lucide-react'
 import { Input } from './Input.jsx'
-import { Button } from './Button.jsx'
+import { Button, IconButton } from './Button.jsx'
 import { Toggle } from './Toggle.jsx'
 import { Modal } from './Modal.jsx'
+import { FieldError, FieldLabel } from './Field.jsx'
+import { UserAvatar } from './UserAvatar.jsx'
 import {
   filterMembersForMention,
+  highlightMentionsInText,
+  isMemberAdmin,
   MAX_MENTIONS,
   MENTION_ALL_LABEL,
   mentionLabel,
   normalizeMentionsJson,
 } from '../../lib/messageMentions.js'
 
-function mentionToken(label) {
-  return `@${label}`
-}
-
-function memberInitials(name) {
-  const parts = String(name || '?')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-  if (!parts.length) return '?'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
-}
+const mentionToken = (label) => `@${label}`
+const TEXT = 'whitespace-pre-wrap break-words px-3.5 py-3 text-sm leading-[22px] max-lg:text-base max-lg:leading-6'
 
 const MENTION_ALL_OPTION = { id: '__mention_all__', kind: 'all' }
 
 export function MessageComposer({
   label,
   rows = 5,
+  error,
+  tools = null,
+  disabled = false,
   body = '',
   onBodyChange,
   mentionsJson,
@@ -40,10 +35,12 @@ export function MessageComposer({
   onLinkPreviewChange,
   members = [],
   groupIds = [],
-  placeholder = 'Escreva sua mensagem...',
+  placeholder = 'Escreva a mensagem',
   className = '',
 }) {
   const textareaRef = useRef(null)
+  const mirrorRef = useRef(null)
+  const id = useId()
   const [mentionOpen, setMentionOpen] = useState(false)
   const [mentionQuery, setMentionQuery] = useState('')
   const [mentionIndex, setMentionIndex] = useState(0)
@@ -214,6 +211,11 @@ export function MessageComposer({
 
   function onKeyDown(e) {
     if (!mentionOpen) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      setMentionOpen(false)
+      return
+    }
     if (!pickerRows.length) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
@@ -225,8 +227,6 @@ export function MessageComposer({
       e.preventDefault()
       const row = pickerRows[mentionIndex]
       if (row) applyMention(row)
-    } else if (e.key === 'Escape') {
-      setMentionOpen(false)
     }
   }
 
@@ -256,219 +256,147 @@ export function MessageComposer({
     setLinkModal(false)
   }
 
-  const showEmptyMembers =
-    !mentionAll && groupIds.length > 0 && memberOptions.length === 0 && !mentionQuery
+  const emptyText = mentionQuery
+    ? `Ninguém com "${mentionQuery}".`
+    : adminsOnly
+      ? 'Nenhum administrador nestes grupos.'
+      : 'Nenhum participante carregado nestes grupos.'
 
   return (
-    <div className={`space-y-3 ${className}`}>
-      <MentionTextarea
-        label={label}
-        rows={rows}
-        value={body}
-        onChange={onTextChange}
-        onKeyDown={onKeyDown}
-        onClick={(e) => detectMentionTrigger(body, e.target.selectionStart)}
-        placeholder={placeholder}
-        mentionsJson={mentionsJson}
-        highlightRing={mentionCount > 0 || mentionAll}
-        textareaRef={textareaRef}
-      >
-        {mentionOpen && (
-          <div className="mention-dropdown">
-            <div className="border-b border-brand-800/80 px-3 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium text-stone-300">Mencionar</p>
-                <button
-                  type="button"
-                  onMouseDown={(e) => {
-                    e.preventDefault()
-                    setAdminsOnly((v) => !v)
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
-                    adminsOnly
-                      ? 'border-amber-400/50 bg-amber-500/20 text-amber-100 shadow-sm shadow-amber-500/10'
-                      : 'border-brand-600 bg-brand-800/80 text-stone-100 hover:border-amber-500/40 hover:bg-amber-500/10 hover:text-amber-100'
-                  }`}
-                >
-                  <Shield className={`h-3.5 w-3.5 ${adminsOnly ? 'text-amber-300' : 'text-amber-400/90'}`} />
-                  {adminsOnly ? 'Só admins' : 'Filtrar admins'}
-                </button>
-              </div>
-              <p className="text-[10px] text-stone-500">
-                ↑↓ navegar · Enter selecionar · @todos = grupo inteiro · máx. {MAX_MENTIONS} pessoas
-              </p>
+    <div className={className}>
+      {label ? <label htmlFor={id}><FieldLabel>{label}</FieldLabel></label> : null}
+      <div className="relative">
+        <div className={`rounded-lg border bg-s1 transition-[border-color,box-shadow] duration-[120ms] focus-within:border-go focus-within:shadow-[0_0_0_1px_var(--v-go)] ${error ? 'border-err' : 'border-field'}`}>
+          <div className="relative overflow-hidden rounded-t-lg">
+            {/* Espelho do texto: só pinta menções e links atrás do campo. */}
+            <div ref={mirrorRef} aria-hidden className={`${TEXT} pointer-events-none absolute inset-0 overflow-hidden`}>
+              {highlightMentionsInText(body, mentionsJson).map((part, i) => (
+                <span key={i} className={part.type === 'text' ? '' : 'text-go'}>{part.value}</span>
+              ))}
             </div>
-            <ul role="listbox" className="max-h-56 overflow-y-auto py-1">
-              {pickerRows.map((row, idx) => {
-                const active = idx === mentionIndex
-                if (row.kind === 'all') {
-                  return (
-                    <li key={row.id} role="option" aria-selected={active}>
-                      <button
-                        type="button"
-                        className={`mention-dropdown-item ${active ? 'mention-dropdown-item--active' : 'hover:bg-white/5'} ${
-                          mentionAll ? 'bg-emerald-500/10' : ''
-                        }`}
-                        onMouseDown={(e) => {
-                          e.preventDefault()
-                          applyMentionAll()
-                        }}
-                      >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-300">
-                          <Users className="h-4 w-4" />
-                        </span>
-                        <span className="min-w-0 truncate">
-                          <span className="block truncate text-stone-100">@todos · Todo o grupo</span>
-                          <span className="block truncate text-xs text-stone-500">
-                            Marca todos os participantes no envio
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  )
-                }
+            <textarea
+              id={id}
+              ref={textareaRef}
+              rows={rows}
+              value={body}
+              disabled={disabled}
+              placeholder={placeholder}
+              aria-label={label ? undefined : 'Mensagem'}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${id}-erro` : undefined}
+              onChange={onTextChange}
+              onKeyDown={onKeyDown}
+              onClick={(e) => detectMentionTrigger(body, e.target.selectionStart)}
+              onBlur={() => setMentionOpen(false)}
+              onScroll={(e) => {
+                mirrorRef.current.scrollTop = e.target.scrollTop
+              }}
+              className={`${TEXT} relative block w-full resize-y bg-transparent text-transparent caret-ink outline-none placeholder:text-ink3 selection:bg-go/30 vg-scrollbar`}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-0.5 px-1.5 pb-1.5">
+            <IconButton icon={AtSign} label="Mencionar" onMouseDown={(e) => e.preventDefault()} onClick={openMentionPicker} active={mentionOpen} disabled={disabled} />
+            <IconButton icon={Link2} label="Inserir link" onClick={openLinkModal} disabled={disabled} />
+            {tools}
+          </div>
+        </div>
 
-                const alreadyMentioned = normalized.mentions.some((m) => m.participantJid === row.id)
-                const disabled = atMentionLimit && !alreadyMentioned
-                const isAdmin = row.role === 'admin' || row.role === 'superadmin' || (row.tags || []).includes('admin')
+        {mentionOpen ? (
+          <div className="absolute inset-x-0 top-full z-[120] mt-1.5 overflow-hidden rounded-xl border border-line bg-s3 shadow-xl" onMouseDown={(e) => e.preventDefault()}>
+            <div className="flex items-center gap-2 border-b border-line py-1.5 pl-3.5 pr-1.5">
+              <p className="min-w-0 flex-1 text-xs text-ink2">Até {MAX_MENTIONS} pessoas, ou o grupo inteiro</p>
+              <Button size="sm" variant={adminsOnly ? 'secondary' : 'ghost'} aria-pressed={adminsOnly} onClick={() => setAdminsOnly((v) => !v)}>
+                Só administradores
+              </Button>
+            </div>
+            <ul role="listbox" aria-label="Quem mencionar" className="max-h-60 overflow-y-auto p-1.5 vg-scrollbar">
+              {pickerRows.map((row, idx) => {
+                const all = row.kind === 'all'
+                const blocked = !all && atMentionLimit && !normalized.mentions.some((m) => m.participantJid === row.id)
                 return (
-                  <li key={row.id} role="option" aria-selected={active}>
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      className={`mention-dropdown-item ${active ? 'mention-dropdown-item--active' : 'hover:bg-white/5'} ${
-                        disabled ? 'cursor-not-allowed opacity-40' : ''
-                      }`}
-                      onMouseDown={(e) => {
-                        e.preventDefault()
-                        if (!disabled) applyMention(row)
-                      }}
-                    >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-500/15 text-xs font-semibold text-sky-200">
-                        {memberInitials(row.name)}
+                  <li
+                    key={row.id}
+                    role="option"
+                    aria-selected={idx === mentionIndex}
+                    aria-disabled={blocked || undefined}
+                    onMouseEnter={() => setMentionIndex(idx)}
+                    onClick={() => !blocked && applyMention(row)}
+                    className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm ${idx === mentionIndex ? 'bg-s2' : ''} ${blocked ? 'opacity-45' : ''}`}
+                  >
+                    {all ? (
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sel text-go"><Users size={18} strokeWidth={1.6} aria-hidden /></span>
+                    ) : (
+                      <UserAvatar name={row.name} src={row.avatarUrl} size="sm" autoFetch={false} />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{all ? '@todos' : row.name}</span>
+                      <span className="block truncate text-xs text-ink3">
+                        {all ? 'Avisa todo o grupo' : `${row.phone || row.phoneDigits || ''}${isMemberAdmin(row) ? ', administrador' : ''}`}
                       </span>
-                      <span className="min-w-0 truncate">
-                        <span className="flex items-center gap-1.5 truncate text-stone-100">
-                          <span className="truncate">{row.name}</span>
-                          {isAdmin && (
-                            <span className="shrink-0 rounded bg-amber-500/15 px-1 py-px text-[9px] font-medium uppercase text-amber-200">
-                              admin
-                            </span>
-                          )}
-                        </span>
-                        <span className="block truncate text-xs text-stone-500">
-                          {row.phoneDigits || row.phone}
-                        </span>
-                      </span>
-                    </button>
+                    </span>
                   </li>
                 )
               })}
-
-              {atMentionLimit && !mentionAll && (
-                <li className="px-4 py-2 text-xs text-amber-300/90">
-                  Limite de {MAX_MENTIONS} menções atingido. Remova uma ou use @todos.
-                </li>
-              )}
-              {pickerRows.length === 0 && (
-                <li className="px-4 py-3 text-xs text-stone-500">
-                  {showEmptyMembers
-                    ? adminsOnly
-                      ? 'Nenhum admin nos grupos selecionados.'
-                      : 'Nenhum membro nos grupos selecionados. Sincronize em Membros.'
-                    : adminsOnly
-                      ? 'Nenhum admin encontrado para esta busca.'
-                      : 'Nenhum resultado para esta busca.'}
-                </li>
-              )}
+              {!memberOptions.length && !mentionAll ? <li className="px-2.5 py-2 text-sm text-ink2">{emptyText}</li> : null}
             </ul>
           </div>
-        )}
-      </MentionTextarea>
+        ) : null}
+      </div>
+      <FieldError id={`${id}-erro`}>{error}</FieldError>
 
-      {mentionLimitHint && (
-        <p className="text-xs text-amber-300/90">
-          Você pode mencionar no máximo {MAX_MENTIONS} pessoas — ou use @todos para o grupo inteiro.
-        </p>
-      )}
+      {mentionLimitHint ? (
+        <p role="status" className="mt-1.5 text-xs text-ink2">No máximo {MAX_MENTIONS} pessoas. Para avisar todos, use @todos.</p>
+      ) : null}
 
-      {(mentionAll || normalized.mentions.length > 0) && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-            {mentionAll ? 'Menção' : `Menções (${mentionCount}/${MAX_MENTIONS})`}
-          </span>
-          {mentionAll && (
-            <span className="mention-chip-user inline-flex items-center gap-1 bg-emerald-500/15 text-emerald-200">
-              <Users className="h-3 w-3 shrink-0" aria-hidden />
-              @todos
-              <button
-                type="button"
-                className="rounded p-0.5 hover:bg-emerald-500/20"
-                onClick={clearMentionAll}
-                aria-label="Remover @todos"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
-          )}
-          {normalized.mentions.map((m) => (
-            <span key={m.participantJid || m.label} className="mention-chip-user">
-              <User className="h-3 w-3 shrink-0" aria-hidden />
+      {mentionAll || mentionCount > 0 ? (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="text-xs text-ink2">Vai avisar</span>
+          {(mentionAll ? [{ label: MENTION_ALL_LABEL, all: true }] : normalized.mentions).map((m) => (
+            <span key={m.participantJid || m.label} className="flex items-center rounded-md bg-sel pl-2 text-[13px] font-medium text-go">
               @{m.label}
               <button
                 type="button"
-                className="rounded p-0.5 hover:bg-sky-500/20"
-                onClick={() => removeMention(m)}
-                aria-label={`Remover @${m.label}`}
+                className="relative grid h-7 w-7 place-items-center after:absolute after:-inset-2 lg:after:inset-0"
+                onClick={() => (m.all ? clearMentionAll() : removeMention(m))}
+                aria-label={`Tirar @${m.label}`}
               >
-                <X className="h-3 w-3" />
+                <X size={14} strokeWidth={1.8} aria-hidden />
               </button>
             </span>
           ))}
         </div>
-      )}
+      ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="mention-btn gap-1.5"
-          onClick={openMentionPicker}
-        >
-          <AtSign className="h-4 w-4" /> Mencionar
-        </Button>
-        <span className="hidden h-5 w-px bg-brand-700 sm:inline" aria-hidden />
-        <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={openLinkModal}>
-          <Link2 className="h-4 w-4" /> Inserir link
-        </Button>
-        {onLinkPreviewChange && (
-          <div className="ml-auto">
-            <Toggle checked={linkPreview !== false} onChange={onLinkPreviewChange} label="Prévia de link" />
-          </div>
-        )}
-      </div>
+      {onLinkPreviewChange && /https?:\/\//i.test(body) ? (
+        <div className="mt-3">
+          <Toggle checked={linkPreview !== false} onChange={onLinkPreviewChange} label="Mostrar prévia do link" />
+        </div>
+      ) : null}
 
       <Modal
         isOpen={linkModal}
         onClose={() => setLinkModal(false)}
         title="Inserir link"
+        size="sm"
         footer={
           <>
             <Button variant="ghost" onClick={() => setLinkModal(false)}>Cancelar</Button>
-            <Button onClick={insertLink}>Inserir</Button>
+            <Button onClick={insertLink} disabled={!linkUrl.trim()}>Inserir</Button>
           </>
         }
       >
-        <div className="space-y-3">
-          <Input label="URL" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://exemplo.com" />
-          <Input
-            label="Texto (opcional)"
-            value={linkText}
-            onChange={(e) => setLinkText(e.target.value)}
-            placeholder="Ex: Clique aqui"
-          />
-        </div>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            insertLink()
+          }}
+        >
+          <Input label="Endereço" inputMode="url" data-autofocus value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://sualoja.com.br" />
+          <Input label="Texto antes do link" value={linkText} onChange={(e) => setLinkText(e.target.value)} placeholder="Opcional" />
+          <button type="submit" hidden />
+        </form>
       </Modal>
     </div>
   )

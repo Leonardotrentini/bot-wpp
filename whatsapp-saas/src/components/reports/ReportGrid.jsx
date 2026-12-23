@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { getMetricDef } from '../../lib/reportMetricCatalog.js'
 import { inferWidgetGroup } from '../../lib/reportLayoutStorage.js'
+import { EmptyState } from '../common/States.jsx'
 import { ReportWidget } from './ReportWidget.jsx'
 
 const KPI_SECTIONS = [
-  { id: 'main', title: 'Resumo executivo', hint: 'Arraste um card para mudar a ordem ou soltar em outro bloco.' },
-  { id: 'new', title: 'Clientes novos', hint: 'Vendas marcadas como cliente novo.' },
-  { id: 'returning', title: 'Clientes recorrentes', hint: 'Vendas marcadas como cliente antigo, a base.' },
+  { id: 'main', title: 'Resumo' },
+  { id: 'new', title: 'Clientes novos' },
+  { id: 'returning', title: 'Quem já comprou antes' },
 ]
 
 function WidgetSlot({
@@ -32,7 +33,7 @@ function WidgetSlot({
   const wide = !isKpi && widget.colSpan >= 2
 
   return (
-    <div className={wide ? 'sm:col-span-2' : ''} data-widget-id={widget.id}>
+    <div className={wide ? 'min-w-0 sm:col-span-2' : 'min-w-0'} data-widget-id={widget.id}>
       <ReportWidget
         widget={widget}
         data={data}
@@ -129,25 +130,18 @@ export function ReportGrid({
   }
 
   if (!widgets.length) {
-    return (
-      <div className="rounded-2xl border border-dashed border-brand-700/60 bg-brand-900/20 px-6 py-16 text-center">
-        <p className="text-sm text-stone-400">Nenhum widget no painel.</p>
-        <p className="mt-2 text-sm text-stone-500">
-          Clique em <strong className="text-stone-300">Personalizar</strong> para adicionar métricas.
-        </p>
-      </div>
-    )
+    return <EmptyState title="Nenhum indicador aqui">Abra “…”, Personalizar, para escolher o que quer ver.</EmptyState>
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-9">
       {KPI_SECTIONS.map((section) => {
         const items = sections[section.id]
         if (!items.length && draggingId == null) return null
-        const activeDrop = dragOverGroup === section.id
         return (
           <section
             key={section.id}
+            aria-label={section.title}
             onDragOver={(event) => {
               event.preventDefault()
               if (event.target?.closest?.('[data-widget-id]')) return
@@ -155,21 +149,10 @@ export function ReportGrid({
               setDragOverId(null)
             }}
             onDrop={(event) => dropOnSection(event, section.id)}
-            className={`transition max-lg:space-y-3 max-lg:border-0 max-lg:bg-transparent max-lg:p-0 lg:rounded-3xl lg:border lg:p-5 ${
-              activeDrop
-                ? 'border-accent-400/70 bg-accent-400/5 max-lg:rounded-2xl max-lg:border max-lg:bg-accent-400/5 max-lg:p-3'
-                : 'lg:border-brand-800/50 lg:bg-brand-950/35'
-            }`}
+            className={`rounded-xl transition-shadow ${dragOverGroup === section.id ? 'shadow-[0_0_0_1px_var(--v-go),0_0_0_12px_var(--v-sel)]' : ''}`}
           >
-            <div className="mb-3 lg:mb-4">
-              <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-300 lg:text-xs lg:tracking-widest lg:text-stone-500">
-                {section.title}
-              </h3>
-              {editing ? (
-                <p className="mt-1 text-xs text-stone-500 max-lg:text-[11px]">{section.hint}</p>
-              ) : null}
-            </div>
-            <div className="grid min-h-[40px] grid-cols-1 gap-2.5 max-lg:gap-2 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
+            <h2 className="mb-3 text-base font-semibold">{section.title}</h2>
+            <div className="grid min-h-[40px] grid-cols-2 gap-x-8 gap-y-5 max-lg:gap-x-5 lg:grid-cols-4">
               {items.map((widget, index) => (
                 <WidgetSlot
                   key={widget.id}
@@ -182,7 +165,7 @@ export function ReportGrid({
                   total={items.length}
                   funnelSteps={funnelSteps}
                   onFunnelStepsChange={onFunnelStepsChange}
-                  draggable
+                  draggable={editing}
                   draggingId={draggingId}
                   dragOverId={dragOverId}
                   onDragStart={startDrag}
@@ -195,13 +178,10 @@ export function ReportGrid({
           </section>
         )
       })}
-
       {charts.length > 0 && (
-        <section>
-          <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-300 lg:mb-4 lg:text-xs lg:tracking-widest lg:text-stone-500">
-            Análises e detalhes
-          </h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+        <section aria-label="Detalhes">
+          <h2 className="mb-3 text-base font-semibold">Detalhes</h2>
+          <div className="grid grid-cols-1 gap-x-14 gap-y-7 sm:grid-cols-2">
             {charts.map((widget, index) => (
               <WidgetSlot
                 key={widget.id}

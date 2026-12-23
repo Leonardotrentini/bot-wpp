@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { User } from 'lucide-react'
 import { requestContactAvatarEnqueue } from '../../lib/crmAvatarEnqueue.js'
 
 function initialsFromName(name) {
@@ -6,13 +7,21 @@ function initialsFromName(name) {
     .trim()
     .split(/\s+/)
     .filter(Boolean)
-  if (parts.length === 0) return '?'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+  // Iniciais só de letras: "Mariana · Bella Moda" vira MB, não "M·".
+  const words = parts.map((w) => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean)
+  if (!words.length) return '?'
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
+  const main = words.filter((w) => w.length > 2)
+  const [a, b] = main.length >= 2 ? main : words
+  return `${a[0]}${b[0]}`.toUpperCase()
 }
 
+const looksLikePhone = (name) => !name || /^\+?[\d\s()-]+$/.test(String(name).trim())
+
 const sizeClasses = {
-  sm: 'h-8 w-8 text-[11px] rounded-lg',
+  xs: 'h-6 w-6 text-xs tracking-tighter rounded-full',
+  sm: 'h-8 w-8 text-xs rounded-full',
+  list: 'h-10 w-10 text-sm rounded-full max-lg:h-11 max-lg:w-11',
   md: 'h-16 w-16 text-lg rounded-full',
   lg: 'h-24 w-24 text-2xl rounded-full',
   xl: 'h-28 w-28 text-3xl rounded-full',
@@ -32,7 +41,6 @@ export function UserAvatar({
   const [imgFailed, setImgFailed] = useState(false)
   const [srcOverride, setSrcOverride] = useState(null)
   const [refreshing, setRefreshing] = useState(false)
-  const [pendingFetch, setPendingFetch] = useState(false)
 
   const effectiveSrc = srcOverride || src
 
@@ -40,14 +48,7 @@ export function UserAvatar({
     setImgFailed(false)
     setSrcOverride(null)
     setRefreshing(false)
-    setPendingFetch(false)
   }, [src, contactId])
-
-  useEffect(() => {
-    if (!pendingFetch || effectiveSrc) return undefined
-    const timer = setTimeout(() => setPendingFetch(false), 45000)
-    return () => clearTimeout(timer)
-  }, [pendingFetch, effectiveSrc])
 
   const tryRefresh = useCallback(async () => {
     if (!contactId || !onRefreshAvatar || refreshing) return false
@@ -57,7 +58,6 @@ export function UserAvatar({
       if (fresh) {
         setSrcOverride(fresh)
         setImgFailed(false)
-        setPendingFetch(false)
         return true
       }
     } catch {
@@ -79,7 +79,6 @@ export function UserAvatar({
     const node = rootRef.current
     if (!node || typeof IntersectionObserver === 'undefined') {
       requestContactAvatarEnqueue(contactId)
-      setPendingFetch(true)
       return undefined
     }
 
@@ -89,7 +88,6 @@ export function UserAvatar({
         const entry = entries[0]
         if (!entry?.isIntersecting || visible) return
         visible = true
-        setPendingFetch(true)
         requestContactAvatarEnqueue(contactId)
         observer.disconnect()
       },
@@ -106,7 +104,7 @@ export function UserAvatar({
         src={effectiveSrc}
         alt=""
         onError={handleError}
-        className={`${box} shrink-0 border border-brand-700 object-cover bg-brand-800 ${className}`}
+        className={`${box} shrink-0 bg-[var(--v-avatar)] object-cover ${className}`}
       />
     )
   }
@@ -114,12 +112,10 @@ export function UserAvatar({
   return (
     <div
       ref={rootRef}
-      className={`${box} flex shrink-0 items-center justify-center border border-accent-500/25 bg-accent-500/10 font-semibold text-accent-300 ${
-        pendingFetch ? 'animate-pulse' : ''
-      } ${className}`}
+      className={`${box} flex shrink-0 items-center justify-center bg-[var(--v-avatar)] font-semibold text-ink2 shadow-[inset_0_0_0_1px_var(--v-line)] ${className}`}
       aria-hidden
     >
-      {initialsFromName(name)}
+      {looksLikePhone(name) ? <User size="48%" strokeWidth={1.6} /> : initialsFromName(name)}
     </div>
   )
 }

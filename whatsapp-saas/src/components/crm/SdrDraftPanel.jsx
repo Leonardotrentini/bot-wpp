@@ -1,189 +1,52 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Bot, Check, Pencil, Play, Trash2, X } from 'lucide-react'
-import { discardSdrDraft, getSdrDrafts, sendSdrDraft } from '../../services/api'
-import { onSocketEvent, onSocketReconnect } from '../../services/socket'
-import { useSdrDraftAlerts } from '../../contexts/SdrDraftAlertsContext.jsx'
+import { useState } from 'react'
+import { Bot, CircleAlert } from 'lucide-react'
+import { Button } from '../common/Button.jsx'
+import { Textarea } from '../common/Textarea.jsx'
 
-/**
- * Painel de rascunho do SDR Vesto: Aceitar / Aceitar e continuar / Editar / Descartar.
- * Poll + socket para não ficar “congelado” se o realtime falhar.
- */
-export default function SdrDraftPanel({ conversationId, onSent }) {
-  const [drafts, setDrafts] = useState([])
-  const [editingId, setEditingId] = useState(null)
-  const [editText, setEditText] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const { refresh: refreshBadge } = useSdrDraftAlerts()
-
-  const load = useCallback(async () => {
-    if (!conversationId) return
-    try {
-      const { data } = await getSdrDrafts(conversationId)
-      setDrafts(Array.isArray(data?.drafts) ? data.drafts : [])
-    } catch {
-      setDrafts([])
-    }
-  }, [conversationId])
-
-  useEffect(() => {
-    load()
-  }, [load])
-
-  // Poll curto: garante card aparecer/sumir mesmo sem socket.
-  useEffect(() => {
-    if (!conversationId) return undefined
-    const t = setInterval(load, 4_000)
-    return () => clearInterval(t)
-  }, [conversationId, load])
-
-  useEffect(() => {
-    if (!conversationId) return undefined
-    const off = onSocketEvent('crm:sdr_draft', (payload) => {
-      if (payload?.conversationId !== conversationId) return
-      load()
-    })
-    const offReconnect = onSocketReconnect(() => load())
-    return () => {
-      if (typeof off === 'function') off()
-      if (typeof offReconnect === 'function') offReconnect()
-    }
-  }, [conversationId, load])
-
-  if (!conversationId || !drafts.length) return null
-
-  const draft = drafts[0]
-  const blockReason = draft.blockReason || (draft.status === 'blocked' ? error : '')
-
-  async function handleSend({ acceptAndContinue = false } = {}) {
-    setBusy(true)
-    setError('')
-    try {
-      const text = editingId === draft.id ? editText : undefined
-      await sendSdrDraft(draft.id, text, { acceptAndContinue })
-      setEditingId(null)
-      await load()
-      refreshBadge()
-      if (typeof onSent === 'function') {
-        await onSent({ acceptAndContinue })
-      }
-    } catch (err) {
-      const msg =
-        err?.response?.data?.blockReason ||
-        err?.response?.data?.message ||
-        err?.message ||
-        'Falha ao enviar'
-      setError(msg)
-      await load()
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleDiscard() {
-    setBusy(true)
-    setError('')
-    try {
-      await discardSdrDraft(draft.id)
-      setEditingId(null)
-      await load()
-      refreshBadge()
-    } catch (err) {
-      setError(err?.response?.data?.message || err?.message || 'Falha ao descartar')
-    } finally {
-      setBusy(false)
-    }
-  }
+/** Resposta sugerida pela IA, esperando aprovação. Serve ao agente do construtor e à IA do SDR. */
+export default function SdrDraftPanel({ ai, menu }) {
+  const { suggestion, name, busy } = ai
+  const [edit, setEdit] = useState(null)
+  const editing = edit?.id === suggestion.id
+  const text = editing ? edit.text : suggestion.text
 
   return (
-    <div
-      id={`sdr-draft-${draft.id}`}
-      className="mx-3 mb-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 sm:mx-4"
-    >
-      <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-200">
-        <Bot className="h-3.5 w-3.5" />
-        Rascunho SDR
-        {draft.status === 'blocked' && (
-          <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold normal-case text-rose-200">
-            Bloqueado
-          </span>
-        )}
-        {draft.costUsd != null && (
-          <span className="ml-auto font-normal normal-case text-amber-200/70">
-            ~${Number(draft.costUsd).toFixed(4)} · {draft.model || 'claude'}
-          </span>
-        )}
+    <section id={`sdr-draft-${suggestion.id}`} aria-label={`Sugestão de ${name}`} className="rounded-xl border border-line bg-s1 px-3.5 pb-3 pt-1.5">
+      <div className="flex items-center gap-2 text-sm">
+        <Bot size={18} strokeWidth={1.6} className="shrink-0 text-go" aria-hidden />
+        <span className="min-w-0 flex-1 truncate">
+          <b className="font-semibold text-ink">{name} sugere</b> <span className="text-ink3 max-lg:hidden">agente de IA</span>
+        </span>
+        {menu}
       </div>
-
-      {editingId === draft.id ? (
-        <textarea
-          value={editText}
-          onChange={(e) => setEditText(e.target.value)}
-          rows={5}
-          className="mb-2 w-full rounded-lg border border-brand-700 bg-brand-950/60 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-500/50"
-        />
+      {editing ? (
+        <Textarea aria-label="Texto da sugestão" rows={4} value={text} onChange={(e) => setEdit({ id: suggestion.id, text: e.target.value })} autoFocus />
       ) : (
-        <p className="mb-2 whitespace-pre-wrap text-sm text-stone-100">{draft.text}</p>
+        <p className="vg-scrollbar max-h-36 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-[21px] text-ink max-lg:text-[15px]">{suggestion.text}</p>
       )}
-
-      {(error || blockReason) && (
-        <p className="mb-2 text-xs text-rose-300">{error || blockReason}</p>
-      )}
-
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => handleSend({ acceptAndContinue: false })}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
-        >
-          <Check className="h-3.5 w-3.5" />
-          Aceitar
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => handleSend({ acceptAndContinue: true })}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-50"
-          title="Envia e deixa a IA ativa nesta conversa (permanente até desligar)"
-        >
-          <Play className="h-3.5 w-3.5" />
-          Aceitar e continuar
-        </button>
-        {editingId === draft.id ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setEditingId(null)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-brand-600 px-3 py-1.5 text-xs text-stone-200 hover:bg-white/5"
-          >
-            <X className="h-3.5 w-3.5" />
-            Cancelar edição
-          </button>
+      {suggestion.extra ? <p className="mt-1.5 text-xs text-ink3">{suggestion.extra}</p> : null}
+      {suggestion.blocked ? (
+        <p className="mt-1.5 flex items-start gap-1.5 text-xs text-err">
+          <CircleAlert size={15} strokeWidth={1.6} className="mt-px shrink-0" aria-hidden /> Não saiu: {suggestion.blocked}
+        </p>
+      ) : null}
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        <Button size="sm" className="max-lg:flex-1" loading={busy} disabled={!text.trim()} onClick={() => ai.approve(text)}>
+          Enviar
+        </Button>
+        {editing ? (
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => setEdit(null)}>
+            Desistir da edição
+          </Button>
         ) : (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setEditingId(draft.id)
-              setEditText(draft.text || '')
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-brand-600 px-3 py-1.5 text-xs text-stone-200 hover:bg-white/5"
-          >
-            <Pencil className="h-3.5 w-3.5" />
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => setEdit({ id: suggestion.id, text: suggestion.text })}>
             Editar
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={handleDiscard}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs text-rose-200 hover:bg-rose-500/10"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
+        <Button size="sm" variant="ghost" disabled={busy} onClick={ai.discard}>
           Descartar
-        </button>
+        </Button>
       </div>
-    </div>
+    </section>
   )
 }

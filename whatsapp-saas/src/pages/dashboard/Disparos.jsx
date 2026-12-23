@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Copy, Loader2, Megaphone, Pause, Play, Plus, UserX, X } from 'lucide-react'
+import { Copy, Loader2, Pause, Play, Plus, UserX, X } from 'lucide-react'
 import { Card } from '../../components/common/Card.jsx'
-import { Button } from '../../components/common/Button.jsx'
+import { Button, IconButton } from '../../components/common/Button.jsx'
 import { ConfirmModal, Modal } from '../../components/common/Modal.jsx'
+import { EmptyState, ErrorState } from '../../components/common/States.jsx'
+import { Page } from '../../components/layout/Page.jsx'
+import { useSidebar } from '../../contexts/SidebarContext.jsx'
 import { useToast } from '../../contexts/ToastContext.jsx'
 import { acaoDisparo, criarDescadastro, desfazerDescadastro, getDescadastros, getDisparos } from '../../services/api.js'
 import { brl, erroDe, pct, plural, quando, situacaoDisparo } from '../../lib/disparo.js'
@@ -44,7 +47,7 @@ function Descadastros({ onClose }) {
   }
   return (
     <Modal isOpen onClose={onClose} title="Não enviar disparos">
-      <p className="mb-4 text-sm text-stone-400">Quem responde SAIR entra aqui sozinho e não recebe disparos de nenhum número da empresa.</p>
+      <p className="mb-4 text-sm text-ink2">Quem responde SAIR entra aqui sozinho e não recebe disparos de nenhum número da empresa.</p>
       <form
         className="mb-4 flex gap-2"
         onSubmit={(e) => {
@@ -58,14 +61,14 @@ function Descadastros({ onClose }) {
         </Button>
       </form>
       {!lista ? (
-        <Loader2 className="mx-auto h-5 w-5 animate-spin text-accent-400" />
+        <Loader2 className="mx-auto h-5 w-5 animate-spin text-go" />
       ) : (
-        <ul className="divide-y divide-brand-800 text-sm">
+        <ul className="divide-y divide-line text-sm">
           {lista.map((l) => (
             <li key={l.id} className="flex items-center justify-between gap-3 py-2">
               <div className="min-w-0">
-                <p className="truncate text-stone-100">{l.nome || l.telefone || 'Contato'}</p>
-                <p className="text-xs text-stone-500">
+                <p className="truncate text-ink">{l.nome || l.telefone || 'Contato'}</p>
+                <p className="text-xs text-ink3">
                   {l.origem === 'manual' ? 'Adicionado à mão' : 'Pediu para sair'} em {quando(l.em)}
                 </p>
               </div>
@@ -74,7 +77,7 @@ function Descadastros({ onClose }) {
               </Button>
             </li>
           ))}
-          {!lista.length ? <li className="py-6 text-center text-stone-500">Ninguém por enquanto.</li> : null}
+          {!lista.length ? <li className="py-6 text-center text-ink3">Ninguém por enquanto.</li> : null}
         </ul>
       )}
     </Modal>
@@ -82,8 +85,10 @@ function Descadastros({ onClose }) {
 }
 
 export function Disparos() {
+  const { isMobile } = useSidebar()
   const toast = useToast()
   const [dados, setDados] = useState(null)
+  const [falhou, setFalhou] = useState('')
   const [novo, setNovo] = useState(null) // { inicial? }
   const [aberto, setAberto] = useState(null)
   const [cancelar, setCancelar] = useState(null)
@@ -94,13 +99,15 @@ export function Disparos() {
   const carregar = useCallback(
     (silencioso) =>
       getDisparos()
-        .then(({ data }) => setDados(data))
+        .then(({ data }) => {
+          setDados(data)
+          setFalhou('')
+        })
         .catch((err) => {
           if (silencioso) return
-          setDados({ disparos: [], resumo: null })
-          toast.error(erroDe(err, 'Falha ao carregar os disparos.'))
+          setFalhou(erroDe(err, 'Não deu para carregar os disparos'))
         }),
-    [toast],
+    [],
   )
   const naLista = !novo && !aberto
   useEffect(() => {
@@ -134,16 +141,16 @@ export function Disparos() {
           <div className="min-w-0 flex-1 basis-60">
             <div className="flex flex-wrap items-center gap-2">
               {abrir ? (
-                <button type="button" onClick={() => setAberto(d.id)} className="truncate text-left font-medium text-stone-100 hover:text-accent-300">
+                <button type="button" onClick={() => setAberto(d.id)} className="truncate text-left font-semibold text-ink hover:text-go max-lg:min-h-11">
                   {d.nome}
                 </button>
               ) : (
-                <h2 className="truncate font-heading text-lg font-semibold text-stone-100">{d.nome}</h2>
+                <h2 className="truncate v-title text-lg font-semibold text-ink">{d.nome}</h2>
               )}
               <span className={`rounded-md border px-2 py-0.5 text-xs font-medium ${s.classe}`}>{s.label}</span>
             </div>
-            <p className={`mt-1 text-sm ${d.status === 'pausado' ? 'text-amber-300' : 'text-stone-500'}`}>{andamento(d)}</p>
-            <p className="text-xs text-stone-500">Número de {d.remetente}</p>
+            <p className={`mt-1 text-sm ${d.status === 'pausado' ? 'text-warn' : 'text-ink3'}`}>{andamento(d)}</p>
+            <p className="text-xs text-ink3">Número de {d.remetente}</p>
           </div>
           <div className="flex flex-wrap gap-1">
             {['rodando', 'agendado'].includes(d.status) ? (
@@ -174,18 +181,18 @@ export function Disparos() {
             )}
           </div>
         </div>
-        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-brand-800" role="progressbar" aria-label="Andamento" aria-valuemin={0} aria-valuemax={n.total} aria-valuenow={feitos}>
-          <div className="h-full rounded-full bg-accent-500" style={{ width: `${n.total ? (feitos / n.total) * 100 : 0}%` }} />
+        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-track" role="progressbar" aria-label="Andamento" aria-valuemin={0} aria-valuemax={n.total} aria-valuenow={feitos}>
+          <div className="h-full rounded-full bg-go" style={{ width: `${n.total ? (feitos / n.total) * 100 : 0}%` }} />
         </div>
-        <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-stone-400">
+        <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink2">
           <span>{feitos} de {n.total} processados</span>
           <span>{plural(n.enviados, 'enviada', 'enviadas')}</span>
           <span>{plural(n.entregues, 'entregue', 'entregues')}</span>
-          <span className="text-emerald-300">{plural(n.respostas, 'resposta', 'respostas')} ({pct(n.respostas, n.enviados)})</span>
+          <span className="text-go">{plural(n.respostas, 'resposta', 'respostas')} ({pct(n.respostas, n.enviados)})</span>
           {n.orcamentos ? <span>{plural(n.orcamentos, 'orçamento', 'orçamentos')}</span> : null}
-          {n.vendas ? <span className="font-medium text-accent-300">{plural(n.vendas, 'venda', 'vendas')}, {brl(n.receita)}</span> : null}
+          {n.vendas ? <span className="font-medium text-go">{plural(n.vendas, 'venda', 'vendas')}, {brl(n.receita)}</span> : null}
           {n.saidas ? <span>{plural(n.saidas, 'saiu', 'saíram')}</span> : null}
-          {n.falhas ? <span className="text-red-300">{plural(n.falhas, 'falha', 'falhas')}</span> : null}
+          {n.falhas ? <span className="text-err">{plural(n.falhas, 'falha', 'falhas')}</span> : null}
           {n.pulados ? <span>{plural(n.pulados, 'pulado', 'pulados')}</span> : null}
         </p>
       </Card>
@@ -207,49 +214,58 @@ export function Disparos() {
 
   if (novo) {
     return (
+      <Page title={novo.inicial ? 'Repetir disparo' : 'Novo disparo'} back={() => setNovo(null)}>
       <NovoDisparo
         inicial={novo.inicial}
-        onVoltar={() => setNovo(null)}
         onCriado={(d) => {
           setNovo(null)
           setAberto(d.id)
         }}
       />
+      </Page>
     )
   }
   if (aberto) {
     return (
-      <>
-        <DetalheDisparo key={`${aberto}-${versao}`} id={aberto} onVoltar={() => setAberto(null)} cabecalho={(d) => cartao(d, false)} />
+      <Page title="Disparo" back={() => setAberto(null)}>
+        <DetalheDisparo key={`${aberto}-${versao}`} id={aberto} cabecalho={(d) => cartao(d, false)} />
         {confirmar}
-      </>
+      </Page>
     )
   }
 
   const r = dados?.resumo
   return (
+    <Page
+      title="Disparos"
+      actions={
+        <>
+          <Button variant="secondary" onClick={() => setSaidas(true)}>
+            <UserX size={18} strokeWidth={1.6} aria-hidden /> Não enviar
+          </Button>
+          {isMobile ? (
+            <IconButton icon={Plus} label="Novo disparo" onClick={() => setNovo({})} />
+          ) : (
+            <Button onClick={() => setNovo({})}>
+              <Plus size={18} strokeWidth={1.6} aria-hidden /> Novo disparo
+            </Button>
+          )}
+        </>
+      }
+    >
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-stone-400">Escolha tags ou listas, escreva variações e envie aos poucos pelo WhatsApp.</p>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setSaidas(true)}>
-            <UserX className="h-4 w-4" /> Não enviar
-          </Button>
-          <Button onClick={() => setNovo({})}>
-            <Plus className="h-4 w-4" /> Novo disparo
-          </Button>
-        </div>
-      </div>
+      <p className="text-sm text-ink2">Escolha tags ou listas, escreva variações e envie aos poucos pelo WhatsApp.</p>
 
-      {!dados ? (
+      {!dados && falhou ? (
+        <ErrorState title={falhou} onRetry={() => carregar(false)} />
+      ) : !dados ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="h-6 w-6 animate-spin text-accent-400" />
+          <Loader2 className="h-6 w-6 animate-spin text-go" />
         </div>
       ) : !dados.disparos.length ? (
-        <Card className="py-16 text-center">
-          <Megaphone className="mx-auto mb-3 h-8 w-8 text-stone-600" />
-          <p className="text-sm text-stone-400">Nenhum disparo ainda. Crie o primeiro.</p>
-        </Card>
+        <EmptyState title="Nenhum disparo ainda" action={<Button onClick={() => setNovo({})}>Novo disparo</Button>}>
+          Mande uma mensagem para vários contatos, aos poucos.
+        </EmptyState>
       ) : (
         <>
           {r ? (
@@ -263,9 +279,9 @@ export function Disparos() {
                 ['Pediram para sair', r.saidas, pct(r.saidas, r.enviados)],
               ].map(([t, v, p]) => (
                 <div key={t}>
-                  <p className="text-xs text-stone-400">{t}</p>
-                  <p className="mt-1 text-xl font-semibold tabular-nums text-stone-100">
-                    {v} {p ? <span className="block text-xs font-normal text-stone-500 sm:inline-block">{p}</span> : null}
+                  <p className="text-xs text-ink2">{t}</p>
+                  <p className="mt-1 text-xl font-semibold tabular-nums text-ink">
+                    {v} {p ? <span className="block text-xs font-normal text-ink3 sm:inline-block">{p}</span> : null}
                   </p>
                 </div>
               ))}
@@ -277,5 +293,6 @@ export function Disparos() {
       {saidas ? <Descadastros onClose={() => setSaidas(false)} /> : null}
       {confirmar}
     </div>
+    </Page>
   )
 }

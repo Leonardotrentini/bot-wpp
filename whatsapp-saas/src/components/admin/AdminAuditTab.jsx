@@ -45,7 +45,7 @@ export function AdminAuditTab() {
           <>
             <Card padding={false} className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-brand-800 text-stone-400">
+                <thead className="border-b border-line text-ink2">
                   <tr>
                     {['Quando', 'Quem', 'O que fez', 'Alvo', 'Detalhes'].map((h) => (
                       <th key={h} className="px-4 py-3 font-medium">
@@ -54,24 +54,24 @@ export function AdminAuditTab() {
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-brand-800/80 text-stone-300">
+                <tbody className="divide-y divide-line text-ink2">
                   {d.entries.map((e) => (
                     <tr key={e.id} className="align-top">
-                      <td className="whitespace-nowrap px-4 py-3 text-stone-400" title={e.ip ? `IP ${e.ip}` : undefined}>
+                      <td className="whitespace-nowrap px-4 py-3 text-ink2" title={e.ip ? `IP ${e.ip}` : undefined}>
                         {fmtDateTime(e.createdAt)}
                       </td>
-                      <td className="px-4 py-3 text-stone-100" title={e.actor.email}>
+                      <td className="px-4 py-3 text-ink" title={e.actor.email}>
                         {e.actor.name}
                       </td>
                       <td className="px-4 py-3">{AUDIT_ACTIONS[e.action] || e.action}</td>
-                      <td className="px-4 py-3">{e.targetLabel || '—'}</td>
-                      <td className="px-4 py-3 text-stone-400">{describeDetail(e.detail) || '—'}</td>
+                      <td className="px-4 py-3">{e.targetLabel || '–'}</td>
+                      <td className="px-4 py-3 text-ink2">{describeDetail(e.detail) || '–'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               {!d.entries.length && (
-                <p className="py-12 text-center text-sm text-stone-400">
+                <p className="py-12 text-center text-sm text-ink2">
                   {search || area ? 'Nenhuma ação com esses filtros.' : 'Nenhuma ação registrada ainda. A partir de agora, tudo o que a equipe fizer aparece aqui.'}
                 </p>
               )}

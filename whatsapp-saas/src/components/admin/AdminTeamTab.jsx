@@ -42,24 +42,24 @@ export function AdminTeamTab() {
           <>
             <Card>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-base font-semibold text-stone-100">Quem tem acesso à administração</h2>
+                <h2 className="text-base font-semibold text-ink">Quem tem acesso à administração</h2>
                 <Button onClick={() => setAdding(true)}>
                   <UserPlus className="h-4 w-4" /> Adicionar à equipe
                 </Button>
               </div>
-              <ul className="mt-3 divide-y divide-brand-800">
+              <ul className="mt-3 divide-y divide-line">
                 {team.map((m) => (
                   <li key={m.id} className="flex flex-wrap items-center gap-3 py-3">
                     <div className="min-w-48 flex-1">
-                      <p className="font-medium text-stone-100">
-                        {m.name} {m.id === me.id && <span className="text-sm font-normal text-stone-400">(você)</span>}
+                      <p className="font-medium text-ink">
+                        {m.name} {m.id === me.id && <span className="text-sm font-normal text-ink2">(você)</span>}
                       </p>
-                      <p className="text-sm text-stone-400">
+                      <p className="text-sm text-ink2">
                         {m.email} · Último acesso: {m.lastSeenAt ? fmtAgo(m.lastSeenAt) : 'ainda não registrado'}
                       </p>
                     </div>
                     {m.id === me.id ? (
-                      <span className="text-sm text-stone-300">{m.levelLabel}</span>
+                      <span className="text-sm text-ink2">{m.levelLabel}</span>
                     ) : (
                       <>
                         <select
@@ -86,9 +86,9 @@ export function AdminTeamTab() {
             </Card>
 
             <Card padding={false} className="overflow-x-auto">
-              <h2 className="px-5 pt-5 text-base font-semibold text-stone-100">O que cada nível pode fazer</h2>
+              <h2 className="px-5 pt-5 text-base font-semibold text-ink">O que cada nível pode fazer</h2>
               <table className="mt-3 w-full text-left text-sm">
-                <thead className="border-b border-brand-800 text-stone-300">
+                <thead className="border-b border-line text-ink2">
                   <tr>
                     <th className="px-5 py-3 font-medium">Permissão</th>
                     {levels.map((l) => (
@@ -102,21 +102,21 @@ export function AdminTeamTab() {
                   {groups.map((g) => (
                     <Fragment key={g}>
                       <tr>
-                        <th colSpan={levels.length + 1} className="px-5 pb-1 pt-4 text-left text-xs font-semibold text-stone-400">
+                        <th colSpan={levels.length + 1} className="px-5 pb-1 pt-4 text-left text-xs font-semibold text-ink2">
                           {g}
                         </th>
                       </tr>
                       {permissions
                         .filter((p) => p.group === g)
                         .map((p) => (
-                          <tr key={p.key} className="border-b border-brand-800/60 text-stone-300">
+                          <tr key={p.key} className="border-b border-line text-ink2">
                             <td className="px-5 py-2">{p.label}</td>
                             {levels.map((l) => (
                               <td key={l.key} className="px-3 py-2 text-center">
                                 {l.permissions.includes(p.key) ? (
-                                  <Check className="mx-auto h-4 w-4 text-emerald-300" aria-label="Pode" />
+                                  <Check className="mx-auto h-4 w-4 text-go" aria-label="Pode" />
                                 ) : (
-                                  <Minus className="mx-auto h-4 w-4 text-stone-600" aria-label="Não pode" />
+                                  <Minus className="mx-auto h-4 w-4 text-ink3" aria-label="Não pode" />
                                 )}
                               </td>
                             ))}
@@ -210,11 +210,11 @@ function AddTeamModal({ levels, onClose, onDone }) {
               </option>
             ))}
           </SelectField>
-          <p className="mt-1.5 text-sm text-stone-400">{level?.description}</p>
+          <p className="mt-1.5 text-sm text-ink2">{level?.description}</p>
         </div>
         {needsAccount && (
           <>
-            <p className="text-sm text-stone-300">Este e-mail ainda não tem conta. Preencha os dados para criar uma.</p>
+            <p className="text-sm text-ink2">Este e-mail ainda não tem conta. Preencha os dados para criar uma.</p>
             <Input label="Nome" {...bind('name')} />
             <Input label="Senha inicial (mínimo 8 caracteres)" type="password" revealable autoComplete="new-password" {...bind('password')} />
           </>
