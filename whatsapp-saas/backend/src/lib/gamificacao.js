@@ -20,92 +20,47 @@ const CORRIDA_ATE = 20
 /** Venda registrada com data antiga entra na meta, mas não comemora. */
 const VENDA_RECENTE_MS = 24 * 60 * 60 * 1000
 
-/** Frases só afirmam o que o aviso já sabe (venda, nº de vendas, % e posição) e não supõem gênero. */
+/**
+ * Curtas e explosivas: o título cabe inteiro na tela bloqueada.
+ * Só afirmam o que o aviso já sabe (venda, nº de vendas, % e posição) e não supõem gênero.
+ * {NOME} e {LIDER} em maiúsculas saem em maiúsculas.
+ */
 const FRASES = {
   venda: [
-    "💰 CAIU VENDA! 💰",
-    "🤑 TÁ NA CONTA! Venda fechada!",
-    "🚨 VENDAAAA! 🚨",
-    "🎉 É VENDA! Pode comemorar!",
-    "💸 Plim! Caiu mais uma!",
-    "🔔 Toca o sino! VENDA FEITA!",
-    "🤝 FECHOU! Que delícia!",
-    "🥳 SIM! O cliente disse SIM!",
-    "⚡ VENDA CONFIRMADA! Que sensação!",
-    "💥 BOOM! Mais uma venda!",
+    "💥 VENDEU!",
+    "🚨 VENDAAAA!",
+    "💰 CAIU!",
+    "🤑 NA CONTA!",
+    "🔔 PLIM! VENDA!",
+    "🤝 FECHOU!",
+    "⚡ MAIS UMA!",
+    "🎉 É VENDA!",
+    "🎯 NA MOSCA!",
+    "🥳 SIM! VENDEU!",
   ],
-  primeira: [
-    "☀️ ABRIU O PLACAR, {nome}! Hoje promete!",
-    "🚀 DECOLOU! Primeira venda do dia!",
-    "🔥 {nome} já começou PEGANDO FOGO!",
-    "🎯 Primeira do dia: NA MOSCA!",
-    "😍 Que jeito LINDO de começar, {nome}!",
-    "⚽ GOOOL! {nome} abriu o placar!",
-  ],
+  primeira: ["⚽ GOOOL! 1ª DO DIA!", "🚀 DECOLOU!", "☀️ ABRIU O PLACAR!", "🔥 COMEÇOU PEGANDO FOGO!", "💥 1ª DO DIA! BORA!", "⚡ JÁ SAIU VENDENDO!"],
   embalo: [
-    "🔥 Hoje você tá DEMAIS, {nome}! {vendas} vendas!",
-    "🚀 {vendas} VENDAS HOJE! Alguém segura {nome}?",
-    "🤯 {vendas} vendas num dia só! QUE ISSO, {nome}?!",
-    "✈️ TÁ VOANDO! Já são {vendas} hoje!",
-    "😎 {vendas} vendas! Olha a FASE de {nome}!",
-    "🎶 Virou festa: {vendas} vendas hoje, {nome}!",
-    "⚡ {nome} LIGOU O TURBO! {vendas} vendas!",
+    "🔥🔥🔥 {vendas} HOJE!",
+    "🚀 {vendas} VENDAS! VOOU!",
+    "🤯 {vendas} HOJE?! QUE ISSO!",
+    "⚡ TURBO LIGADO! {vendas} HOJE!",
+    "😎 {vendas} VENDAS! QUE FASE!",
+    "💣 {vendas} HOJE! EXPLODIU!",
+    "🏎️ {NOME} TÁ VOANDO!",
   ],
-  imparavel: [
-    "👑 {vendas} VENDAS HOJE! {nome} é LENDA!",
-    "🌋 EM ERUPÇÃO! {vendas} vendas hoje, {nome}!",
-    "🤯🔥 {vendas} VENDAS! Isso é SURREAL, {nome}!",
-    "🦁 IMPARÁVEL! {vendas} vendas no mesmo dia!",
-    "🎆 {vendas} vendas! Que SHOW, {nome}!",
-  ],
-  meta50: [
-    "💪 METADE DA META JÁ É SUA, {nome}!",
-    "⚡ 50% BATIDOS! Que ritmo é esse?!",
-    "🏔️ Meio caminho CONQUISTADO, {nome}!",
-  ],
-  meta80: [
-    "👀🔥 80% DA META! Já dá pra VER a chegada!",
-    "🏁 RETA FINAL, {nome}! 80% já foi!",
-    "😱 80%! Tá quase, {nome}! QUASE!",
-  ],
-  meta100: [
-    "🏆🎉 META BATIDAAAA! VOCÊ CONSEGUIU, {nome}!",
-    "👑 100%! {nome} FEZ HISTÓRIA este mês!",
-    "🎆🥇 BATEU A META! Que ORGULHO, {nome}!",
-    "🤩🏆 É META! É FESTA! É {nome}!",
-  ],
-  lider: [
-    "🥇 VOCÊ É Nº 1! O topo é SEU, {nome}!",
-    "👑 {nome} ASSUMIU O TRONO!",
-    "🚀🥇 PASSOU TODO MUNDO! Liderança é sua!",
-    "🏎️💨 ULTRAPASSAGEM! {nome} na liderança!",
-  ],
-  corrida: [
-    "👀 {lider} tá na frente, hein! Vai deixar passar?",
-    "🚨 MUDOU O TOPO! {lider} assumiu a ponta!",
-    "🏎️💨 {lider} ACELEROU! Bora buscar, {nome}?",
-    "👑 {lider} pegou a coroa! Vai buscar, {nome}?",
-    "🔥 A corrida ESQUENTOU! {lider} lidera!",
-    "😏 {lider} tá no topo. E aí, {nome}, vai encarar?",
-  ],
+  imparavel: ["👑 {vendas} VENDAS! LENDA!", "🌋 {vendas} HOJE! ERUPÇÃO!", "🦁 IMPARÁVEL! {vendas} HOJE!", "🤯🔥 {vendas} VENDAS! SURREAL!", "🎆 {vendas} HOJE! QUE SHOW!"],
+  meta50: ["💪 METADE JÁ FOI!", "⚡ 50% DA META!", "🔥 MEIA META NO BOLSO!"],
+  meta80: ["😱 80%! TÁ QUASE!", "🏁 RETA FINAL! 80%!", "👀 80%! FALTA POUCO!"],
+  meta100: ["🏆 META! META! META!", "🏆🎉 BATEU A META!", "👑 100%! {NOME} CONSEGUIU!", "🎆 META BATIDAAAA!"],
+  lider: ["🥇 Nº 1! É VOCÊ!", "👑 O TOPO É SEU!", "🏎️💨 ULTRAPASSOU!", "🚀 {NOME} NA PONTA!"],
+  corrida: ["👀 {LIDER} PASSOU!", "🚨 {LIDER} NA PONTA!", "🏎️💨 {LIDER} ACELEROU!", "👑 {LIDER} PEGOU A COROA!", "😏 {LIDER} TÁ NA FRENTE!", "🔥 {LIDER} NO TOPO!"],
 }
 
 const CORPOS = {
-  incentivo: [
-    "🔥 {pct}% da sua meta do mês já é SUA!",
-    "📈 Olha isso: {pct}% da meta! Que orgulho!",
-    "💚 {pct}% da meta conquistados. Mérito SEU!",
-    "✨ Você já fez {pct}% da meta do mês!",
-  ],
-  semMeta: ["✨ Curte esse momento, ele é SEU!", "💚 Mérito todo seu!", "👏 Seu esforço virou resultado!"],
-  metaBatida: [
-    "🥹 {pct}% da meta! Cada conversa valeu. Comemora MUITO!",
-    "🍾 {pct}% da meta! Respira, sorri e comemora: é tudo SEU!",
-  ],
-  corrida: [
-    "💪 Você está em {posicao}º, com {pct}% da sua meta. O jogo tá aberto!",
-    "⚡ {posicao}º lugar e {pct}% da sua meta. Bora pra cima!",
-  ],
+  incentivo: ["🔥 {pct}% da meta!", "📈 {pct}% da meta já é sua!", "💚 {pct}% da meta. Mérito seu!", "⚡ {pct}% da meta e subindo!"],
+  semMeta: ["✨ Mérito seu!", "👏 Que momento!", "💚 Curte, é seu!"],
+  metaBatida: ["🥹 {pct}% da meta! COMEMORA!", "🍾 {pct}%! É TUDO SEU!"],
+  corrida: ["👀 Vai deixar? Você: {posicao}º, {pct}% da meta.", "🏁 Bora buscar! Você: {posicao}º, {pct}% da meta.", "💪 Dá o troco! Você: {posicao}º, {pct}% da meta."],
 }
 
 function escolher(lista, semente) {
@@ -115,7 +70,11 @@ function escolher(lista, semente) {
 }
 
 function preencher(frase, dados) {
-  return frase.replace(/\{(\w+)\}/g, (tudo, chave) => (dados[chave] != null ? String(dados[chave]) : tudo))
+  return frase.replace(/\{(\w+)\}/g, (tudo, chave) => {
+    if (dados[chave] != null) return String(dados[chave])
+    const valor = dados[chave.toLowerCase()]
+    return valor != null && chave === chave.toUpperCase() ? String(valor).toLocaleUpperCase("pt-BR") : tudo
+  })
 }
 
 function primeiroNome(nome) {

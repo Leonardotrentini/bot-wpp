@@ -81,13 +81,17 @@ function contas() {
   ok("ranking por % da própria meta, com empate")
 
   const dados = { nome: "Maximiliano", lider: "Maximiliano", vendas: 12, pct: 100, posicao: 12 }
-  for (const [grupo, lista] of [...Object.entries(FRASES), ...Object.entries(CORPOS)]) {
+  const grupos = [
+    ...Object.entries(FRASES).map(([g, l]) => [g, l, 32]),
+    ...Object.entries(CORPOS).map(([g, l]) => [g, l, 60]),
+  ]
+  for (const [grupo, lista, limite] of grupos) {
     assert.equal(new Set(lista).size, lista.length, grupo)
     for (const x of lista) {
       const pronta = preencher(x, dados)
       assert.ok(!/[{}]/.test(pronta), pronta)
       assert.match(pronta, /\p{Extended_Pictographic}/u, pronta)
-      assert.ok(pronta.length <= 80, pronta)
+      assert.ok(pronta.length <= limite, pronta)
     }
   }
   const marcoDe = (n) => escolherMarco({ mes: "2026-12", dia: "2026-12-01", antes: 10, depois: 20, vendasHoje: n }).frases
@@ -213,7 +217,7 @@ async function main() {
   let e = await venda(ana, c1, 5000, noMeio)
   assert.equal(e.filter((x) => x.tipo === "corrida").length, 1)
   assert.equal(e.find((x) => x.tipo === "corrida").userId, beto.id)
-  assert.match(e.find((x) => x.tipo === "corrida").titulo, /Ana/)
+  assert.match(e.find((x) => x.tipo === "corrida").titulo, /ana/i)
   assert.ok(!/R\$/.test(e.find((x) => x.tipo === "corrida").corpo))
   e = await venda(beto, c3, 9000, noMeio)
   assert.deepEqual(e.filter((x) => x.tipo === "corrida").map((x) => x.userId), [ana.id])
