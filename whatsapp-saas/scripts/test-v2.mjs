@@ -23,6 +23,7 @@ const SCREENS = {
   funil: '/dashboard/crm', etapas: '/dashboard/crm?abrir=etapas', fluxos: '/dashboard/crm?tab=fluxos', agentes: '/dashboard/crm?tab=agentes', agendadas: '/dashboard/crm?tab=agendados',
   vendas: '/dashboard/sales', contatos: '/dashboard/members', envios: '/dashboard/automations', modelos: '/dashboard/automations/library', sequencias: '/dashboard/automations/cadences',
   anuncios: '/dashboard/integrations', analise: '/dashboard/analysis', ajustes: '/dashboard/settings',
+  roteiros: '/dashboard/roteiros', roteirosprontos: '/dashboard/roteiros?aba=prontos&nicho=fitness', roteirofeito: '/dashboard/roteiros?id=rt1', mensagemfeita: '/dashboard/roteiros?id=rt2', meusroteiros: '/dashboard/roteiros?aba=meus',
   metas: '/dashboard/metas', metasVendedores: '/dashboard/metas', metasRanking: '/dashboard/metas', metasConfigurar: '/dashboard/metas', metasAvisos: '/dashboard/metas',
   checklist: '/dashboard/checklist', checklistLista: '/dashboard/checklist', checklistVendedor: '/dashboard/checklist', checklistRanking: '/dashboard/checklist', checklistPontos: '/dashboard/checklist',
   disparos: '/dashboard/disparos', disparosSairam: '/dashboard/disparos', disparoDetalhe: '/dashboard/disparos', disparoNovo: '/dashboard/disparos', disparoMensagem: '/dashboard/disparos', disparoRitmo: '/dashboard/disparos', disparoRevisao: '/dashboard/disparos',

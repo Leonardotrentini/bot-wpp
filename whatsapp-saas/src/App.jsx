@@ -24,6 +24,7 @@ const Disparos = page(() => import('./pages/dashboard/Disparos.jsx'), 'Disparos'
 const Orcamentos = page(() => import('./pages/dashboard/Orcamentos.jsx'), 'Orcamentos')
 const Checklist = page(() => import('./pages/dashboard/Checklist.jsx'), 'Checklist')
 const Metas = page(() => import('./pages/dashboard/Metas.jsx'), 'Metas')
+const Roteiros = page(() => import('./pages/dashboard/Roteiros.jsx'), 'Roteiros')
 const Members = page(() => import('./pages/dashboard/Members.jsx'), 'Members')
 const Integrations = page(() => import('./pages/dashboard/Integrations.jsx'), 'Integrations')
 const Sales = page(() => import('./pages/dashboard/Sales.jsx'), 'Sales')
@@ -103,6 +104,7 @@ export default function App() {
         <Route path="orcamentos" element={<Orcamentos />} />
         <Route path="checklist" element={<Checklist />} />
         <Route path="metas" element={<Metas />} />
+        <Route path="roteiros" element={<Roteiros />} />
         <Route path="sales" element={<Sales />} />
         <Route
           path="analysis"

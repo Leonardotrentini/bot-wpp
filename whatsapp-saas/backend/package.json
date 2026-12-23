@@ -22,6 +22,8 @@
     "test:metas": "node scripts/_test-metas.js",
     "test:checklist": "node scripts/_test-checklist.js",
     "test:orcamentos": "node scripts/_test-orcamentos.js",
+    "test:roteiros": "node scripts/test-roteiros.js",
+    "test:biblioteca": "node scripts/conferir-roteiros.js && node scripts/test-biblioteca-automacoes.js",
     "test:quadros": "node scripts/_test-quadros.js",
     "test:quadros:empresa": "node scripts/_test-quadros-empresa.js",
     "test:quadros:auditoria": "node scripts/_test-quadros-auditoria.js",

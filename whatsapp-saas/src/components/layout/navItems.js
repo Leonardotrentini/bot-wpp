@@ -12,6 +12,7 @@ import {
   ReceiptText,
   ShieldCheck,
   Trophy,
+  Video,
   UsersRound,
   Workflow,
 } from 'lucide-react'
@@ -29,6 +30,7 @@ export const NAV = [
   { id: 'automacoes', to: '/dashboard/crm?tab=fluxos', label: 'Automações', icon: Workflow, group: 2 },
   { id: 'agentes', to: '/dashboard/crm?tab=agentes', label: 'Agentes de IA', icon: Bot, group: 2 },
   { id: 'disparos', to: '/dashboard/disparos', label: 'Disparos', icon: Send, group: 2, disparos: true },
+  { id: 'roteiros', to: '/dashboard/roteiros', label: 'Gerador de Roteiro', icon: Video, group: 2 },
   { id: 'grupos', to: '/dashboard/groups', label: 'Grupos', icon: UsersRound, group: 2 },
   { id: 'anuncios', to: '/dashboard/integrations', label: 'Anúncios', icon: Megaphone, group: 2, ownerOnly: true },
   { id: 'analise', to: '/dashboard/analysis', label: 'Análise', icon: ChartNoAxesColumn, group: 3, analysis: true },
