@@ -131,6 +131,11 @@ async function activateNextDelivery(prisma, completedRow) {
 
 async function recoverStaleSendingDeliveries(prisma) {
   const cutoff = new Date(Date.now() - CRM_DELIVERY_STALE_MS)
+  // Áudio do SDR interrompido (ex.: deploy no meio): não reenvia sozinho, a resposta é que roda de novo.
+  await prisma.crmDelivery.updateMany({
+    where: { status: "sending", kind: "agent_media", sourceId: "sdr:audio", updatedAt: { lt: cutoff } },
+    data: { status: "cancelled", error: "Áudio interrompido.", mediaBase64: null },
+  })
   const { count } = await prisma.crmDelivery.updateMany({
     where: { status: "sending", updatedAt: { lt: cutoff } },
     data: { status: "pending", error: null },

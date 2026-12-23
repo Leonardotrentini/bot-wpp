@@ -69,6 +69,8 @@ const MODO = { rascunho: "só sugerir", auto: "automático" }
 /** Evento gravado → [rótulo, detalhe]. O que não está aqui é controle interno e não aparece na barra. */
 const EVENTO = {
   auto_sent: (p) => [p.fuTouch ? `follow-up ${p.fuTouch}` : "respondeu", Number(p.parts) > 1 ? `${p.parts} balões` : ""],
+  audio_enviado: (p) => ["respondeu em áudio", Number(p.duracaoSeg) > 0 ? `${p.duracaoSeg}s` : ""],
+  audio_em_texto: (p) => ["áudio virou texto", motivo(p.motivo)],
   opening_fixed: () => ["abertura fixa", ""],
   draft_created: () => ["sugeriu uma resposta", ""],
   draft_approved: () => ["sugestão enviada", ""],

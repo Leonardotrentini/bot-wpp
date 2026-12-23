@@ -129,7 +129,7 @@ async function detectOpeningPhase(prisma, conversation) {
     select: { fromMe: true, body: true, source: true, timestamp: true },
   })
   const msgs = recent.slice().reverse()
-  const ours = msgs.filter((m) => m.fromMe && ["sdr", "ai_sdr", "ai", "flow"].includes(m.source))
+  const ours = msgs.filter((m) => m.fromMe && ["sdr", "ai_sdr", "ai", "flow", "agent_media"].includes(m.source))
   // Frase pronta do anúncio não conta como fala do lead (painel: Follow-up › frases de anúncio).
   const isAd = require("./crmAiSdrSettings").isAdPhrase
   const theirs = msgs.filter((m) => !m.fromMe && !isAd(m.body))

@@ -285,6 +285,15 @@ const FIELD_DEFS = [
   { key: "formato.debounceMinSeg", section: "formato", label: "Debounce (junta mensagens picadas) — mínimo (s)", type: "number", min: 0, max: 300 },
   { key: "formato.debounceMaxSeg", section: "formato", label: "Debounce — máximo (s)", type: "number", min: 0, max: 300 },
 
+  // ── Áudio (crmAiSdrAudio.js). Desligado = o SDR só responde em texto. ──
+  { key: "audio.ativo", section: "audio", label: "Responder em áudio", type: "bool" },
+  { key: "audio.voz", section: "audio", label: "Voz", type: "voice" },
+  { key: "audio.quando", section: "audio", label: "Quando", type: "enum", options: [{ value: "lead_audio", label: "Só quando o lead manda áudio" }] },
+  { key: "audio.limiteConversaDia", section: "audio", label: "Máx. de áudios por conversa por dia", type: "int", min: 1, max: 50 },
+  { key: "audio.maxCaracteres", section: "audio", label: "Tamanho máximo do áudio (caracteres)", type: "int", min: 50, max: 1000 },
+  { key: "audio.telefonesTeste", section: "audio", label: "Telefones de teste", type: "phones", max: 50 },
+  { key: "audio.liberarTodos", section: "audio", label: "Liberar para todos os leads", type: "bool" },
+
   // ── Follow-up: lead que NUNCA respondeu ──
   {
     key: "cadenciaNova.toques",
@@ -549,6 +558,14 @@ function buildDefaults() {
     "formato.debounceMinSeg": Number(process.env.AI_SDR_DEBOUNCE_MIN_MS || 15000) / 1000,
     "formato.debounceMaxSeg": Number(process.env.AI_SDR_DEBOUNCE_MAX_MS || 20000) / 1000,
 
+    "audio.ativo": false,
+    "audio.voz": "",
+    "audio.quando": "lead_audio",
+    "audio.limiteConversaDia": 5,
+    "audio.maxCaracteres": 400,
+    "audio.telefonesTeste": ["5545999049134"],
+    "audio.liberarTodos": false,
+
     // Lead que nunca respondeu: 1º toque em 2h com algo novo; depois segue os prazos da cadência normal (toques 3–7).
     "cadenciaNova.toques": [
       { horas: 2, angulo: "algo novo deste lead (perfil, produto ou mercado) — proibido repetir o pedido de nome/@", ativo: true },
@@ -662,6 +679,10 @@ function normalizeValue(def, raw) {
     const opts = enumOptions(def).map((o) => o.value)
     if (!opts.includes(raw)) return fail("opção inválida (" + opts.join(", ") + ")")
     return { value: raw }
+  }
+  if (def.type === "voice") {
+    const v = String(raw ?? "").trim()
+    return /^[\w-]{0,120}$/.test(v) ? { value: v } : fail("voz inválida")
   }
   if (def.type === "list" || def.type === "phones") {
     const arr = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/\r?\n/) : null
@@ -1137,6 +1158,7 @@ function warnings(s = get()) {
     if (s["downsell.modo"] === "sdr" || offersLib.ativas(s["ofertas.lista"]).some(noLugarDoDownsell)) continue
     out.push(`Regra "${r.nome}": ela tira a passagem fixa da consultoria, mas só vale depois de enviar "${r.condicao.valores.join('" ou "')}", e no modo Manual o SDR não fala preço. Um lead interessado ficaria sem ninguém avisado. Ligue a regra a uma oferta no lugar da consultoria.`)
   }
+  out.push(...require("./crmAiSdrAudio").avisos(s))
   if (!s["pendencia.lembrar"]) {
     const { temLembretes, prometeRetorno } = require("./handoffRules")
     const semLembrete = regras.filter((r) => r.ativo && r.acao.parar && !temLembretes(r)).map((r) => `"${r.nome}"`)

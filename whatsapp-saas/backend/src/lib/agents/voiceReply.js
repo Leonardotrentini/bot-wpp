@@ -88,9 +88,31 @@ async function leadMandouAudio(prisma, conv, state) {
   return rows.some((m) => mediaKind(m) === "audio")
 }
 
-async function audiosHoje(prisma, conv, tz, now) {
+/** Começo do dia de hoje no fuso dado. */
+function inicioDoDia(tz, now = new Date()) {
   const p = parts(now, tz)
-  return prisma.crmAiAgentEvent.count({ where: { conversationId: conv.id, type: EVENT_OK, createdAt: { gte: localToDate(p.y, p.mo, p.d, 0, 0, tz) } } })
+  return localToDate(p.y, p.mo, p.d, 0, 0, tz)
+}
+
+async function audiosHoje(prisma, conv, tz, now) {
+  return prisma.crmAiAgentEvent.count({ where: { conversationId: conv.id, type: EVENT_OK, createdAt: { gte: inicioDoDia(tz, now) } } })
+}
+
+/**
+ * Parte comum aos agentes v2 e ao SDR: conteúdo, chave, voz ativada e limite do dia.
+ * contarHoje = quantos áudios já saíram hoje nesta conversa. Devolve { items, motivo }.
+ */
+async function planejar(prisma, { organizationId, voz, baloes, contarHoje }) {
+  const texto = (motivo) => ({ items: baloes, motivo })
+  const plano = separar(baloes, voz.maxCaracteres)
+  if (plano.motivo) return plano
+  const row = await creds.getRow(prisma, organizationId)
+  if (!row?.minimaxKeyEnc) return texto("falta a chave MiniMax da empresa")
+  if (!voz.vozId) return texto("nenhuma voz escolhida")
+  // O 1º uso de uma voz clonada cobra uma taxa: só o dono aceita isso, no painel.
+  if (voice.isPending(row, voz.vozId)) return texto('voz ainda não ativada em "Ouvir vozes"')
+  if ((await contarHoje()) >= voz.limiteConversaDia) return texto("limite de áudios do dia nesta conversa")
+  return plano
 }
 
 /**
@@ -104,15 +126,7 @@ async function preparar(deps, { agent, conv, config, baloes, audioDoLead, telefo
   if (voz.quando !== "sempre" && !audioDoLead) return texto()
   try {
     if (SO_TELEFONES_DO_PILOTO && !telefoneDePiloto) return texto("por enquanto o áudio só sai para telefones do piloto")
-    const plano = separar(baloes, voz.maxCaracteres)
-    if (plano.motivo) return plano
-    const row = await creds.getRow(deps.prisma, agent.organizationId)
-    if (!row?.minimaxKeyEnc) return texto("falta a chave MiniMax da empresa")
-    if (!voz.vozId) return texto("nenhuma voz escolhida")
-    // O 1º uso de uma voz clonada cobra uma taxa: só o dono aceita isso, no painel.
-    if (voice.isPending(row, voz.vozId)) return texto('voz ainda não ativada em "Ouvir vozes"')
-    if ((await audiosHoje(deps.prisma, conv, config.equipe.timezone, now)) >= voz.limiteConversaDia) return texto("limite de áudios do dia nesta conversa")
-    return plano
+    return await planejar(deps.prisma, { organizationId: agent.organizationId, voz, baloes, contarHoje: () => audiosHoje(deps.prisma, conv, config.equipe.timezone, now) })
   } catch (err) {
     console.warn("[agents] preparar áudio:", err?.message || err)
     return texto("falha ao preparar o áudio")
@@ -128,12 +142,31 @@ async function registrarTexto(deps, { agent, conv, motivo, audio = null }) {
  * Devolve { ok: true } | { ok: false, texto: true } (nada saiu: mande em texto) | { ok: false, error }.
  */
 async function enviar(deps, { agent, conv, config, item, presenceMs = 0 }) {
+  return enviarNota(deps, {
+    organizationId: agent.organizationId,
+    sourceId: `agent:${agent.id}`,
+    conv,
+    voz: config.midia.voz,
+    item,
+    presenceMs,
+    registrar: (e) => ops.logEvent(deps.prisma, { agent, conv, ...e }),
+  })
+}
+
+/**
+ * Envio comum aos agentes v2 e ao SDR. registrar({ type, payload, model, costUsd }) grava o evento de quem chamou.
+ * textoSeRecusado: o WhatsApp devolveu erro para o áudio → { texto: true } (o padrão é não mandar mais nada).
+ */
+async function enviarNota(deps, { organizationId, sourceId, conv, voz, item, presenceMs = 0, registrar, textoSeRecusado = false }) {
   const { prisma } = deps
-  const voz = config.midia.voz
+  const emTexto = async (motivo) => {
+    await registrar({ type: EVENT_TEXTO, payload: { motivo: String(motivo).slice(0, 200) }, model: audio?.model || null, costUsd: audio?.costUsd || 0 })
+    return { ok: false, texto: true }
+  }
   let audio = null
   let row = null
   try {
-    const { minimax } = await creds.resolveOrgKeys(prisma, agent.organizationId)
+    const { minimax } = await creds.resolveOrgKeys(prisma, organizationId)
     if (!minimax) throw new Error("falta a chave MiniMax da empresa")
     audio = await voice.synthesize(minimax, { voiceId: voz.vozId, model: voz.modelo, text: item.falar, speed: voz.velocidade }, { fetchImpl: deps.fetchImpl || fetch, timeoutMs: 30000 })
     row = await prisma.crmDelivery.create({
@@ -142,7 +175,7 @@ async function enviar(deps, { agent, conv, config, item, presenceMs = 0 }) {
         conversationId: conv.id,
         remoteJid: conv.remoteJid,
         kind: "agent_media",
-        sourceId: `agent:${agent.id}`,
+        sourceId,
         body: item.falar,
         mediaType: "audio",
         mediaBase64: audio.base64,
@@ -156,20 +189,16 @@ async function enviar(deps, { agent, conv, config, item, presenceMs = 0 }) {
     await (deps.deliverCrmRow || require("../crmDelivery").processOneDelivery)(deps, row, { chain: false })
   } catch (err) {
     console.warn("[agents] áudio:", err?.message || err)
-    if (!row) {
-      await registrarTexto(deps, { agent, conv, motivo: String(err?.message || err).slice(0, 200), audio })
-      return { ok: false, texto: true }
-    }
+    if (!row) return emTexto(err?.message || err)
   }
   const fim = await prisma.crmDelivery.findUnique({ where: { id: row.id } })
-  if (fim?.status === "sent" || fim?.providerMessageId) {
-    await ops.logEvent(prisma, { agent, conv, type: EVENT_OK, payload: { caracteres: audio.chars, duracaoSeg: audio.durationMs ? Math.round(audio.durationMs / 1000) : null, voz: voz.vozNome || voz.vozId }, model: audio.model, costUsd: audio.costUsd })
+  if (fim?.status === "sent" || (fim?.providerMessageId && !textoSeRecusado)) {
+    await registrar({ type: EVENT_OK, payload: { caracteres: audio.chars, duracaoSeg: audio.durationMs ? Math.round(audio.durationMs / 1000) : null, voz: voz.vozNome || voz.vozId }, model: audio.model, costUsd: audio.costUsd })
     return fim.status === "sent" ? { ok: true } : { ok: false, error: fim.error || "WhatsApp não confirmou o áudio." }
   }
   // Não saiu: garante que a fila não tente de novo depois do texto.
   if (["pending", "sending"].includes(fim?.status)) await prisma.crmDelivery.update({ where: { id: row.id }, data: { status: "cancelled", error: "Áudio trocado por texto.", mediaBase64: null } })
-  await registrarTexto(deps, { agent, conv, motivo: `o áudio não saiu: ${fim?.error || "falha no envio"}`.slice(0, 200), audio })
-  return { ok: false, texto: true }
+  return emTexto(`o áudio não saiu: ${fim?.error || "falha no envio"}`)
 }
 
-module.exports = { SO_TELEFONES_DO_PILOTO, precisaTexto, textoFalado, separar, leadMandouAudio, preparar, registrarTexto, enviar }
+module.exports = { EVENT_OK, EVENT_TEXTO, SO_TELEFONES_DO_PILOTO, precisaTexto, textoFalado, separar, leadMandouAudio, inicioDoDia, planejar, preparar, registrarTexto, enviar, enviarNota }
