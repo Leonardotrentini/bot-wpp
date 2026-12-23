@@ -29,7 +29,6 @@ const itemSchema = z.object({
   detalhe: texto(200),
   quantidade: z.number().int().min(1, "Quantidade mínima é 1.").max(1_000_000),
   valorUnitario: z.number().int().min(0).max(MAX_TOTAL),
-  foto: imagem(150_000),
 })
 
 const orcamentoSchema = z.object({

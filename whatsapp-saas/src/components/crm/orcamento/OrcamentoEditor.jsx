@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ImagePlus, Plus, Send, Trash2, X } from 'lucide-react'
+import { Plus, Send, Trash2, X } from 'lucide-react'
 import { Modal } from '../../common/Modal.jsx'
 import { Button } from '../../common/Button.jsx'
 import { Spinner } from '../../common/Spinner.jsx'
@@ -10,17 +10,17 @@ import {
   calcularTotais,
   centesimosParaTexto,
   formatarTelefone,
-  imagemParaDataUrl,
   lerCentesimos,
   numeroOrcamento,
 } from '../../../lib/orcamento.js'
 import { BuscaContato } from './BuscaContato.jsx'
+import { LogoEmpresa } from './LogoEmpresa.jsx'
 import { enviarOrcamento } from './enviarOrcamento.js'
 import { Campo, areaClass, inputClass } from './campos.jsx'
 
 const MAX_ITENS = 60
 let seq = 0
-const itemVazio = () => ({ key: ++seq, descricao: '', detalhe: '', quantidade: '1', valor: '', foto: null })
+const itemVazio = () => ({ key: ++seq, descricao: '', detalhe: '', quantidade: '1', valor: '' })
 
 const dadosDoContato = (c) => ({
   contactId: c?.id || null,
@@ -63,7 +63,6 @@ function formDoOrcamento(o) {
       detalhe: i.detalhe || '',
       quantidade: String(i.quantidade),
       valor: centesimosParaTexto(i.valorUnitario),
-      foto: i.foto || null,
     })),
     descontoTipo: o.descontoTipo,
     desconto: centesimosParaTexto(o.descontoEntrada),
@@ -80,10 +79,11 @@ function formDoOrcamento(o) {
  * `onSent` recebe { orcamento, contact } quando "Salvar e enviar" dá certo.
  * `contact` já vem escolhido quando aberto pela conversa; `duplicar` abre a cópia de `orcamentoId`.
  */
-export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar = false, onClose, onSaved, onSent }) {
+export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar = false, onClose, onSaved, onSent, onConfig }) {
   const toast = useToast()
   const [form, setForm] = useState(null)
   const [original, setOriginal] = useState(null)
+  const [empresa, setEmpresa] = useState(null) // { config, podeEditar }
   const [erro, setErro] = useState('')
   const [saving, setSaving] = useState('') // '' | 'ver' | 'enviar'
   const inicial = useRef({ contact, orcamentoId, duplicar })
@@ -94,8 +94,9 @@ export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar =
     const carregar = async () => {
       try {
         if (id) {
-          const { data } = await getOrcamento(id)
+          const [{ data }, cfg] = await Promise.all([getOrcamento(id), getOrcamentoConfig()])
           if (cancelado) return
+          setEmpresa(cfg.data)
           if (!copia) setOriginal(data.orcamento)
           setForm(formDoOrcamento(data.orcamento))
         } else {
@@ -104,7 +105,9 @@ export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar =
             getOrcamentoConfig(),
             c?.id ? getOrcamentoContatos({ id: c.id }).catch(() => null) : null,
           ])
-          if (!cancelado) setForm(formInicial({ ...c, ...achado?.data?.contatos?.[0] }, cfg.data.config))
+          if (cancelado) return
+          setEmpresa(cfg.data)
+          setForm(formInicial({ ...c, ...achado?.data?.contatos?.[0] }, cfg.data.config))
         }
       } catch (err) {
         if (!cancelado) setErro(err?.response?.data?.message || 'Não foi possível abrir o orçamento.')
@@ -121,23 +124,11 @@ export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar =
   const patchItem = (key, p) =>
     setForm((f) => ({ ...f, itens: f.itens.map((i) => (i.key === key ? { ...i, ...p } : i)) }))
 
-  const escolherFoto = async (key, e) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    try {
-      patchItem(key, { foto: await imagemParaDataUrl(file, { max: 360, formato: 'jpeg' }) })
-    } catch (err) {
-      toast.error(err.message)
-    }
-  }
-
   const itens = (form?.itens || []).map((i) => ({
     descricao: i.descricao.trim(),
     detalhe: i.detalhe.trim(),
     quantidade: Number(i.quantidade),
     valorUnitario: lerCentesimos(i.valor),
-    foto: i.foto,
   }))
   const descontoEntrada = lerCentesimos(form?.desconto)
   const frete = lerCentesimos(form?.frete)
@@ -240,6 +231,17 @@ export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar =
           ) : null}
 
           <section className="space-y-3">
+            <h3 className="text-sm font-semibold text-ink">Logo da empresa</h3>
+            <LogoEmpresa
+              {...empresa}
+              onConfig={(config) => {
+                setEmpresa((e) => ({ ...e, config }))
+                onConfig?.(config)
+              }}
+            />
+          </section>
+
+          <section className="space-y-3">
             <h3 className="text-sm font-semibold text-ink">Cliente</h3>
             {form.contactId ? (
               <div className="flex items-center justify-between gap-3 rounded-lg border border-line bg-sel px-3 py-2 text-sm text-ink">
@@ -284,34 +286,6 @@ export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar =
             <h3 className="text-sm font-semibold text-ink">Peças</h3>
             {form.itens.map((item, n) => (
               <div key={item.key} className="flex gap-3 rounded-xl border border-line bg-s1 p-3">
-                <div className="shrink-0">
-                  <label
-                    title={item.foto ? 'Trocar foto' : 'Adicionar foto'}
-                    className="flex h-16 w-16 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-field text-ink3 hover:border-go hover:text-go"
-                  >
-                    {item.foto ? (
-                      <img src={item.foto} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      <ImagePlus className="h-5 w-5" />
-                    )}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="sr-only"
-                      aria-label={`Foto do item ${n + 1}`}
-                      onChange={(e) => escolherFoto(item.key, e)}
-                    />
-                  </label>
-                  {item.foto ? (
-                    <button
-                      type="button"
-                      onClick={() => patchItem(item.key, { foto: null })}
-                      className="mt-1 w-16 text-center text-xs text-ink3 hover:text-err"
-                    >
-                      Remover
-                    </button>
-                  ) : null}
-                </div>
                 <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:grid-cols-12">
                   <input
                     className={`${inputClass} col-span-2 sm:col-span-7`}

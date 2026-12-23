@@ -2195,7 +2195,7 @@ model CrmOrcamento {
   clienteTelefone  String?
   clienteDocumento String?
   clienteEndereco  String?
-  /// [{ descricao, detalhe, quantidade, valorUnitario, foto }]
+  /// [{ descricao, detalhe, quantidade, valorUnitario }]
   itens            Json
   descontoTipo     String      @default("valor") // valor | percentual
   /// Centavos (valor) ou centésimos de % (percentual).

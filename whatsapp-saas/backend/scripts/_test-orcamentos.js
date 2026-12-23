@@ -119,7 +119,7 @@ async function main() {
   assert.equal(o.total, 82410)
   assert.equal(o.numero, 1)
   assert.equal(o.conversationId, conv.id)
-  assert.match(o.itens[0].foto, /^data:image\/jpeg/)
+  assert.equal(o.itens[0].foto, undefined) // tela antiga aberta ainda manda foto: ignora
   ok("cria com total calculado no servidor")
 
   const lote = await Promise.all(Array.from({ length: 8 }, () => api(vend, "POST", "", corpo)))

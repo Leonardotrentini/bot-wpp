@@ -156,12 +156,10 @@ function desenhar(doc, orc, config) {
 
   // ——— Itens ———
   const itens = orc.itens || []
-  const temFoto = itens.some((i) => i.foto)
-  const FOTO = 46
   const cTotal = { w: 86, x: W - M - 10 - 86 }
   const cUnit = { w: 80, x: cTotal.x - 80 - 6 }
   const cQtd = { w: 48, x: cUnit.x - 48 - 6 }
-  const dx = M + 10 + (temFoto ? FOTO + 12 : 0)
+  const dx = M + 10
   const dw = cQtd.x - dx - 8
 
   const cabecalhoTabela = () => {
@@ -179,18 +177,12 @@ function desenhar(doc, orc, config) {
     const hDesc = altura(item.descricao, dw, 10, "Helvetica-Bold")
     const hDet = item.detalhe ? altura(item.detalhe, dw, 8.5) + 2 : 0
     const hTexto = hDesc + hDet
-    const h = Math.max(hTexto, item.foto ? FOTO : 0) + 16
+    const h = hTexto + 16
     if (y + h > LIMITE) {
       novaPagina()
       cabecalhoTabela()
     }
     const meio = y + h / 2
-    if (item.foto) {
-      doc.save()
-      doc.roundedRect(M + 10, meio - FOTO / 2, FOTO, FOTO, 4).clip()
-      doc.image(bufferDe(item.foto), M + 10, meio - FOTO / 2, { cover: [FOTO, FOTO], align: "center", valign: "center" })
-      doc.restore()
-    }
     escrever(item.descricao, dx, meio - hTexto / 2, { fonte: "Helvetica-Bold", tam: 10, width: dw })
     if (item.detalhe) escrever(item.detalhe, dx, meio - hTexto / 2 + hDesc + 2, { tam: 8.5, c: SUAVE, width: dw })
     const ny = meio - 5
