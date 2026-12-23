@@ -35,6 +35,8 @@ const MP3 = Buffer.from("ID3-audio-falso")
 const realFetch = global.fetch
 let calls = []
 let reply = null
+let cloneReply = null
+const FILE_ID = "123456789012345683" // maior que o Number do JS aguenta sem arredondar
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status })
 const okVoices = {
   system_voice: [
@@ -48,16 +50,18 @@ const okVoices = {
 }
 global.fetch = async (url, init) => {
   if (!String(url).startsWith("https://")) return realFetch(url, init)
-  calls.push({ url: String(url), auth: init.headers.Authorization, body: init.body ? JSON.parse(init.body) : null })
+  calls.push({ url: String(url), auth: init.headers.Authorization, body: typeof init.body === "string" ? JSON.parse(init.body) : init.body || null, raw: init.body })
   if (reply) return reply()
   if (String(url).endsWith("/get_voice")) return json(okVoices)
+  if (String(url).endsWith("/files/upload")) return new Response(`{"file":{"file_id":${FILE_ID}},"base_resp":{"status_code":0}}`)
+  if (String(url).endsWith("/voice_clone")) return cloneReply ? cloneReply() : json({ demo_audio: "https://cdn.exemplo/x.mp3", extra_info: { usage_characters: 100 }, base_resp: { status_code: 0 } })
   if (String(url).endsWith("/t2a_v2")) return json({ data: { audio: MP3.toString("hex"), status: 2 }, extra_info: { usage_characters: 200, audio_length: 9000 }, base_resp: { status_code: 0 } })
   return json({})
 }
 
 async function main() {
   const app = express()
-  app.use(express.json())
+  app.use(express.json({ limit: "80mb" }))
   app.use("/api/agents", createAgentsV2Router())
   const server = http.createServer(app)
   await new Promise((r) => server.listen(0, "127.0.0.1", r))
@@ -117,9 +121,66 @@ async function main() {
   check("chave recusada fica marcada como inválida", r.body.minimax?.status === "invalida", r)
   reply = null
 
+  // ── gravar a própria voz ──
+  const { execFileSync } = require("child_process")
+  const grava = (seg) => execFileSync(require("ffmpeg-static"), ["-loglevel", "error", "-f", "lavfi", "-i", `sine=frequency=300:duration=${seg}`, "-c:a", "libopus", "-f", "webm", "-"], { maxBuffer: 1e8 }).toString("base64")
+  await req("PUT", "/keys/minimax", { apiKey: KEY })
+  const pedido = { nome: "  Leonardo  ", audioBase64: grava(12), text: "Oi!", model: "speech-2.8-turbo", autorizado: true }
+  n = calls.length
+  for (const [nome, extra, err] of [
+    ["sem autorização", { autorizado: "true" }, "CONSENT"],
+    ["sem nome", { nome: " " }, "VALIDATION"],
+    ["áudio curto", { audioBase64: grava(5) }, "VALIDATION"],
+    ["arquivo que não é áudio", { audioBase64: Buffer.from("nada disso").toString("base64") }, "VALIDATION"],
+    ["sem áudio", { audioBase64: null }, "VALIDATION"],
+  ]) {
+    r = await req("POST", "/voices/clone", { ...pedido, ...extra })
+    check(`clonar ${nome}: recusado sem chamar a MiniMax`, r.status === 400 && r.body.error === err && calls.length === n, r)
+  }
+  for (const [codigo, err] of [[2038, "CLONE_NOT_ALLOWED"], [1026, "AUDIO_REJECTED"]]) {
+    cloneReply = code(codigo)
+    r = await req("POST", "/voices/clone", pedido)
+    check(`clonar com erro ${codigo}: explica e não cadastra`, r.status === 400 && r.body.error === err && !row().minimaxVoices, r)
+  }
+  cloneReply = null
+  r = await req("POST", "/voices/clone", pedido)
+  const [up, cl] = calls.slice(-2)
+  const arquivo = up.body.get("file")
+  check("webm do navegador vira MP3 no envio", arquivo.type === "audio/mpeg" && up.body.get("purpose") === "voice_clone" && arquivo.size > 1000, arquivo)
+  check("file_id grande chega sem arredondar", cl.raw.includes(`"file_id":${FILE_ID},`), cl.raw)
+  const novo = r.body.voice?.id
+  check("voz criada com nome, amostra e id aceito pela MiniMax", r.status === 200 && r.body.voice.name === "Leonardo" && r.body.demoUrl && /^[A-Za-z][\w-]{6,254}[A-Za-z0-9]$/.test(novo), r)
+  check("a gravação não fica no banco", !JSON.stringify([row(), t("crmAiAgentAudit")]).includes(pedido.audioBase64.slice(0, 200)))
+  r = await req("GET", "/voices")
+  check("voz nova aparece antes do 1º uso", r.body.voices[0].id === novo && r.body.voices[0].pending === true, r.body.voices[0])
+  n = calls.length
+  r = await req("POST", "/voices/preview", { ...amostra, voiceId: novo })
+  check("1º uso pede confirmação da taxa, sem gastar", r.status === 409 && r.body.error === "VOICE_FEE" && calls.length === n, r)
+  reply = code(1008)
+  await req("POST", "/voices/preview", { ...amostra, voiceId: novo, aceitaTaxa: true })
+  reply = null
+  check("falha no 1º uso não marca como usada", row().minimaxVoices[0].used === false)
+  r = await req("POST", "/voices/preview", { ...amostra, voiceId: novo, aceitaTaxa: true })
+  check("com o OK gera, soma a taxa e marca como usada", r.status === 200 && Math.abs(r.body.costUsd - 1.512) < 1e-9 && row().minimaxVoices[0].used === true, r.body.costUsd)
+  r = await req("POST", "/voices/preview", { ...amostra, voiceId: novo })
+  check("2º uso não pede nem soma a taxa", r.status === 200 && r.body.costUsd === 0.012, r)
+  await req("PUT", "/voices/name", { voiceId: "minhaVoz01", nome: "Tamires" })
+  r = await req("GET", "/voices")
+  check("voz antiga ganha nome no lugar do código", r.body.voices.find((v) => v.id === "minhaVoz01").name === "Tamires", r.body.voices)
+  r = await req("PUT", "/voices/name", { voiceId: "Portuguese_CalmLeader", nome: "X" })
+  check("não renomeia voz do catálogo", r.status === 404, r)
+  row().minimaxVoices.find((v) => v.id === novo).createdAt = new Date(Date.now() - 8 * 864e5).toISOString()
+  r = await req("GET", "/voices")
+  check("voz que a MiniMax já apagou some depois de 7 dias", !r.body.voices.some((v) => v.id === novo))
+  row().minimaxVoices.find((v) => v.id === novo).createdAt = new Date().toISOString()
+  await req("PUT", "/keys/minimax", { apiKey: "outra-conta-minimax-1111" })
+  r = await req("GET", "/voices")
+  check("voz nova não aparece com a chave de outra conta", !r.body.voices.some((v) => v.id === novo))
+  check("clonar não coloca nada na fila do WhatsApp", !t("crmDelivery").length)
+
   scope = { orgId: "org_a", isOwner: false }
   n = calls.length
-  const vend = [await req("GET", "/voices"), await req("POST", "/voices/preview", amostra), await req("PUT", "/keys/minimax", { apiKey: KEY }), await req("DELETE", "/keys/minimax")]
+  const vend = [await req("POST", "/voices/clone", pedido), await req("PUT", "/voices/name", { voiceId: "minhaVoz01", nome: "Y" }), await req("GET", "/voices"), await req("POST", "/voices/preview", amostra), await req("PUT", "/keys/minimax", { apiKey: KEY }), await req("DELETE", "/keys/minimax")]
   check("vendedor não lista, não gera, não salva e não remove", vend.every((x) => x.status === 403) && calls.length === n, vend)
   scope = { orgId: "org_a", isOwner: true }
 
