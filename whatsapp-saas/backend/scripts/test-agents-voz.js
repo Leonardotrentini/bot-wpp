@@ -192,6 +192,15 @@ async function main() {
   check("depois do 1º uso o aviso some", r.length === 1 && r[0].pending === false, r)
   okVoices.voice_cloning.pop()
 
+  // ── velocidade na prévia ──
+  await req("POST", "/voices/preview", { ...amostra, velocidade: 1.2 })
+  check("prévia usa a velocidade escolhida", calls.at(-1).body.voice_setting.speed === 1.2)
+  await req("POST", "/voices/preview", amostra)
+  check("sem velocidade: normal", calls.at(-1).body.voice_setting.speed === 1)
+  n = calls.length
+  r = [await req("POST", "/voices/preview", { ...amostra, velocidade: 9 }), await req("POST", "/voices/preview", { ...amostra, velocidade: null })]
+  check("velocidade inválida é recusada sem gastar", r.every((x) => x.status === 400) && calls.length === n, r)
+
   // ── apagar voz ──
   await req("PUT", "/keys/minimax", { apiKey: KEY })
   const nova = async (nome) => (await req("POST", "/voices/clone", { ...pedido, nome })).body.voice.id

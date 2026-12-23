@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { RefreshCw, Wand2, FileText, Eye } from 'lucide-react'
 import { Button } from '../../common/Button.jsx'
 import { OffersEditor } from '../OffersEditor.jsx'
+import { VoiceReplyFields } from './VoiceReplyFields.jsx'
 import { RuleActionFields, RuleConditionFields } from '../RuleFields.jsx'
 import {
   Field,
@@ -909,18 +910,18 @@ function ConvivenciaSection({ cfg, set, meta, errors }) {
 // ───────────────────────── 12. Mídia ─────────────────────────
 function MidiaSection({ cfg, set, meta, keys }) {
   const md = cfg.midia
-  const tr = Object.keys(meta?.transcribe || { 'gpt-4o-mini-transcribe': 1, 'whisper-1': 1 })
+  const tr = meta?.transcribe || []
   const vision = (meta?.models || []).filter((m) => m.provider === 'openai' || m.provider === 'anthropic')
   return (
     <div className="space-y-4">
       {(md.audio.ativo || (md.imagem.ativo && vision.find((m) => m.id === md.imagem.modelo)?.provider === 'openai')) && !keys?.openai?.configured && (
         <Callout tone="error">Áudio e imagem com OpenAI usam a chave OpenAI da empresa. Conecte a chave ou desligue.</Callout>
       )}
-      <SectionCard title="Áudio" description="Transcreve o áudio do lead antes de responder.">
+      <SectionCard title="Ouvir áudios do cliente" description="Transcreve o áudio do lead antes de responder.">
         <Switch checked={md.audio.ativo} onChange={(v) => set('midia.audio.ativo', v)} label="Transcrever áudios" />
         <Grid>
           <Field label="Modelo">
-            <SelectInput value={md.audio.modelo} onChange={(v) => set('midia.audio.modelo', v)} options={tr.map((t) => ({ value: t, label: t }))} />
+            <SelectInput value={md.audio.modelo} onChange={(v) => set('midia.audio.modelo', v)} options={tr.map((t) => ({ value: t.id, label: t.label }))} />
           </Field>
           <Field label="Limite por conversa por dia">
             <NumberInput value={md.audio.limiteConversaDia} onChange={(v) => set('midia.audio.limiteConversaDia', v)} min={1} max={100} />
@@ -938,6 +939,7 @@ function MidiaSection({ cfg, set, meta, keys }) {
           </Field>
         </Grid>
       </SectionCard>
+      <VoiceReplyFields voz={md.voz} set={set} meta={meta} keys={keys} />
     </div>
   )
 }

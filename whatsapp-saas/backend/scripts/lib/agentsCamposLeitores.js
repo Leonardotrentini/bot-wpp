@@ -5,6 +5,8 @@
  */
 const r = (file, re) => ({ file, test: (s) => re.test(s) })
 const info = (porque) => ({ informativo: porque })
+// Está na tela de propósito, com aviso, mas o motor ainda não usa. Ao liberar o envio de áudio, troque por r(...).
+const espera = (porque) => ({ pendente: porque })
 
 module.exports = {
   "alertas.destinatarios.[].nome": info("rótulo do responsável na lista"),
@@ -85,6 +87,8 @@ module.exports = {
   "midia.imagem.ativo": r("compose.js", /midia\.imagem\.ativo/),
   "midia.imagem.limiteConversaDia": r("compose.js", /midia\.imagem\.limiteConversaDia/),
   "midia.imagem.modelo": r("compose.js", /midia\.imagem\.modelo/),
+  ...Object.fromEntries(["ativo", "quando", "vozId", "modelo", "velocidade", "limiteConversaDia", "maxCaracteres"].map((k) => [`midia.voz.${k}`, espera("envio de áudio ainda não liberado")])),
+  "midia.voz.vozNome": info("nome da voz para mostrar no painel"),
   regrasVersao: info("versão das regras do motor, gravada ao publicar"),
   "relatorio.ativo": r("engine.js", /relatorio\?\.ativo/),
   "relatorio.hora": r("engine.js", /relatorio\.hora/),

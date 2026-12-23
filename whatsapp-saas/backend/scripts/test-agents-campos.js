@@ -163,13 +163,33 @@ function checkFields() {
   const rest = [...all].filter((k) => !alive.has(k) && ![...alive].some((a) => a.startsWith(`${k}.[]`))).sort()
   const semLeitor = rest.filter((k) => !READERS[k])
   check("todo campo da configuração tem efeito no agente", semLeitor.length === 0, semLeitor)
-  const quebrados = rest.filter((k) => READERS[k] && !READERS[k].informativo && !READERS[k].test(src(READERS[k].file)))
+  const quebrados = rest.filter((k) => READERS[k] && !READERS[k].informativo && !READERS[k].pendente && !READERS[k].test(src(READERS[k].file)))
   check("os leitores dos campos continuam no motor", quebrados.length === 0, quebrados)
   const sobrando = Object.keys(READERS).filter((k) => !rest.includes(k))
   check("lista de leitores sem sobra", sobrando.length === 0, sobrando)
 
+  // Resposta em áudio: só configuração. Nada no motor pode ler enquanto o envio não for liberado.
+  const dir = path.join(__dirname, "../src/lib/agents")
+  const leem = fs.readdirSync(dir).filter((f) => f !== "config.js" && /midia\??\.voz/.test(fs.readFileSync(path.join(dir, f), "utf8")))
+  check("motor não usa a resposta em áudio (envio não liberado)", leem.length === 0, leem)
+  const telaVoz = fs.readFileSync(path.join(__dirname, "../../src/components/crm/agentsV2/VoiceReplyFields.jsx"), "utf8")
+  check("a tela avisa que o áudio ainda não é enviado", telaVoz.includes("ainda não envia áudio"))
+  const vozCfg = (voz) => cfgLib.validateConfig({ ...base, midia: { ...base.midia, voz: { ...base.midia.voz, ...voz } } })
+  const vozErros = (voz) => vozCfg(voz).errors.filter((e) => e.path.startsWith("midia.voz")).map((e) => e.path.split(".").pop())
+  check("áudio nasce desligado, inclusive em agente antigo", cfgLib.blankConfig().midia.voz.ativo === false && base.midia.voz.ativo === false && cfgLib.normalizeConfig({ midia: { audio: { ativo: true } } }).midia.voz.ativo === false)
+  check("agente antigo não ganha mudança para publicar", cfgLib.diffConfigs({ ...base, midia: { audio: base.midia.audio, imagem: base.midia.imagem } }, base).length === 0)
+  check("desligado não exige voz", vozErros({}).length === 0)
+  check("ligado sem voz: não publica", vozErros({ ativo: true }).join() === "vozId")
+  const bom = vozCfg({ ativo: true, vozId: "Vesto_x1" })
+  check("ligado com voz: publica e avisa que o envio não está liberado", !bom.errors.some((e) => e.path.startsWith("midia.voz")) && bom.warnings.some((w) => w.path === "midia.voz.ativo" && /só em texto/.test(w.msg)), bom.errors)
+  for (const [campo, ruins] of Object.entries({ quando: ["x", null], modelo: ["x", null], velocidade: [0.4, 2.1, null], limiteConversaDia: [0, 51, 1.5, null], maxCaracteres: [49, 1001, null] })) {
+    check(`áudio: ${campo} inválido é recusado`, ruins.every((v) => vozErros({ ativo: true, vozId: "Vesto_x1", [campo]: v }).join() === campo), ruins.map((v) => vozErros({ ativo: true, vozId: "Vesto_x1", [campo]: v })))
+  }
+  const copia = cfgLib.stripForCopy({ ...base, midia: { ...base.midia, voz: { ...base.midia.voz, ativo: true, vozId: "Vesto_x1", vozNome: "Leo" } } }).midia.voz
+  check("cópia para outra empresa não leva a voz", copia.ativo === false && copia.vozId === null && copia.vozNome === "", copia)
+
   // Tudo que a tela grava existe na configuração (senão o campo da tela não vai a lugar nenhum).
-  const jsx = fs.readFileSync(path.join(__dirname, "../../src/components/crm/agentsV2/sections.jsx"), "utf8")
+  const jsx = fs.readFileSync(path.join(__dirname, "../../src/components/crm/agentsV2/sections.jsx"), "utf8") + telaVoz
   const paths = [...jsx.matchAll(/\bset\(\s*(['"`])([^'"`]+)\1/g)].map((m) => m[2])
   const known = [...all]
   const orphan = [...new Set(paths)].filter((raw) => {

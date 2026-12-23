@@ -111,14 +111,15 @@ async function synthesize(apiKey, { voiceId, model, text, speed = 1 }, { fetchIm
   return { base64: audio.toString("base64"), mime: "audio/mpeg", model, chars, costUsd: voiceCost(model, chars), durationMs: Number(json.extra_info?.audio_length) || null }
 }
 
-async function preview(apiKey, { voiceId, model, text } = {}, opts = {}) {
+async function preview(apiKey, { voiceId, model, text, speed = 1 } = {}, opts = {}) {
   const id = typeof voiceId === "string" ? voiceId : ""
   const body = typeof text === "string" ? text.trim() : ""
   if (!id.trim() || id.length > 256) throw fail("VALIDATION", "Escolha uma voz.")
   if (!VOICE_MODELS.some((m) => m.id === model)) throw fail("VALIDATION", "Qualidade de voz desconhecida.")
   if (!body) throw fail("VALIDATION", "Escreva a frase da prévia.")
   if (body.length > PREVIEW_MAX_CHARS) throw fail("VALIDATION", `A prévia aceita até ${PREVIEW_MAX_CHARS} caracteres.`)
-  return synthesize(apiKey, { voiceId: id, model, text: body }, opts)
+  if (!(typeof speed === "number" && speed >= 0.5 && speed <= 2)) throw fail("VALIDATION", "Velocidade entre 0,5 e 2.")
+  return synthesize(apiKey, { voiceId: id, model, text: body, speed }, opts)
 }
 
 /** Qualquer gravação → MP3 mono (a MiniMax só aceita mp3, m4a e wav; o navegador grava webm). */

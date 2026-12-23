@@ -214,12 +214,12 @@ function createAgentsV2Router({ io = null } = {}) {
     "/voices/preview",
     wrap(async (req, res) => {
       const apiKey = await voiceKey(req)
-      const { voiceId, model, text, aceitaTaxa } = req.body || {}
+      const { voiceId, model, text, velocidade, aceitaTaxa } = req.body || {}
       const pending = voice.isPending(await creds.getRow(prisma, req.dataScope.orgId), voiceId)
       if (pending && aceitaTaxa !== true) {
         throw store.httpError(409, "VOICE_FEE", `O primeiro uso desta voz cobra US$ ${voice.CLONE_FEE_USD.toFixed(2)} na sua conta MiniMax.`)
       }
-      const out = await voice.preview(apiKey, { voiceId, model, text }).catch(voiceError)
+      const out = await voice.preview(apiKey, { voiceId, model, text, speed: velocidade }).catch(voiceError)
       if (pending) {
         out.costUsd += voice.CLONE_FEE_USD
         await voice.rememberVoice(prisma, req.dataScope.orgId, voiceId, { used: true })
