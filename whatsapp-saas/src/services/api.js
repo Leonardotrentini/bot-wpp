@@ -1624,6 +1624,61 @@ export async function getCrmSales({ from, to, q, page, limit, sellerUserId, tagI
   })
 }
 
+const SEM_ORCAMENTO_NA_DEMO = () => Promise.reject(new Error('Indisponível no modo demonstração.'))
+
+export async function getOrcamentoConfig() {
+  if (resolveUseRealApi()) return apiClient.get('/crm/orcamentos/config')
+  return mockResponse({ config: { cor: '#1d4836', validadeDias: 7 }, podeEditar: false })
+}
+
+export async function saveOrcamentoConfig(payload) {
+  if (resolveUseRealApi()) return apiClient.put('/crm/orcamentos/config', payload, { timeout: 60000 })
+  return SEM_ORCAMENTO_NA_DEMO()
+}
+
+/** Clientes do CRM para o orçamento. Sem `q`, os mais recentes. */
+export async function getOrcamentoContatos(params = {}) {
+  if (resolveUseRealApi()) return apiClient.get('/crm/orcamentos/contatos', { params })
+  return mockResponse({ contatos: [] })
+}
+
+export async function getOrcamentos(params = {}) {
+  if (resolveUseRealApi()) return apiClient.get('/crm/orcamentos', { params })
+  return mockResponse({ orcamentos: [], total: 0, page: 1, pages: 1 })
+}
+
+export async function getOrcamento(id) {
+  if (resolveUseRealApi()) return apiClient.get(`/crm/orcamentos/${encodeURIComponent(id)}`, { timeout: 60000 })
+  return SEM_ORCAMENTO_NA_DEMO()
+}
+
+export async function getOrcamentoPdf(id) {
+  if (resolveUseRealApi()) {
+    return apiClient.get(`/crm/orcamentos/${encodeURIComponent(id)}/pdf`, { responseType: 'blob', timeout: 60000 })
+  }
+  return SEM_ORCAMENTO_NA_DEMO()
+}
+
+/** Sem id cria; com id atualiza. */
+export async function saveOrcamento(id, payload) {
+  if (resolveUseRealApi()) {
+    return id
+      ? apiClient.put(`/crm/orcamentos/${encodeURIComponent(id)}`, payload, { timeout: 60000 })
+      : apiClient.post('/crm/orcamentos', payload, { timeout: 60000 })
+  }
+  return SEM_ORCAMENTO_NA_DEMO()
+}
+
+export async function setOrcamentoStatus(id, status) {
+  if (resolveUseRealApi()) return apiClient.post(`/crm/orcamentos/${encodeURIComponent(id)}/status`, { status })
+  return SEM_ORCAMENTO_NA_DEMO()
+}
+
+export async function deleteOrcamento(id) {
+  if (resolveUseRealApi()) return apiClient.delete(`/crm/orcamentos/${encodeURIComponent(id)}`)
+  return SEM_ORCAMENTO_NA_DEMO()
+}
+
 export async function saveCrmContactQuote(contactId, { amount }) {
   if (resolveUseRealApi()) {
     return apiClient.post(`/crm/contacts/${encodeURIComponent(contactId)}/quote`, { amount })

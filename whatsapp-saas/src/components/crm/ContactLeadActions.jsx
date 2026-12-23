@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Banknote, Bell, ChevronDown, History, Pencil, ReceiptText, Trash2 } from 'lucide-react'
+import { Banknote, Bell, ChevronDown, FileText, History, Pencil, ReceiptText, Trash2 } from 'lucide-react'
 import { Button } from '../common/Button.jsx'
 import { FieldError } from '../common/Field.jsx'
 import { Input } from '../common/Input.jsx'
@@ -21,6 +21,7 @@ import {
 import { ensureNotificationPermission } from '../../lib/browserNotifications.js'
 import { contactTitle } from '../../lib/contactDisplay.js'
 import { dayTime, hhmm, money, moneyShort } from '../../lib/relativeTime.js'
+import { OrcamentoDoContato } from './orcamento/OrcamentoDoContato.jsx'
 import { BigAmount, CustomerType, goldMoment } from '../sales/SaleFields.jsx'
 import { adsText } from '../chat/adsFeedback.js'
 import { amountToInput, apiMessage, dateField, fieldsToIso, parseAmount, timeField } from '../chat/chatHelpers.js'
@@ -150,6 +151,9 @@ function QuoteDialog({ contact, onClose, onContact, onDialog }) {
     >
       <p className="text-sm text-ink2">{contactTitle(contact)}</p>
       <BigAmount label="Valor do orçamento" value={amount} onChange={(v) => { setAmount(v); setError('') }} error={error} hint="Fica guardado e já vem preenchido na venda." />
+      <Button variant="secondary" className="mt-4 w-full" disabled={saving} onClick={() => onDialog({ type: 'quotePdf', contactId: contact.id })}>
+        <FileText size={18} strokeWidth={1.6} aria-hidden /> Montar orçamento em PDF
+      </Button>
     </Modal>
   )
 }
@@ -574,6 +578,7 @@ export function ContactLeadActions({ contact, dialog, onDialog, onContact, onCon
   const props = { contact, onClose: close, onContact, onConversation, onDialog, onSaved }
   if (dialog.type === 'sale') return <SaleDialog key={contact.id} {...props} />
   if (dialog.type === 'quote') return <QuoteDialog key={contact.id} {...props} />
+  if (dialog.type === 'quotePdf') return <OrcamentoDoContato key={contact.id} contact={contact} onClose={close} onContact={onContact} />
   if (dialog.type === 'reminder') return <ReminderDialog key={contact.id} {...props} />
   if (dialog.type === 'editSale') return <EditSaleDialog key={contact.id} {...props} />
   if (dialog.type === 'history') return <HistoryDialog key={contact.id} hint={dialog.hint} {...props} />

@@ -21,6 +21,7 @@ const Messages = page(() => import('./pages/dashboard/Messages.jsx'), 'Messages'
 const Chat = page(() => import('./pages/dashboard/Chat.jsx'), 'Chat')
 const Crm = page(() => import('./pages/dashboard/Crm.jsx'), 'Crm')
 const Disparos = page(() => import('./pages/dashboard/Disparos.jsx'), 'Disparos')
+const Orcamentos = page(() => import('./pages/dashboard/Orcamentos.jsx'), 'Orcamentos')
 const Metas = page(() => import('./pages/dashboard/Metas.jsx'), 'Metas')
 const Members = page(() => import('./pages/dashboard/Members.jsx'), 'Members')
 const Integrations = page(() => import('./pages/dashboard/Integrations.jsx'), 'Integrations')
@@ -98,6 +99,7 @@ export default function App() {
         <Route path="chat" element={<Chat />} />
         <Route path="crm" element={<Crm />} />
         <Route path="disparos" element={<DisparosRoute />} />
+        <Route path="orcamentos" element={<Orcamentos />} />
         <Route path="metas" element={<Metas />} />
         <Route path="sales" element={<Sales />} />
         <Route
