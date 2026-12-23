@@ -35,7 +35,7 @@ const frases = z.array(z.string().trim().min(3).max(120)).max(20)
 const configSchema = z
   .object({ ativo: z.boolean(), corrida: z.boolean(), avisarDono: z.boolean(), frasesIncentivo: frases, frasesCorrida: frases })
   .partial()
-const prefSchema = z.object({ venda: z.boolean(), incentivo: z.boolean(), corrida: z.boolean() }).partial()
+const prefSchema = z.object({ venda: z.boolean(), incentivo: z.boolean(), corrida: z.boolean(), checklist: z.boolean() }).partial()
 
 const NOMES = {
   faturamento: "meta de faturamento",

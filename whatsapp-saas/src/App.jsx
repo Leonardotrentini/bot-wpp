@@ -22,6 +22,7 @@ const Chat = page(() => import('./pages/dashboard/Chat.jsx'), 'Chat')
 const Crm = page(() => import('./pages/dashboard/Crm.jsx'), 'Crm')
 const Disparos = page(() => import('./pages/dashboard/Disparos.jsx'), 'Disparos')
 const Orcamentos = page(() => import('./pages/dashboard/Orcamentos.jsx'), 'Orcamentos')
+const Checklist = page(() => import('./pages/dashboard/Checklist.jsx'), 'Checklist')
 const Metas = page(() => import('./pages/dashboard/Metas.jsx'), 'Metas')
 const Roteiros = page(() => import('./pages/dashboard/Roteiros.jsx'), 'Roteiros')
 const Members = page(() => import('./pages/dashboard/Members.jsx'), 'Members')
@@ -64,6 +65,12 @@ function DisparosRoute() {
   return podeDisparar ? <Disparos /> : <Navigate to="/dashboard" replace />
 }
 
+function ChecklistRoute() {
+  const { temChecklist } = useAuth()
+  if (temChecklist === undefined) return null
+  return temChecklist ? <Checklist /> : <Navigate to="/dashboard" replace />
+}
+
 function DashboardShell() {
   return (
     <SidebarProvider>
@@ -101,6 +108,7 @@ export default function App() {
         <Route path="crm" element={<Crm />} />
         <Route path="disparos" element={<DisparosRoute />} />
         <Route path="orcamentos" element={<Orcamentos />} />
+        <Route path="checklist" element={<ChecklistRoute />} />
         <Route path="metas" element={<Metas />} />
         <Route path="roteiros" element={<Roteiros />} />
         <Route path="sales" element={<Sales />} />

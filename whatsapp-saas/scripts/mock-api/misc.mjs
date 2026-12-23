@@ -8,7 +8,7 @@ const { users, org, plan } = S
 const some = (rows) => (EMPTY ? [] : rows())
 const by = (list, id, what) => list.find((x) => x.id === id) || (() => { throw notFound(what) })()
 const drop = (list, id) => { const i = list.findIndex((x) => x.id === id); if (i >= 0) list.splice(i, 1) }
-const userView = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone || '', avatar: u.avatar || null, role: u.role, showReadReceipts: u.showReadReceipts !== false, orgId: u.orgId || org.id, orgRole: u.orgRole, orgName: u.orgName || org.name, plan: u.plan || plan, ...staffSessionFields(u), disparos: u.id === 'u1' })
+const userView = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone || '', avatar: u.avatar || null, role: u.role, showReadReceipts: u.showReadReceipts !== false, orgId: u.orgId || org.id, orgRole: u.orgRole, orgName: u.orgName || org.name, plan: u.plan || plan, ...staffSessionFields(u), disparos: u.id === 'u1', checklist: (u.orgId || org.id) === org.id })
 const session = (u) => ({ user: userView(u), token: u.orgRole === 'OWNER' ? 'mock' : u.id === 'u2' ? 'mock-seller' : `mock-u:${u.id}` })
 
 // ── grupos, participantes e mensagens de grupo ──

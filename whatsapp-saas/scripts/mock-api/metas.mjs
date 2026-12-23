@@ -16,7 +16,7 @@ const atual = today().slice(0, 7)
 const metas = EMPTY ? {} : { [atual]: { ...premissas, vendedores: equipe }, [monthBefore(atual)]: { ...premissas, faturamento: 6_500_000, investimentoManual: 280_000, vendedores: equipe.map((v) => ({ ...v, faturamento: Math.round(v.faturamento * 0.72) })) } }
 const config = { ativo: !EMPTY, corrida: true, avisarDono: true, frasesIncentivo: EMPTY ? [] : ['Tá voando, {nome}! {vendas} vendas hoje'], frasesCorrida: [] }
 const prefs = {}
-const prefsOf = (id) => (prefs[id] ||= { venda: true, incentivo: true, corrida: true })
+const prefsOf = (id) => (prefs[id] ||= { venda: true, incentivo: true, corrida: true, checklist: true })
 const members = () => S.users.map((u) => ({ userId: u.id, nome: u.name, dono: u.orgRole === 'OWNER' }))
 
 /** Linhas { userId, dia, ...números }: vendas de verdade do mock; contatos novos, qualificados e orçamentos inventados e fixos por dia. */
