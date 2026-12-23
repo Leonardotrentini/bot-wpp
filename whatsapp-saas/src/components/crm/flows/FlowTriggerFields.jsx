@@ -14,7 +14,7 @@ export function FlowTriggerFields({ form, set, tags, stages, error, extraError }
   const tag = inlineTag(form)
   const setTag = (tagId) => set({ extraTriggers: extras.map((x) => (x === tag ? { ...x, tagId } : x)) })
   const stageOptions = [...(t.stageId === PICK_STAGE ? [[PICK_STAGE, 'Escolher etapa']] : []), ['', 'Qualquer etapa'], ['__none__', 'Sem etapa']]
-  const pick = (type) => type !== t.type && set({ trigger: { type }, extraTriggers: extras.filter((x) => x.type !== type) })
+  const pick = (type) => type !== t.type && set({ trigger: { type } })
   return (
     <div data-problem={error || (tag && extraError) ? '' : undefined}>
       {phone ? (

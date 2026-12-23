@@ -22,6 +22,7 @@ import { FirstSteps } from '../../components/home/FirstSteps.jsx'
 import { FullReport } from '../../components/home/FullReport.jsx'
 import { FunnelBars } from '../../components/home/FunnelBars.jsx'
 import { NowStrip } from '../../components/home/NowStrip.jsx'
+import { Overview } from '../../components/home/Overview.jsx'
 import { fillDays, usePeriodData, useSellerRanking, useWaitingForMe } from '../../components/home/useHomeData.js'
 import { useMobileLayout } from '../../hooks/useMediaQuery.js'
 
@@ -72,7 +73,8 @@ function Home() {
   const range = useMemo(() => rangeOf(value), [value])
   const previous = useMemo(() => previousRange(range, value.period), [range, value.period])
   const tagGroups = useMemo(() => encodeFunnelTagGroups(funnelStepsToTagGroups(layout.funnelSteps)), [layout.funnelSteps])
-  const { data, loading, failed, reload } = usePeriodData({ range, previous, sellerUserId: seller, funnelTagGroups: tagGroups })
+  const soFar = includesToday(range)
+  const { data, loading, failed, at, reload, refresh } = usePeriodData({ range, previous, sellerUserId: seller, funnelTagGroups: tagGroups, live: soFar })
   const ranking = useSellerRanking({ sellers, range, enabled: isOrgOwner && sellers.length > 1 && !seller })
 
   const report = data?.report
@@ -92,7 +94,6 @@ function Home() {
   const beforeOn = Boolean(before?.some((p) => p.amount > 0))
   const delta = oldSales ? change(sales.totalAmount, oldSales.totalAmount) : null
   const steps = report ? resolveMetricData('meta.conversions', { ...report, funnelSteps: layout.funnelSteps }).steps : []
-  const soFar = includesToday(range)
   const beforeText = previous ? (previous.days === 1 ? 'no dia anterior' : `nos ${previous.days} dias anteriores`) : ''
   const chart = points.length > 1 && sales.count > 0
   const people = new Map(sellers.map((s) => [s.userId, s]))
@@ -208,6 +209,7 @@ function Home() {
               </div>
             ) : null}
           </section>
+          {report ? <Overview report={report} layout={layout} updatedAt={at} live={soFar} onRefresh={refresh} /> : null}
         </div>
       )}
     </Page>

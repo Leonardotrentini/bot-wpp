@@ -1,6 +1,6 @@
 /**
  * Checklist diário: às 7h (America/Sao_Paulo) varre o CRM de cada pessoa e monta a lista do dia.
- * Lê só o banco: não chama IA e não escreve nada para o lead.
+ * Nas empresas de atacado a IA lê as conversas antes (checklistIa.js). Nada é escrito para o lead.
  * A tarefa fecha sozinha quando uma PESSOA responde ao lead; robô, fluxo e disparo não contam.
  */
 const { Prisma } = require("@prisma/client")
@@ -12,12 +12,17 @@ const { chaveDoContato } = require("./disparoRegras")
 const { isInternalNotifyPhone } = require("./internalNotify")
 const { avisarChecklist } = require("./gamificacao")
 const { empresasLiberadas } = require("./checklistAcesso")
+const { analisar, emParalelo } = require("./checklistIa")
 const R = require("./checklistRegras")
 
 const DIA = 86_400_000
 const HORA_LISTA = 7
 /** Servidor voltou tarde: a lista sai, mas sem notificação fora de hora. */
 const AVISO_ATE = 10
+/** Vendedores analisados ao mesmo tempo. */
+const LISTAS_JUNTAS = 3
+/** Quem abre a tela espera até isto; passou, a tela mostra que a lista está sendo preparada. */
+const ESPERA_TELA = 2500
 const SEM_INSISTIR = /perdid|desqualific|descart|cancelad/i
 const FECHADA = /fechado|ganho|vendido/i
 
@@ -115,16 +120,24 @@ async function carregarCandidatos(orgId, userId, agora) {
     .filter(Boolean)
 }
 
-/** Monta a lista de hoje. Devolve null se ela já existia. */
-async function gerarLista({ orgId, userId, agora = new Date() }) {
+const gerando = new Map()
+
+/** Monta a lista de hoje. Devolve null se ela já existia. Pedidos ao mesmo tempo esperam a mesma análise. */
+function gerarLista(p) {
+  if (!gerando.has(p.userId)) gerando.set(p.userId, montar(p).finally(() => gerando.delete(p.userId)))
+  return gerando.get(p.userId)
+}
+
+async function montar({ orgId, userId, agora = new Date(), fetchImpl }) {
   const dia = dayKeyInSp(agora)
   const where = { userId_dia: { userId, dia } }
   if (await prisma.crmChecklistDia.findUnique({ where, select: { id: true } })) return null
   const [candidatos, pontos] = await Promise.all([carregarCandidatos(orgId, userId, agora), lerPontos(orgId)])
-  const { itens, sobraram } = R.montarLista(candidatos, agora, pontos)
+  const analises = await analisar({ orgId, userId, candidatos, agora, dePessoa: DE_PESSOA, fetchImpl })
+  const { itens, sobraram } = R.montarLista(candidatos, agora, pontos, analises)
   try {
     return await prisma.crmChecklistDia.create({
-      data: { organizationId: orgId, userId, dia, geradoEm: agora, sobraram, itens: { create: itens.map((i) => ({ ...i, userId })) } },
+      data: { organizationId: orgId, userId, dia, geradoEm: agora, sobraram, analisadas: analises.size, itens: { create: itens.map((i) => ({ ...i, userId })) } },
       include: { itens: true },
     })
   } catch (err) {
@@ -224,7 +237,7 @@ let ocupado = false
 const falhas = new Map()
 
 /** Roda a cada minuto: monta as listas que faltam depois das 7h e confere as abertas. */
-async function processarChecklists(io, { agora = new Date() } = {}) {
+async function processarChecklists(io, { agora = new Date(), fetchImpl } = {}) {
   if (ocupado) return 0
   ocupado = true
   let geradas = 0
@@ -240,19 +253,19 @@ async function processarChecklists(io, { agora = new Date() } = {}) {
       WHERE NOT EXISTS (SELECT 1 FROM "CrmChecklistDia" d WHERE d."userId" = o."userId" AND d.dia = ${dia})
         AND EXISTS (SELECT 1 FROM "CrmConversation" v WHERE v."userId" = o."userId" AND v."lastMessageAt" >= ${utc(new Date(agora.getTime() - 60 * DIA))})
         ${empresas ? Prisma.sql`AND o."organizationId" = ANY(${empresas})` : Prisma.empty}`
-    for (const m of faltam) {
-      if ((falhas.get(m.userId) || 0) > Date.now()) continue
+    await emParalelo(faltam, LISTAS_JUNTAS, async (m) => {
+      if ((falhas.get(m.userId) || 0) > Date.now()) return
       try {
-        const lista = await gerarLista({ orgId: m.organizationId, userId: m.userId, agora })
+        const lista = await gerarLista({ orgId: m.organizationId, userId: m.userId, agora, fetchImpl })
         falhas.delete(m.userId)
-        if (!lista) continue
+        if (!lista) return
         geradas += 1
         if (hora < AVISO_ATE) await avisarListaPronta(io, lista)
       } catch (err) {
         falhas.set(m.userId, Date.now() + 600_000)
         console.error("[checklist] lista:", err?.message || err)
       }
-    }
+    })
     if (geradas) console.log(`[checklist] ${geradas} lista(s) de ${dia}`)
     return geradas
   } finally {
@@ -270,16 +283,22 @@ async function lerSequencias(ids, hoje) {
 }
 
 /** Lista de hoje de uma pessoa. Depois das 7h, monta na hora se ainda não existir. */
-async function verLista(io, { orgId, userId, agora = new Date() }) {
+async function verLista(io, { orgId, userId, agora = new Date(), fetchImpl, espera = ESPERA_TELA }) {
   const hoje = dayKeyInSp(agora)
-  if (horaSp(agora) >= HORA_LISTA) await gerarLista({ orgId, userId, agora })
+  let pronta = true
+  if (horaSp(agora) >= HORA_LISTA) {
+    const lista = gerarLista({ orgId, userId, agora, fetchImpl })
+    let relogio
+    pronta = await Promise.race([lista.then(() => true), new Promise((r) => { relogio = setTimeout(r, espera, false) })]).finally(() => clearTimeout(relogio))
+    if (!pronta) lista.catch((err) => console.error("[checklist] lista:", err?.message || err))
+  }
   await conferir(io, { userId, agora })
   const [lista, sequencias] = await Promise.all([
     prisma.crmChecklistDia.findUnique({ where: { userId_dia: { userId, dia: hoje } }, include: { itens: { orderBy: { ordem: "asc" } } } }),
     lerSequencias([userId], hoje),
   ])
   const base = { hoje, sequencia: sequencias.get(userId) }
-  if (!lista) return { ...base, lista: null }
+  if (!lista) return { ...base, lista: null, preparando: !pronta }
   const conversas = await prisma.crmConversation.findMany({
     where: { id: { in: lista.itens.map((i) => i.conversationId) }, userId },
     select: { id: true, lastMessagePreview: true, lastMessageFromMe: true, contact: { select: { name: true, pushName: true, phone: true } } },
@@ -290,6 +309,7 @@ async function verLista(io, { orgId, userId, agora = new Date() }) {
     lista: {
       geradoEm: lista.geradoEm,
       sobraram: lista.sobraram,
+      analisadas: lista.analisadas,
       bonus: lista.bonus,
       fechada: Boolean(lista.bonusEm),
       pontos: lista.bonus + lista.itens.reduce((a, i) => a + i.pontosGanhos, 0),
@@ -298,7 +318,8 @@ async function verLista(io, { orgId, userId, agora = new Date() }) {
         return {
           id: i.id,
           regra: i.regra,
-          titulo: R.REGRAS[i.regra]?.titulo || i.regra,
+          titulo: i.titulo || R.REGRAS[i.regra]?.titulo || i.regra,
+          situacao: R.SITUACOES[i.situacao] || null,
           prioridade: i.prioridade,
           detalhe: i.detalhe,
           pontos: i.pontos,

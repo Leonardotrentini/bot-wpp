@@ -85,4 +85,4 @@ async function sugerirVariacoes(prisma, { organizationId, userId, texto, quantas
   return { variacoes }
 }
 
-module.exports = { sugerirVariacoes, fiel, lerLista }
+module.exports = { gastoDoMes, sugerirVariacoes, fiel, lerLista }

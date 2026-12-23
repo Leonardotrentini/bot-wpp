@@ -18,6 +18,16 @@ const STATUS = {
 const PAGE = 20
 const MORE = 15
 
+/** Duas linhas do texto; o clique mostra o resto. */
+function Clamped({ children }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className={`relative w-full break-words rounded text-left after:absolute after:-inset-y-3 after:inset-x-0 ${open ? 'whitespace-pre-wrap' : 'line-clamp-2'}`}>
+      {children}
+    </button>
+  )
+}
+
 /** Grupo, mensagem, situação e quando. */
 export function HistoryRows({ items, showError = false }) {
   return (
@@ -28,7 +38,7 @@ export function HistoryRows({ items, showError = false }) {
           <li key={h.id} className="grid min-h-11 grid-cols-[212px_minmax(0,1fr)_110px_112px] items-center gap-x-4 border-t border-line py-2 text-sm max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-x-3 max-lg:py-2.5">
             <span className="truncate font-semibold">{h.group}</span>
             <span className="min-w-0 text-ink2 max-lg:order-3">
-              <span className="block truncate">{messageLine(h) || 'Mensagem'}</span>
+              <Clamped>{messageLine(h) || 'Mensagem'}</Clamped>
               {showError && h.error ? <span className="block text-xs text-ink3">{h.error}</span> : null}
             </span>
             <span className={`flex items-center gap-1.5 max-lg:order-4 max-lg:justify-end max-lg:text-xs ${s.tone || 'text-ink2'}`}>
@@ -119,9 +129,11 @@ function Activity() {
         {items.slice(0, shown).map((m) => (
           <li key={m.id} className="grid min-h-11 grid-cols-[212px_minmax(0,1fr)_112px] items-center gap-x-4 border-t border-line py-2 text-sm max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-x-3 max-lg:py-2.5">
             <span className="truncate font-semibold">{m.group}</span>
-            <span className="min-w-0 truncate text-ink2 max-lg:order-3 max-lg:col-span-2">
+            <span className="min-w-0 text-ink2 max-lg:order-3 max-lg:col-span-2">
+              <Clamped>
               <span className="text-ink">{m.isPlatformOutbound ? 'Enviado pelo Vesto' : m.fromMe ? 'Você' : m.senderName || 'Participante'}</span>
               {m.body ? `: ${String(m.body).replace(/\s+/g, ' ')}` : ''}
+              </Clamped>
             </span>
             <span className="v-num text-right text-xs text-ink3 max-lg:order-2">{whenText(m.sentAt)}</span>
           </li>

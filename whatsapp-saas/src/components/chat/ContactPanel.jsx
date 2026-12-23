@@ -11,6 +11,7 @@ import { PendingReminders } from '../crm/ContactLeadActions.jsx'
 import { contactNeedsIdentification, contactTitle, formatPhoneBr, resolveContactPhone } from '../../lib/contactDisplay.js'
 import { dayTime, money } from '../../lib/relativeTime.js'
 import { eventName } from './adsFeedback.js'
+import { isLostStage, Trilho } from '../common/Trilho.jsx'
 import { stageName, stagePosition } from './chatHelpers.js'
 import { StagePicker } from './StagePicker.jsx'
 import { TagDot } from './TagDialog.jsx'
@@ -66,7 +67,7 @@ function Fold({ title, open, onToggle, children, innerRef }) {
 }
 
 const Row = ({ label, children }) => (
-  <div className="flex min-h-7 items-baseline justify-between gap-3 text-sm">
+  <div className="flex min-h-7 items-baseline justify-between gap-3 text-sm max-lg:min-h-11 max-lg:items-center max-lg:text-[15px]">
     <dt className="shrink-0 text-ink2">{label}</dt>
     <dd className="v-num min-w-0 break-words text-right text-ink">{children}</dd>
   </div>
@@ -237,8 +238,20 @@ export function ContactPanel({ conversation: c, phone, ai, stages, quadros, agen
 
       <Block title="Negócio">
         <StagePicker value={c.kanbanStageId} stages={stages} quadros={quadros} onChange={onStage}>
-          {(props) => (
-            <button type="button" {...props} className="flex min-h-8 w-full items-center justify-between gap-3 text-left text-sm max-lg:min-h-11">
+          {(props) => phone ? (
+            <button type="button" {...props} className="mb-1.5 flex min-h-[60px] w-full items-center gap-3 rounded-xl border border-field bg-bg px-3.5 py-2.5 text-left active:bg-s2">
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline gap-2">
+                  <span className="sr-only">Etapa: </span>
+                  <b className="truncate text-base font-semibold text-ink">{stageName(c, pos)}</b>
+                  {pos?.index >= 0 ? <span className="v-num ml-auto shrink-0 text-sm text-ink2">{pos.index + 1} de {pos.total}</span> : null}
+                </span>
+                {pos?.total > 1 ? <Trilho total={pos.total} index={pos.index} won={Boolean(sale?.amount)} lost={isLostStage(pos.current?.name)} className="mt-2" /> : null}
+              </span>
+              <ChevronDown size={20} strokeWidth={1.6} className="shrink-0 text-ink2" aria-hidden />
+            </button>
+          ) : (
+            <button type="button" {...props} className="flex min-h-8 w-full items-center justify-between gap-3 text-left text-sm">
               <span className="text-ink2">Etapa</span>
               <span className="flex min-w-0 items-center gap-1 text-ink">
                 <span className="truncate">{stageName(c, pos)}</span>
@@ -275,22 +288,29 @@ export function ContactPanel({ conversation: c, phone, ai, stages, quadros, agen
         </button>
       </Block>
 
-      <Block title="Tags" action={<IconButton icon={Plus} size={18} label="Adicionar tag" className="-my-2 -mr-2" onClick={onTags} />}>
+      <Block title="Tags" action={phone ? null : <IconButton icon={Plus} size={18} label="Adicionar tag" className="-my-2 -mr-2" onClick={onTags} />}>
         {tags.length ? (
-          <ul className="flex flex-wrap gap-x-3 gap-y-1">
+          <ul className="flex flex-wrap gap-1.5 max-lg:gap-2">
             {tags.map((t) => (
-              <li key={t.id} className="flex max-w-full items-center gap-1.5 text-sm text-ink">
-                <TagDot color={t.color} />
-                <span className="truncate">{t.name}</span>
-                <button type="button" aria-label={`Tirar ${t.name}`} title={`Tirar ${t.name}`} disabled={busyTags.has(t.id)} onClick={() => onToggleTag(t)} className="relative grid h-6 w-6 shrink-0 place-items-center rounded-md text-ink3 after:absolute after:-inset-1.5 hover:bg-s2 hover:text-ink disabled:opacity-45 max-lg:after:-inset-2.5">
-                  <X size={14} strokeWidth={1.8} aria-hidden />
+              <li key={t.id} className="flex max-w-full items-center rounded-lg border border-line bg-s2 text-sm font-medium text-ink max-lg:rounded-xl max-lg:border-field max-lg:bg-bg max-lg:text-[15px]">
+                <button type="button" aria-label={`${t.name}, mudar tags`} onClick={onTags} className="flex h-8 min-w-0 items-center gap-2 rounded-l-lg pl-2.5 pr-1 hover:underline focus-visible:-outline-offset-2 max-lg:h-11 max-lg:pl-3.5">
+                  <TagDot color={t.color} />
+                  <span className="truncate">{t.name}</span>
+                </button>
+                <button type="button" aria-label={`Tirar ${t.name}`} title={`Tirar ${t.name}`} disabled={busyTags.has(t.id)} onClick={() => onToggleTag(t)} className="grid h-8 w-7 shrink-0 place-items-center rounded-r-lg text-ink3 hover:text-ink focus-visible:-outline-offset-2 disabled:opacity-45 max-lg:h-11 max-lg:w-11 max-lg:text-ink2">
+                  <X size={phone ? 18 : 14} strokeWidth={1.8} aria-hidden />
                 </button>
               </li>
             ))}
           </ul>
-        ) : (
+        ) : phone ? null : (
           <p className="text-sm text-ink3">Nenhuma tag.</p>
         )}
+        {phone ? (
+          <button type="button" onClick={onTags} className={`flex h-11 items-center gap-2 rounded-xl border border-dashed border-field px-3.5 text-[15px] font-medium text-ink active:bg-s2 ${tags.length ? 'mt-2' : ''}`}>
+            <Plus size={18} strokeWidth={1.8} aria-hidden /> Adicionar tag
+          </button>
+        ) : null}
       </Block>
 
       <Notes contact={contact} onSave={onSaveNotes} focusKey={focus?.section === 'notes' ? focus.at : 0} />
