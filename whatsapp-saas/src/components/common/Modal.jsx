@@ -64,6 +64,7 @@ export function ConfirmModal({
   /** Se definido, exige digitar exatamente esta frase para habilitar Confirmar (ex.: EXCLUIR). */
   requireTypedPhrase,
   confirmLabel,
+  cancelLabel = 'Cancelar',
 }) {
   const [typed, setTyped] = useState('')
   useEffect(() => {
@@ -82,7 +83,7 @@ export function ConfirmModal({
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={loading}>
-            Cancelar
+            {cancelLabel}
           </Button>
           <Button variant="danger" onClick={onConfirm} disabled={loading || !phraseOk}>
             {loading ? '...' : confirmLabel || 'Confirmar'}

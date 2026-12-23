@@ -1524,6 +1524,32 @@ export async function updateCrmContactActivity(contactId, activityId, payload) {
   return mockResponse({ activity: { id: activityId, ...payload }, contact: { id: contactId } })
 }
 
+/** Disparo em massa. Na demonstração não há dados nem envio. */
+const disparosApi = (metodo, caminho = '', dados = undefined) => {
+  if (!resolveUseRealApi()) return Promise.reject(new Error('Indisponível no modo demonstração.'))
+  const url = `/crm/disparos${caminho}`
+  if (metodo === 'get') return apiClient.get(url, { params: dados, timeout: 60000 })
+  if (metodo === 'delete') return apiClient.delete(url)
+  return apiClient.post(url, dados, { timeout: dados?.midia ? 180000 : 60000 })
+}
+export const getDisparos = () => disparosApi('get')
+export const getDisparo = (id) => disparosApi('get', `/${encodeURIComponent(id)}`)
+export const getDisparoDestinos = (id, params) => disparosApi('get', `/${encodeURIComponent(id)}/destinos`, params)
+export const getDisparoOpcoes = (userId) => disparosApi('get', '/opcoes', userId ? { userId } : {})
+export const previaDisparo = (payload) => disparosApi('post', '/previa', payload)
+export const criarDisparo = (payload) => disparosApi('post', '', payload)
+/** Foto ou vídeo do disparo, como Blob. */
+export const getDisparoMidia = (id) =>
+  resolveUseRealApi()
+    ? apiClient.get(`/crm/disparos/${encodeURIComponent(id)}/midia`, { responseType: 'blob', timeout: 60000 })
+    : Promise.reject(new Error('Indisponível no modo demonstração.'))
+export const sugerirVariacoes = (payload) => disparosApi('post', '/variacoes', payload)
+/** acao: pausar | retomar | cancelar */
+export const acaoDisparo = (id, acao) => disparosApi('post', `/${encodeURIComponent(id)}/${acao}`)
+export const getDescadastros = () => disparosApi('get', '/descadastros')
+export const criarDescadastro = (telefone) => disparosApi('post', '/descadastros', { telefone })
+export const desfazerDescadastro = (id) => disparosApi('delete', `/descadastros/${encodeURIComponent(id)}`)
+
 export async function getCrmSales({ from, to, q, page, limit, sellerUserId, tagId, customerType } = {}) {
   if (resolveUseRealApi()) {
     return apiClient.get('/crm/sales', {

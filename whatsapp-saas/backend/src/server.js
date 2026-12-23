@@ -290,7 +290,7 @@ function needsLargeJsonBody(req) {
   // com PayloadTooLarge gera 500 → retry storm na Evo e satura o pool Prisma dela.
   if (p.includes("/evolution/webhook") || p.includes("/webhook")) return true
   return (
-    /\/(send|quick-replies|flows|packs|templates|automations|agents)/.test(p) ||
+    /\/(send|quick-replies|flows|packs|templates|automations|agents|disparos)/.test(p) ||
     p.includes("/x1") ||
     p.includes("/message-templates")
   )
@@ -4527,6 +4527,9 @@ async function handleCrmIncomingRecord(userId, record, instanceName = null, opti
     emitCrmEvent(io, userId, "crm:conversation", { conversation: formatCrmConversationRow(conversation) })
   }
 
+  // Pediu para sair dos disparos: não aciona fluxo, IA, alerta nem Meta.
+  if (result.saiuDoDisparo) return
+
   try {
     if (instanceName && contactNeedsProfile(conversation.contact)) {
       const profileDeps = { prisma, io, fetchProfile, fetchProfilePictureUrl }
@@ -5754,6 +5757,13 @@ httpServer.listen(port, () => {
     }, MESSAGE_SYNC_TICK_MS)
     console.log(`Agendador de automações e X1 ativo (tick 30s, max ${SCHEDULER_MAX_AUTOMATIONS_PER_TICK}/tick).`)
     console.log(`Importação gradual de mensagens de grupos a cada ${MESSAGE_SYNC_TICK_MS / 1000}s.`)
+
+    // Disparo em massa: tick próprio, fora da cadeia de 30 s (cada número tem a sua trava).
+    setInterval(() => {
+      void require("./lib/disparos")
+        .processarDisparos(getCrmDeps())
+        .catch((err) => console.error("[disparos] tick:", err?.message || err))
+    }, 5000)
 
     let crmMaintenanceTicks = 0
     setInterval(() => {

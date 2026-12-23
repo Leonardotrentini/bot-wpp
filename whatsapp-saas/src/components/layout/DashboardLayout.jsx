@@ -18,6 +18,7 @@ const titles = {
   '/dashboard/connect': 'Conectar WhatsApp',
   '/dashboard/groups': 'Grupos',
   '/dashboard/chat': 'Conversas',
+  '/dashboard/disparos': 'Disparos',
   '/dashboard/crm': 'CRM',
   '/dashboard/sales': 'Vendas',
   '/dashboard/analysis': 'Análise IA',

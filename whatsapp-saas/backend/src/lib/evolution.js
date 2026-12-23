@@ -1122,12 +1122,12 @@ async function markMessagesAsRead(instanceName, readMessages = []) {
 }
 
 /** mediatype: "image" | "video" | "audio" | "document". media: base64 (sem prefixo data:) ou URL. */
-async function sendMedia(instanceName, number, { mediatype, media, mimetype, caption, fileName, linkPreview, mentionsEveryOne: _mentionsEveryOne, mentioned, mentionAll: _mentionAll, ...rest }) {
+async function sendMedia(instanceName, number, { mediatype, media, mimetype, caption, fileName, linkPreview, mentionsEveryOne: _mentionsEveryOne, mentioned, mentionAll: _mentionAll, jaConvertido = false, ...rest }) {
   const { stripDataUrl } = require("./whatsappAudio")
   let mediaPayload = stripDataUrl(media)
   let mime = mimetype
   let name = fileName
-  if (mediatype === "video") {
+  if (mediatype === "video" && !jaConvertido) {
     const { prepareWhatsAppVideo, WHATSAPP_VIDEO_MIME } = require("./whatsappAudio")
     const prepared = await prepareWhatsAppVideo({ media, mimetype, fileName })
     mediaPayload = prepared.base64
