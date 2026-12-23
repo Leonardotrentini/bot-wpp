@@ -341,4 +341,5 @@ module.exports = {
   looksLikeOggOpus,
   mimeNeedsConversion,
   stripDataUrl,
+  runFfmpeg,
 }

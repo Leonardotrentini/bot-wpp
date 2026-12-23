@@ -206,17 +206,63 @@ function createAgentsV2Router({ io = null } = {}) {
     wrap(async (req, res) => {
       const apiKey = await voiceKey(req)
       const voices = await voice.listVoices(apiKey).catch(voiceError)
-      res.json({ voices, models: pricing.VOICE_MODELS, maxChars: voice.PREVIEW_MAX_CHARS })
+      const row = await creds.getRow(prisma, req.dataScope.orgId)
+      res.json({ voices: voice.mergeVoices(voices, row), models: pricing.VOICE_MODELS, maxChars: voice.PREVIEW_MAX_CHARS, cloneFeeUsd: voice.CLONE_FEE_USD })
     }),
   )
   router.post(
     "/voices/preview",
     wrap(async (req, res) => {
       const apiKey = await voiceKey(req)
-      const { voiceId, model, text } = req.body || {}
+      const { voiceId, model, text, aceitaTaxa } = req.body || {}
+      const pending = voice.isPending(await creds.getRow(prisma, req.dataScope.orgId), voiceId)
+      if (pending && aceitaTaxa !== true) {
+        throw store.httpError(409, "VOICE_FEE", `O primeiro uso desta voz cobra US$ ${voice.CLONE_FEE_USD.toFixed(2)} na sua conta MiniMax.`)
+      }
       const out = await voice.preview(apiKey, { voiceId, model, text }).catch(voiceError)
+      if (pending) {
+        out.costUsd += voice.CLONE_FEE_USD
+        await voice.rememberVoice(prisma, req.dataScope.orgId, voiceId, { used: true })
+      }
       await store.audit(prisma, { organizationId: req.dataScope.orgId, actor: actorOf(req), action: "previa_voz", detail: { voiceId, model: out.model, caracteres: out.chars, custo: out.costUsd } })
       res.json(out)
+    }),
+  )
+  router.post(
+    "/voices/clone",
+    wrap(async (req, res) => {
+      const apiKey = await voiceKey(req)
+      const { nome, audioBase64, text, model, reduzirRuido, autorizado } = req.body || {}
+      if (autorizado !== true) throw store.httpError(400, "CONSENT", "Confirme que a voz é sua ou que a pessoa autorizou.")
+      let out
+      let name
+      try {
+        name = voice.cleanName(nome)
+        out = await voice.cloneVoice(apiKey, { audioBase64, text, model, reduceNoise: reduzirRuido === true })
+      } catch (err) {
+        voiceError(err)
+      }
+      await voice.rememberVoice(prisma, req.dataScope.orgId, out.voiceId, { name, used: false })
+      await store.audit(prisma, { organizationId: req.dataScope.orgId, actor: actorOf(req), action: "clonar_voz", detail: { voiceId: out.voiceId, nome: name, segundos: out.seconds, autorizado: true, caracteres: out.chars, custo: out.costUsd } })
+      res.json({ ...out, voice: { id: out.voiceId, name, description: "", own: true, pending: true } })
+    }),
+  )
+  router.put(
+    "/voices/name",
+    wrap(async (req, res) => {
+      const apiKey = await voiceKey(req)
+      const voiceId = req.body?.voiceId
+      const orgId = req.dataScope.orgId
+      const all = voice.mergeVoices(await voice.listVoices(apiKey).catch(voiceError), await creds.getRow(prisma, orgId))
+      if (!all.some((v) => v.own && v.id === voiceId)) throw store.httpError(404, "NOT_FOUND", "Voz própria não encontrada nesta conta.")
+      let name
+      try {
+        name = voice.cleanName(req.body?.nome)
+      } catch (err) {
+        voiceError(err)
+      }
+      await voice.rememberVoice(prisma, orgId, voiceId, { name })
+      res.json({ voiceId, name })
     }),
   )
 

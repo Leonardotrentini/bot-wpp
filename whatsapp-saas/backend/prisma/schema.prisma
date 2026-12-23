@@ -1156,6 +1156,8 @@ model OrganizationAgentKeys {
   minimaxLast4       String?
   minimaxStatus      String?
   minimaxCheckedAt   DateTime?
+  /// Vozes próprias: [{ id, name, key4, used, createdAt }]. A MiniMax não guarda nome e só lista a voz clonada depois do 1º uso.
+  minimaxVoices      Json?
   /// Teto de gasto mensal (US$) somando todos os agentes v2 da empresa. null = sem teto.
   monthlyBudgetUsd   Float?
   /// pausar = agente para de responder; so_responder = responde, mas sem follow-up/proativo.
