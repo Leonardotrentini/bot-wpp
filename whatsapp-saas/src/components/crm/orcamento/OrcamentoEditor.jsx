@@ -3,6 +3,7 @@ import { Plus, Send, Trash2, X } from 'lucide-react'
 import { Modal } from '../../common/Modal.jsx'
 import { Button } from '../../common/Button.jsx'
 import { Spinner } from '../../common/Spinner.jsx'
+import { useLeaveGuard } from '../../common/LeaveGuard.jsx'
 import { useToast } from '../../../contexts/ToastContext.jsx'
 import { getOrcamento, getOrcamentoConfig, getOrcamentoContatos, saveOrcamento } from '../../../services/api.js'
 import {
@@ -82,6 +83,7 @@ function formDoOrcamento(o) {
 export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar = false, onClose, onSaved, onSent, onConfig }) {
   const toast = useToast()
   const [form, setForm] = useState(null)
+  const [base, setBase] = useState(null) // como abriu, para saber se há algo a perder
   const [original, setOriginal] = useState(null)
   const [empresa, setEmpresa] = useState(null) // { config, podeEditar }
   const [erro, setErro] = useState('')
@@ -98,7 +100,9 @@ export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar =
           if (cancelado) return
           setEmpresa(cfg.data)
           if (!copia) setOriginal(data.orcamento)
-          setForm(formDoOrcamento(data.orcamento))
+          const f = formDoOrcamento(data.orcamento)
+          setForm(f)
+          setBase(f)
         } else {
           // Pelo id, o contato vem com a conversa e os dados do último orçamento.
           const [cfg, achado] = await Promise.all([
@@ -107,7 +111,9 @@ export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar =
           ])
           if (cancelado) return
           setEmpresa(cfg.data)
-          setForm(formInicial({ ...c, ...achado?.data?.contatos?.[0] }, cfg.data.config))
+          const f = formInicial({ ...c, ...achado?.data?.contatos?.[0] }, cfg.data.config)
+          setForm(f)
+          setBase(f)
         }
       } catch (err) {
         if (!cancelado) setErro(err?.response?.data?.message || 'Não foi possível abrir o orçamento.')
@@ -119,10 +125,19 @@ export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar =
     }
   }, [])
 
-  const patch = (p) => setForm((f) => ({ ...f, ...p }))
+  const { leave, guard } = useLeaveGuard({
+    dirty: !saving && JSON.stringify(form) !== JSON.stringify(base),
+    onLeave: onClose,
+    armed: false, // Esc e Voltar já são da janela
+    message: 'O que você preencheu neste orçamento se perde.',
+  })
+
+  const patch = (p) => {
+    setErro('')
+    setForm((f) => ({ ...f, ...p }))
+  }
   const set = (k) => (e) => patch({ [k]: e.target.value })
-  const patchItem = (key, p) =>
-    setForm((f) => ({ ...f, itens: f.itens.map((i) => (i.key === key ? { ...i, ...p } : i)) }))
+  const patchItem = (key, p) => patch({ itens: form.itens.map((i) => (i.key === key ? { ...i, ...p } : i)) })
 
   const itens = (form?.itens || []).map((i) => ({
     descricao: i.descricao.trim(),
@@ -187,7 +202,7 @@ export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar =
   return (
     <Modal
       isOpen
-      onClose={onClose}
+      onClose={leave}
       dismissible={!saving}
       size="xl"
       title={original ? `Orçamento Nº ${numeroOrcamento(original.numero)}` : 'Novo orçamento'}
@@ -197,7 +212,7 @@ export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar =
             Total <span className="ml-1 v-num text-lg font-semibold text-ink">{brl(totais.total)}</span>
           </p>
           <div className="flex flex-wrap gap-2 max-lg:w-full max-lg:[&>button]:flex-1">
-            <Button variant="ghost" className="max-lg:hidden" onClick={onClose} disabled={Boolean(saving)}>
+            <Button variant="ghost" className="max-lg:hidden" onClick={leave} disabled={Boolean(saving)}>
               Cancelar
             </Button>
             <Button variant={form?.conversationId ? 'secondary' : 'primary'} onClick={() => salvar('ver')} loading={saving === 'ver'} disabled={Boolean(saving) || !form}>
@@ -253,7 +268,7 @@ export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar =
                 <button
                   type="button"
                   onClick={() => patch({ contactId: null, conversationId: null })}
-                  className="flex shrink-0 items-center gap-1 text-xs text-ink2 hover:text-ink"
+                  className="flex shrink-0 items-center gap-1 text-xs text-ink2 hover:text-ink max-lg:min-h-11 max-lg:px-2 max-lg:text-sm"
                 >
                   <X className="h-3.5 w-3.5" /> Trocar
                 </button>
@@ -330,7 +345,7 @@ export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar =
                   aria-label={`Remover item ${n + 1}`}
                   disabled={form.itens.length === 1}
                   onClick={() => patch({ itens: form.itens.filter((i) => i.key !== item.key) })}
-                  className="self-start rounded-lg p-1.5 text-ink3 hover:bg-s2 hover:text-err disabled:opacity-30"
+                  className="grid h-8 w-8 shrink-0 place-items-center self-start rounded-lg text-ink3 hover:bg-s2 hover:text-err disabled:opacity-30 max-lg:h-11 max-lg:w-11"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -387,6 +402,7 @@ export function OrcamentoEditor({ contact = null, orcamentoId = null, duplicar =
           </section>
         </div>
       )}
+      {guard}
     </Modal>
   )
 }
