@@ -50,23 +50,30 @@ export function ThreadHeader({ conversation: c, phone, sellerName, stages, quadr
 
   if (phone) {
     return (
-      <header className="shrink-0 border-b border-line pb-2.5 pt-[calc(6px+var(--safe-top,0px))]">
+      <header className="shrink-0 border-b border-line pt-[calc(6px+var(--safe-top,0px))]">
         <div className="flex items-center px-1">
           <IconButton icon={ChevronLeft} size={26} label="Voltar para a lista" onClick={onBack} />
           <button type="button" disabled={!c} onClick={group ? () => navigate(groupLink) : onPanel} aria-label={group ? `Ver grupo ${title}` : `Ver dados de ${title}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left">
             {avatar}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-base font-semibold leading-5 text-ink">{title}</span>
-              <span className="block truncate text-xs text-ink2">{group ? subtitle : [stageName(c, pos), status?.toLowerCase()].filter(Boolean).join(', ')}</span>
+              <span className="block truncate text-xs text-ink2">{group ? subtitle : [subtitle, status].filter(Boolean).join(', ')}</span>
             </span>
           </button>
           {c && !group ? <IconButton icon={ReceiptText} size={22} label="Registrar venda" onClick={() => onDialog({ type: 'sale' })} /> : null}
           {menu}
         </div>
-        {pos?.total > 1 ? (
-          <div className="px-3.5 pt-2">
-            <Trilho total={pos.total} index={pos.index} won={won} fresh={freshSale} lost={lost} />
-          </div>
+        {pos ? (
+          <StagePicker value={c.kanbanStageId} stages={stages} quadros={quadros} onChange={onStage}>
+            {(props) => (
+              <button type="button" {...props} className="flex min-h-11 w-full items-center gap-3 px-3.5 text-left text-sm focus-visible:-outline-offset-2 active:bg-s2">
+                <Trilho total={pos.total} index={pos.index} won={won} fresh={freshSale} lost={lost} className="flex-1" />
+                <b className="max-w-[55%] shrink-0 truncate font-semibold text-ink">{stageName(c, pos)}</b>
+                <ChevronDown size={18} strokeWidth={1.6} className="-ml-1.5 shrink-0 text-ink2" aria-hidden />
+                <span className="sr-only">Mudar etapa</span>
+              </button>
+            )}
+          </StagePicker>
         ) : null}
       </header>
     )

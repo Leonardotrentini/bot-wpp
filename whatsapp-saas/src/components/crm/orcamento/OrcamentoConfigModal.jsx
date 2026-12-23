@@ -82,7 +82,7 @@ export function OrcamentoConfigModal({ config, onClose, onSaved }) {
               <button
                 type="button"
                 onClick={() => setForm((f) => ({ ...f, logo: null }))}
-                className="flex items-center gap-1.5 text-xs text-ink2 hover:text-err"
+                className="flex items-center gap-1.5 text-xs text-ink2 hover:text-err max-lg:min-h-11 max-lg:text-sm"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Remover
               </button>

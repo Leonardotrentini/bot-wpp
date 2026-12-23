@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Bot, CircleDot, Clock, Columns3, MessageSquareText, OctagonX, Plus, Tag, Tags, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bot, ChevronDown, CircleDot, Clock, Columns3, MessageSquareText, OctagonX, Plus, Tag, Tags, Trash2 } from 'lucide-react'
 import { Menu } from '../common/Menu.jsx'
 import { FlowActionDelay } from './FlowActionDelay.jsx'
 import { FlowMessageMedia } from './FlowMessageMedia.jsx'
@@ -23,6 +23,8 @@ const titleOf = (type) => STEPS.find((s) => s[0] === type)?.[1] || 'Passo'
 /** Passos do fluxo: até 10, em ordem, por arrasto ou pelo "…". */
 export function FlowActionsEditor({ actions, tags, stages, agents, onChange, onError, problems = {}, empty = '' }) {
   const patch = (i, data) => onChange(actions.map((a, k) => (k === i ? { ...a, ...data } : a)))
+  /** Troca o tipo no lugar: fica a posição e a espera, o resto recomeça. */
+  const patchType = (i, type) => onChange(actions.map((a, k) => (k === i ? { ...newAction(type), _key: a._key, delayValue: a.delayValue, delayUnit: a.delayUnit } : a)))
   const reorder = (from, to) => onChange(move(actions, from, to))
   const drag = useRowDrag(reorder, actions.length < 2)
 
@@ -49,7 +51,21 @@ export function FlowActionsEditor({ actions, tags, stages, agents, onChange, onE
             <li key={key} data-step={a.type} data-problem={bad ? '' : undefined} {...drag.row(i)} className={`rounded-xl border bg-s1 px-3.5 py-2 ${bad ? 'border-err' : 'border-line'} ${drag.rowClass(i)}`}>
               <div className="flex min-h-10 flex-wrap items-center gap-x-1.5 gap-y-2 max-lg:min-h-11">
                 <span className="-ml-2 contents">{drag.handle(i, 'Arrastar para mudar a ordem')}</span>
-                <h3 className="min-w-0 flex-1 text-sm font-semibold max-lg:text-[15px]">{title}</h3>
+                <h3 className="min-w-0 flex-1 text-sm font-semibold max-lg:text-[15px]">
+                  <Menu
+                    label={`Trocar o passo ${i + 1}`}
+                    title="Trocar este passo por"
+                    align="start"
+                    width="min-w-[260px]"
+                    items={STEPS.map(([type, label, icon]) => ({ label, icon, checked: type === a.type, onSelect: () => type !== a.type && patchType(i, type) }))}
+                    trigger={(props) => (
+                      <button type="button" {...props} className="-ml-1.5 inline-flex min-h-8 max-w-full items-center gap-1 rounded-lg px-1.5 text-left hover:bg-s2 max-lg:min-h-11">
+                        <span className="truncate">{title}</span>
+                        <ChevronDown size={16} strokeWidth={1.6} className="shrink-0 text-ink3" aria-hidden />
+                      </button>
+                    )}
+                  />
+                </h3>
                 {control ? <div className="max-w-full max-[480px]:order-last max-[480px]:w-full max-[480px]:pb-1.5 max-[480px]:[&>div]:w-full">{control}</div> : null}
                 <Menu
                   label={`Mais opções do passo ${i + 1}`}

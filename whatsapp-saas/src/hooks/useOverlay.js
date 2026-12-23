@@ -56,7 +56,7 @@ export function useOverlay(open, onClose, { dismissible = true, trap = true, loc
   useEffect(() => {
     if (!open) return undefined
     const opener = document.activeElement
-    const entry = { id: ++seq, dismissible, close: () => closeRef.current?.(), pushed: false }
+    const entry = { id: ++seq, dismissible, back, close: () => closeRef.current?.(), pushed: false }
     stack.push(entry)
 
     if (back && dismissible && isPhone()) {
@@ -104,8 +104,16 @@ export function useOverlay(open, onClose, { dismissible = true, trap = true, loc
       if (entry.pushed && window.history.state?.vOverlay === entry.id) {
         const state = { ...window.history.state, vStale: true }
         delete state.vOverlay
+        const below = stack.at(-1)
+        if (below?.dismissible && below.back && !below.pushed) {
+          // A de baixo gastou a entrada dela no Voltar e segue aberta: herda esta.
+          delete state.vStale
+          state.vOverlay = below.id
+          below.pushed = true
+        } else {
+          currentIsStale = true
+        }
         window.history.replaceState(state, '')
-        currentIsStale = true
       }
       if (opener?.isConnected && (!document.activeElement || document.activeElement === document.body)) {
         opener.focus?.({ preventScroll: true })

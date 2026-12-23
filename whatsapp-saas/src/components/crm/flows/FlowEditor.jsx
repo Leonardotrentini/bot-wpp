@@ -162,7 +162,7 @@ export function FlowEditor({ initial, ctx, metaFailed, onRetryMeta, waConnected,
   const overlays = (
     <>
       {guard}
-      <FlowTestModal isOpen={testing} onClose={() => setTesting(false)} payload={testing ? flowPayload(form, ctx) : null} waConnected={waConnected} />
+      <FlowTestModal isOpen={testing} onClose={() => setTesting(false)} payload={testing ? flowPayload(form, ctx) : null} ctx={ctx} waConnected={waConnected} />
     </>
   )
   const moreButton = (
