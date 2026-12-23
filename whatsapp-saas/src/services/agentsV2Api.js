@@ -31,6 +31,7 @@ export const agentsV2 = {
   previewVoice: (body) => apiClient.post('/agents/voices/preview', body, LONG),
   cloneVoice: (body) => apiClient.post('/agents/voices/clone', body, { timeout: 240000 }),
   renameVoice: (voiceId, nome) => apiClient.put('/agents/voices/name', { voiceId, nome }, LONG),
+  deleteVoice: (voiceId) => apiClient.post('/agents/voices/delete', { voiceId }, LONG),
   saveBudget: (body) => apiClient.put('/agents/budget', body),
 
   simulate: (id, body) => apiClient.post(`/agents/${id}/simulate`, body, LONG),

@@ -265,6 +265,22 @@ function createAgentsV2Router({ io = null } = {}) {
       res.json({ voiceId, name })
     }),
   )
+  router.post(
+    "/voices/delete",
+    wrap(async (req, res) => {
+      const apiKey = await voiceKey(req)
+      const voiceId = req.body?.voiceId
+      const orgId = req.dataScope.orgId
+      const all = voice.mergeVoices(await voice.listVoices(apiKey).catch(voiceError), await creds.getRow(prisma, orgId))
+      const target = all.find((v) => v.own && v.id === voiceId)
+      if (!target) throw store.httpError(404, "NOT_FOUND", "Voz própria não encontrada nesta conta.")
+      const deleted = await voice.deleteVoice(apiKey, voiceId).catch(voiceError)
+      if (!deleted && !target.pending) throw store.httpError(400, "PROVIDER_ERROR", "A MiniMax não aceitou apagar esta voz.")
+      await voice.forgetVoice(prisma, orgId, voiceId)
+      await store.audit(prisma, { organizationId: orgId, actor: actorOf(req), action: "apagar_voz", detail: { voiceId, nome: target.name, apagadaNaMinimax: deleted } })
+      res.json({ voiceId, apagadaNaMinimax: deleted })
+    }),
+  )
 
   router.put(
     "/budget",

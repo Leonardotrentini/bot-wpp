@@ -21,6 +21,8 @@ const CLONE_MAX_BYTES = 15 * 1024 * 1024
 const CLONE_FEE_USD = 1.5
 const UNUSED_VOICE_TTL_MS = 7 * 24 * 3600 * 1000
 const AUTH_CODES = new Set([1004, 2049])
+/** Respostas da MiniMax para voz que ela não reconhece. */
+const UNKNOWN_VOICE_CODES = new Set([2013, 2042, 2054, 20132])
 
 function fail(code, message) {
   return Object.assign(new Error(message), { code })
@@ -33,7 +35,7 @@ function errorFrom(httpStatus, base) {
   if (status === 2038) return fail("CLONE_NOT_ALLOWED", "A MiniMax ainda não liberou clonagem nesta conta. Conclua a verificação da conta no site deles.")
   if (status === 1026) return fail("AUDIO_REJECTED", "A MiniMax recusou o conteúdo deste áudio. Grave outro.")
   if (status === 1008) return fail("NO_BALANCE", "A conta MiniMax está sem saldo ou sem pontos.")
-  return fail("PROVIDER_ERROR", `A MiniMax não conseguiu atender (código ${status || httpStatus}).`)
+  return Object.assign(fail("PROVIDER_ERROR", `A MiniMax não conseguiu atender (código ${status || httpStatus}).`), { providerStatus: status })
 }
 
 /** body: objeto/string (JSON) ou FormData. Com raw: true devolve o texto da resposta (ids maiores que o Number do JS aguenta). */
@@ -187,6 +189,27 @@ async function rememberVoice(prisma, organizationId, voiceId, patch) {
   return next
 }
 
+/**
+ * Apaga a voz na conta MiniMax. Devolve false quando a MiniMax não a reconhece como voz clonada nem criada por texto
+ * (voz nunca usada: ela mesma descarta em 7 dias, sem cobrar).
+ */
+async function deleteVoice(apiKey, voiceId, { fetchImpl = fetch } = {}) {
+  for (const voice_type of ["voice_cloning", "voice_generation"]) {
+    try {
+      await call("/delete_voice", apiKey, { voice_type, voice_id: voiceId }, { fetchImpl })
+      return true
+    } catch (err) {
+      if (!UNKNOWN_VOICE_CODES.has(err.providerStatus)) throw err
+    }
+  }
+  return false
+}
+
+async function forgetVoice(prisma, organizationId, voiceId) {
+  const row = await prisma.organizationAgentKeys.findUnique({ where: { organizationId } })
+  await prisma.organizationAgentKeys.update({ where: { organizationId }, data: { minimaxVoices: storedVoices(row).filter((v) => v.id !== voiceId) } })
+}
+
 /** Voz clonada aqui que ainda não foi usada: o 1º uso cobra a taxa por voz. */
 function isPending(row, voiceId) {
   return storedVoices(row).some((v) => v.id === voiceId && v.used === false)
@@ -203,4 +226,4 @@ function mergeVoices(voices, row, now = Date.now()) {
   return [...fresh, ...voices.map((v) => (v.own && byId.has(v.id) ? { ...v, name: byId.get(v.id).name } : v))]
 }
 
-module.exports = { PREVIEW_MAX_CHARS, CLONE_FEE_USD, probe, listVoices, synthesize, preview, cloneVoice, cleanName, rememberVoice, isPending, mergeVoices }
+module.exports = { PREVIEW_MAX_CHARS, CLONE_FEE_USD, probe, listVoices, synthesize, preview, cloneVoice, cleanName, rememberVoice, deleteVoice, forgetVoice, isPending, mergeVoices }
