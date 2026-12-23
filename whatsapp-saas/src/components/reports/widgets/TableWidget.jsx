@@ -192,7 +192,7 @@ export function ListWidget({ payload }) {
           const openPreview = item.previewAdId ? () => setPreviewItem(item) : null
           const href = item.href || item.storyUrl || item.adsManagerUrl || item.destinationUrl || null
           return (
-            <li key={`${item.id || item.label}-${index}`} className="flex min-h-11 items-center gap-3 border-t border-line py-2 first:border-t-0">
+            <li key={`${item.id || item.label}-${index}`} className="flex min-h-11 items-center gap-3 max-sm:flex-wrap border-t border-line py-2 first:border-t-0">
               {item.thumbnail || openPreview || href ? <AdThumbnail src={item.thumbnail} onClick={openPreview} alt={item.label} /> : null}
               <div className="min-w-0 flex-1">
                 {openPreview ? (
@@ -210,7 +210,7 @@ export function ListWidget({ payload }) {
                   </p>
                 ) : null}
               </div>
-              {item.value ? <span className="v-num shrink-0 text-right text-ink2">{item.value.replace(/\bleads?\b/g, (x) => (x === 'lead' ? 'contato' : 'contatos')).replace(' · ', ', ')}</span> : null}
+              {item.value ? <span className="v-num shrink-0 text-right text-ink2 max-sm:w-full max-sm:pl-[60px] max-sm:text-left">{item.value.replace(/\bleads?\b/g, (x) => (x === 'lead' ? 'contato' : 'contatos')).replace(' · ', ', ')}</span> : null}
             </li>
           )
         })}

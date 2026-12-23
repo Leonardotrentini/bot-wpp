@@ -59,9 +59,13 @@ export function extraText(x, { tags, stages }) {
   if (x.type === 'status_is') return `a conversa está ${(STATUS.find((s) => s[0] === x.status)?.[1] || '').toLowerCase()}`
   if (x.type === 'keyword') return `a última mensagem tem ${quoteList(x.keywords || [])}`
   if (x.type === 'no_reply') return `está há ${delayText(x)} sem responder`
+  if (x.type === 'respostas_incompletas') return 'respondeu menos de 3 perguntas da qualificação'
   return ''
 }
 const isSet = (x) => Boolean(x.tagId || x.tagIds?.length || x.stageId || x.status || x.keywords?.length || x.type === 'no_reply')
+/** Condições que o servidor aceita e o editor não monta: aparecem na tela e voltam intactas ao salvar. */
+export const serverOnly = (flow) => (flow?.conditions || []).filter((c) => !extraTriggersFromConditions([c]).length)
+export const serverOnlyText = (c) => extraText(c, {}) || 'uma regra extra, criada fora desta tela'
 export const extrasOf = (flow) => (Array.isArray(flow?.extraTriggers) ? flow.extraTriggers : extraTriggersFromConditions(flow?.conditions))
 
 /** "Quando o cliente com a tag Orçamento fica 2 dias sem responder" */
@@ -84,7 +88,7 @@ export function triggerSentence(flow, ctx) {
   else if (t.type === 'stage_change')
     main = !t.stageId ? 'muda de etapa' : t.stageId === PICK_STAGE ? 'entra na etapa que você escolher' : t.stageId === NO_STAGE ? 'fica sem etapa' : `entra em ${stageName(stages, t.stageId)}`
   else main = 'chega conversa nova'
-  const rest = extras.filter((x) => !(used && x === tagged)).map((x) => extraText(x, ctx))
+  const rest = [...extras.filter((x) => !(used && x === tagged)).map((x) => extraText(x, ctx)), ...serverOnly(flow).map(serverOnlyText)]
   if (t.type === 'contact_reply' && t.tagIds?.length) rest.unshift(extraText({ type: 'contact_reply', tagIds: t.tagIds }, ctx))
   return `Quando ${main}${rest.length ? `, se ${joinAnd(rest)}` : ''}`
 }
@@ -106,12 +110,72 @@ export function actionText(a, { tags, stages, agents }) {
 }
 export const actionsSentence = (flow, ctx) => joinAnd((flow?.actions || []).map((a) => actionText(a, ctx)))
 
+// ── lista ──
+/** O gatilho em poucas palavras; a espera do "sem resposta" já aparece ao lado. */
+export function whenShort(flow, { tags, stages }) {
+  const t = flow?.trigger || {}
+  if (t.type === 'keyword') return `Escreve ${quoteList(t.keywords || [], 2) || 'uma palavra'}`
+  if (t.type === 'no_reply') {
+    const at = extrasOf(flow).find((x) => x.type === 'stage_change' && x.stageId)
+    return at ? `Sem resposta ${at.stageId === NO_STAGE ? 'e sem etapa' : `em ${stageName(stages, at.stageId)}`}` : 'Sem resposta'
+  }
+  if (t.type === 'contact_reply') return `Cliente responde${t.tagIds?.length ? ` com a tag ${t.tagIds.map((id) => tagName(tags, id)).join(' ou ')}` : ''}`
+  if (t.type === 'tag_added') return t.tagId ? `Ganha a tag ${tagName(tags, t.tagId)}` : 'Ganha uma tag'
+  if (t.type === 'stage_change') return !t.stageId ? 'Muda de etapa' : t.stageId === NO_STAGE ? 'Fica sem etapa' : `Entra em ${stageName(stages, t.stageId)}`
+  return 'Conversa nova'
+}
+/** "envia 2 mensagens e move para Descarte". Uma mensagem só já aparece ao lado; tag de controle só conta quando é tudo o que o fluxo faz. */
+export function effectsText(flow, ctx) {
+  const list = flow?.actions || []
+  const messages = list.filter((a) => a.type === 'send_message').length
+  const parts = messages > 1 ? [`envia ${messages} mensagens`] : []
+  for (const a of list) {
+    if (a.type === 'move_stage') parts.push(`move para ${stageName(ctx.stages, a.stageId)}`)
+    else if (a.type === 'assign_ai') parts.push('liga a IA')
+    else if (a.type === 'set_status') parts.push('muda a situação')
+    else if (a.type === 'stop_flows') parts.push('para os fluxos')
+  }
+  if (!parts.length && !messages) for (const a of list) parts.push(a.type === 'remove_tag' ? `tira a tag ${tagName(ctx.tags, a.tagId)}` : `põe a tag ${tagName(ctx.tags, a.tagId)}`)
+  return joinAnd(parts) || (list.length ? '' : 'sem passos')
+}
+/** Primeira mensagem que o cliente recebe. */
+export function firstMessage(flow) {
+  const a = (flow?.actions || []).find((x) => x.type === 'send_message')
+  if (!a) return null
+  const media = a.mediaType && a.mediaType !== 'none' ? a.mediaType : ''
+  const text = String(a.body || a.bodyVariants?.find((v) => String(v || '').trim()) || '').trim().replace(/\s+/g, ' ')
+  const label = MEDIA_WORD[media]?.replace(/^uma? /, '')
+  return { media, text: text || (label ? label.charAt(0).toUpperCase() + label.slice(1) : 'Mensagem') }
+}
+/** "FU RECEPÇÃO 2 (24h)" → grupo "FU RECEPÇÃO", posição 2. Sem número no nome, fica avulso. */
+function seriesOf(name) {
+  const m = String(name || '').trim().replace(/\s*[([].*$|\s+[-–—:].*$/, '').match(/^(.*\D)\s*(\d{1,2})$/)
+  return m && m[1].trim().length > 1 ? { name: m[1].trim(), n: Number(m[2]) } : null
+}
+export function groupFlows(flows) {
+  const ordered = [...flows].sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
+  const series = new Map()
+  for (const flow of ordered) {
+    const s = seriesOf(flow.name)
+    if (!s) continue
+    const key = s.name.toLowerCase()
+    if (!series.has(key)) series.set(key, { key, name: s.name, items: [] })
+    series.get(key).items.push({ flow, n: s.n })
+  }
+  const groups = [...series.values()].filter((g) => g.items.length > 1).map((g) => ({ key: g.key, name: g.name, flows: g.items.sort((a, b) => a.n - b.n).map((i) => i.flow) }))
+  const inGroup = new Set(groups.flatMap((g) => g.flows))
+  const single = ordered.filter((f) => !inGroup.has(f))
+  return [...(single.length ? [{ key: '', name: '', flows: single }] : []), ...groups]
+}
+
 /** "Silêncio das 20:00 às 8:00. Não repetir para a mesma pessoa por 168 horas (7 dias)." */
 export function optionsSentence(flow, ctx) {
   const parts = []
   const rest = extrasOf(flow).filter((x) => isSet(x) && x !== inlineTag(flow))
   if (flow.trigger.type === 'contact_reply' && flow.trigger.tagIds?.length) rest.unshift({ type: 'contact_reply', tagIds: flow.trigger.tagIds })
-  if (rest.length) parts.push(`Só se ${joinAnd(rest.map((x) => extraText(x, ctx)))}.`)
+  const rules = [...rest.map((x) => extraText(x, ctx)), ...serverOnly(flow).map(serverOnlyText)]
+  if (rules.length) parts.push(`Só se ${joinAnd(rules)}.`)
+  if (flow.trigger.type === 'no_reply') parts.push(flow.trigger.onlyAfterFlowCreated === false ? 'Vale também para conversas antigas.' : 'Só conversas que começarem depois de ligar.')
   if (flow.quietHours?.enabled) parts.push(`Silêncio das ${flow.quietHours.start} às ${flow.quietHours.end}.`)
   const h = normalizeFlowCooldown(flow.cooldownPerContactHours)
   parts.push(h ? `Não repetir para a mesma pessoa por ${hoursText(h)}.` : 'Pode repetir para a mesma pessoa.')
@@ -165,8 +229,7 @@ export function flowPayload(form, ctx, enabled = form.enabled) {
   const name = String(form.name || '').trim() || auto.charAt(0).toUpperCase() + auto.slice(1)
   const clean = { ...form, enabled, name: name.slice(0, 80), actions: form.actions.map(withoutKey) }
   const payload = buildFlowApiPayload(clean)
-  const unknown = (form.conditions || []).filter((c) => !extraTriggersFromConditions([c]).length)
-  return { ...payload, conditions: [...payload.conditions, ...unknown] }
+  return { ...payload, conditions: [...payload.conditions, ...serverOnly(form)] }
 }
 
 const missingTag = (id, tags) => !id || (tags.length > 0 && !byId(tags, id))

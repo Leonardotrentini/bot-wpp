@@ -27,6 +27,17 @@ const STATUS = { pending: 'Pendente', sent: 'Enviada', failed: 'Falhou', cancele
 
 const ZONE = 'America/Sao_Paulo'
 const dayKey = (d) => new Date(d).toLocaleDateString('sv-SE', { timeZone: ZONE })
+const hour = (value) => (value ? new Date(value).toLocaleTimeString('pt-BR', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }) : '')
+/** Mensagens seguidas do mesmo dia ficam sob um só título. */
+function byDay(items) {
+  const days = []
+  for (const item of items) {
+    const key = item.sendAt ? dayKey(item.sendAt) : ''
+    if (days.at(-1)?.key !== key) days.push({ key, title: when(item.sendAt).replace(/ às .*/, '') || 'Sem data', items: [] })
+    days.at(-1).items.push(item)
+  }
+  return days
+}
 /** "Hoje às 15:00", no horário em que o envio acontece (São Paulo). */
 function when(value) {
   if (!value) return ''
@@ -107,6 +118,8 @@ function ScheduledScreen() {
 
   const { items } = data
   const inBatch = Boolean(view.batchId)
+  // Com o filtro em uma situação só, repetir a palavra em cada linha não diz nada.
+  const showStatus = !view.status
   const pending = items.find((i) => i.status === 'pending')
   const current = FILTERS.find((f) => f[0] === view.status) || FILTERS[4]
 
@@ -168,8 +181,11 @@ function ScheduledScreen() {
           </ErrorState>
         ) : items.length ? (
           <>
+            {byDay(items).map((day, at) => (
+            <section key={`${day.key}${at}`} aria-label={day.title} className={at ? 'mt-7' : ''}>
+            <h2 className="mb-2.5 text-base font-semibold max-lg:mb-1">{day.title}</h2>
             <ul className="overflow-hidden rounded-xl border border-line bg-s1 max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent">
-              {items.map((item) => {
+              {day.items.map((item) => {
                 const { name, phone } = who(item)
                 const waiting = item.status === 'pending'
                 const menu = [
@@ -202,20 +218,22 @@ function ScheduledScreen() {
                         </p>
                       ) : null}
                       <p className="v-num mt-2 flex flex-wrap items-center gap-x-3 text-sm text-ink2 lg:hidden">
-                        <span className="font-medium text-ink">{when(item.sendAt)}</span>
-                        <span className={item.status === 'failed' ? 'text-err' : ''}>{STATUS[item.status] || ''}</span>
+                        <span className="font-medium text-ink">{hour(item.sendAt)}</span>
+                        {showStatus ? <span className={item.status === 'failed' ? 'text-err' : ''}>{STATUS[item.status] || ''}</span> : null}
                         {batchLink('after:-inset-y-3')}
                       </p>
                     </div>
-                    <p className="v-num w-[170px] shrink-0 text-right text-sm max-lg:hidden">
-                      <span className="block font-medium">{when(item.sendAt)}</span>
-                      <span className={`block text-xs leading-5 ${item.status === 'failed' ? 'text-err' : 'text-ink3'}`}>{STATUS[item.status] || ''}</span>
+                    <p className="v-num w-24 shrink-0 text-right text-sm max-lg:hidden">
+                      <span className="block font-medium">{hour(item.sendAt)}</span>
+                      {showStatus ? <span className={`block text-xs leading-5 ${item.status === 'failed' ? 'text-err' : 'text-ink3'}`}>{STATUS[item.status] || ''}</span> : null}
                     </p>
                     {menu.length ? <Menu label={`Mais opções de ${name}`} title={name} items={menu} /> : <span className="w-9 shrink-0 max-lg:hidden" />}
                   </li>
                 )
               })}
             </ul>
+            </section>
+            ))}
             {items.length >= LIMIT ? <p className="mt-3 text-xs text-ink3">Mostrando as 100 primeiras.</p> : null}
           </>
         ) : view.status === 'pending' || (!view.status && !inBatch) ? (

@@ -3,6 +3,7 @@ import { ImageMediaPreview, VideoMediaPreview } from '../common/MediaPreview.jsx
 import { actionText } from './flows/flowText.js'
 import { FLOW_MEDIA_LABELS, flowMessageHasContent } from '../../lib/flowMedia.js'
 import { formatActionDelay } from '../../lib/flowActionDelay.js'
+import { formatRecordingDelay } from '../../lib/flowRecordingDelay.js'
 
 const ICON = { add_tag: Tag, remove_tag: Tag, move_stage: Columns3, assign_ai: Bot, set_status: CircleDot, stop_flows: OctagonX }
 const MEDIA_ICON = { image: ImageIcon, video: Film, audio: Mic, document: FileText }
@@ -48,6 +49,8 @@ export function FlowPreview({ flow, tags = [], stages = [], agents = [] }) {
     <div className="space-y-3 rounded-xl border border-line bg-s1 px-3.5 py-5">
       {steps.map((a, i) => {
         const wait = formatActionDelay(a)
+        const recording = a.mediaType === 'audio' ? formatRecordingDelay(a) : ''
+        const variants = a.type === 'send_message' ? [a.body, ...(a.bodyVariants || [])].filter((v) => String(v || '').trim()).length : 0
         const media = a.mediaType && a.mediaType !== 'none'
         const body = String(a.body || '').trim() || (media ? '' : String(a.bodyVariants?.find((v) => String(v || '').trim()) || ''))
         const Icon = ICON[a.type] || CircleDot
@@ -58,6 +61,12 @@ export function FlowPreview({ flow, tags = [], stages = [], agents = [] }) {
               <p className="flex items-center justify-center gap-1.5 text-xs text-ink2">
                 <Clock size={14} strokeWidth={1.6} aria-hidden />
                 Espera {wait}
+              </p>
+            ) : null}
+            {recording ? (
+              <p className="flex items-center justify-center gap-1.5 text-xs text-ink2">
+                <Mic size={14} strokeWidth={1.6} aria-hidden />
+                {recording}
               </p>
             ) : null}
             {a.type !== 'send_message' ? (
@@ -76,6 +85,7 @@ export function FlowPreview({ flow, tags = [], stages = [], agents = [] }) {
                 {body ? <Text body={body} /> : null}
               </Bubble>
             )}
+            {variants > 1 ? <p className="text-right text-xs text-ink3">Sorteia entre {variants} textos</p> : null}
           </div>
         )
       })}

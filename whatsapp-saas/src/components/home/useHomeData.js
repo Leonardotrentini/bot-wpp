@@ -17,16 +17,21 @@ const report = (range, sellerUserId, funnelTagGroups) =>
   getReportDashboard({ period: 'custom', startDate: range.start, endDate: range.end, metaPeriod: 'custom', sellerUserId, funnelTagGroups }).then((r) => r.data)
 const summary = (range, sellerUserId) => getCrmSales({ ...salesParams(range), sellerUserId, limit: 1, page: 1 }).then((r) => r.data?.summary)
 
-/** Números do período e do período anterior, contados do mesmo jeito. */
-export function usePeriodData({ range, previous, sellerUserId, funnelTagGroups }) {
-  const [state, setState] = useState({ data: null, loading: true, failed: false })
+/** De quanto em quanto tempo os números de hoje se atualizam sozinhos. */
+const LIVE_MS = 120_000
+
+/** Números do período e do período anterior, contados do mesmo jeito. Com `live`, o período atual se atualiza sozinho. */
+export function usePeriodData({ range, previous, sellerUserId, funnelTagGroups, live = false }) {
+  const [state, setState] = useState({ data: null, loading: true, failed: false, at: null })
   const seq = useRef(0)
+  const checked = useRef(0)
   const { start, end } = range || {}
   const prevStart = previous?.start
   const prevEnd = previous?.end
   const load = useCallback(async () => {
     if (!start) return
     const id = ++seq.current
+    checked.current = Date.now()
     setState((s) => ({ ...s, loading: true }))
     const now = { start, end }
     const before = prevStart ? { start: prevStart, end: prevEnd } : null
@@ -43,7 +48,7 @@ export function usePeriodData({ range, previous, sellerUserId, funnelTagGroups }
     if (!get(cur) && !get(curSales)) return setState((s) => ({ ...s, loading: false, failed: true }))
     const key = `${start}|${end}|${sellerUserId}`
     // Só o relatório falhou: no mesmo período, os números de antes continuam na tela.
-    setState((s) => ({ loading: false, failed: !get(cur) && s.data?.key === key && Boolean(s.data.report), data: { key, report: get(cur) || (s.data?.key === key ? s.data.report : null), sales: get(curSales), before: get(old), beforeSales: get(oldSales) } }))
+    setState((s) => ({ at: get(cur) ? Date.now() : s.at, loading: false, failed: !get(cur) && s.data?.key === key && Boolean(s.data.report), data: { key, report: get(cur) || (s.data?.key === key ? s.data.report : null), sales: get(curSales), before: get(old), beforeSales: get(oldSales) } }))
   }, [start, end, prevStart, prevEnd, sellerUserId, funnelTagGroups])
   useEffect(() => {
     load()
@@ -51,7 +56,28 @@ export function usePeriodData({ range, previous, sellerUserId, funnelTagGroups }
       seq.current += 1
     }
   }, [load])
-  return { ...state, reload: load }
+  // Só o período atual, sem apagar nem piscar a tela. O anterior já fechou e não muda.
+  const refresh = useCallback(async () => {
+    if (!start) return
+    const id = seq.current
+    checked.current = Date.now()
+    const now = { start, end }
+    const seller = sellerUserId || undefined
+    const [cur, sales] = await Promise.allSettled([report(now, seller, funnelTagGroups), summary(now, seller)])
+    if (id !== seq.current || cur.status !== 'fulfilled') return
+    setState((s) => (s.data ? { ...s, at: Date.now(), failed: false, data: { ...s.data, report: cur.value, sales: sales.status === 'fulfilled' ? sales.value : s.data.sales } } : s))
+  }, [start, end, sellerUserId, funnelTagGroups])
+  useEffect(() => {
+    if (!live) return undefined
+    const tick = () => document.visibilityState === 'visible' && Date.now() - checked.current >= LIVE_MS && refresh()
+    const timer = setInterval(tick, 15_000)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [live, refresh])
+  return { ...state, reload: load, refresh }
 }
 
 /** Quem falou por último foi o cliente e ninguém concluiu. Conta só o que foi carregado. */

@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { Tabs } from '../common/Tabs.jsx'
 
 const TABS = [
-  { id: 'fluxos', label: 'Conversas', to: '/dashboard/crm?tab=fluxos' },
+  { id: 'fluxos', label: 'Fluxos', to: '/dashboard/crm?tab=fluxos' },
   { id: 'grupos', label: 'Grupos', to: '/dashboard/automations' },
   { id: 'prontas', label: 'Mensagens prontas', to: '/dashboard/automations/library' },
   { id: 'sequencias', label: 'Sequências', to: '/dashboard/automations/cadences' },

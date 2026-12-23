@@ -10,6 +10,8 @@ import { Avisos } from '../../components/metas/Avisos.jsx'
 import { ConfigurarMeta } from '../../components/metas/ConfigurarMeta.jsx'
 import { PainelEmpresa } from '../../components/metas/PainelEmpresa.jsx'
 import { Progresso, Ranking, Semanas } from '../../components/metas/Pecas.jsx'
+import { RankingPontos } from '../../components/checklist/RankingPontos.jsx'
+import { useAuth } from '../../contexts/AuthContext.jsx'
 import { metasApi } from '../../services/metasApi.js'
 import { resolveUseRealApi } from '../../lib/runtimeEnv.js'
 import { mesAtual, mudarMes, nomeDoMes } from '../../lib/metas.js'
@@ -48,6 +50,7 @@ function Vendedores({ vendedores }) {
 }
 
 export function Metas() {
+  const { temChecklist } = useAuth()
   const [mes, setMes] = useState(mesAtual)
   const [aba, setAba] = useState(null)
   const [dados, setDados] = useState(null)
@@ -98,6 +101,7 @@ export function Metas() {
         temMeta && ['vendedores', 'Vendedores'],
         temMeta && ['ranking', 'Ranking'],
         ['configurar', 'Configurar meta'],
+        !temMeta && temChecklist && ['ranking', 'Ranking'],
         ['avisos', 'Avisos'],
       ].filter(Boolean)
     : [['eu', 'Minha meta'], ['ranking', 'Ranking'], ['avisos', 'Avisos']]
@@ -123,13 +127,16 @@ export function Metas() {
       {dados && ativa === 'vendedores' && <Vendedores vendedores={dados.vendedores} />}
       {dados && ativa === 'eu' && (dados.eu ? <MetaVendedor vendedor={dados.eu} /> : <Card>Sua meta deste mês ainda não foi definida.</Card>)}
       {dados && ativa === 'ranking' && (
-        <Card className="max-w-3xl space-y-4">
-          <div>
-            <h3 className="font-semibold text-ink">Ranking do mês</h3>
-            <p className="text-xs text-ink3">Conta a % da meta de cada um, então metas diferentes competem de igual para igual.</p>
-          </div>
-          <Ranking linhas={dados.ranking} />
-        </Card>
+        <div className="space-y-5">
+          <Card className="max-w-3xl space-y-4">
+            <div>
+              <h3 className="font-semibold text-ink">Ranking do mês</h3>
+              <p className="text-xs text-ink3">Conta a % da meta de cada um, então metas diferentes competem de igual para igual.</p>
+            </div>
+            <Ranking linhas={dados.ranking} />
+          </Card>
+          {temChecklist ? <RankingPontos mes={mes} /> : null}
+        </div>
       )}
       {dados && ativa === 'configurar' && (
         <ConfigurarMeta

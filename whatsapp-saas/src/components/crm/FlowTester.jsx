@@ -7,6 +7,7 @@ import { Modal } from '../common/Modal.jsx'
 import { ErrorState } from '../common/States.jsx'
 import { ListSkeleton } from '../common/Skeleton.jsx'
 import { UserAvatar } from '../common/UserAvatar.jsx'
+import { FlowPreview } from './FlowPreview.jsx'
 import { serverMessage } from './funnel/funnelHelpers.js'
 import { contactSubtitle, contactTitle } from '../../lib/contactDisplay.js'
 import { buildFlowApiPayload } from '../../lib/flowMedia.js'
@@ -27,7 +28,7 @@ export function FlowTestModal({ isOpen, onClose, ...rest }) {
   return isOpen ? <TestDialog onClose={onClose} {...rest} /> : null
 }
 
-function TestDialog({ onClose, flow, flowId, payload, waConnected = true }) {
+function TestDialog({ onClose, flow, flowId, payload, ctx, waConnected = true }) {
   const [query, setQuery] = useState('')
   const [list, setList] = useState({ state: 'loading', rows: [] })
   const [round, setRound] = useState(0)
@@ -80,7 +81,7 @@ function TestDialog({ onClose, flow, flowId, payload, waConnected = true }) {
       <Modal
         isOpen
         onClose={onClose}
-        title="Teste enviado"
+        title={result.detail && !result.detail.length ? 'Nada foi enviado' : 'Teste enviado'}
         size="sm"
         footer={
           <>
@@ -91,7 +92,7 @@ function TestDialog({ onClose, flow, flowId, payload, waConnected = true }) {
           </>
         }
       >
-        <p role="status" className="text-sm text-ink2 max-lg:text-base">Confira na conversa com {name}. {doneText(result.detail)}</p>
+        <p role="status" className="text-sm text-ink2 max-lg:text-base">{result.detail && !result.detail.length ? result.message || 'Nenhum passo rodou. Confira se o fluxo tem mensagem.' : <>Confira na conversa com {name}. {doneText(result.detail)}</>}</p>
       </Modal>
     )
   }
@@ -110,7 +111,8 @@ function TestDialog({ onClose, flow, flowId, payload, waConnected = true }) {
           </>
         }
       >
-        <p className="text-sm text-ink2 max-lg:text-base">Envia mensagens de verdade para <b className="font-semibold text-ink">{name}</b> agora.</p>
+        <p className="text-sm text-ink2 max-lg:text-base">Envia mensagens de verdade para <b className="font-semibold text-ink">{name}</b> agora, mesmo que a pessoa não se encaixe nas regras do fluxo.</p>
+        <div className="mt-4"><FlowPreview flow={payload || flow} {...ctx} /></div>
         {error ? <p role="alert" className="mt-3 text-sm text-err">{error}</p> : null}
       </Modal>
     )

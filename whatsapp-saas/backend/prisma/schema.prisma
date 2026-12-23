@@ -2135,6 +2135,8 @@ model CrmGamificacaoConfig {
   avisarDono      Boolean  @default(true)
   frasesIncentivo String[] @default([])
   frasesCorrida   String[] @default([])
+  /// Pontos por tarefa e por resultado { regra: n }. null = padrão do sistema.
+  pontos          Json?
   updatedAt       DateTime @updatedAt
 }
 
@@ -2144,6 +2146,7 @@ model CrmGamificacaoPref {
   venda     Boolean  @default(true)
   incentivo Boolean  @default(true)
   corrida   Boolean  @default(true)
+  checklist Boolean  @default(true)
   updatedAt DateTime @updatedAt
 }
 
@@ -2151,13 +2154,61 @@ model CrmGamificacaoPref {
 model CrmGamificacaoEnvio {
   id        String   @id @default(cuid())
   userId    String
-  tipo      String // venda | incentivo | corrida
+  tipo      String // venda | incentivo | corrida | checklist
   chave     String
   dia       String
   createdAt DateTime @default(now())
 
   @@unique([userId, chave])
   @@index([userId, tipo, dia])
+}
+
+/// Lista do dia de cada vendedor, montada às 7h (America/Sao_Paulo). Uma por pessoa por dia.
+model CrmChecklistDia {
+  id             String             @id @default(cuid())
+  organizationId String
+  userId         String
+  /// YYYY-MM-DD (America/Sao_Paulo)
+  dia            String
+  geradoEm       DateTime           @default(now())
+  /// Tarefas que não couberam na lista de hoje.
+  sobraram       Int                @default(0)
+  /// Conversas que a IA leu para montar a lista (0 = só as regras).
+  analisadas     Int                @default(0)
+  /// Pontos extras por fechar a lista; bonusEm preenchido = lista fechada.
+  bonus          Int                @default(0)
+  bonusEm        DateTime?
+  itens          CrmChecklistItem[]
+
+  @@unique([userId, dia])
+  @@index([dia])
+}
+
+model CrmChecklistItem {
+  id             String          @id @default(cuid())
+  diaId          String
+  lista          CrmChecklistDia @relation(fields: [diaId], references: [id], onDelete: Cascade)
+  userId         String
+  regra          String
+  /// 1 = urgente, 2 = importante, 3 = se der tempo
+  prioridade     Int
+  ordem          Int
+  contactId      String
+  conversationId String
+  /// Escritos pela IA; vazios = título da regra.
+  titulo         String?
+  situacao       String?
+  detalhe        String
+  /// Quanto vale, congelado quando a lista foi montada.
+  pontos         Int
+  status         String          @default("aberto") // aberto | feito | dispensado
+  /// auto = o CRM viu a resposta; manual = a pessoa marcou.
+  origem         String?
+  pontosGanhos   Int             @default(0)
+  fechadoEm      DateTime?
+
+  @@unique([diaId, conversationId])
+  @@index([userId, fechadoEm])
 }
 
 /// Dados da empresa impressos no orçamento em PDF (um por empresa).

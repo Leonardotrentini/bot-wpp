@@ -47,15 +47,19 @@ function documentFileNameFromRaw(message) {
   return doc?.fileName || doc?.title || null
 }
 
+/** O histórico vem sem o nome do arquivo; às vezes ele está no texto, às vezes o texto é a mensagem. */
+const bodyIsFileName = (message) => /^[^\n]{1,200}\.[a-z0-9]{2,5}$/i.test(String(message?.body || '').trim())
+
 function documentDisplayName(message) {
-  return documentFileNameFromRaw(message) || String(message?.body || '').trim() || 'Documento'
+  const name = documentFileNameFromRaw(message) || (bodyIsFileName(message) ? message.body.trim() : '')
+  return name || (/pdf/i.test(message?.mediaMime || '') ? 'Documento.pdf' : 'Documento')
 }
 
 function documentCaption(message) {
   const fileName = documentFileNameFromRaw(message)
   const body = String(message?.body || '').trim()
   if (!body) return ''
-  if (!fileName || body === fileName) return ''
+  if (body === fileName || (!fileName && bodyIsFileName(message))) return ''
   return body
 }
 
