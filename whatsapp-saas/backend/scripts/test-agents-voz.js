@@ -129,6 +129,26 @@ async function main() {
   await req("DELETE", "/keys/minimax")
   keys = await creds.resolveOrgKeys(prisma, "org_a")
   check("remover MiniMax só apaga a dela", keys.minimax === null && keys.openai === "sk-proj-OPENAI-wxyz" && keys.anthropic === "sk-ant-api03-CLAUDE-abcd", keys)
+
+  // ── chaves conectadas em outro lugar (só informação no painel) ──
+  const { encryptApiKey } = require("../src/lib/crmAiCredentials")
+  const { VESTO_ORG_ID } = require("../src/lib/crmAiSdrConfig")
+  process.env.ANTHROPIC_API_KEY = "sk-ant-SERVIDOR-aaaa"
+  process.env.OPENAI_API_KEY = "sk-SERVIDOR-bbbb"
+  const legado = (organizationId, baseUrl) => ({ organizationId, apiKeyEnc: encryptApiKey("sk-LEGADO-8YoA"), apiKeyLast4: "8YoA", baseUrl })
+  t("organizationAiConfig").push(legado("org_a", "https://api.openai.com/v1"), legado(VESTO_ORG_ID, "https://api.openai.com/v1"), legado("org_c", "https://openrouter.ai/api/v1"))
+  r = await req("GET", "/keys")
+  check("outra empresa vê só a chave antiga dela, nunca as do servidor", JSON.stringify(r.body.outras) === JSON.stringify({ anthropic: [], openai: [{ onde: "agentes antigos", last4: "8YoA" }], minimax: [] }), r.body)
+  scope = { orgId: VESTO_ORG_ID, isOwner: true }
+  r = await req("GET", "/")
+  check("Vesto vê também as do SDR, só os 4 últimos dígitos", r.body.keys?.outras?.anthropic[0]?.last4 === "aaaa" && r.body.keys.outras.openai.map((o) => o.last4).join() === "8YoA,bbbb" && !/SERVIDOR|LEGADO/.test(JSON.stringify(r.body)), r.body)
+  check("mostrar não faz o agente novo usar essas chaves", r.body.keys?.openai.configured === false && (await creds.resolveOrgKeys(prisma, VESTO_ORG_ID)).openai === null)
+  scope = { orgId: VESTO_ORG_ID, isOwner: false }
+  r = await req("GET", "/keys")
+  check("vendedor não vê onde há chaves", r.status === 200 && !("outras" in r.body), r)
+  scope = { orgId: "org_c", isOwner: true }
+  r = await req("GET", "/keys")
+  check("chave antiga de outro provedor não aparece como OpenAI", r.body.outras.openai.length === 0, r.body.outras)
   server.close()
 }
 
