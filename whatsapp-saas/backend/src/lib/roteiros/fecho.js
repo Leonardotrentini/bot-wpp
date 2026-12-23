@@ -5,13 +5,25 @@ const PEDE_CLIQUE = /saiba\s+mais/i
 /** Outra ação junto do clique divide a pessoa. */
 const OUTRA_ACAO = /whats|zap\b|\bchama(r)?\b|\bme (chama|manda|fala|conta|diz)|\bmand[ae]\b|\brespond[ae]\b|\bcoment[ae]\b|\bescrev[ae]\b|\bdirect\b|\bprivado\b|link na bio|arrasta/i
 
+/** Convite para conversar no meio do texto. "Atendemos no WhatsApp" é informação e fica. */
+const CONVITE = /\b(cham[ae]|mand[ae]|ped[ae]|peça o|fal[ae]|respond[ae]|escrev[ae]|dig[ao])\b.*(whats|\bzap\b)|\bme (chama|chame)\b|\bresponde (aqui|no grupo)|^diga o seu/i
+/** A pergunta curta que só puxava o convite sai junto. */
+function semConvite(frases) {
+  const fica = []
+  for (const f of frases) {
+    if (!CONVITE.test(f.trim())) fica.push(f)
+    else if (fica.length > 1 && /\?\s*$/.test(fica.at(-1)) && fica.at(-1).trim().length < 35) fica.pop()
+  }
+  return fica
+}
+
 const soClique = (s) => PEDE_CLIQUE.test(s) && !OUTRA_ACAO.test(s)
 /** Tira do fim as frases que pedem outra coisa e termina com o clique. */
 function textoComFecho(texto) {
   const s = String(texto || "").trim()
   if (!s || soClique(s)) return s
   // O que está entre colchetes é uma lacuna: ponto dentro dela não separa frase.
-  const frases = s.match(/(?:\[[^\]]*\]|[^.!?\n[])+(?:[.!?]+\s*|\n+|$)/g) || [s]
+  const frases = semConvite(s.match(/(?:\[[^\]]*\]|[^.!?\n[])+(?:[.!?]+\s*|\n+|$)/g) || [s])
   while (frases.length && (OUTRA_ACAO.test(frases.at(-1)) || PEDE_CLIQUE.test(frases.at(-1)) || (frases.length > 1 && /\?\s*$/.test(frases.at(-1))))) frases.pop()
   const corpo = frases.join("").trim()
   // Texto em parágrafos continua em parágrafos.

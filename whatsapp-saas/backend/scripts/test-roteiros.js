@@ -245,6 +245,8 @@ async function main() {
     assert.equal(textoComFecho("Sai por [preço. ou faixa]. Me chama no WhatsApp!"), "Sai por [preço. ou faixa]. Clique em Saiba mais.")
     assert.equal(mensagemComFecho({ mensagens: ["Tecido grosso. Me chama."] }, { destino: "anuncio" }).mensagens[0], "Tecido grosso. Clique em Saiba mais.")
     assert.equal(textoComFecho("Linha um.\n\nPedido mínimo: [mínimo]. Vem ver.\n\nChame no WhatsApp."), "Linha um.\n\nPedido mínimo: [mínimo]. Vem ver.\n\nClique em Saiba mais.")
+    assert.equal(textoComFecho("Cós e costura. Dúvida? Manda no WhatsApp [seu número]. Preço: [seu preço]."), "Cós e costura. Preço: [seu preço]. Clique em Saiba mais.")
+    assert.equal(textoComFecho("Atendemos no WhatsApp até as 18h. Sai hoje."), "Atendemos no WhatsApp até as 18h. Sai hoje. Clique em Saiba mais.")
     assert.equal(mensagemComFecho(msg, { destino: "conversa" }), msg)
     const feito = await criarRoteiro({ chamar: ia(), pedido, tipo: oferta })
     assert.equal(feito.cenas.at(-1).fala, FECHO)
