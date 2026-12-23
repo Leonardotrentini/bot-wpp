@@ -123,6 +123,11 @@ async function main() {
   await lead(await conversa(beto, "Do Beto", antes(H)), antes(H))
   await prisma.crmGamificacaoConfig.create({ data: { organizationId: org.id, ativo: true } })
 
+  // Sem liberar a empresa (padrão: só a Vesto), o scanner não monta nada.
+  delete process.env.CHECKLIST_ORG_IDS
+  await C.processarChecklists(null, { agora: sete })
+  assert.equal(await prisma.crmChecklistDia.count({ where: { organizationId: org.id } }), 0)
+  process.env.CHECKLIST_ORG_IDS = `${org.id}, outra-qualquer`
   await C.processarChecklists(null, { agora: new Date(`${hoje}T06:59:00-03:00`) })
   assert.equal(await prisma.crmChecklistDia.count({ where: { organizationId: org.id } }), 0)
   await C.processarChecklists(null, { agora: sete })
@@ -218,6 +223,9 @@ async function main() {
   assert.equal(JSON.stringify(r).includes("userId"), false)
   assert.equal((await pedir(null, "GET", "/")).status, 401)
   assert.equal((await pedir(ana, "GET", `/?usuario=${beto.id}`)).status, 404)
+  assert.equal((await pedir(intruso, "GET", "/")).status, 403)
+  process.env.CHECKLIST_ORG_IDS = "todas"
+  assert.equal((await pedir(intruso, "GET", "/pontos")).status, 200)
   assert.equal((await pedir(intruso, "GET", `/?usuario=${ana.id}`)).status, 404)
   assert.equal((await pedir(ana, "GET", "/equipe")).status, 403)
   assert.equal((await pedir(ana, "PUT", "/pontos", { venda: 9 })).status, 403)
@@ -229,7 +237,7 @@ async function main() {
   r = (await pedir(ana, "GET", `/ranking?mes=${mes}`)).body.ranking
   assert.deepEqual(r.map((l) => l.nome), ["Beto", "Ana"])
   assert.equal((await pedir(ana, "GET", "/ranking?mes=2026-13")).status, 400)
-  ok("ranking, permissões e pontos ajustados pelo dono")
+  ok("empresa não liberada fica de fora; ranking, permissões e pontos ajustados pelo dono")
 
   srv.close()
   await prisma.organization.deleteMany({ where: { id: { in: [org.id, outra.id] } } })

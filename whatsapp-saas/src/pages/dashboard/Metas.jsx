@@ -11,6 +11,7 @@ import { ConfigurarMeta } from '../../components/metas/ConfigurarMeta.jsx'
 import { PainelEmpresa } from '../../components/metas/PainelEmpresa.jsx'
 import { Progresso, Ranking, Semanas } from '../../components/metas/Pecas.jsx'
 import { RankingPontos } from '../../components/checklist/RankingPontos.jsx'
+import { useAuth } from '../../contexts/AuthContext.jsx'
 import { metasApi } from '../../services/metasApi.js'
 import { resolveUseRealApi } from '../../lib/runtimeEnv.js'
 import { mesAtual, mudarMes, nomeDoMes } from '../../lib/metas.js'
@@ -49,6 +50,7 @@ function Vendedores({ vendedores }) {
 }
 
 export function Metas() {
+  const { temChecklist } = useAuth()
   const [mes, setMes] = useState(mesAtual)
   const [aba, setAba] = useState(null)
   const [dados, setDados] = useState(null)
@@ -99,7 +101,7 @@ export function Metas() {
         temMeta && ['vendedores', 'Vendedores'],
         temMeta && ['ranking', 'Ranking'],
         ['configurar', 'Configurar meta'],
-        !temMeta && ['ranking', 'Ranking'],
+        !temMeta && temChecklist && ['ranking', 'Ranking'],
         ['avisos', 'Avisos'],
       ].filter(Boolean)
     : [['eu', 'Minha meta'], ['ranking', 'Ranking'], ['avisos', 'Avisos']]
@@ -133,7 +135,7 @@ export function Metas() {
             </div>
             <Ranking linhas={dados.ranking} />
           </Card>
-          <RankingPontos mes={mes} />
+          {temChecklist ? <RankingPontos mes={mes} /> : null}
         </div>
       )}
       {dados && ativa === 'configurar' && (

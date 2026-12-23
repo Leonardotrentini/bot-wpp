@@ -65,6 +65,12 @@ function DisparosRoute() {
   return podeDisparar ? <Disparos /> : <Navigate to="/dashboard" replace />
 }
 
+function ChecklistRoute() {
+  const { temChecklist } = useAuth()
+  if (temChecklist === undefined) return null
+  return temChecklist ? <Checklist /> : <Navigate to="/dashboard" replace />
+}
+
 function DashboardShell() {
   return (
     <SidebarProvider>
@@ -102,7 +108,7 @@ export default function App() {
         <Route path="crm" element={<Crm />} />
         <Route path="disparos" element={<DisparosRoute />} />
         <Route path="orcamentos" element={<Orcamentos />} />
-        <Route path="checklist" element={<Checklist />} />
+        <Route path="checklist" element={<ChecklistRoute />} />
         <Route path="metas" element={<Metas />} />
         <Route path="roteiros" element={<Roteiros />} />
         <Route path="sales" element={<Sales />} />

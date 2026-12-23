@@ -5,6 +5,7 @@ const { authMiddleware } = require("../lib/auth")
 const { requireOrgOwner } = require("../lib/orgScope")
 const { dayKeyInSp } = require("../lib/messageMetrics")
 const { PONTOS_PADRAO } = require("../lib/checklistRegras")
+const { checklistLiberado } = require("../lib/checklistAcesso")
 const lib = require("../lib/checklist")
 
 const pontosSchema = z
@@ -15,6 +16,9 @@ const pontosSchema = z
 function createChecklistRouter({ io = null } = {}) {
   const router = express.Router()
   router.use(authMiddleware)
+  router.use((req, res, next) =>
+    checklistLiberado(req.dataScope?.orgId) ? next() : res.status(403).json({ error: "FORBIDDEN", message: "O Checklist ainda não está disponível para a sua empresa." }),
+  )
 
   const rota = (fn) => async (req, res) => {
     try {

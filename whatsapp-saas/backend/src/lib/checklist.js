@@ -11,6 +11,7 @@ const { comprasEOrcamentos } = require("./disparoVendas")
 const { chaveDoContato } = require("./disparoRegras")
 const { isInternalNotifyPhone } = require("./internalNotify")
 const { avisarChecklist } = require("./gamificacao")
+const { empresasLiberadas } = require("./checklistAcesso")
 const R = require("./checklistRegras")
 
 const DIA = 86_400_000
@@ -232,11 +233,13 @@ async function processarChecklists(io, { agora = new Date() } = {}) {
     const hora = horaSp(agora)
     if (hora < HORA_LISTA) return 0
     const dia = dayKeyInSp(agora)
+    const empresas = empresasLiberadas()
     const faltam = await prisma.$queryRaw`
       SELECT o."userId", o."organizationId" FROM "OrganizationMember" o
       JOIN "User" u ON u.id = o."userId" AND u."suspendedAt" IS NULL
       WHERE NOT EXISTS (SELECT 1 FROM "CrmChecklistDia" d WHERE d."userId" = o."userId" AND d.dia = ${dia})
-        AND EXISTS (SELECT 1 FROM "CrmConversation" v WHERE v."userId" = o."userId" AND v."lastMessageAt" >= ${utc(new Date(agora.getTime() - 60 * DIA))})`
+        AND EXISTS (SELECT 1 FROM "CrmConversation" v WHERE v."userId" = o."userId" AND v."lastMessageAt" >= ${utc(new Date(agora.getTime() - 60 * DIA))})
+        ${empresas ? Prisma.sql`AND o."organizationId" = ANY(${empresas})` : Prisma.empty}`
     for (const m of faltam) {
       if ((falhas.get(m.userId) || 0) > Date.now()) continue
       try {
