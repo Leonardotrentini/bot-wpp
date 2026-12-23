@@ -1,0 +1,297 @@
+[
+  {
+    "tipo": "oferta",
+    "destino": "anuncio",
+    "titulo": "Pra quem ficou com a roupa do congresso",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Mão segura uma folha com a lista do grupo, nomes cobertos e tamanhos à vista. Atrás, a arara com o mesmo vestido em vários tamanhos.",
+        "fala": "Sobrou pra você resolver a roupa do congresso? Me dá essa lista.",
+        "textoNaTela": "Grupo de mulheres"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão tira um vestido da arara e vira a etiqueta para a câmera.",
+        "fala": "Pro grupo, esse vestido fica assim: [sua condição para grupo].",
+        "textoNaTela": "Condição do grupo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "A pessoa que grava aparece marcando os tamanhos da lista com a caneta.",
+        "fala": "Consigo porque [motivo da condição].",
+        "textoNaTela": "Lista inteira de uma vez"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "O mesmo vestido em tamanhos diferentes é deitado na mesa, um ao lado do outro.",
+        "fala": "Mesma cor, o tamanho de cada uma, e tudo junto em [seu prazo].",
+        "textoNaTela": "Da menor à maior, a tempo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Uma mulher alta e uma mais baixa vestem o vestido e param lado a lado. A câmera desce até a barra.",
+        "fala": "Na alta e na baixinha, a barra passou do joelho.",
+        "textoNaTela": "Alturas diferentes"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "As duas sentam de frente, em cadeiras lado a lado, com as mãos para cima.",
+        "fala": "Sentaram, e o joelho continua coberto. Congresso é o dia inteiro.",
+        "textoNaTela": "Ninguém ajeitou a saia"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "A caneta para em cima da lista e a pessoa olha para a câmera.",
+        "fala": "Me chama no WhatsApp e escreve a data do congresso.",
+        "textoNaTela": "Começa pela data"
+      }
+    ],
+    "legenda": "Alta, baixa, cada uma com um tamanho e todo mundo te perguntando da roupa. Me manda a data que a gente começa pela lista.",
+    "dica": "Fala com a mulher que organiza a roupa do grupo. Preencha com quantidade mínima, preço e prazo que você cumpre, contando o frete. Antes de aceitar, confira a data do evento e se há todos os tamanhos na mesma cor. Se a barra não cobrir o joelho da mais alta, troque o vestido.",
+    "nota": 9.2
+  },
+  {
+    "tipo": "humor",
+    "destino": "grupo",
+    "titulo": "Vocês são do coral?",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Uma mulher se olha no espelho da loja com um vestido midi, falando em áudio no celular.",
+        "fala": "Mulher: Amiga, achei um vestido discreto. Ninguém vai nem reparar.",
+        "textoNaTela": "Áudio enviado"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Calçada da loja, ponto de encontro das duas. A amiga chega com o mesmo vestido. As duas congelam.",
+        "fala": "Amiga: Você falou que era discreto. Não falou qual.",
+        "textoNaTela": "Mesmo vestido"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "A vendedora sai na porta para se despedir, também com o mesmo vestido, e para no meio do passo.",
+        "fala": "Vendedora: Gente... eu também vim com ele hoje.",
+        "textoNaTela": "Agora é uniforme"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "As três, lado a lado, conferem o próprio vestido: uma puxa a manga, outra mostra o forro, a vendedora aponta a barra.",
+        "fala": "Mulher: Foi pela manga. Amiga: Eu, pelo forro. Vendedora: Eu, pelo comprimento.",
+        "textoNaTela": "Cada uma com seu motivo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "As três viram a cabeça juntas para o lado de onde vem a voz. Quem fala não aparece.",
+        "fala": "Voz de fora: Ô, as três do coral! Tá todo mundo esperando!",
+        "textoNaTela": "Oi?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "As duas amigas olham para a vendedora, que levanta as mãos.",
+        "fala": "Mulher: Alguém aqui canta? Vendedora: Eu só vendo o vestido.",
+        "textoNaTela": "Pelo menos combinou"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "A vendedora, sozinha na porta, mostra o mesmo vestido em outras cores no braço.",
+        "fala": "Antes de sair igual à amiga: qual cor é a sua?",
+        "textoNaTela": "Avisa ela também"
+      }
+    ],
+    "legenda": "Discreto era o vestido. O trio, nem tanto. Escolhe a sua cor aqui antes que a sua amiga escolha igual.",
+    "dica": "Fala com a consumidora do grupo. São três pessoas: duas amigas e a vendedora; quem filma faz a voz de fora. Use três vestidos da arara, com as etiquetas para dentro. A graça é o encontro, nunca o louvor ou a roupa de alguém.",
+    "nota": 9
+  },
+  {
+    "tipo": "diferenciais",
+    "destino": "anuncio",
+    "titulo": "Em pé, todo vestido é midi",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Uma cadeira é arrastada com barulho até o meio do quadro. A mulher de vestido midi para ao lado dela.",
+        "fala": "Em pé, todo vestido é comprido. Quero ver sentar.",
+        "textoNaTela": "O teste da cadeira"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Ela senta de frente para a câmera, joelhos juntos, mãos longe da saia.",
+        "fala": "Sentei e não puxei nada.",
+        "textoNaTela": "Mãos pra cima"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close lateral: fita métrica do joelho até a barra, com ela sentada.",
+        "fala": "A fita sai do joelho, e sobra tudo isso de pano.",
+        "textoNaTela": "Medido sentada"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Ela cruza os tornozelos e vira para os dois lados. A câmera acompanha a costura lateral fechada.",
+        "fala": "Virei pros dois lados, e não tem fenda pra abrir.",
+        "textoNaTela": "Direita e esquerda"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A barra é levantada na mesa, separando com os dedos o tecido de fora e o forro, contra a janela.",
+        "fala": "Esse é o forro, separado do tecido. Ele desce até aqui.",
+        "textoNaTela": "Onde o forro termina"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Ela fica em pé, de braços erguidos, como quem pega uma caixa no alto. A câmera desce até a barra.",
+        "fala": "E de braço erguido, a barra ainda passa do joelho.",
+        "textoNaTela": "Pra pegar criança no colo"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Ela empurra a cadeira para o lado e olha para a câmera.",
+        "fala": "Me chama no WhatsApp e diz sua altura.",
+        "textoNaTela": "Eu te digo onde ele bate"
+      }
+    ],
+    "legenda": "Provador só tem espelho. Faltava a cadeira. Me diz a sua altura e eu te digo onde a barra bate em você.",
+    "dica": "Fala com a consumidora. Use um vestido forrado e sem fenda. Na segunda cena, acrescente ao texto na tela a altura de quem veste. Grave o sentar inteiro sem corte: é o que convence.",
+    "nota": 9.2
+  },
+  {
+    "tipo": "detalhes",
+    "destino": "produto",
+    "titulo": "Saia longa subindo escada",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Corpo inteiro ao pé da escada: ela ergue a bolsa em uma mão e o casaco na outra. A câmera desce rápido até a barra da saia longa, em cima do sapato.",
+        "fala": "Saia longa e escada: vou subir com as mãos ocupadas.",
+        "textoNaTela": "Bolsa em uma, casaco na outra"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "De lado, em plano que pega das mãos ocupadas até os pés, ela sobe alguns degraus.",
+        "fala": "Subi sem segurar a saia, e não pisei na barra.",
+        "textoNaTela": "Mãos ocupadas até o alto"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "No alto, ela larga a bolsa e o casaco e senta no degrau, de lado para a câmera, com a saia caindo sobre as pernas.",
+        "fala": "Sentei no degrau, e a perna continua coberta.",
+        "textoNaTela": "Até onde não tem cadeira"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Ainda sentada no degrau, close do cós com o zíper fechado. Ela passa o polegar por dentro.",
+        "fala": "E sentada, com o zíper fechado, meu dedo ainda corre no cós.",
+        "textoNaTela": "Folga de quem fica horas sentada"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "De pé no corpo, de costas para a janela, ela abre a saia para os lados. A câmera, de frente, desce do forro até a barra.",
+        "fala": "De costas pra janela: o forro vem até aqui, e abaixo dele [o que aparece].",
+        "textoNaTela": "Transparência mostrada"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão amassa um punhado do tecido com força, solta e alisa uma vez. A câmera chega perto.",
+        "fala": "Amassei com vontade, passei a mão, e ficou: [como ficou].",
+        "textoNaTela": "Depois do banco do carro"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 5,
+        "imagem": "De volta ao pé da escada, ela para e aponta para o sapato.",
+        "fala": "Me diz sua altura e o salto, que eu vejo se a barra dá.",
+        "textoNaTela": "O salto muda a barra"
+      }
+    ],
+    "legenda": "Barra, forro, cós e o teste da escada. O salto muda tudo, então me diz a sua altura e se vai usar.",
+    "dica": "Fala com a consumidora. Serve a escada do estoque ou da calçada. Suba devagar, com alguém filmando de lado, nunca de baixo. Se a barra entrar no pé, o comprimento está errado para quem veste: troque o tamanho. Se o cós apertar sentada, suba um tamanho antes de gravar.",
+    "nota": 9
+  },
+  {
+    "tipo": "prova",
+    "destino": "grupo",
+    "titulo": "Veio com o primeiro buscar o segundo",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "A porta da loja abre e a cliente entra usando o vestido da loja. Na arara, a mão de quem grava mostra o mesmo modelo.",
+        "fala": "Esse no corpo dela saiu daqui. Hoje ela veio buscar outro.",
+        "textoNaTela": "Reconheceu o modelo?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A cliente anda até o balcão. A câmera acompanha a barra em movimento.",
+        "fala": "O primeiro ela já usa faz [tempo de uso].",
+        "textoNaTela": "Gravado com autorização"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Ela senta na cadeira da loja, à vontade, enquanto responde.",
+        "fala": "Perguntei onde ela já foi com ele: [resposta dela].",
+        "textoNaTela": "Resposta dela"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close da barra: a própria cliente vira um pedaço e mostra o forro, a costura e a bainha.",
+        "fala": "Pedi pra ver o forro depois desse tempo todo: [como está o forro].",
+        "textoNaTela": "O avesso do usado"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O vestido novo é colocado ao lado do que ela está vestindo, manga com manga e barra com barra.",
+        "fala": "Encostei no novo: mesma manga, mesmo comprimento.",
+        "textoNaTela": "Usado e novo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A cliente segura o novo e responde sorrindo. A sacola espera no balcão.",
+        "fala": "E dessa vez, por que outro? [motivo dela].",
+        "textoNaTela": "Por que mais um?"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "A pessoa que grava segura o mesmo vestido em outra cor, ainda no cabide.",
+        "fala": "Tem nesta cor também. Quer ver no privado? Manda a mãozinha.",
+        "textoNaTela": "Mãozinha aqui no grupo"
+      }
+    ],
+    "legenda": "O vestido entrou na loja andando e saiu acompanhado. Quer ver as cores no privado? Manda a mãozinha.",
+    "dica": "Fala com a consumidora do grupo. Só grave quando uma cliente voltar de verdade usando a peça; combine o dia com quem já avisou que vem. Peça autorização e não sopre as respostas. Se ela não quiser o rosto, filme do ombro para baixo.",
+    "nota": 9
+  }
+]

@@ -1,0 +1,290 @@
+[
+  {
+    "tipo": "oferta",
+    "destino": "anuncio",
+    "titulo": "O cabide que sobra na arara",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "A mão corre os cabides de uma arara quase vazia e trava em um vestido que ficou sozinho. Puxa a etiqueta do tamanho para a câmera.",
+        "fala": "Sabe esse cabide aqui? O tamanho que sobrou da grade.",
+        "textoNaTela": "Dona de loja reconhece"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão pendura um vestido novo na frente do que sobrou e abre a saia dele.",
+        "fala": "Por causa dele, esse vestido eu vendo assim: [sua condição de grade].",
+        "textoNaTela": "A condição da grade"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close da etiqueta de preço. A câmera sobe para o rosto de quem fala.",
+        "fala": "A peça sai por [seu preço]. Consigo porque [motivo da condição].",
+        "textoNaTela": "Preço e motivo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Alguém da equipe com o vestido anda até a câmera, gira, senta em um banco e levanta. Câmera parada na barra no final.",
+        "fala": "No corpo: andou, girou, sentou, e a saia desceu sozinha.",
+        "textoNaTela": "Sem puxar a barra"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "A pessoa segura o celular em uma chamada de vídeo e passa a câmera pela arara cheia.",
+        "fala": "Nunca comprou aqui? Eu te ligo por vídeo e você vê a arara.",
+        "textoNaTela": "Loja aberta, gente de verdade"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "De volta ao cabide sozinho. A mão tira ele da arara.",
+        "fala": "Me chama no WhatsApp e escreve o tamanho que mais sobra aí.",
+        "textoNaTela": "Qual é o seu?"
+      }
+    ],
+    "legenda": "Todo mundo tem um tamanho que fica olhando pra gente na arara. Me conta qual é o seu antes de pedir a grade deste vestido.",
+    "dica": "Fala com lojista. A condição precisa aliviar o medo de sobra: grade aberta, mínimo baixo ou troca de tamanho. Se a grade é fechada e sem troca, use outro roteiro. Só mantenha a chamada de vídeo se a loja for mesmo atender assim.",
+    "nota": 9
+  },
+  {
+    "tipo": "humor",
+    "destino": "grupo",
+    "titulo": "Sumiu um conjunto do estoque",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Close em mãos tirando conjuntos de uma caixa e pondo em cabides. Sobra um cabide vazio, e a mão balança ele.",
+        "fala": "Dona: Conjunto novo pra revender, mal chegou e já falta um!",
+        "textoNaTela": "Clima de investigação"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 2,
+        "imagem": "A funcionária levanta os olhos do balcão, sem pressa.",
+        "fala": "Funcionária: Qual cor?",
+        "textoNaTela": "..."
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Rosto da dona, enquadrado do pescoço para cima, olhando para os lados.",
+        "fala": "Dona: [cor do conjunto]. Justo o mais bonito.",
+        "textoNaTela": "Peça desaparecida"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "A câmera desce devagar: ela está vestindo a blusa do conjunto, com a etiqueta pendurada na manga.",
+        "fala": "Funcionária: Esse com a etiqueta no seu braço?",
+        "textoNaTela": "Achamos"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "A dona esconde a etiqueta para dentro da manga e ajeita a gola.",
+        "fala": "Dona: Isso aqui é teste de caimento.",
+        "textoNaTela": "Versão oficial"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "A funcionária aponta. A câmera desce mais um pouco e mostra a saia do mesmo conjunto.",
+        "fala": "Funcionária: E a saia? Também tá em teste?",
+        "textoNaTela": "O caso piorou"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Outra pessoa entra em quadro como cliente e aponta para o corpo da dona.",
+        "fala": "Cliente: Moça, tem esse conjunto que você tá usando?",
+        "textoNaTela": "Chegou uma testemunha"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "A dona vira para a funcionária, vitoriosa, e entrega o cabide vazio para ela.",
+        "fala": "Dona: Viu? Eu não desviei. Eu divulguei.",
+        "textoNaTela": "Caso encerrado"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "A dona olha para a câmera e puxa a etiqueta de volta para fora da manga.",
+        "fala": "Confessa: qual peça era pra revender e ficou com você?",
+        "textoNaTela": "Aqui ninguém julga"
+      }
+    ],
+    "legenda": "Estoque conferido. Faltou um, mas ele está trabalhando. E a sua, qual foi a peça que nunca chegou na arara?",
+    "dica": "Fala com lojistas e revendedoras do grupo. O segredo é não mostrar a roupa da dona antes da câmera descer. Interprete sério, como caso de polícia.",
+    "nota": 9.2
+  },
+  {
+    "tipo": "diferenciais",
+    "destino": "anuncio",
+    "titulo": "A fita antes do envio",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "De perto, uma blusa aberta na mesa. A mão bate a fita métrica em cima do busto dela.",
+        "fala": "Blusa de internet já te apertou no busto? Aqui eu meço antes.",
+        "textoNaTela": "Apertou no busto?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "A fita vai de uma axila à outra da blusa. A câmera mostra o número.",
+        "fala": "Esta é de [tecido]. No [tamanho], a fita deu [largura].",
+        "textoNaTela": "De axila a axila"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Celular apoiado. A mesma blusa no corpo inteiro: a pessoa vira de lado e levanta os braços.",
+        "fala": "No corpo ela fica assim. Levanto o braço, e o busto não repuxa.",
+        "textoNaTela": "A mesma blusa, vestida"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 6,
+        "imagem": "Na edição, entra em tela cheia a foto da fita em cima da blusa, com o número legível.",
+        "fala": "Te mando a foto da fita. Aí você mede uma sua que veste bem e compara.",
+        "textoNaTela": "Compara antes de pagar"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "A pessoa, ainda vestida com a blusa, segura a fita e olha para a câmera.",
+        "fala": "Me chama no WhatsApp e diz o tamanho que você usa.",
+        "textoNaTela": "Qual tamanho você usa?"
+      }
+    ],
+    "legenda": "Aqui a blusa passa na fita antes de sair. Te mando a foto, você mede uma sua que veste bem e compara. Me diz o tamanho que você usa.",
+    "dica": "Fala com a consumidora. Só prometa a foto da fita se a loja for mandar de verdade em cada pedido. Apoie o celular num copo ou tripé na cena do corpo e grave os closes separados. Faça a foto da fita antes e ponha na edição. Se repuxar em você, vista em alguém do tamanho certo.",
+    "nota": 9
+  },
+  {
+    "tipo": "detalhes",
+    "destino": "produto",
+    "titulo": "Esse vestido dispensa sutiã?",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "A mão larga um sutiã em cima do balcão e vira o vestido de alça do avesso em um puxão.",
+        "fala": "Vestido de alça: dá pra ir sem sutiã? Vira do avesso.",
+        "textoNaTela": "A pergunta do provador"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close do avesso do busto. O dedo aperta o bojo e solta.",
+        "fala": "Aqui já tem bojo. Apertei, soltei, olha ele.",
+        "textoNaTela": "Bojo por dentro"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close da mão correndo o regulador da alça para cima e para baixo.",
+        "fala": "A alça regula. Encurtou aqui, o decote sobe junto.",
+        "textoNaTela": "Regulagem atrás"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "No corpo, a própria pessoa sobe o zíper lateral, de perto.",
+        "fala": "O zíper fica do lado. Dá pra fechar sozinha.",
+        "textoNaTela": "Sem pedir ajuda"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Ela se abaixa para pegar uma bolsa no chão, filmada de lado, e levanta.",
+        "fala": "Abaixei pra pegar a bolsa. Vê onde o decote ficou.",
+        "textoNaTela": "Teste da bolsa"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão abre a saia do vestido contra a janela, com os dedos por trás.",
+        "fala": "E a saia na janela, com a minha mão atrás.",
+        "textoNaTela": "Luz por trás"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 5,
+        "imagem": "No corpo, ela segura a fita métrica na cintura.",
+        "fala": "Me manda busto e cintura que eu te digo qual tamanho separar.",
+        "textoNaTela": "Medida, não chute"
+      }
+    ],
+    "legenda": "Bojo, alça, zíper e a prova da janela. Se ficou entre dois tamanhos, me manda busto e cintura.",
+    "dica": "Fala com a consumidora. Escolha um vestido de alça que tenha mesmo bojo, regulagem e zíper lateral. Filme a pessoa abaixando de lado, nunca de cima.",
+    "nota": 9
+  },
+  {
+    "tipo": "prova",
+    "destino": "grupo",
+    "titulo": "A blusa que voltou no pedido",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Duas folhas de pedido na mesa, com nome e telefone cobertos por fita. A caneta circula a mesma blusa nas duas.",
+        "fala": "Mesma lojista, outro pedido, e essa blusa apareceu de novo.",
+        "textoNaTela": "Recompra na mesa"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close da folha antiga. A caneta corre a linha das cores.",
+        "fala": "Na primeira vez, ela levou [cores do primeiro pedido].",
+        "textoNaTela": "Pedido anterior"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Close da folha nova. A caneta para na cor repetida.",
+        "fala": "Agora repetiu [cor que ela repetiu].",
+        "textoNaTela": "A folha nova"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "As blusas dessa cor são tiradas da prateleira e empilhadas ao lado da folha.",
+        "fala": "Fiquei com isso na cabeça e perguntei: por que essa?",
+        "textoNaTela": "Separando agora"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Celular com a resposta dela na tela, nome e foto cobertos. A câmera fica parada o tempo de ler.",
+        "fala": "Ela deixou mostrar a resposta: [resposta real da lojista].",
+        "textoNaTela": "Resposta dela, nome coberto"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A pilha entra na caixa, em cima dela a folha nova.",
+        "fala": "Já tá indo. Quero ver qual cor ela pede na próxima.",
+        "textoNaTela": "Conferido com a folha"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "A pessoa segura a mesma blusa na cor repetida e em outra cor.",
+        "fala": "Quem já levou essa: qual cor acabou primeiro aí?",
+        "textoNaTela": "Responde só a cor"
+      }
+    ],
+    "legenda": "A folha do pedido conta o que saiu da arara. Quem já trabalhou com essa blusa, me diz a cor que acabou primeiro.",
+    "dica": "Fala com lojistas do grupo. Só grave com recompra de verdade e resposta autorizada. Cubra nome, telefone, endereço e valores antes de ligar a câmera.",
+    "nota": 9
+  }
+]
