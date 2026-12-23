@@ -215,7 +215,7 @@ function isPending(row, voiceId) {
   return storedVoices(row).some((v) => v.id === voiceId && v.used === false)
 }
 
-/** Junta a lista da MiniMax com os nomes dados no CRM e as vozes novas, que ela ainda não lista (e apaga em 7 dias sem uso). */
+/** Junta a lista da MiniMax com os nomes dados no CRM e as vozes novas, que ela pode demorar a listar (e apaga em 7 dias sem uso). */
 function mergeVoices(voices, row, now = Date.now()) {
   const stored = storedVoices(row)
   const byId = new Map(stored.map((v) => [v.id, v]))
@@ -223,7 +223,7 @@ function mergeVoices(voices, row, now = Date.now()) {
   const fresh = stored
     .filter((v) => !listed.has(v.id) && v.key4 === row?.minimaxLast4 && now - new Date(v.createdAt).getTime() < UNUSED_VOICE_TTL_MS)
     .map((v) => ({ id: v.id, name: v.name, description: "", own: true, pending: v.used === false }))
-  return [...fresh, ...voices.map((v) => (v.own && byId.has(v.id) ? { ...v, name: byId.get(v.id).name } : v))]
+  return [...fresh, ...voices.map((v) => (v.own && byId.has(v.id) ? { ...v, name: byId.get(v.id).name, pending: byId.get(v.id).used === false } : v))]
 }
 
 module.exports = { PREVIEW_MAX_CHARS, CLONE_FEE_USD, probe, listVoices, synthesize, preview, cloneVoice, cleanName, rememberVoice, deleteVoice, forgetVoice, isPending, mergeVoices }

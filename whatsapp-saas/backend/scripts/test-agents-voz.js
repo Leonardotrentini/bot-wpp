@@ -180,6 +180,18 @@ async function main() {
   check("voz nova não aparece com a chave de outra conta", !r.body.voices.some((v) => v.id === novo))
   check("clonar não coloca nada na fila do WhatsApp", !t("crmDelivery").length)
 
+  // ── voz ainda não usada que a MiniMax já lista ──
+  await req("PUT", "/keys/minimax", { apiKey: KEY })
+  const cedo = (await req("POST", "/voices/clone", { ...pedido, nome: "Cedo" })).body.voice.id
+  okVoices.voice_cloning.push({ voice_id: cedo, description: [] })
+  const lista = async () => (await req("GET", "/voices")).body.voices.filter((v) => v.id === cedo)
+  r = await lista()
+  check("voz listada antes do 1º uso mantém o aviso da taxa, sem duplicar", r.length === 1 && r[0].pending === true && r[0].name === "Cedo", r)
+  await req("POST", "/voices/preview", { ...amostra, voiceId: cedo, aceitaTaxa: true })
+  r = await lista()
+  check("depois do 1º uso o aviso some", r.length === 1 && r[0].pending === false, r)
+  okVoices.voice_cloning.pop()
+
   // ── apagar voz ──
   await req("PUT", "/keys/minimax", { apiKey: KEY })
   const nova = async (nome) => (await req("POST", "/voices/clone", { ...pedido, nome })).body.voice.id
