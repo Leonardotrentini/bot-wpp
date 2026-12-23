@@ -196,7 +196,7 @@ function blankConfig() {
 
 const ATENDIMENTO_HUMANO = "ATENDIMENTO HUMANO"
 
-/** Resposta em áudio (MiniMax). Só configuração: o motor ainda não envia áudio. */
+/** Resposta em áudio (MiniMax). Envio em voiceReply.js, por enquanto só para telefones do piloto. */
 function vozPadrao() {
   return { ativo: false, quando: "lead_audio", vozId: null, vozNome: "", modelo: "speech-2.8-turbo", velocidade: 1, limiteConversaDia: 5, maxCaracteres: 400 }
 }
@@ -734,7 +734,7 @@ function validateConfig(cfgIn, ctx = {}) {
 
   const vz = cfg.midia.voz
   if (vz.ativo) {
-    warn("midia.voz.ativo", "Responder em áudio: a opção fica salva, mas o envio ainda não foi liberado. O agente continua respondendo só em texto.")
+    warn("midia.voz.ativo", cfg.escopo.piloto.ativo ? "Responder em áudio: em teste, só para os números do piloto." : "Responder em áudio: em teste, só sai para números do piloto. Com o piloto desligado, o agente responde só em texto.")
     if (typeof vz.vozId !== "string" || !vz.vozId.trim() || vz.vozId.length > 256) err("midia.voz.vozId", "Responder em áudio: escolha a voz do agente.")
     if (!VOZ_QUANDO.includes(vz.quando)) err("midia.voz.quando", "Responder em áudio: escolha quando usar.")
     if (!VOICE_MODELS.some((m) => m.id === vz.modelo)) err("midia.voz.modelo", "Responder em áudio: qualidade desconhecida.")

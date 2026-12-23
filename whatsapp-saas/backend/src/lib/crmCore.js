@@ -802,7 +802,8 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
       raw: mapped.raw,
     },
     update: {
-      body: mapped.body,
+      // Áudio do agente: o corpo é o texto falado, e o eco do WhatsApp chega sem ele.
+      body: existing?.source === "agent_media" && existing.body && !mapped.body ? existing.body : mapped.body,
       type: mapped.type,
       raw: rawForWrite,
       mediaMime: extractMediaMime(record) || existing?.mediaMime || null,

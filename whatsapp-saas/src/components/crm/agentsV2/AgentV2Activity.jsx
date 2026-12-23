@@ -28,6 +28,8 @@ const EVENT_LABEL = {
   teto_gasto: 'Limite de gasto',
   anti_loop: 'Trava anti-loop',
   ab_conversao: 'Conversão A/B',
+  audio_enviado: 'Enviou áudio',
+  audio_em_texto: 'Texto no lugar do áudio',
 }
 
 export function AgentV2Activity({ agent }) {
@@ -152,7 +154,7 @@ export function AgentV2Activity({ agent }) {
               <span className="w-28 shrink-0 text-stone-500">{new Date(e.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
               <span className={`w-36 shrink-0 ${e.type === 'erro' ? 'text-red-400' : 'text-stone-300'}`}>{EVENT_LABEL[e.type] || e.type}</span>
               <span className="min-w-0 flex-1 truncate text-stone-500">
-                {e.payload?.motivo || e.payload?.erro || (e.payload?.acoes || []).map((a) => a.tool).join(', ') || ''}
+                {e.payload?.motivo || e.payload?.erro || (e.type === 'audio_enviado' && `${e.payload?.caracteres} caracteres${e.payload?.duracaoSeg ? ` · ${e.payload.duracaoSeg}s` : ''}`) || (e.payload?.acoes || []).map((a) => a.tool).join(', ') || ''}
               </span>
               {e.costUsd > 0 && <span className="text-stone-500">{usd(e.costUsd)}</span>}
               {e.conversationId && (

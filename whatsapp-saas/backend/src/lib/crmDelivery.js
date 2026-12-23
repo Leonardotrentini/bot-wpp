@@ -675,4 +675,4 @@ async function flushCrmDeliveries(deps, { conversationId, maxMs = 120000 } = {})
   return { flushed: false, reason: "timeout" }
 }
 
-module.exports = { processPendingCrmDeliveries, flushCrmDeliveries, playRecordingPresence }
+module.exports = { processPendingCrmDeliveries, flushCrmDeliveries, processOneDelivery, playRecordingPresence }

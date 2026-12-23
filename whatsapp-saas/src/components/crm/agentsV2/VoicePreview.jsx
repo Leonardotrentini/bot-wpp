@@ -105,7 +105,7 @@ export function VoicePreview() {
   const selected = data.voices.find((v) => v.id === voiceId)
   return (
     <div className="space-y-3 rounded-xl border border-brand-800 p-3">
-      <p className="text-xs text-stone-500">A prévia toca só aqui e gasta caracteres da sua conta MiniMax. O agente ainda não envia áudio.</p>
+      <p className="text-xs text-stone-500">A prévia toca só aqui e gasta caracteres da sua conta MiniMax.</p>
       <Grid>
         <Field label={`Voz (${data.voices.length})`} hint={selected?.description}>
           <SelectInput value={voiceId} onChange={(v) => { setVoiceId(v || ''); setRename(null) }} options={data.voices.map((v) => ({ value: v.id, label: v.own ? `${v.name} (sua voz${v.pending ? ', ainda não usada' : ''})` : v.name }))} />

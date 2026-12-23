@@ -939,7 +939,7 @@ function MidiaSection({ cfg, set, meta, keys }) {
           </Field>
         </Grid>
       </SectionCard>
-      <VoiceReplyFields voz={md.voz} set={set} meta={meta} keys={keys} />
+      <VoiceReplyFields voz={md.voz} piloto={cfg.escopo.piloto} set={set} meta={meta} keys={keys} />
     </div>
   )
 }

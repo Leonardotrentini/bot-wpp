@@ -1,4 +1,4 @@
-// Seção 12, "Responder em áudio": só guarda as escolhas do agente. Nada aqui envia áudio ao cliente.
+// Seção 12, "Responder em áudio". Em teste: o servidor só envia áudio para os números do piloto.
 import { useEffect, useState } from 'react'
 import { Volume2 } from 'lucide-react'
 import { Button } from '../../common/Button.jsx'
@@ -10,7 +10,7 @@ const FRASE = 'Oi, tudo bem? Vi que você gostou do vestido, ele é lindo mesmo!
 const VELOCIDADES = [0.8, 0.9, 1, 1.1, 1.2]
 const nomeVelocidade = (v) => `${String(v).replace('.', ',')}x${v === 1 ? ' (normal)' : ''}`
 
-export function VoiceReplyFields({ voz, set, meta, keys }) {
+export function VoiceReplyFields({ voz, piloto, set, meta, keys }) {
   const toast = useToast()
   const [voices, setVoices] = useState(null)
   const [loadError, setLoadError] = useState('')
@@ -63,7 +63,9 @@ export function VoiceReplyFields({ voz, set, meta, keys }) {
 
   return (
     <SectionCard title="Responder em áudio" description="O agente responde com uma mensagem de voz, usando a MiniMax.">
-      <Callout tone="warn">O agente ainda não envia áudio. Estas opções ficam salvas para quando o envio for liberado; até lá, ele responde só em texto.</Callout>
+      <Callout tone="warn">
+        Em teste: o áudio sai só para os números do piloto.{voz.ativo && !piloto?.ativo ? ' O piloto deste agente está desligado, então ele responde só em texto.' : ''}
+      </Callout>
       <Switch checked={voz.ativo} onChange={(v) => set('midia.voz.ativo', v)} label="Responder em áudio" />
       {voz.ativo && (
         <>
@@ -106,7 +108,7 @@ export function VoiceReplyFields({ voz, set, meta, keys }) {
               {sample && <audio controls autoPlay src={sample} className="h-9 w-full" />}
             </div>
           )}
-          <p className="text-xs text-stone-500">Preço, link, Pix, endereço e prazo vão sempre em texto, para o cliente poder copiar e conferir.</p>
+          <p className="text-xs text-stone-500">Preço, link, Pix, endereço, prazo e qualquer número vão sempre em texto, para o cliente poder copiar e conferir. Abertura fixa e passagem para humano também. Se a MiniMax falhar, a resposta vai em texto.</p>
         </>
       )}
     </SectionCard>
