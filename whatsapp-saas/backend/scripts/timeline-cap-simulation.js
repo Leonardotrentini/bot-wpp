@@ -1,6 +1,10 @@
 const BASE = "https://backend-production-7a466.up.railway.app/api"
-const ADMIN_EMAIL = process.env.CRM_EMAIL || "admin@vesto.group"
-const ADMIN_PASSWORD = process.env.CRM_PASSWORD || "Admin@ChangeMe!2026"
+const ADMIN_EMAIL = process.env.CRM_EMAIL
+const ADMIN_PASSWORD = process.env.CRM_PASSWORD
+if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
+  console.error("Defina CRM_EMAIL e CRM_PASSWORD.")
+  process.exit(1)
+}
 
 async function req(path, opts = {}) {
   const r = await fetch(`${BASE}${path}`, {

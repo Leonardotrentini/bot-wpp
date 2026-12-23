@@ -2,8 +2,12 @@
  * Auditoria rapida de producao — health, WA, fluxos, leads sem resposta.
  */
 const BASE = (process.env.CRM_API_URL || "https://backend-production-7a466.up.railway.app/api").replace(/\/+$/, "")
-const ADMIN_EMAIL = process.env.CRM_EMAIL || "admin@vesto.group"
-const ADMIN_PASSWORD = process.env.CRM_PASSWORD || "Admin@ChangeMe!2026"
+const ADMIN_EMAIL = process.env.CRM_EMAIL
+const ADMIN_PASSWORD = process.env.CRM_PASSWORD
+if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
+  console.error("Defina CRM_EMAIL e CRM_PASSWORD.")
+  process.exit(1)
+}
 const USER_SEARCH = process.env.AUDIT_USER || "tarot"
 
 async function req(path, { method = "GET", body, token } = {}) {

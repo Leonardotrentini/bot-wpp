@@ -1,5 +1,6 @@
 require("dotenv").config()
 
+const crypto = require("crypto")
 const { PrismaClient } = require("@prisma/client")
 const bcrypt = require("bcryptjs")
 
@@ -42,8 +43,9 @@ async function main() {
     })
   }
 
-  const email = process.env.ADMIN_SEED_EMAIL || "admin@vesto.group"
-  const password = process.env.ADMIN_SEED_PASSWORD || "Admin@ChangeMe!2026"
+  // Sem ADMIN_SEED_PASSWORD, um admin novo nasce com senha aleatória: nunca uma senha escrita no código.
+  const email = process.env.ADMIN_SEED_EMAIL || "admin@vesto.local"
+  const password = process.env.ADMIN_SEED_PASSWORD || crypto.randomBytes(24).toString("base64url")
   const hash = await bcrypt.hash(password, 10)
 
   const admin = await prisma.user.upsert({
