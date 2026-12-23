@@ -37,6 +37,7 @@ function Tarefa({ item, leitura, ocupado, aoMudar }) {
           <span className={`font-semibold ${item.status === 'feito' ? 'line-through' : ''}`}>{item.titulo}</span>
           <span className="text-ink2"> · {item.nome}</span>
         </p>
+        {item.situacao ? <Badge className="mt-1">{item.situacao}</Badge> : null}
         <p className="mt-0.5 text-xs text-ink3">{item.detalhe}</p>
         {aberta && item.ultima ? <p className="mt-1 truncate text-sm text-ink2">“{item.ultima}”</p> : null}
         {aberta && !leitura ? (
@@ -62,6 +63,7 @@ function Tarefa({ item, leitura, ocupado, aoMudar }) {
 export function ListaDoDia({ dados, leitura = false, aoMudar }) {
   const [ocupado, setOcupado] = useState(false)
   const { lista, sequencia } = dados
+  if (!lista && dados.preparando) return <EmptyState title="Preparando a sua lista">A IA está lendo as suas conversas. Leva cerca de 1 minuto, e a lista aparece aqui sozinha.</EmptyState>
   if (!lista) return <EmptyState title="A lista de hoje sai às 7h">O CRM é conferido toda manhã, e as tarefas aparecem aqui em ordem de prioridade.</EmptyState>
   if (!lista.itens.length) return <EmptyState done title="Nada pendente hoje">Ninguém esperando resposta, nenhum orçamento parado e nenhum lembrete para hoje.</EmptyState>
 
@@ -89,6 +91,7 @@ export function ListaDoDia({ dados, leitura = false, aoMudar }) {
             <Badge variant="success">{numero(lista.pontos)} pontos hoje</Badge>
           </div>
         </div>
+        {lista.analisadas > 0 ? <p className="mb-3 text-sm text-ink2">A IA leu {numero(lista.analisadas)} {lista.analisadas === 1 ? 'conversa sua' : 'conversas suas'} e separou o que fazer hoje. Ela pode errar: confira a conversa antes de responder.</p> : null}
         <Barra valor={(resolvidas / lista.itens.length) * 100} />
         <p className="mt-3 text-xs text-ink3">
           {lista.fechada

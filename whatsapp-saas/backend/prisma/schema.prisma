@@ -2173,6 +2173,8 @@ model CrmChecklistDia {
   geradoEm       DateTime           @default(now())
   /// Tarefas que não couberam na lista de hoje.
   sobraram       Int                @default(0)
+  /// Conversas que a IA leu para montar a lista (0 = só as regras).
+  analisadas     Int                @default(0)
   /// Pontos extras por fechar a lista; bonusEm preenchido = lista fechada.
   bonus          Int                @default(0)
   bonusEm        DateTime?
@@ -2193,6 +2195,9 @@ model CrmChecklistItem {
   ordem          Int
   contactId      String
   conversationId String
+  /// Escritos pela IA; vazios = título da regra.
+  titulo         String?
+  situacao       String?
   detalhe        String
   /// Quanto vale, congelado quando a lista foi montada.
   pontos         Int
