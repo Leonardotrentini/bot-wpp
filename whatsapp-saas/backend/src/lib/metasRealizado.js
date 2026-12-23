@@ -160,11 +160,21 @@ async function carregarGasto(orgId, inicioDia, fimDia) {
   }
 }
 
+/** Só o que vale ponto (vendas, orçamentos e qualificados), sem contar mensagens. */
+async function carregarPontuaveis(orgId, ids, inicio, fim) {
+  if (!ids.length) return []
+  return comCache(`real|${orgId}|pontos|${inicio.getTime()}|${fim.getTime()}|${[...ids].sort().join(",")}`, 30_000, async () =>
+    (await Promise.all([vendasPorDia(ids, inicio, fim), orcamentosPorDia(ids, inicio, fim), qualificadosPorDia(ids, inicio, fim)])).flat(),
+  )
+}
+
 module.exports = {
   CAMPOS,
+  utc,
   intervaloDoMes,
   vendasPorDia,
   carregarRealizado,
+  carregarPontuaveis,
   carregarGasto,
   somar,
   somarPorSemana,

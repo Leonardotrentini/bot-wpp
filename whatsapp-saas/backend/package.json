@@ -20,6 +20,7 @@
     "test:crm": "node scripts/test-crm.js",
     "test:crm:ai": "node scripts/test-crm-ai.js",
     "test:metas": "node scripts/_test-metas.js",
+    "test:checklist": "node scripts/_test-checklist.js",
     "test:orcamentos": "node scripts/_test-orcamentos.js",
     "test:quadros": "node scripts/_test-quadros.js",
     "test:quadros:empresa": "node scripts/_test-quadros-empresa.js",

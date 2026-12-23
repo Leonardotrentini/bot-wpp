@@ -5,6 +5,7 @@ import {
   Contact,
   FileText,
   House,
+  ListChecks,
   Megaphone,
   MessageCircle,
   Send,
@@ -18,6 +19,7 @@ import {
 /** Menu único do painel: menu lateral, barra do celular, tela Mais e Ctrl K leem daqui. */
 export const NAV = [
   { id: 'inicio', to: '/dashboard', label: 'Início', icon: House, group: 1 },
+  { id: 'checklist', to: '/dashboard/checklist', label: 'Checklist', icon: ListChecks, group: 1 },
   { id: 'conversas', to: '/dashboard/chat', label: 'Conversas', icon: MessageCircle, group: 1, bar: true },
   { id: 'funil', to: '/dashboard/crm', label: 'Funil', icon: Columns3, group: 1, bar: true },
   { id: 'contatos', to: '/dashboard/members', label: 'Contatos', icon: Contact, group: 1, bar: true },

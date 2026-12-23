@@ -360,6 +360,7 @@ app.use("/api/agents", require("./routes/crmAgentsV2").createAgentsV2Router({ io
   app.use("/api/integrations", createIntegrationsRouter())
   app.use("/api/push", createPushRouter())
   app.use("/api/metas", require("./routes/metas").createMetasRouter({ io }))
+  app.use("/api/checklist", require("./routes/checklist").createChecklistRouter({ io }))
 
 const { createMcpRouter, mountMcpOAuth } = require("./routes/mcp")
 mountMcpOAuth(app)
@@ -5779,6 +5780,13 @@ httpServer.listen(port, () => {
         .processarDisparos(getCrmDeps())
         .catch((err) => console.error("[disparos] tick:", err?.message || err))
     }, 5000)
+
+    // Checklist diário: monta as listas a partir das 7h e confere o que já foi respondido.
+    setInterval(() => {
+      void require("./lib/checklist")
+        .processarChecklists(io)
+        .catch((err) => console.error("[checklist] tick:", err?.message || err))
+    }, 60_000)
 
     let crmMaintenanceTicks = 0
     setInterval(() => {

@@ -3,7 +3,7 @@
  *   npm run dev:v2        (em outro terminal)
  *   npm run test:v2                     tudo
  *   npm run test:v2 -- chat,crm d,m     só algumas telas e tamanhos
- *   npm run test:v2 -- novas            só Metas, Disparos e Administração
+ *   npm run test:v2 -- novas            só Metas, Checklist, Disparos e Administração
  *
  * Em cada tela mede: erro no console, vazamento lateral, contraste, texto menor que 12px,
  * alvo de toque pequeno, botão sem nome, e palavra proibida no texto. Depois repete com conta vazia,
@@ -24,6 +24,7 @@ const SCREENS = {
   vendas: '/dashboard/sales', contatos: '/dashboard/members', envios: '/dashboard/automations', modelos: '/dashboard/automations/library', sequencias: '/dashboard/automations/cadences',
   anuncios: '/dashboard/integrations', analise: '/dashboard/analysis', ajustes: '/dashboard/settings',
   metas: '/dashboard/metas', metasVendedores: '/dashboard/metas', metasRanking: '/dashboard/metas', metasConfigurar: '/dashboard/metas', metasAvisos: '/dashboard/metas',
+  checklist: '/dashboard/checklist', checklistLista: '/dashboard/checklist', checklistVendedor: '/dashboard/checklist', checklistRanking: '/dashboard/checklist', checklistPontos: '/dashboard/checklist',
   disparos: '/dashboard/disparos', disparosSairam: '/dashboard/disparos', disparoDetalhe: '/dashboard/disparos', disparoNovo: '/dashboard/disparos', disparoMensagem: '/dashboard/disparos', disparoRitmo: '/dashboard/disparos', disparoRevisao: '/dashboard/disparos',
   admin: '/dashboard/admin', adminEmpresas: '/dashboard/admin?aba=empresas', adminEmpresa: '/dashboard/admin?aba=empresas&empresa=ox5', adminUsuarios: '/dashboard/admin?aba=usuarios', adminEquipe: '/dashboard/admin?aba=equipe', adminAuditoria: '/dashboard/admin?aba=auditoria', adminServidores: '/dashboard/admin?aba=servidores',
 }
@@ -33,11 +34,12 @@ const aba = (name) => ['tab', name]
 const NOVO = [botao('Novo disparo'), botao(/^Lojista \d/), botao(/^Feira de julho\s*45$/)]
 const MENSAGEM = [...NOVO, botao('Continuar'), async (p) => { for (const [i, t] of ['{Oi|Olá} {primeiro_nome}, chegou reposição! Quer ver as fotos?', 'Oi, {primeiro_nome}. Separei novidades para a sua loja. Responda SAIR para não receber mais.'].entries()) await p.fill(`#variacao-${i}`, t) }]
 const PASSOS = {
+  checklistLista: [aba('Minha lista')], checklistVendedor: [aba('Equipe'), botao(/^Juliana/)], checklistRanking: [aba('Ranking')], checklistPontos: [aba('Pontos')],
   metasVendedores: [aba('Vendedores')], metasRanking: [aba('Ranking')], metasConfigurar: [aba('Configurar meta')], metasAvisos: [aba('Avisos')],
   disparosSairam: [botao('Não enviar')], disparoDetalhe: [botao('Black Friday do atacado')],
   disparoNovo: NOVO, disparoMensagem: MENSAGEM, disparoRitmo: [...MENSAGEM, botao('Continuar')], disparoRevisao: [...MENSAGEM, botao('Continuar'), botao('Revisar')],
 }
-const NOVAS = Object.keys(SCREENS).filter((n) => /^(metas|disparo|admin)/.test(n))
+const NOVAS = Object.keys(SCREENS).filter((n) => /^(metas|checklist|disparo|admin)/.test(n))
 const VP = {
   d: { viewport: { width: 1440, height: 900 } },
   t: { viewport: { width: 768, height: 1024 }, hasTouch: true },

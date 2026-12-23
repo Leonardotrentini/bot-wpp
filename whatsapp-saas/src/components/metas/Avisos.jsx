@@ -98,6 +98,7 @@ export function Avisos({ dados, aoMudar }) {
           <Chave titulo="Venda realizada" texto="Valor, tipo de cliente e nome." ligado={prefs.venda} aoMudar={(v) => mudarPref({ venda: v })} />
           <Chave titulo="Incentivo" texto="Quando você embala, assume a liderança ou bate parte da meta." ligado={prefs.incentivo} aoMudar={(v) => mudarPref({ incentivo: v })} />
           <Chave titulo="Corrida" texto="Quando outra pessoa assume a liderança." ligado={prefs.corrida} aoMudar={(v) => mudarPref({ corrida: v })} />
+          <Chave titulo="Checklist" texto="Às 7h, quando a sua lista sai, e quando você fecha a lista do dia." ligado={prefs.checklist} aoMudar={(v) => mudarPref({ checklist: v })} />
           <Chave
             titulo="Som de venda neste aparelho"
             texto="Toca com o painel aberto. Na notificação do celular, o som é o do aparelho."

@@ -17,13 +17,14 @@ import registerSdr from './mock-api/sdr.mjs'
 import registerMisc from './mock-api/misc.mjs'
 import registerAdmin, { clientAccount } from './mock-api/admin.mjs'
 import registerMetas from './mock-api/metas.mjs'
+import registerChecklist from './mock-api/checklist.mjs'
 import registerDisparos from './mock-api/disparos.mjs'
 
 const PORT = Number(process.env.MOCK_PORT) || 4999
 const routes = []
 const router = Object.fromEntries(['get', 'post', 'put', 'patch', 'delete'].map((m) => [m, (path, handler) => routes.push({ method: m.toUpperCase(), parts: path.split('/').filter(Boolean), handler })]))
 router.get('/health', () => ({ ok: true, mock: true }))
-;[registerCrm, registerAgents, registerSdr, registerMisc, registerAdmin, registerMetas, registerDisparos].forEach((register) => register(router))
+;[registerCrm, registerAgents, registerSdr, registerMisc, registerAdmin, registerMetas, registerChecklist, registerDisparos].forEach((register) => register(router))
 // Rotas fixas ganham das que têm parâmetro no mesmo lugar.
 const rank = (r) => r.parts.map((p) => (p[0] === ':' ? '1' : '0')).join('')
 routes.sort((a, b) => (rank(a) < rank(b) ? -1 : 1))
