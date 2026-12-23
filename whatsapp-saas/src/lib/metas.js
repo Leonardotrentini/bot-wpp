@@ -1,3 +1,5 @@
+import { amostrasSomVenda } from './somVenda.js'
+
 const REAIS = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const REAIS_SEM_CENTAVOS = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 const NUMERO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
@@ -71,24 +73,27 @@ export function definirSom(ligado) {
 }
 
 let contexto = null
+let gravacao = null
 
-/** Som de caixa registradora, gerado na hora (sem arquivo). O navegador só toca depois de um clique na página. */
-export function tocarSomVenda() {
+/** O navegador só libera áudio num toque da pessoa. Chamar em um clique deixa o som pronto para a próxima venda. */
+export function prepararSom() {
   const Ctx = window.AudioContext || window.webkitAudioContext
-  if (!Ctx) return
+  if (!Ctx) return null
   contexto ??= new Ctx()
-  if (contexto.state === 'suspended') void contexto.resume().catch(() => {})
-  const agora = contexto.currentTime
-  for (const [freq, inicio, duracao] of [[1318, 0, 0.12], [1760, 0.1, 0.5], [2637, 0.1, 0.35]]) {
-    const osc = contexto.createOscillator()
-    const vol = contexto.createGain()
-    osc.type = 'triangle'
-    osc.frequency.value = freq
-    vol.gain.setValueAtTime(0.0001, agora + inicio)
-    vol.gain.exponentialRampToValueAtTime(0.18, agora + inicio + 0.01)
-    vol.gain.exponentialRampToValueAtTime(0.0001, agora + inicio + duracao)
-    osc.connect(vol).connect(contexto.destination)
-    osc.start(agora + inicio)
-    osc.stop(agora + inicio + duracao)
+  if (contexto.state !== 'running') void contexto.resume().catch(() => {})
+  return contexto
+}
+
+export function tocarSomVenda() {
+  const ctx = prepararSom()
+  if (!ctx) return
+  if (!gravacao) {
+    const amostras = amostrasSomVenda(ctx.sampleRate)
+    gravacao = ctx.createBuffer(1, amostras.length, ctx.sampleRate)
+    gravacao.getChannelData(0).set(amostras)
   }
+  const fonte = ctx.createBufferSource()
+  fonte.buffer = gravacao
+  fonte.connect(ctx.destination)
+  fonte.start()
 }
