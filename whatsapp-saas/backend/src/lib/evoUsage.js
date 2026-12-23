@@ -9,8 +9,6 @@ const {
   normalizeHostId,
   hostLabel,
   listConfiguredHosts,
-  refreshDynamicHostsFromDb,
-  updatePreferredHostFromUsage,
 } = require("./evolutionHosts")
 const {
   needsManualReconnect,
@@ -192,17 +190,19 @@ async function loadEmptyStorePartialsByUser(prisma, since) {
   return map
 }
 
+function hasProblem(row) {
+  return (
+    row.signal === "reconnect" ||
+    row.signal === "recovering" ||
+    row.syncHealth === SYNC_HEALTH.STALE ||
+    row.syncHealth === SYNC_HEALTH.RECOVERING
+  )
+}
+
 function matchesFilters(row, { q, host, weight, unhealthy }) {
   if (host && normalizeHostId(row.evolutionHost) !== normalizeHostId(host)) return false
   if (weight && row.weight !== weight) return false
-  if (unhealthy) {
-    const bad =
-      row.signal === "reconnect" ||
-      row.signal === "recovering" ||
-      row.syncHealth === SYNC_HEALTH.STALE ||
-      row.syncHealth === SYNC_HEALTH.RECOVERING
-    if (!bad) return false
-  }
+  if (unhealthy && !hasProblem(row)) return false
   if (q) {
     const hay = `${row.orgName || ""} ${row.name || ""} ${row.email || ""} ${row.instanceName || ""}`.toLowerCase()
     if (!hay.includes(q)) return false
@@ -224,7 +224,9 @@ function sortConnections(a, b) {
 }
 
 function getProvisionCapability() {
-  const enabled = String(process.env.EVO_PROVISION_ENABLED || "true").toLowerCase() !== "false"
+  // O roteamento de Evo3+ não existe nesta base: provisionar criaria um serviço pago no Railway que ninguém usa.
+  const supported = typeof require("./evolutionHosts").refreshDynamicHostsFromDb === "function"
+  const enabled = supported && String(process.env.EVO_PROVISION_ENABLED || "true").toLowerCase() !== "false"
   const missing = []
   if (!process.env.RAILWAY_TOKEN?.trim()) missing.push("RAILWAY_TOKEN")
   if (!process.env.RAILWAY_PROJECT_ID?.trim()) missing.push("RAILWAY_PROJECT_ID")
@@ -263,8 +265,6 @@ async function getEvoUsageReport(prisma, filters = {}) {
 
   if (cacheKeyOk) return cache.payload
 
-  await refreshDynamicHostsFromDb(prisma).catch(() => [])
-
   const now = Date.now()
   const since24h = new Date(now - 24 * 60 * 60 * 1000)
   const since7d = new Date(now - 7 * 24 * 60 * 60 * 1000)
@@ -277,6 +277,8 @@ async function getEvoUsageReport(prisma, filters = {}) {
       connected: true,
       status: true,
       syncHealth: true,
+      needsReconnectQr: true,
+      lastInboundAt: true,
       lastWebhookAt: true,
       staleDetectedAt: true,
       staleRecoveryCount: true,
@@ -326,11 +328,7 @@ async function getEvoUsageReport(prisma, filters = {}) {
     const msgs24h = msgsMap.get(raw.userId) || 0
     const weight = classifyWeight(contacts, msgs24h, thresholds)
     const org = raw.user?.organizationMember?.organization
-    const connLike = {
-      syncHealth: health,
-      status: raw.status,
-      staleRecoveryCount: raw.staleRecoveryCount,
-    }
+    const connLike = { ...raw, syncHealth: health }
     const signal = connectionSignal(connLike)
     const isConflict = raw.status === NUMBER_CONFLICT_STATUS
 
@@ -397,7 +395,6 @@ async function getEvoUsageReport(prisma, filters = {}) {
     return order(a.id) - order(b.id)
   })
 
-  updatePreferredHostFromUsage(hostsOrdered)
 
   connections.sort(sortConnections)
 
@@ -408,6 +405,7 @@ async function getEvoUsageReport(prisma, filters = {}) {
       connected: raw.connected && raw.status !== NUMBER_CONFLICT_STATUS,
       weight: classifyWeight(contacts, msgs24h, thresholds),
       syncHealth: String(raw.syncHealth || "").toUpperCase(),
+      signal: connectionSignal(raw),
     }
   })
 
@@ -430,9 +428,7 @@ async function getEvoUsageReport(prisma, filters = {}) {
       totalConnections: rows.length,
       open: allForSummary.filter((r) => r.connected).length,
       heavy: allForSummary.filter((r) => r.weight === "heavy").length,
-      unhealthy: allForSummary.filter(
-        (r) => r.syncHealth === SYNC_HEALTH.STALE || r.syncHealth === SYNC_HEALTH.RECOVERING,
-      ).length,
+      unhealthy: allForSummary.filter(hasProblem).length,
       avgHealthPct,
     },
     provision: getProvisionCapability(),

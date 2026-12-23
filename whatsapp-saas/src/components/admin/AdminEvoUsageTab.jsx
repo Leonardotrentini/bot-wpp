@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { Card } from '../common/Card.jsx'
 import { Button } from '../common/Button.jsx'
+import { useAuth } from '../../contexts/AuthContext.jsx'
 import { Spinner } from '../common/Spinner.jsx'
 import { Modal, ConfirmModal } from '../common/Modal.jsx'
 import {
@@ -98,8 +99,8 @@ function healthBadge(syncHealth, signal, syncState) {
   if (state === 'recovering' || state === 'delayed' || h === 'RECOVERING' || signal === 'recovering') {
     return 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-500/40'
   }
-  if (state === 'ok' || h === 'HEALTHY') return 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
   if (signal === 'offline' || state === 'disconnected') return 'bg-stone-500/20 text-stone-400 ring-1 ring-stone-600/40'
+  if (state === 'ok' || h === 'HEALTHY') return 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30'
   return 'bg-stone-500/20 text-stone-300 ring-1 ring-stone-600/30'
 }
 
@@ -118,8 +119,9 @@ function healthLabel(syncHealth, signal, syncState) {
   if (state === 'dead' || (h === 'STALE' && signal !== 'reconnect')) return 'Sync morta'
   if (state === 'recovering' || h === 'RECOVERING' || signal === 'recovering') return 'Recuperando'
   if (state === 'delayed') return 'Sync atrasada'
-  if (state === 'ok' || h === 'HEALTHY') return 'Conectado'
+  if (state === 'conflict') return 'Número em outra conta'
   if (signal === 'offline' || state === 'disconnected') return 'Desconectada'
+  if (state === 'ok' || h === 'HEALTHY') return 'Conectado'
   return h || 'Desconhecida'
 }
 
@@ -163,6 +165,7 @@ function groupByCompany(connections) {
         heavy: 0,
         unhealthy: 0,
         healthyLines: 0,
+        offline: 0,
         hosts: new Set(),
       })
     }
@@ -174,6 +177,7 @@ function groupByCompany(connections) {
       row.signal === 'recovering' ||
       row.syncHealth === 'STALE' ||
       row.syncHealth === 'RECOVERING'
+    if (!row.connected) g.offline += 1
     if (bad) g.unhealthy += 1
     else if (row.syncHealth === 'HEALTHY' && row.connected) g.healthyLines += 1
     g.hosts.add(row.hostLabel || row.evolutionHost)
@@ -201,7 +205,7 @@ function HostCard({ host }) {
   const healthPct = Number(host.healthPct ?? (host.level === 'red' ? 40 : host.level === 'yellow' ? 65 : 90))
 
   return (
-    <Card className={`overflow-hidden border p-0 ${styles.card}`}>
+    <Card padding={false} className={`overflow-hidden ${styles.card}`}>
       <div className="flex items-start justify-between gap-3 border-b border-white/5 px-4 py-3">
         <div className="flex items-start gap-3">
           <HealthRing pct={host.configured ? healthPct : 0} color={styles.ring} />
@@ -210,16 +214,16 @@ function HostCard({ host }) {
             <div className="mt-0.5 text-xs text-stone-500">
               API <span className="font-mono text-stone-400">{host.id}</span>
             </div>
-            <div className={`mt-2 inline-flex items-center gap-1.5 text-xs font-medium ${styles.accent}`}>
-              <Icon className="h-3.5 w-3.5" />
-              {host.configured ? styles.label : 'OFF'}
+            <div className={`mt-2 inline-flex items-center gap-1.5 text-xs font-medium ${host.configured ? styles.accent : 'text-stone-400'}`}>
+              {host.configured && <Icon className="h-3.5 w-3.5" />}
+              {host.configured ? styles.label : 'Não configurado'}
             </div>
           </div>
         </div>
       </div>
 
       {!host.configured ? (
-        <p className="px-4 py-5 text-sm text-stone-500">Host não configurado neste ambiente.</p>
+        <p className="px-4 py-5 text-sm text-stone-500">Sem endereço cadastrado neste ambiente.</p>
       ) : (
         <div className="space-y-4 px-4 py-4">
           <div className="grid grid-cols-3 gap-2">
@@ -291,7 +295,7 @@ function CompanyBlock({ group }) {
         : 'border-brand-800'
 
   return (
-    <Card className={`overflow-hidden border p-0 ${border}`}>
+    <Card padding={false} className={`overflow-hidden ${border}`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-800 bg-brand-900/60 px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="rounded-lg bg-accent-500/10 p-2">
@@ -318,6 +322,10 @@ function CompanyBlock({ group }) {
           {group.unhealthy > 0 ? (
             <span className="rounded-md bg-rose-500/20 px-2 py-1 text-[11px] font-semibold text-rose-200 ring-1 ring-rose-500/40">
               {group.unhealthy} com problema
+            </span>
+          ) : group.offline > 0 ? (
+            <span className="rounded-md bg-stone-500/15 px-2 py-1 text-[11px] font-medium text-stone-300">
+              {group.offline} desconectada{group.offline > 1 ? 's' : ''}
             </span>
           ) : (
             <span className="rounded-md bg-emerald-500/15 px-2 py-1 text-[11px] font-medium text-emerald-300 ring-1 ring-emerald-500/25">
@@ -385,6 +393,7 @@ function CompanyBlock({ group }) {
 
 export function AdminEvoUsageTab() {
   const toast = useToast()
+  const { can } = useAuth()
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [data, setData] = useState(null)
@@ -459,6 +468,8 @@ export function AdminEvoUsageTab() {
   const hosts = data?.hosts || []
   const connections = data?.connections || []
   const provision = data?.provision || { canProvision: false, missingEnv: [] }
+  // Sem suporte no servidor ou sem permissão, o botão nem aparece.
+  const showProvision = Boolean(provision.enabled) && can('infra.manage')
 
   const companies = useMemo(() => groupByCompany(connections), [connections])
 
@@ -468,10 +479,7 @@ export function AdminEvoUsageTab() {
     return 'green'
   }, [hosts])
 
-  const generatedLabel = useMemo(() => {
-    if (!data?.generatedAt) return ''
-    return formatRelative(data.generatedAt)
-  }, [data?.generatedAt])
+  const generatedLabel = data?.generatedAt ? formatRelative(data.generatedAt) : ''
 
   const alertHost = hosts.find((h) => h.configured && (h.level === 'red' || h.level === 'yellow'))
   const hostOptions = hosts.filter((h) => h.configured)
@@ -511,15 +519,17 @@ export function AdminEvoUsageTab() {
             </div>
             <p className="mt-1 text-sm leading-relaxed opacity-90">{alertHost.advice}</p>
           </div>
-          <Button
-            type="button"
-            disabled={!provision.canProvision || creating || provisionJob?.status === 'provisioning'}
-            onClick={() => setConfirmOpen(true)}
-            className="shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            Criar nova Evolution
-          </Button>
+          {showProvision && (
+            <Button
+              type="button"
+              disabled={!provision.canProvision || creating || provisionJob?.status === 'provisioning'}
+              onClick={() => setConfirmOpen(true)}
+              className="shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              Criar nova Evolution
+            </Button>
+          )}
         </div>
       ) : null}
 
@@ -534,7 +544,7 @@ export function AdminEvoUsageTab() {
           {generatedLabel ? <span className="text-stone-600">· atualizado {generatedLabel}</span> : null}
         </div>
         <div className="flex flex-wrap gap-2">
-          {worstHost === 'green' ? (
+          {worstHost === 'green' && showProvision ? (
             <Button
               type="button"
               variant="secondary"
@@ -557,7 +567,7 @@ export function AdminEvoUsageTab() {
         </div>
       </div>
 
-      {!provision.canProvision ? (
+      {showProvision && !provision.canProvision ? (
         <Card className="border border-amber-500/25 bg-amber-950/20 px-4 py-3 text-sm text-amber-100/90">
           Botão de criar Evolution indisponível neste ambiente.
           {provision.missingEnv?.length ? (

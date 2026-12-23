@@ -1,5 +1,6 @@
 const crypto = require("crypto")
 const { prisma } = require("../lib/prisma")
+const { isUserSuspended } = require("../lib/auth")
 const {
   InvalidRequestError,
   InvalidGrantError,
@@ -280,6 +281,7 @@ async function verifyAccessToken(token) {
   if (!row || row.revokedAt || row.accessExpiresAt < new Date()) {
     throw new InvalidTokenError("Invalid or expired token")
   }
+  if (await isUserSuspended(row.userId)) throw new InvalidTokenError("Account suspended")
 
   return {
     token,

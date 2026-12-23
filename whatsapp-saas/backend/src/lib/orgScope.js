@@ -7,7 +7,7 @@ const { prisma } = require("./prisma")
 async function ensureUserOrganization(userId) {
   let member = await prisma.organizationMember.findUnique({
     where: { userId },
-    include: { organization: true },
+    include: { organization: true, user: { select: { suspendedAt: true } } },
   })
   if (member) return member
 
@@ -24,7 +24,7 @@ async function ensureUserOrganization(userId) {
       role: "OWNER",
       joinedAt: new Date(),
     },
-    include: { organization: true },
+    include: { organization: true, user: { select: { suspendedAt: true } } },
   })
   return member
 }
@@ -95,6 +95,7 @@ async function resolveDataScope(userId) {
     isOwner: member.role === "OWNER",
     actorId: userId,
     organization: member.organization,
+    userSuspendedAt: member.user?.suspendedAt || null,
   }
 }
 
