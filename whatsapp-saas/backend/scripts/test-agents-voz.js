@@ -36,6 +36,7 @@ const realFetch = global.fetch
 let calls = []
 let reply = null
 let cloneReply = null
+let deleteReply = null
 const FILE_ID = "123456789012345683" // maior que o Number do JS aguenta sem arredondar
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status })
 const okVoices = {
@@ -54,6 +55,7 @@ global.fetch = async (url, init) => {
   if (reply) return reply()
   if (String(url).endsWith("/get_voice")) return json(okVoices)
   if (String(url).endsWith("/files/upload")) return new Response(`{"file":{"file_id":${FILE_ID}},"base_resp":{"status_code":0}}`)
+  if (String(url).endsWith("/delete_voice")) return deleteReply ? deleteReply(JSON.parse(init.body)) : json({ base_resp: { status_code: 0 } })
   if (String(url).endsWith("/voice_clone")) return cloneReply ? cloneReply() : json({ demo_audio: "https://cdn.exemplo/x.mp3", extra_info: { usage_characters: 100 }, base_resp: { status_code: 0 } })
   if (String(url).endsWith("/t2a_v2")) return json({ data: { audio: MP3.toString("hex"), status: 2 }, extra_info: { usage_characters: 200, audio_length: 9000 }, base_resp: { status_code: 0 } })
   return json({})
@@ -178,9 +180,35 @@ async function main() {
   check("voz nova não aparece com a chave de outra conta", !r.body.voices.some((v) => v.id === novo))
   check("clonar não coloca nada na fila do WhatsApp", !t("crmDelivery").length)
 
+  // ── apagar voz ──
+  await req("PUT", "/keys/minimax", { apiKey: KEY })
+  const nova = async (nome) => (await req("POST", "/voices/clone", { ...pedido, nome })).body.voice.id
+  const [v1, v2, v3] = [await nova("v1"), await nova("v2"), await nova("v3")]
+  const ids = () => row().minimaxVoices.map((v) => v.id)
+  n = calls.filter((c) => c.url.endsWith("/delete_voice")).length
+  r = await req("POST", "/voices/delete", { voiceId: "Portuguese_CalmLeader" })
+  check("não apaga voz do catálogo", r.status === 404 && calls.filter((c) => c.url.endsWith("/delete_voice")).length === n, r)
+  r = await req("POST", "/voices/delete", {})
+  check("sem escolher voz: não apaga nada", r.status === 404 && [v1, v2, v3].every((v) => ids().includes(v)), r)
+  r = await req("POST", "/voices/delete", { voiceId: v1 })
+  check("apaga só a voz pedida, na MiniMax e no CRM", r.status === 200 && r.body.apagadaNaMinimax === true && calls.at(-1).body.voice_id === v1 && !ids().includes(v1) && ids().includes(v2) && ids().includes(v3), r)
+  deleteReply = code(2013)
+  r = await req("POST", "/voices/delete", { voiceId: v2 })
+  check("voz nunca usada que a MiniMax não reconhece sai da lista e isso é dito", r.status === 200 && r.body.apagadaNaMinimax === false && !ids().includes(v2) && ids().includes(v3), r)
+  deleteReply = code(2054)
+  r = await req("POST", "/voices/delete", { voiceId: "minhaVoz01" })
+  check("voz em uso que a MiniMax não apagou continua na lista", r.status === 400 && ids().includes("minhaVoz01"), r)
+  deleteReply = code(1002)
+  r = await req("POST", "/voices/delete", { voiceId: v3 })
+  check("limite por minuto: não tira da lista", r.status === 429 || (r.status === 400 && r.body.error === "RATE_LIMIT") ? ids().includes(v3) : false, r)
+  deleteReply = (b) => json({ base_resp: { status_code: b.voice_type === "voice_generation" ? 0 : 2013 } })
+  r = await req("POST", "/voices/delete", { voiceId: "minhaVoz01" })
+  check("voz criada por texto também é apagada", r.status === 200 && r.body.apagadaNaMinimax === true, r)
+  deleteReply = null
+
   scope = { orgId: "org_a", isOwner: false }
   n = calls.length
-  const vend = [await req("POST", "/voices/clone", pedido), await req("PUT", "/voices/name", { voiceId: "minhaVoz01", nome: "Y" }), await req("GET", "/voices"), await req("POST", "/voices/preview", amostra), await req("PUT", "/keys/minimax", { apiKey: KEY }), await req("DELETE", "/keys/minimax")]
+  const vend = [await req("POST", "/voices/delete", { voiceId: v3 }), await req("POST", "/voices/clone", pedido), await req("PUT", "/voices/name", { voiceId: "minhaVoz01", nome: "Y" }), await req("GET", "/voices"), await req("POST", "/voices/preview", amostra), await req("PUT", "/keys/minimax", { apiKey: KEY }), await req("DELETE", "/keys/minimax")]
   check("vendedor não lista, não gera, não salva e não remove", vend.every((x) => x.status === 403) && calls.length === n, vend)
   scope = { orgId: "org_a", isOwner: true }
 

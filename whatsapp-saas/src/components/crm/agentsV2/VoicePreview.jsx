@@ -1,6 +1,6 @@
 // Prévia das vozes da MiniMax com a chave da empresa. Só toca aqui no painel; nada vai para o WhatsApp.
 import { useState } from 'react'
-import { Mic, Pencil, Volume2 } from 'lucide-react'
+import { Mic, Pencil, Trash2, Volume2 } from 'lucide-react'
 import { Button } from '../../common/Button.jsx'
 import { ConfirmModal } from '../../common/Modal.jsx'
 import { useToast } from '../../../contexts/ToastContext.jsx'
@@ -22,6 +22,8 @@ export function VoicePreview() {
   const [recorderOpen, setRecorderOpen] = useState(false)
   const [confirmFee, setConfirmFee] = useState(false)
   const [rename, setRename] = useState(null)
+  const [toDelete, setToDelete] = useState(null)
+  const [deleting, setDeleting] = useState(false)
 
   const open = async () => {
     setLoading(true)
@@ -53,6 +55,25 @@ export function VoicePreview() {
       setRename(null)
     } catch (err) {
       toast.error(apiError(err, 'Não deu para renomear.'))
+    }
+  }
+
+  const removeVoice = async () => {
+    const { id, name } = toDelete
+    setDeleting(true)
+    try {
+      const { data: d } = await agentsV2.deleteVoice(id)
+      const voices = data.voices.filter((v) => v.id !== id)
+      setData((cur) => ({ ...cur, voices: cur.voices.filter((v) => v.id !== id) }))
+      setVoiceId(voices[0]?.id || '')
+      setSamples((list) => list.filter((s) => s.voiceId !== id))
+      setRename(null)
+      toast.success(d.apagadaNaMinimax ? `Voz "${name}" apagada.` : `Voz "${name}" saiu da lista. Como nunca foi usada, a MiniMax descarta sozinha em até 7 dias, sem cobrar.`)
+    } catch (err) {
+      toast.error(apiError(err, 'Não deu para apagar a voz.'))
+    } finally {
+      setDeleting(false)
+      setToDelete(null)
     }
   }
 
@@ -95,9 +116,14 @@ export function VoicePreview() {
       </Grid>
       {selected?.own &&
         (rename == null ? (
-          <Button size="sm" variant="ghost" onClick={() => setRename(selected.name === selected.id ? '' : selected.name)}>
-            <Pencil className="h-4 w-4" /> Renomear esta voz
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setRename(selected.name === selected.id ? '' : selected.name)}>
+              <Pencil className="h-4 w-4" /> Renomear esta voz
+            </Button>
+            <Button size="sm" variant="ghost" disabled={playing} onClick={() => setToDelete(selected)}>
+              <Trash2 className="h-4 w-4" /> Apagar esta voz
+            </Button>
+          </div>
         ) : (
           <div className="flex flex-col gap-2 sm:flex-row">
             <TextInput value={rename} onChange={setRename} placeholder="Nome da voz" />
@@ -128,6 +154,15 @@ export function VoicePreview() {
         title="Primeiro uso desta voz"
         message={`A MiniMax cobra US$ ${data.cloneFeeUsd.toFixed(2)} da sua conta agora, uma única vez, para ativar "${selected?.name}". Continuar?`}
         confirmLabel="Ativar e ouvir"
+      />
+      <ConfirmModal
+        isOpen={Boolean(toDelete)}
+        onClose={() => !deleting && setToDelete(null)}
+        onConfirm={removeVoice}
+        loading={deleting}
+        title="Apagar voz"
+        message={`Apagar "${toDelete?.name}" (${toDelete?.id}) da sua conta MiniMax? Não dá para desfazer.${toDelete?.pending ? '' : ' Se ela for usada em outro lugar, vai parar de funcionar lá também.'}`}
+        confirmLabel="Apagar"
       />
       {samples.map((s, i) => (
         <div key={s.id} className="space-y-1">
