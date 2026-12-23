@@ -694,6 +694,7 @@ model CrmContact {
   updatedAt    DateTime         @updatedAt
   tags         CrmContactTag[]
   activities   CrmContactActivity[]
+  disparos     CrmDisparoDestino[]
   reminders    CrmContactReminder[]
   conversation CrmConversation?
   importItems  ImportBatchItem[]
@@ -819,6 +820,8 @@ model CrmConversation {
   /// Âncora do gatilho no_reply: última mensagem fromMe humana (manual/WhatsApp).
   /// Mensagens de fluxo/IA NÃO atualizam este campo — o timer só reinicia com resposta do lead + novo envio humano.
   noReplySinceAt     DateTime?
+  /// Último disparo em massa sem resposta: tira a conversa dos fluxos "sem resposta". O lead responder limpa.
+  disparoEm          DateTime?
   assignedTo         String          @default("human") // human | ai
   aiAgentId          String?
   aiEnabled          Boolean         @default(false)
@@ -1965,6 +1968,94 @@ model CrmAgentScenario {
   updatedAt      DateTime @updatedAt
 
   @@index([organizationId, agentRef])
+}
+
+/// Disparo em massa: um público, um número (userId) e um ritmo.
+model CrmDisparo {
+  id              String              @id @default(cuid())
+  organizationId  String
+  /// Conta cujo WhatsApp envia; o público são só os contatos dela.
+  userId          String
+  criadoPorId     String
+  nome            String
+  status          String              @default("agendado") // agendado | rodando | pausado | concluido | cancelado
+  /// = userId enquanto roda. O índice único garante um disparo por número.
+  travaUserId     String?             @unique
+  motivoPausa     String?
+  publico         Json
+  mensagens       Json
+  ritmo           Json
+  midiaTipo       String? // image | video
+  agendadoPara    DateTime            @default(now())
+  proximoEnvioEm  DateTime?
+  enviadosNoBloco Int                 @default(0)
+  falhasSeguidas  Int                 @default(0)
+  iniciadoEm      DateTime?
+  retomadoEm      DateTime?
+  concluidoEm     DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  destinos        CrmDisparoDestino[]
+  midia           CrmDisparoMidia?
+
+  @@index([status, proximoEnvioEm])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+/// Foto ou vídeo do disparo, em tabela própria para não pesar na lista.
+model CrmDisparoMidia {
+  disparoId String     @id
+  disparo   CrmDisparo @relation(fields: [disparoId], references: [id], onDelete: Cascade)
+  tipo      String // image | video
+  mime      String
+  nome      String
+  dados     Bytes
+}
+
+model CrmDisparoDestino {
+  id                String      @id @default(cuid())
+  disparoId         String
+  disparo           CrmDisparo  @relation(fields: [disparoId], references: [id], onDelete: Cascade)
+  organizationId    String
+  userId            String
+  contactId         String?
+  contact           CrmContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  conversationId    String?
+  /// Telefone canônico (com 9º dígito) ou JID @lid: a mesma pessoa não entra duas vezes.
+  chave             String
+  nome              String?
+  telefone          String?
+  ordem             Int
+  variante          Int
+  corpo             String?
+  status            String      @default("pendente") // pendente | enviando | enviado | falhou | pulado
+  motivo            String?
+  providerMessageId String?
+  enviadoEm         DateTime?
+  respondidoEm      DateTime?
+  saiuEm            DateTime?
+  updatedAt         DateTime    @updatedAt
+
+  @@unique([disparoId, chave])
+  @@index([disparoId, status, ordem])
+  @@index([organizationId, chave, enviadoEm])
+  @@index([userId, enviadoEm])
+  @@index([contactId])
+}
+
+/// Quem pediu para não receber disparos. Vale para a empresa toda e sobrevive à exclusão do contato.
+model CrmDisparoDescadastro {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  chave          String
+  lidJid         String?
+  nome           String?
+  origem         String   @default("resposta") // resposta | manual
+  createdAt      DateTime @default(now())
+
+  @@unique([organizationId, chave])
+  @@index([organizationId, lidJid])
 }
 
 /// Inbox persistente de webhooks Evolution — ACK HTTP só depois de gravar.

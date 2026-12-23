@@ -12,6 +12,7 @@ import { GroupDetails } from './pages/dashboard/GroupDetails.jsx'
 import { Messages } from './pages/dashboard/Messages.jsx'
 import { Chat } from './pages/dashboard/Chat.jsx'
 import { Crm } from './pages/dashboard/Crm.jsx'
+import { Disparos } from './pages/dashboard/Disparos.jsx'
 import { Members } from './pages/dashboard/Members.jsx'
 import { Integrations } from './pages/dashboard/Integrations.jsx'
 import { Metas } from './pages/dashboard/Metas.jsx'
@@ -73,6 +74,7 @@ export default function App() {
         <Route path="groups/:id" element={<GroupDetails />} />
         <Route path="chat" element={<Chat />} />
         <Route path="crm" element={<Crm />} />
+        <Route path="disparos" element={<Disparos />} />
         <Route path="metas" element={<Metas />} />
         <Route path="sales" element={<Sales />} />
         <Route

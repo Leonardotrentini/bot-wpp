@@ -602,6 +602,12 @@ function createCrmRouter({ io }) {
         base64: stored.base64,
       })
     }
+    // Foto ou vídeo de disparo: o arquivo fica guardado uma vez só, no disparo.
+    if (msg.sentBySource === "campanha") {
+      const destino = await prisma.crmDisparoDestino.findFirst({ where: { userId: msg.userId, conversationId: msg.conversationId, providerMessageId: msg.messageId }, select: { disparoId: true } })
+      const midia = destino && (await prisma.crmDisparoMidia.findUnique({ where: { disparoId: destino.disparoId } }))
+      if (midia) return res.json({ kind: mediaKind, mimetype: midia.mime, base64: Buffer.from(midia.dados).toString("base64") })
+    }
 
     const conn = await ensureWhatsAppConnected(prisma, msg.userId)
     if (!conn) {
@@ -3510,6 +3516,9 @@ function createCrmRouter({ io }) {
     }
     return res.json({ configured: false, last4: null, baseUrl: "https://api.openai.com/v1" })
   })
+
+  // ——— Disparo em massa ———
+  require("./crmDisparos").mountDisparoRoutes(router, { prisma, io, scopeWhere, canMutate: canMutateAsActor })
 
   // ——— Esperando a gente (todos os agentes) ———
   require("./crmWaiting").mountWaitingRoutes(router, { prisma, scopeWhere, canMutate: canMutateAsActor })
