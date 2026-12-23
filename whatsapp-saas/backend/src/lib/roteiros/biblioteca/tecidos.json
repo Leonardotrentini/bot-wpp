@@ -1,0 +1,325 @@
+[
+  {
+    "tipo": "oferta",
+    "destino": "anuncio",
+    "titulo": "A ponta do rolo",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Um rolo quase no fim fica em pé ao lado de um rolo cheio. A mão gira o fininho.",
+        "fala": "De tão magrinho, confecção nem olha mais pra esse rolo.",
+        "textoNaTela": "Mas serve pra ateliê"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Etiqueta do preço normal; a mão coloca por cima o preço da ponta.",
+        "fala": "Por ser ponta, o metro cai de [preço normal] pra [preço da ponta].",
+        "textoNaTela": "Ponta de rolo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O tecido é desenrolado de uma vez sobre a mesa.",
+        "fala": "Pra quem costura por encomenda, ainda tem peça aqui dentro.",
+        "textoNaTela": "Peça única, peça sob medida"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Close na etiqueta do rolo, com a composição.",
+        "fala": "É [tipo e composição do tecido].",
+        "textoNaTela": "Direto da etiqueta"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "O tecido aberto ao lado da régua da mesa; a mão corre até a ponta e para no último metro.",
+        "fala": "Medi: sobraram [metros que sobraram], com [largura] de largura.",
+        "textoNaTela": "Medido na mesa"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Molde de papel de uma blusa, frente e costas, colocado em cima do tecido.",
+        "fala": "Coloquei um molde de blusa em cima. Vê quanto espaço ainda tem.",
+        "textoNaTela": "Frente e costas"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Você passa o tecido aberto na frente da janela, devagar, até a ponta.",
+        "fala": "Abri até o fim na luz, pra você procurar defeito comigo.",
+        "textoNaTela": "Sem parte escondida"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "O tubo de papelão vazio aparece ao lado do tecido dobrado.",
+        "fala": "Só não prometo achar esse tom de novo. Calcula a peça inteira.",
+        "textoNaTela": "Manga, gola e barra na conta"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Tecido dobrado na mão, celular na outra.",
+        "fala": "Me chama no WhatsApp e conta o que você vai costurar.",
+        "textoNaTela": "Blusa, saia, vestido?"
+      }
+    ],
+    "legenda": "Ponta de rolo pra quem costura por encomenda. Me chama no WhatsApp e conta o que vai fazer, que a gente vê se dá.",
+    "dica": "Grave com a ponta que está à venda e tire o anúncio do ar quando ela sair. Se aparecer defeito na luz, mostre onde está.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "humor",
+    "destino": "grupo",
+    "titulo": "Dois metros do nada",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Costureira entra com a mão tampando a lateral do rosto, sem olhar as prateleiras.",
+        "fala": "Costureira: dois metros do preto. Não me mostra nada.",
+        "textoNaTela": "Ela prometeu em casa"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Vendedor passa por trás com um rolo escondido nas costas, só a pontinha aparecendo.",
+        "fala": "Costureira: o que é isso aí atrás?",
+        "textoNaTela": "Visão periférica"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 2,
+        "imagem": "Vendedor para, rolo nas costas, cara de inocente.",
+        "fala": "Vendedor: nada, não.",
+        "textoNaTela": "Tentei ajudar"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Close: sem virar o rosto, ela estica a mão e pega a pontinha com dois dedos.",
+        "fala": "Costureira: esse nada é canelado?",
+        "textoNaTela": "Só no toque"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "O rolo já está aberto na mesa e a tesoura espera.",
+        "fala": "Costureira: corta dois metros do nada também.",
+        "textoNaTela": "Promessa encerrada"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Vendedor segura a tesoura no ar.",
+        "fala": "Vendedor: e vai fazer o quê com ele?",
+        "textoNaTela": "Pergunta proibida"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Ela abraça o tecido dobrado e vai saindo.",
+        "fala": "Costureira: ainda não sei. Em casa ele me conta.",
+        "textoNaTela": "Mais um pra gaveta"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Vendedor sozinho, com o canelado na mão, fala com a câmera.",
+        "fala": "Quem já veio buscar dois metros, responde: levou quantos?",
+        "textoNaTela": "Aqui ninguém conta pra família"
+      }
+    ],
+    "legenda": "Veio buscar dois metros do preto e saiu com dois metros do nada. E você, da última vez, levou quantos?",
+    "dica": "Use um canelado de verdade, para o toque justificar a piada. Ela só olha para o tecido na hora do corte.",
+    "nota": 9.3
+  },
+  {
+    "tipo": "diferenciais",
+    "destino": "anuncio",
+    "titulo": "Dois pretos na porta da loja",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Dentro do estoque, dois tecidos pretos parecem iguais. Você caminha com eles e para no sol da porta.",
+        "fala": "Lá dentro esses dois pretos eram iguais. Agora olha.",
+        "textoNaTela": "Quem corta conhece esse susto"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Close das duas pontas se encostando na luz do dia.",
+        "fala": "Um puxa pro azul, o outro pro marrom.",
+        "textoNaTela": "Imagina isso na mesma peça"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Você encosta na porta duas pontas de rolos do mesmo lote.",
+        "fala": "Por isso eu junto as pontas aqui fora antes de separar seu pedido.",
+        "textoNaTela": "Tom conferido no sol"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Etiquetas de dois rolos lado a lado, o dedo no campo do lote.",
+        "fala": "Depois vejo a etiqueta: o lote tem que ser o mesmo.",
+        "textoNaTela": "Compare os códigos"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O tecido é desenrolado sobre a mesa enquanto a mão corre pela superfície.",
+        "fala": "Abro na mesa procurando furo, porque depois do corte já era.",
+        "textoNaTela": "Revisão antes de enrolar"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão prende um pedaço de fita colorida na borda, marcando um ponto do tecido.",
+        "fala": "Achei falha? Marco na borda, pra você ver antes da tesoura.",
+        "textoNaTela": "Marcado do lado"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Você na porta da loja, um tecido no braço e o celular na mão.",
+        "fala": "Chama no WhatsApp e me fala a cor que você precisa.",
+        "textoNaTela": "Qual cor?"
+      }
+    ],
+    "legenda": "Cor de tecido a gente decide na luz do dia. Me chama no WhatsApp com a cor que você precisa e eu filmo na porta.",
+    "dica": "Procure dois pretos de lotes diferentes que mudem mesmo no sol e ajuste a fala ao tom que aparecer. Só prometa a revisão que você faz em todo pedido.",
+    "nota": 9.2
+  },
+  {
+    "tipo": "detalhes",
+    "destino": "produto",
+    "titulo": "O quadrado que foi pra máquina",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Um quadrado de malha já lavado é colocado dentro de um contorno riscado num papel, do tamanho original.",
+        "fala": "Risquei, cortei e lavei. Quanto será que essa malha encolheu?",
+        "textoNaTela": "Medido antes de lavar"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Régua no comprimento do quadrado, bem de cima.",
+        "fala": "No comprimento, ficou com [medida depois da lavagem].",
+        "textoNaTela": "Antes: [medida original]"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Régua na largura do mesmo quadrado.",
+        "fala": "Na largura, [medida depois da lavagem].",
+        "textoNaTela": "Antes: [medida original]"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão encosta um molde de papel ao lado do quadrado e do risco.",
+        "fala": "É essa diferença que você põe na conta antes de cortar.",
+        "textoNaTela": "Molde agradece"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A malha é esticada na régua até o limite e solta.",
+        "fala": "Esticando na largura, vai até aqui. Soltei, vê onde para.",
+        "textoNaTela": "Elasticidade"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Mão aberta atrás do tecido, contra a janela.",
+        "fala": "Contra a luz, uma camada só.",
+        "textoNaTela": "Precisa de forro?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Etiqueta do rolo; o dedo passa pela composição e pela largura.",
+        "fala": "É [composição], [largura] de largura, e rende [metros por quilo].",
+        "textoNaTela": "Dados do rolo"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Rolos da mesma malha em cores diferentes, em pé, lado a lado.",
+        "fala": "Me fala a cor e quantos quilos você precisa.",
+        "textoNaTela": "Cor e quilos"
+      }
+    ],
+    "legenda": "Lavei assim: [como você lavou]. Usa a diferença na conta do molde e me fala a cor e os quilos que você precisa.",
+    "dica": "Risque o contorno no papel antes de lavar e deixe secar por completo. Preencha na legenda como lavou, porque o resultado muda conforme a lavagem.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "prova",
+    "destino": "grupo",
+    "titulo": "O vestido que saiu num tubo",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 3,
+        "imagem": "Foto autorizada de um vestido pronto na tela do celular. A mão afasta o celular e revela o rolo do mesmo tecido atrás.",
+        "fala": "Esse vestido saiu daqui enrolado num tubo.",
+        "textoNaTela": "Feito por cliente"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O celular com a foto encostado no rolo, estampa com estampa.",
+        "fala": "Confere a estampa: a da foto e a do rolo.",
+        "textoNaTela": "Achou a mesma flor?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Conversa na tela com nome e número cobertos; só a mensagem autorizada aparece.",
+        "fala": "Quem costurou mandou a foto e escreveu: [trecho autorizado].",
+        "textoNaTela": "Mostrado com autorização"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O tecido é desenrolado na régua até a metragem do pedido.",
+        "fala": "Levou [metros comprados]. É esse tanto aqui, ó.",
+        "textoNaTela": "Pra você ter noção"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão franze o tecido na altura da cintura e solta, imitando a saia da foto.",
+        "fala": "Olha ele franzido na mão. Agora olha a saia na foto.",
+        "textoNaTela": "Do rolo pro corpo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Close na barra ou no acabamento da foto, ampliando com os dedos.",
+        "fala": "E essa barra? Caprichou, hein.",
+        "textoNaTela": "Trabalho de quem sabe"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Você encosta no rolo e fala com a câmera.",
+        "fala": "Costurou com tecido daqui? Manda a foto no grupo.",
+        "textoNaTela": "Quero ver o que virou"
+      }
+    ],
+    "legenda": "Chega aqui em rolo e volta em foto. Se você já costurou com tecido nosso, manda aqui no grupo.",
+    "dica": "Peça autorização para usar a foto e a mensagem. Se a peça não for vestido estampado, adapte o gancho e a comparação ao que existe de verdade.",
+    "nota": 9
+  }
+]

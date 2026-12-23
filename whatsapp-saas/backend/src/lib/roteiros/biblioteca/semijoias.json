@@ -1,0 +1,325 @@
+[
+  {
+    "tipo": "oferta",
+    "destino": "anuncio",
+    "titulo": "A primeira maleta",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Uma maleta de semijoias vazia abre. A mão encaixa o primeiro par de brincos no veludo.",
+        "fala": "Esta maleta leva [quantidade de peças] por [valor inicial]. Vou encher agora.",
+        "textoNaTela": "Pra revendedora de semijoia"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão preenche uma fileira com brincos pequenos, um par depois do outro.",
+        "fala": "Primeiro o brinco pequeno, pra cliente que usa todo dia.",
+        "textoNaTela": "Fileira do dia a dia"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Outra fileira: argolas e brincos maiores entram ao lado dos pequenos.",
+        "fala": "Depois argola e brinco de festa, pra quem já tem pequeno.",
+        "textoNaTela": "Fileira da festa"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "A mão encaixa colares e ajeita um pingente no centro.",
+        "fala": "Colar, pra quem está atrás de presente.",
+        "textoNaTela": "Fileira do presente"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão tira uma peça da maleta e coloca outra no lugar.",
+        "fala": "E peça que ficou parada? Aqui a regra é [sua regra de troca].",
+        "textoNaTela": "Se encalhar"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close no certificado de garantia ao lado da maleta. O dedo aponta o texto.",
+        "fala": "A garantia vai junto, no papel, pra você mostrar pra cliente.",
+        "textoNaTela": "Garantia escrita"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Você com a maleta cheia aberta, virada para a câmera.",
+        "fala": "Montei nesse valor pensando em [motivo da condição].",
+        "textoNaTela": "Condição explicada"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Você apoia ao lado da maleta uma folha com a lista das peças e passa o dedo pelas linhas.",
+        "fala": "Pede a lista no WhatsApp: cada peça com o valor dela.",
+        "textoNaTela": "Lista peça por peça"
+      }
+    ],
+    "legenda": "Maleta com [quantidade de peças] por [valor inicial], garantia no papel e regra de troca combinada antes. Pede no WhatsApp a lista com o valor de cada peça.",
+    "dica": "Monte na tela o mix que vai de verdade nesse valor e deixe a lista pronta para enviar. Só mantenha a cena do certificado se ele acompanha as peças.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "humor",
+    "destino": "grupo",
+    "titulo": "Caiu a tarraxa",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 3,
+        "imagem": "Uma mulher congela com a mão na orelha e estica o outro braço, mandando todos pararem.",
+        "fala": "Ninguém pisa! Caiu a tarraxa.",
+        "textoNaTela": "Área isolada"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Ela de joelhos, lanterna do celular rente ao chão, levantando a ponta do tapete.",
+        "fala": "Já achei grampo, moeda e a tarraxa de outro brinco.",
+        "textoNaTela": "Menos a que caiu"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close: ela corta um pedacinho de borracha escolar e espeta atrás do brinco.",
+        "fala": "No desespero, foi borracha de escola mesmo.",
+        "textoNaTela": "Tecnologia de ponta"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Ela se olha no espelho, vira a cabeça e a borracha aparece atrás da orelha.",
+        "fala": "De frente, joia. De costas, estojo.",
+        "textoNaTela": "Não vira, não vira"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Corte seco. Close de uma argolinha de fecho próprio fechando na orelha, com o clique.",
+        "fala": "Aí fui de argolinha, que fecha nela mesma.",
+        "textoNaTela": "Clique. Sem tarraxa."
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Ela sai de quadro balançando a cabeça, tranquila, e o chão fica vazio.",
+        "fala": "E a tarraxa? Meu marido achou.",
+        "textoNaTela": "Dias depois..."
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Um pé descalço pisa, para no ar e ele pula num pé só, segurando o outro.",
+        "fala": "Descalço.",
+        "textoNaTela": "Encontrada"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 5,
+        "imagem": "Ela segura a borracha e a argolinha, uma em cada mão, olhando para a câmera.",
+        "fala": "Confessa aqui: borracha no lugar da tarraxa, você já usou ou nunca?",
+        "textoNaTela": "Responda: já usei ou nunca"
+      }
+    ],
+    "legenda": "De frente, joia. De costas, estojo. Quem já segurou brinco com borracha de escola? Responde: já usei ou nunca.",
+    "dica": "\"Descalço\" vem sozinho, depois de um segundo de silêncio. Use argolinha com fecho de clique que dê para ouvir.",
+    "nota": 9.3
+  },
+  {
+    "tipo": "diferenciais",
+    "destino": "anuncio",
+    "titulo": "A letra miúda",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Uma lupa desce sobre o certificado de garantia até a letra pequena encher a tela.",
+        "fala": "Vou ler a letra miúda da garantia antes de te vender.",
+        "textoNaTela": "Semijoia sem letra escondida"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O dedo sublinha a linha do que a garantia cobre.",
+        "fala": "Cobre isto aqui: [o que a garantia cobre].",
+        "textoNaTela": "Está coberto"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O dedo desce para a linha seguinte e bate duas vezes no papel.",
+        "fala": "E isto não cobre: [o que fica de fora]. Melhor saber agora.",
+        "textoNaTela": "Não está coberto"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close na peça ao lado da ficha ou etiqueta que informa o banho.",
+        "fala": "É peça banhada, e a camada está escrita: [milésimos do banho].",
+        "textoNaTela": "Banho informado"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Macro com luz de lado: a mão abre e fecha o fecho do colar e dá um puxão leve.",
+        "fala": "Fecho eu testo antes de embalar. Abre, fecha, puxa.",
+        "textoNaTela": "Fecho testado na mão"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A peça entra no estojo e o certificado preenchido vai por cima, com o nome coberto.",
+        "fala": "Vai o colar embaixo e o papel em cima, preenchido.",
+        "textoNaTela": "Garantia junto da peça"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Você segura o certificado aberto virado para a câmera.",
+        "fala": "Pede a foto da garantia no WhatsApp. Lê primeiro, escolhe depois.",
+        "textoNaTela": "Leia antes de comprar"
+      }
+    ],
+    "legenda": "Garantia de semijoia tem que dizer o que cobre e o que não cobre. Pede a foto da nossa no WhatsApp e lê com calma antes de escolher.",
+    "dica": "Leia o papel verdadeiro da sua loja. Se o banho não vem informado pelo fornecedor, corte essa cena.",
+    "nota": 9.2
+  },
+  {
+    "tipo": "detalhes",
+    "destino": "produto",
+    "titulo": "As costas do brinco",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Macro: um brinco cravejado gira nos dedos e para de costas, com luz de lado.",
+        "fala": "Primeiro as costas do brinco, que é onde a orelha encosta.",
+        "textoNaTela": "Brinco cravejado, do avesso"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close no pino. A tarraxa entra, trava e a mão puxa de leve.",
+        "fala": "O pino entra e a tarraxa trava. Puxei, ficou.",
+        "textoNaTela": "Pino e tarraxa"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Macro da frente. Um palito de madeira encosta em cada zircônia, uma por uma.",
+        "fala": "Agora pedra por pedra, com o palito. Se alguma mexer, você vê comigo.",
+        "textoNaTela": "Cravação testada"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O brinco desliza sobre uma manga de tricô, devagar, e a câmera procura fio puxado.",
+        "fala": "Passo no tricô, porque garra levantada puxa fio de blusa.",
+        "textoNaTela": "Teste da blusa"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O brinco ao lado de uma moeda e depois na orelha, sem trocar a distância da câmera.",
+        "fala": "Perto da moeda é isto. Na orelha, fica deste tamanho.",
+        "textoNaTela": "Tamanho real"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Close na orelha, cabelo preso. A pessoa balança a cabeça, para, e a câmera espera o brinco parar.",
+        "fala": "Brinco pesado tomba pra frente. Balancei a cabeça, e este parou assim.",
+        "textoNaTela": "Ele vira na orelha?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close na etiqueta ou ficha da peça, com o brinco por cima.",
+        "fala": "O banho dele é [cor e milésimos do banho].",
+        "textoNaTela": "Peça banhada"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Dois pares no veludo, de banhos diferentes. O dedo aponta um e outro.",
+        "fala": "Você usa mais dourado ou prateado? Me fala que eu separo.",
+        "textoNaTela": "Dourado ou prateado"
+      }
+    ],
+    "legenda": "Costas, pino, pedra por pedra e o teste no tricô. O banho é [cor e milésimos do banho]. Você usa mais dourado ou prateado?",
+    "dica": "Luz de janela vindo de lado e fundo escuro. Se só existe um banho, troque a pergunta final por quantidade de pares.",
+    "nota": 9.2
+  },
+  {
+    "tipo": "prova",
+    "destino": "grupo",
+    "titulo": "Os buracos da maleta",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Uma maleta de revendedora abre no balcão com vários espaços vazios entre as peças.",
+        "fala": "Maleta de revendedora voltou pra repor. Bora contar os buracos.",
+        "textoNaTela": "Acerto real, nome coberto"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O dedo toca cada espaço vazio, um por um. Faça a contagem verdadeira.",
+        "fala": "Cada buraco é peça que ela vendeu. Deu [total de vendidas].",
+        "textoNaTela": "Contagem no veludo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A câmera para na fileira mais vazia e o dedo corre por ela.",
+        "fala": "A fileira que mais esvaziou foi a de [tipo de peça].",
+        "textoNaTela": "Repara nessa fileira"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A câmera vai para a fileira que voltou cheia.",
+        "fala": "E esta voltou quase inteira. Também mostro, ué.",
+        "textoNaTela": "O que ficou parado"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close na folha de acerto, com nomes cobertos, batendo com os espaços da maleta.",
+        "fala": "Confiro com a folha de acerto. Vazio aqui, risco no papel.",
+        "textoNaTela": "Maleta e folha batendo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão encaixa peças novas nos espaços vazios, em ritmo rápido.",
+        "fala": "Agora encho os buracos com o que ela pediu.",
+        "textoNaTela": "Reposição"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close na mensagem autorizada da revendedora, com nome e foto cobertos.",
+        "fala": "Ela deixou mostrar o recado: [mensagem autorizada].",
+        "textoNaTela": "Publicado com autorização"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "A maleta cheia fecha e você apoia a mão em cima da tampa.",
+        "fala": "Na sua maleta, o que some primeiro: brinco, colar ou anel?",
+        "textoNaTela": "Responda aqui no grupo"
+      }
+    ],
+    "legenda": "Maleta que volta com buraco conta a história sozinha. Na sua, o que some primeiro: brinco, colar ou anel?",
+    "dica": "Grave num acerto verdadeiro e só com autorização. A fileira que não vendeu fica no vídeo: é ela que faz acreditarem no resto.",
+    "nota": 9.3
+  }
+]

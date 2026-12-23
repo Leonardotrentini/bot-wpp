@@ -1,0 +1,283 @@
+[
+  {
+    "tipo": "oferta",
+    "destino": "anuncio",
+    "titulo": "O filho passou o pai",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Dois pijamas da mesma estampa. A mão põe um papel PAI no menor e um papel FILHO no maior.",
+        "fala": "O filho passou o pai, e o pijama combinando não serviu.",
+        "textoNaTela": "Quem tem adolescente entende"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "A mão passa por cima dos pijamas do kit, todos abertos na cama.",
+        "fala": "Aqui o kit com [quantidade] pijamas sai por [preço do kit], cada um no seu tamanho.",
+        "textoNaTela": "Preço do kit"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Aproxime as etiquetas de tamanho de dois pijamas do kit, com a mesma estampa aparecendo atrás.",
+        "fala": "Pai no M, filho no G, e a estampa continua igual.",
+        "textoNaTela": "Paz na foto de família"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Tire a calça de um dos conjuntos e coloque no lugar o short da mesma estampa.",
+        "fala": "E o calorento da casa? Vai de short, na mesma estampa.",
+        "textoNaTela": "Todo mundo tem um"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Coloque os pijamas do kit dentro de um pacote só e feche, olhando para a câmera.",
+        "fala": "E faço esse preço porque [motivo real do preço].",
+        "textoNaTela": "A casa toda num pacote"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Você segura o pacote fechado com as duas mãos e estica na direção da câmera.",
+        "fala": "Manda no WhatsApp os tamanhos da casa, do maior pro menor.",
+        "textoNaTela": "Quem mora aí?"
+      }
+    ],
+    "legenda": "A família na mesma estampa por [preço do kit], cada um no seu tamanho, até o filho que já passou o pai. Me manda os tamanhos da casa.",
+    "dica": "Diga o motivo verdadeiro do preço em uma frase curta, como um pacote só ou compra maior da estampa. Sem motivo, corte essa fala. Só fale do short e da mistura de tamanhos se a sua condição permitir. Use estampa sua, sem personagem.",
+    "nota": 9
+  },
+  {
+    "tipo": "humor",
+    "destino": "grupo",
+    "titulo": "Joga por cima do muro",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 3,
+        "imagem": "Portão quase fechado. Só um braço sai pela fresta, balançando.",
+        "fala": "Moço, pode jogar por cima do muro!",
+        "textoNaTela": "Tocou a campainha"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "A mão pega uma caneta pela fresta e some para dentro.",
+        "fala": "Assinar? Passa a caneta pela fresta.",
+        "textoNaTela": "Negociação tensa"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Do lado de dentro: camiseta larga, velha e desbotada. Você olha para a câmera com vergonha.",
+        "fala": "É que eu tava com a camiseta de campanha. De candidato que perdeu.",
+        "textoNaTela": "Não me julguem"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Rasgue o pacote na mesa. Aparece a manga do pijama da loja.",
+        "fala": "Aí abri o pacote: era meu pijama novo.",
+        "textoNaTela": "Finalmente"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Campainha de novo. Você abre o portão inteiro, de pijama, com a mão na cintura.",
+        "fala": "No outro dia tocou de novo. Abri o portão inteiro.",
+        "textoNaTela": "Entrada triunfal"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Aponte o botão, o bolso, e dê uma voltinha com a xícara na mão.",
+        "fala": "Mostrei o botão, o bolso, ofereci café.",
+        "textoNaTela": "Desfile na calçada"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Só a mão do entregador aparece, segurando uma caixa. Seu sorriso vai sumindo.",
+        "fala": "Dona, essa entrega é do vizinho.",
+        "textoNaTela": "..."
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 5,
+        "imagem": "Você fecha o portão devagar e fala só com o rosto na fresta.",
+        "fala": "Quem ainda atende pela fresta responde PORTÃO que eu mando as estampas.",
+        "textoNaTela": "Escreva PORTÃO"
+      }
+    ],
+    "legenda": "Tem pijama de se esconder e tem pijama de abrir o portão. Responde PORTÃO que eu mando as estampas.",
+    "dica": "Sem portão? Use a porta do estoque e troque muro por porta na fala. Apoie o celular do lado de fora. Um colega faz a mão e a voz do entregador. A camiseta velha não pode mostrar nome, número nem partido.",
+    "nota": 9.3
+  },
+  {
+    "tipo": "diferenciais",
+    "destino": "anuncio",
+    "titulo": "Lanterna no pijama",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Com o celular apoiado, a mão encosta uma lanterna acesa no tecido da frente do pijama já lavado, aberto na mesa. Por dentro já está o papel com o recado.",
+        "fala": "Esse pijama é transparente? Encostei a lanterna pra ver.",
+        "textoNaTela": "Revendedora, espia aqui"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "A mão larga a lanterna na mesa e puxa de dentro do pijama o papel escrito OI em letra grande. Mostre para a câmera.",
+        "fala": "Tinha um recado aí dentro. Nem com lanterna deu pra ler.",
+        "textoNaTela": "Você tinha visto?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Dois pijamas do mesmo tamanho na mesa, o lavado por cima do novo, alinhados pelos ombros. O dedo desce até as duas barras.",
+        "fala": "O de cima já lavou [quantas] vezes. Alinhei no ombro, e embaixo a barra bate.",
+        "textoNaTela": "Mesmo tamanho, novo e lavado"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Na peça lavada, aproxime a câmera da parte de dentro das pernas e passe a mão.",
+        "fala": "Na parte que mais raspa, procurei bolinha no lavado. Tá liso.",
+        "textoNaTela": "Parte de dentro da calça"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "A grade do mesmo pijama empilhada, com as etiquetas de tamanho viradas para a frente.",
+        "fala": "Me chama no WhatsApp e pede a grade deste pijama.",
+        "textoNaTela": "Peça a grade"
+      }
+    ],
+    "legenda": "Transparência, encolher e bolinha, testados na peça lavada. Me chama e pede a grade deste pijama.",
+    "dica": "Apoie o celular num copo ou tripé e use lanterna comum. Antes de gravar, ponha o papel por dentro da frente do pijama lavado. Prefira cor média: branco fino costuma marcar. Lave a peça de verdade e diga quantas vezes. Se o recado aparecer, a barra encurtar ou houver bolinha, use outro modelo.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "detalhes",
+    "destino": "produto",
+    "titulo": "O controle tava no bolso",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "A mão revira as almofadas do sofá, para, e tira o controle do bolso do pijama.",
+        "fala": "O controle da TV tava no bolso do pijama.",
+        "textoNaTela": "A casa inteira procurando"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "De perto, ponha uma carteira no mesmo bolso. Depois puxe a borda com dois dedos e mostre a costura inteira.",
+        "fala": "Cabe a carteira também. Puxei a borda, e a costura não abriu.",
+        "textoNaTela": "Bolso que funciona"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Abra os botões de cima a baixo, um por um, em velocidade normal.",
+        "fala": "A blusa abre inteira. Veste sem desmanchar o cabelo.",
+        "textoNaTela": "Tira sem passar na cabeça"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "As duas mãos esticam o elástico da calça em cima da fita métrica.",
+        "fala": "Na calça, o elástico abre até [medida]. Mede o seu quadril e compara.",
+        "textoNaTela": "Leia na fita"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Levante o tecido e deixe escorrer da mão, contra um fundo liso.",
+        "fala": "O tecido é [tecido]: escorre da mão, não fica armado.",
+        "textoNaTela": "Olha a queda"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Enfie a mão fechada pela manga da blusa e mexa de um lado para o outro.",
+        "fala": "Sente calor? A manga é solta: minha mão entra e sobra espaço.",
+        "textoNaTela": "Sem grudar no braço"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 5,
+        "imagem": "Dobre o pijama com o controle no bolso e bata a mão em cima.",
+        "fala": "Me fala seu tamanho e eu te mostro as estampas que tem nele.",
+        "textoNaTela": "Controle não incluso"
+      }
+    ],
+    "legenda": "Bolso que segura o controle, blusa que abre inteira. Me fala seu tamanho que eu mostro as estampas.",
+    "dica": "Vista o pijama por cima da roupa na primeira cena. Antes de gravar, confira se controle e carteira cabem, se a costura do bolso aguenta o puxão, se o tecido cai solto e se a manga é larga mesmo.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "prova",
+    "destino": "grupo",
+    "titulo": "Com laço, sem laço",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Um laço numa mão e um pijama dobrado na outra. O laço fica na mesa, o pijama vem para a câmera.",
+        "fala": "A cliente levou um de presente. Voltou pra buscar o dela.",
+        "textoNaTela": "Pedido real, nome coberto"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "A mão põe na mesa a foto impressa do primeiro pacote, com o laço.",
+        "fala": "Este foi o do presente, com laço e tudo.",
+        "textoNaTela": "O primeiro"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Na edição, mostre o print da mensagem do segundo pedido em tela cheia, com nome e telefone cobertos.",
+        "fala": "Aí chegou a mensagem: queria o mesmo, no tamanho dela.",
+        "textoNaTela": "Mostrado com autorização"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão alisa o pijama dobrado e ajeita a gola.",
+        "fala": "Quem dá pijama de presente fica com inveja do presente.",
+        "textoNaTela": "Acontece"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Encoste a estampa do pijama na foto impressa do primeiro. Depois vire a etiqueta de tamanho.",
+        "fala": "Mesma estampa, agora no [tamanho dela].",
+        "textoNaTela": "Confere comigo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Ponha o pijama no pacote simples e deixe o laço de lado.",
+        "fala": "Laço ela dispensou. Esse vai do pacote direto pro sofá.",
+        "textoNaTela": "Sem cerimônia"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "O laço de um lado, o pacote simples do outro. A mão aponta para os dois.",
+        "fala": "E o seu próximo, com laço ou sem laço? Responde aqui.",
+        "textoNaTela": "Com ou sem?"
+      }
+    ],
+    "legenda": "O primeiro foi presente, o segundo foi pra ela mesma. E o seu, vai com laço ou sem laço?",
+    "dica": "Procure quem comprou presente e voltou para comprar para si. Peça autorização e confirme se a estampa foi a mesma e se ela dispensou o laço. Sem impressora, mostre a foto em outro celular ou no computador. Sem foto do primeiro pacote, corte a cena dele e só mostre a etiqueta.",
+    "nota": 9.1
+  }
+]
