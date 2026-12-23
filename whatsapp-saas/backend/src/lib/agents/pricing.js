@@ -79,6 +79,7 @@ function publicModelList() {
       defaultEffort: m.defaultEffort,
     })),
     transcribe: TRANSCRIBE_MODELS,
+    voiceModels: VOICE_MODELS,
   }
 }
 

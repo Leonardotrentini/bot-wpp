@@ -4,7 +4,7 @@
  * A config é um JSON versionado por agente/empresa. Tudo que o motor usa vem daqui (nada de env).
  */
 
-const { MODELS, modelInfo, TRANSCRIBE_MODELS } = require("./pricing")
+const { MODELS, modelInfo, TRANSCRIBE_MODELS, VOICE_MODELS } = require("./pricing")
 
 const SCHEMA_VERSION = 1
 /**
@@ -21,6 +21,7 @@ const rules = require("../handoffRules")
 const offers = require("../offers")
 const usaRegrasNovas = (cfg) => Number(cfg?.regrasVersao || 1) >= 2
 const DIAS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"]
+const VOZ_QUANDO = ["lead_audio", "sempre"]
 const QUEM_ATUA = ["agente", "humano", "encerrado"]
 const UNIDADES = ["min", "h", "d"]
 
@@ -183,6 +184,7 @@ function blankConfig() {
     midia: {
       audio: { ativo: false, modelo: "gpt-4o-mini-transcribe", limiteConversaDia: 10 },
       imagem: { ativo: false, modelo: "gpt-4o-mini", limiteConversaDia: 10 },
+      voz: vozPadrao(),
     },
     seguranca: { proibicoes: [], naoInventar: [], antiInjecao: true },
     equipe: { responsavel: "nosso time", horarios: horarioPadrao(), timezone: "America/Sao_Paulo" },
@@ -193,6 +195,11 @@ function blankConfig() {
 }
 
 const ATENDIMENTO_HUMANO = "ATENDIMENTO HUMANO"
+
+/** Resposta em áudio (MiniMax). Só configuração: o motor ainda não envia áudio. */
+function vozPadrao() {
+  return { ativo: false, quando: "lead_audio", vozId: null, vozNome: "", modelo: "speech-2.8-turbo", velocidade: 1, limiteConversaDia: 5, maxCaracteres: 400 }
+}
 
 /** Template "Atacado de moda" (ponto de partida; o agente nasce como cópia). */
 function templateAtacadoModa() {
@@ -386,6 +393,7 @@ function templateAtacadoModa() {
     midia: {
       audio: { ativo: true, modelo: "gpt-4o-mini-transcribe", limiteConversaDia: 10 },
       imagem: { ativo: true, modelo: "gpt-4o-mini", limiteConversaDia: 10 },
+      voz: vozPadrao(),
     },
     seguranca: {
       proibicoes: [
@@ -724,6 +732,17 @@ function validateConfig(cfgIn, ctx = {}) {
   // 12. Mídia
   if (cfg.midia.audio.ativo && !TRANSCRIBE_MODELS.some((m) => m.id === cfg.midia.audio.modelo)) err("midia.audio.modelo", "Modelo de transcrição desconhecido.")
 
+  const vz = cfg.midia.voz
+  if (vz.ativo) {
+    warn("midia.voz.ativo", "Responder em áudio: a opção fica salva, mas o envio ainda não foi liberado. O agente continua respondendo só em texto.")
+    if (typeof vz.vozId !== "string" || !vz.vozId.trim() || vz.vozId.length > 256) err("midia.voz.vozId", "Responder em áudio: escolha a voz do agente.")
+    if (!VOZ_QUANDO.includes(vz.quando)) err("midia.voz.quando", "Responder em áudio: escolha quando usar.")
+    if (!VOICE_MODELS.some((m) => m.id === vz.modelo)) err("midia.voz.modelo", "Responder em áudio: qualidade desconhecida.")
+    if (!(vz.velocidade >= 0.5 && vz.velocidade <= 2)) err("midia.voz.velocidade", "Responder em áudio: velocidade entre 0,5 e 2.")
+    if (!(Number.isInteger(vz.limiteConversaDia) && vz.limiteConversaDia >= 1 && vz.limiteConversaDia <= 50)) err("midia.voz.limiteConversaDia", "Responder em áudio: limite de 1 a 50 áudios por conversa por dia.")
+    if (!(Number.isInteger(vz.maxCaracteres) && vz.maxCaracteres >= 50 && vz.maxCaracteres <= 1000)) err("midia.voz.maxCaracteres", "Responder em áudio: tamanho entre 50 e 1000 caracteres.")
+  }
+
   // 16. Equipe
   for (const d of DIAS) {
     const h = cfg.equipe.horarios[d]
@@ -783,6 +802,8 @@ function stripForCopy(cfgIn) {
   cfg.convivencia.fluxosSuprimidos = []
   cfg.convivencia.etapasBloqueiamFu = []
   cfg.conhecimento.documentos = []
+  // A voz é da conta MiniMax da empresa de origem.
+  Object.assign(cfg.midia.voz, { ativo: false, vozId: null, vozNome: "" })
   for (const c of cfg.ficha.campos) c.campoKey = null
   return cfg
 }
