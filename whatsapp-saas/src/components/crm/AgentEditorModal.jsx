@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Loader2 } from 'lucide-react'
-import { Modal } from '../common/Modal.jsx'
+import { Modal, ConfirmModal } from '../common/Modal.jsx'
 import { Button } from '../common/Button.jsx'
+import { Tabs } from '../common/Tabs.jsx'
 import { AgentPromptGuide } from './AgentPromptGuide.jsx'
 import { AgentScopePanel } from './AgentScopePanel.jsx'
 import { AgentKnowledgePanel } from './AgentKnowledgePanel.jsx'
 import { AgentToolsPanel } from './AgentToolsPanel.jsx'
 import { AgentPlayground } from './AgentPlayground.jsx'
-import { ACTIVATION_MODE_LABELS, getAgentTemplate } from '../../lib/agentPromptTemplates.js'
+import { getAgentTemplate } from '../../lib/agentPromptTemplates.js'
 
-export const EMPTY_AGENT = {
+const EMPTY_AGENT = {
   name: '',
   enabled: false,
   systemPrompt: '',
@@ -30,106 +30,70 @@ export const EMPTY_AGENT = {
 }
 
 const TABS = [
-  { id: 'identity', label: 'Identidade' },
-  { id: 'scope', label: 'Onde age' },
-  { id: 'knowledge', label: 'Conhecimento' },
-  { id: 'tools', label: 'Permissões' },
+  { id: 'identity', label: 'Quem é' },
+  { id: 'scope', label: 'Quando responde' },
+  { id: 'knowledge', label: 'O que sabe' },
+  { id: 'tools', label: 'O que pode fazer' },
   { id: 'test', label: 'Testar' },
 ]
 
-export function AgentEditorModal({
-  isOpen,
-  onClose,
-  initial,
-  tags,
-  stages,
-  aiConfigured,
-  onSave,
-  saving,
-}) {
+/** Editor dos agentes antigos. O teste usa o que já foi salvo. */
+export function AgentEditorModal({ isOpen, onClose, initial, tags, stages, aiConfigured, onSave, saving }) {
   const [agent, setAgent] = useState(EMPTY_AGENT)
+  const [dirty, setDirty] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [tab, setTab] = useState('identity')
 
   useEffect(() => {
-    if (isOpen) {
-      if (initial) {
-        setAgent({ ...EMPTY_AGENT, ...initial })
-      } else {
-        const t = getAgentTemplate('moda_atacado')
-        setAgent({
-          ...EMPTY_AGENT,
-          promptTemplateId: 'moda_atacado',
-          systemPrompt: t?.systemPrompt || EMPTY_AGENT.systemPrompt,
-        })
-      }
-      setTab('identity')
-    }
+    if (!isOpen) return
+    setAgent(initial ? { ...EMPTY_AGENT, ...initial } : { ...EMPTY_AGENT, systemPrompt: getAgentTemplate('moda_atacado')?.systemPrompt || '' })
+    setTab('identity')
+    setDirty(false)
+    setAsking(false)
   }, [isOpen, initial])
 
-  const patch = (patchObj) => setAgent((a) => ({ ...a, ...patchObj }))
-
-  const valid = agent.name.trim() && agent.systemPrompt.trim().length >= 10
+  const patch = (p) => {
+    setAgent((a) => ({ ...a, ...p }))
+    setDirty(true)
+  }
+  const close = () => (dirty ? setAsking(true) : onClose())
+  const missing = !agent.name.trim() ? 'Falta o nome.' : agent.systemPrompt.trim().length < 10 ? 'Escreva as instruções.' : ''
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={initial?.id ? 'Editar agente de IA' : 'Novo agente de IA'}
-      size="xl"
-      footer={
-        <>
-          <div className="mr-auto flex items-center gap-2 text-xs">
-            <span
-              className={`inline-block h-2 w-2 rounded-full ${aiConfigured ? 'bg-emerald-400' : 'bg-red-400'}`}
-            />
-            <span className="text-stone-500">{aiConfigured ? 'API IA conectada' : 'API IA não configurada'}</span>
-          </div>
-          <Button variant="ghost" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button onClick={() => onSave(agent)} disabled={!valid || saving}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Salvar agente
-          </Button>
-        </>
-      }
-    >
-      <div className="mb-4 flex flex-wrap gap-1 border-b border-brand-800 pb-2">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-              tab === t.id ? 'bg-accent-600/30 text-accent-100' : 'text-stone-400 hover:bg-brand-800 hover:text-stone-200'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'identity' && <AgentPromptGuide agent={agent} onChange={patch} />}
-      {tab === 'scope' && <AgentScopePanel agent={agent} tags={tags} stages={stages} onChange={patch} />}
-      {tab === 'knowledge' && (
-        <AgentKnowledgePanel agentId={initial?.id} knowledgeText={agent.knowledgeText} onChange={patch} />
-      )}
-      {tab === 'tools' && <AgentToolsPanel agent={agent} tags={tags} onChange={patch} />}
-      {tab === 'test' && (
-        <div className="space-y-3">
-          {!initial?.id ? (
-            <p className="text-sm text-stone-400">Salve o agente primeiro para testar com a base de conhecimento.</p>
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={close}
+        title={initial?.id ? initial.name : 'Agente no modelo antigo'}
+        size="xl"
+        footer={
+          <>
+            {missing && <span className="mr-auto self-center text-sm text-ink2">{missing}</span>}
+            <Button variant="ghost" onClick={close} disabled={saving}>
+              Cancelar
+            </Button>
+            <Button onClick={() => onSave(agent)} disabled={Boolean(missing)} loading={saving}>
+              {saving ? 'Salvando' : 'Salvar agente'}
+            </Button>
+          </>
+        }
+      >
+        <Tabs tabs={TABS} active={tab} onChange={setTab} label="Partes do agente" className="mb-5 border-b border-line" />
+        {tab === 'identity' && <AgentPromptGuide agent={agent} onChange={patch} />}
+        {tab === 'scope' && <AgentScopePanel agent={agent} tags={tags} stages={stages} onChange={patch} />}
+        {tab === 'knowledge' && <AgentKnowledgePanel agentId={initial?.id} knowledgeText={agent.knowledgeText} onChange={patch} />}
+        {tab === 'tools' && <AgentToolsPanel agent={agent} tags={tags} onChange={patch} />}
+        {tab === 'test' &&
+          (initial?.id ? (
+            <div className="space-y-3">
+              {dirty && <p className="text-sm text-ink2">O teste usa o que já foi salvo.</p>}
+              <AgentPlayground key={initial.id} agentId={initial.id} aiConfigured={aiConfigured} />
+            </div>
           ) : (
-            <AgentPlayground agentId={initial.id} aiConfigured={aiConfigured} />
-          )}
-        </div>
-      )}
-
-      {tab !== 'test' && initial?.id && (
-        <p className="mt-4 text-xs text-stone-500">
-          Escopo: {ACTIVATION_MODE_LABELS[agent.activationMode] || agent.activationMode}
-        </p>
-      )}
-    </Modal>
+            <p className="text-sm text-ink2">Salve o agente antes de testar.</p>
+          ))}
+      </Modal>
+      <ConfirmModal isOpen={isOpen && asking} onClose={() => setAsking(false)} onConfirm={onClose} title="Sair sem salvar" message="O que você mudou neste agente se perde." confirmLabel="Sair sem salvar" />
+    </>
   )
 }

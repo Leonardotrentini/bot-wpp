@@ -11,7 +11,7 @@ export function SidebarProvider({ children }) {
       ? window.matchMedia(MOBILE_MQ).matches
       : false,
   )
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const [barHolds, setBarHolds] = useState(0)
 
   useEffect(() => {
     localStorage.setItem(KEY, collapsed ? '1' : '0')
@@ -23,7 +23,6 @@ export function SidebarProvider({ children }) {
     const onChange = () => {
       const next = mql.matches
       setIsMobile(next)
-      if (!next) setMobileOpen(false)
     }
     onChange()
     if (mql.addEventListener) mql.addEventListener('change', onChange)
@@ -34,21 +33,14 @@ export function SidebarProvider({ children }) {
     }
   }, [])
 
-  useEffect(() => {
-    if (!isMobile || !mobileOpen) return undefined
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = prev
-    }
-  }, [isMobile, mobileOpen])
+  /** Telas cheias no celular (conversa aberta, editores) escondem a barra de baixo. */
+  const holdBar = useCallback(() => {
+    setBarHolds((n) => n + 1)
+    return () => setBarHolds((n) => n - 1)
+  }, [])
 
-  const openMobile = useCallback(() => setMobileOpen(true), [])
-  const closeMobile = useCallback(() => setMobileOpen(false), [])
-  const toggleMobile = useCallback(() => setMobileOpen((v) => !v), [])
-
-  /** Largura reservada no layout: no mobile a sidebar é overlay (0). Desktop inalterado. */
-  const width = isMobile ? 0 : collapsed ? 72 : 240
+  /** Largura reservada no layout: no celular não há menu lateral, e sim a barra de baixo. */
+  const width = isMobile ? 0 : collapsed ? 64 : 216
 
   const value = useMemo(
     () => ({
@@ -56,16 +48,19 @@ export function SidebarProvider({ children }) {
       setCollapsed,
       width,
       isMobile,
-      mobileOpen,
-      setMobileOpen,
-      openMobile,
-      closeMobile,
-      toggleMobile,
+      barHidden: barHolds > 0,
+      holdBar,
     }),
-    [collapsed, width, isMobile, mobileOpen, openMobile, closeMobile, toggleMobile],
+    [collapsed, width, isMobile, barHolds, holdBar],
   )
 
   return <SidebarContext.Provider value={value}>{children}</SidebarContext.Provider>
+}
+
+/** Esconde a barra de baixo enquanto `active` for verdadeiro. */
+export function useHideBottomBar(active = true) {
+  const { holdBar } = useSidebar()
+  useEffect(() => (active ? holdBar() : undefined), [active, holdBar])
 }
 
 export function useSidebar() {

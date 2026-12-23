@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Loader2 } from 'lucide-react'
 import { Modal } from '../common/Modal.jsx'
 import { Input } from '../common/Input.jsx'
 import { Button } from '../common/Button.jsx'
+import { Skeleton } from '../common/Skeleton.jsx'
+import { Textarea } from '../common/Textarea.jsx'
 import { QuickReplyMediaBlock } from './QuickReplyMediaBlock.jsx'
 import { emptyQuickReplyMedia, quickReplyHasContent } from '../../lib/quickReplyMedia.js'
 import { getCrmQuickReplyContent } from '../../services/api.js'
@@ -64,56 +65,44 @@ export function QuickReplyFormModal({ isOpen, onClose, initial, defaultBody = ''
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={initial ? 'Editar mensagem rápida' : 'Nova mensagem rápida'}
+      title={initial ? 'Editar mensagem pronta' : 'Nova mensagem pronta'}
       size="lg"
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>
-          <Button onClick={() => onSave?.(form)} disabled={!valid || saving}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Salvar
+          <Button onClick={() => onSave?.(form)} disabled={!valid} loading={saving}>
+            {saving ? 'Salvando' : 'Salvar'}
           </Button>
         </>
       }
     >
       <div className="space-y-3">
         <Input
-          label="Atalho (use no chat como /atalho)"
+          label="Atalho"
           value={form.shortcut}
           onChange={(e) =>
             setForm((f) => ({ ...f, shortcut: e.target.value.replace(/[^a-z0-9_-]/gi, '').toLowerCase() }))
           }
-          placeholder="ex.: catalogo"
+          placeholder="tabela"
         />
+        <p className="!mt-1.5 text-xs text-ink3">Na conversa, digite /{form.shortcut || 'tabela'} para usar.</p>
         <Input
-          label="Título (opcional)"
+          label="Nome (opcional)"
           value={form.title}
           onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-          placeholder="Ex.: Catálogo PDF"
+          placeholder="Tabela de atacado"
         />
-        <div>
-          <p className="mb-1.5 text-sm font-medium text-stone-300">
-            {form.mediaType !== 'none' ? 'Legenda (opcional)' : 'Mensagem'}
-          </p>
-          <textarea
-            value={form.body}
-            onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))}
-            rows={4}
-            placeholder={
-              form.mediaType !== 'none'
-                ? 'Texto enviado junto com o anexo…'
-                : 'Texto inserido no campo de mensagem ao selecionar o atalho…'
-            }
-            className="w-full resize-none rounded-xl border border-brand-700 bg-brand-900/60 px-3 py-2 text-sm text-stone-100 placeholder:text-stone-500 outline-none focus:border-accent-500/60"
-          />
-        </div>
+        <Textarea
+          label={form.mediaType !== 'none' ? 'Legenda (opcional)' : 'Mensagem'}
+          value={form.body}
+          onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))}
+          rows={4}
+          placeholder={form.mediaType !== 'none' ? 'Texto que vai junto com o arquivo' : 'Oi! Segue a tabela atualizada.'}
+        />
         {loadingMedia ? (
-          <div className="flex items-center gap-2 py-2 text-xs text-stone-400">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Carregando anexo…
-          </div>
+          <Skeleton className="h-16" />
         ) : (
           <QuickReplyMediaBlock form={form} onChange={setForm} onError={onError} />
         )}

@@ -1,18 +1,27 @@
-export function Toggle({ checked, onChange, label, disabled }) {
+export function Toggle({ checked, onChange, label, disabled, ariaLabel }) {
+  const control = (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={!!checked}
+      aria-label={label ? undefined : ariaLabel || 'Ligar ou desligar'}
+      disabled={disabled}
+      onClick={(e) => {
+        e.stopPropagation()
+        onChange?.(!checked)
+      }}
+      className={`relative h-[22px] w-[38px] shrink-0 rounded-full border-[1.5px] transition-colors duration-[120ms] after:absolute after:-inset-3 disabled:opacity-45 ${checked ? 'border-primary bg-primary' : 'border-field'}`}
+    >
+      <span
+        className={`absolute left-[2.5px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full transition-transform duration-[120ms] ${checked ? 'translate-x-4 bg-[#fff]' : 'bg-field'}`}
+      />
+    </button>
+  )
+  if (!label) return control
   return (
-    <label className={`flex cursor-pointer items-center gap-3 ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange?.(!checked)}
-        className={`relative h-7 w-12 rounded-full transition-colors ${checked ? 'bg-accent-500' : 'bg-brand-700'}`}
-      >
-        <span
-          className={`absolute top-1 left-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-5' : ''}`}
-        />
-      </button>
-      {label && <span className="text-sm text-stone-300">{label}</span>}
+    <label className={`flex items-center gap-3 max-lg:min-h-11 ${disabled ? 'pointer-events-none opacity-50' : 'cursor-pointer'}`}>
+      {control}
+      <span className="text-sm text-ink">{label}</span>
     </label>
   )
 }

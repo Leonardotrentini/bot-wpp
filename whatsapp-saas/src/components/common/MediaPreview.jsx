@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ExternalLink, FileText, Film, X } from 'lucide-react'
+import { FileText, Film, X } from 'lucide-react'
+import { useOverlay } from '../../hooks/useOverlay.js'
 
 export function formatMediaSize(bytes) {
   if (!bytes || bytes < 1) return ''
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`
   return `${Math.round(bytes / 1024)} KB`
 }
 
@@ -21,13 +22,11 @@ export function revokeMediaPreviewUrl(url) {
 
 function VideoFallback({ mediaName, mediaSize, className, compact }) {
   return (
-    <div
-      className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border border-brand-700 bg-brand-900/70 text-center ${compact ? 'p-3' : 'p-4'} ${className || ''}`}
-    >
-      <Film className={compact ? 'h-6 w-6 text-accent-400' : 'h-8 w-8 text-accent-400'} />
-      <p className="max-w-full truncate text-xs font-medium text-stone-200">{mediaName || 'Vídeo anexado'}</p>
-      {mediaSize ? <p className="text-[10px] text-stone-500">{formatMediaSize(mediaSize)}</p> : null}
-      <p className="max-w-[220px] text-[10px] leading-snug text-stone-500">Não foi possível carregar a prévia deste vídeo.</p>
+    <div className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border border-line bg-s2 text-center ${compact ? 'p-3' : 'p-4'} ${className || ''}`}>
+      <Film size={24} strokeWidth={1.6} className="text-ink2" aria-hidden />
+      <p className="max-w-full truncate text-sm font-semibold text-ink">{mediaName || 'Vídeo'}</p>
+      {mediaSize ? <p className="text-xs text-ink2">{formatMediaSize(mediaSize)}</p> : null}
+      <p className="max-w-[220px] text-xs text-ink2">Não dá para mostrar este vídeo aqui.</p>
     </div>
   )
 }
@@ -110,11 +109,17 @@ export function openDocumentPreview(src, fileName) {
   }
 }
 
-export function DocumentMediaPreview({ src, mediaName, mimetype, className }) {
+/** `compact`: só a linha do arquivo, como nos balões da conversa. */
+export function DocumentMediaPreview({ src, mediaName, mimetype, className, compact = false }) {
   const [failed, setFailed] = useState(!src)
   const label = mediaName || 'Documento'
   const pdf = isPdfDocument(mimetype, mediaName)
-  const previewUrl = useMemo(() => (pdf && src ? dataUrlToBlobUrl(src) : null), [pdf, src])
+  const showPage = pdf && !compact
+  const previewUrl = useMemo(() => (showPage && src ? dataUrlToBlobUrl(src) : null), [showPage, src])
+  const size = useMemo(() => {
+    const b64 = String(src || '').split('base64,')[1]
+    return b64 ? formatMediaSize(Math.round((b64.length * 3) / 4)) : ''
+  }, [src])
 
   useEffect(() => {
     setFailed(!src)
@@ -126,15 +131,14 @@ export function DocumentMediaPreview({ src, mediaName, mimetype, className }) {
     }
   }, [previewUrl])
 
+  const kind = pdf ? 'PDF' : (/\.([a-z0-9]{2,5})$/i.exec(label)?.[1] || 'Arquivo').toUpperCase()
   if (!src || failed) {
     return (
-      <div
-        className={`flex items-center gap-3 rounded-lg border border-brand-700 bg-brand-900/70 p-3 ${className || ''}`}
-      >
-        <FileText className="h-8 w-8 shrink-0 text-accent-400" />
+      <div className={`flex items-center gap-3 py-1 ${className || ''}`}>
+        <FileText size={22} strokeWidth={1.6} className="shrink-0 text-ink2" aria-hidden />
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-stone-200">{label}</p>
-          <p className="text-[11px] text-stone-500">Prévia indisponível</p>
+          <p className="truncate text-sm font-semibold text-ink">{label}</p>
+          <p className="text-xs text-ink2">Não dá para mostrar aqui</p>
         </div>
       </div>
     )
@@ -142,116 +146,56 @@ export function DocumentMediaPreview({ src, mediaName, mimetype, className }) {
 
   return (
     <div className={`space-y-2 ${className || ''}`}>
-      <button
-        type="button"
-        onClick={() => openDocumentPreview(src, mediaName)}
-        className="flex w-full min-w-[220px] max-w-sm items-center gap-3 rounded-lg border border-brand-700 bg-brand-900/70 p-3 text-left transition hover:border-accent-500/40 hover:bg-brand-900"
-      >
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-500/15 text-accent-300">
-          <FileText className="h-5 w-5" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-stone-100">{label}</p>
-          <p className="text-[11px] text-accent-300">{pdf ? 'Clique para visualizar o PDF' : 'Clique para abrir o arquivo'}</p>
-        </div>
-        <ExternalLink className="h-4 w-4 shrink-0 text-stone-500" />
+      <button type="button" onClick={() => openDocumentPreview(src, mediaName)} title="Abrir arquivo" className="flex min-h-11 w-full min-w-[180px] max-w-sm items-center gap-3 rounded-lg text-left">
+        <FileText size={22} strokeWidth={1.6} className="shrink-0 text-ink" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-ink">{label}</span>
+          <span className="block text-xs text-ink2">{size ? `${kind}, ${size}` : kind}</span>
+        </span>
       </button>
-      {pdf && previewUrl ? (
-        <button
-          type="button"
-          onClick={() => openDocumentPreview(src, mediaName)}
-          className="block w-full min-w-[220px] max-w-sm overflow-hidden rounded-lg border border-brand-700 bg-white/5 text-left transition hover:border-accent-500/40"
-        >
-          <iframe
-            src={previewUrl}
-            title={label}
-            className="pointer-events-none h-44 w-full bg-white"
-            onError={() => setFailed(true)}
-          />
-          <p className="border-t border-brand-800 px-2 py-1 text-center text-[10px] text-stone-500">
-            Toque para abrir em tela cheia
-          </p>
+      {previewUrl ? (
+        <button type="button" onClick={() => openDocumentPreview(src, mediaName)} aria-label={`Abrir ${label}`} className="block w-full min-w-[220px] max-w-sm overflow-hidden rounded-lg border border-line text-left">
+          <iframe src={previewUrl} title={label} className="pointer-events-none h-44 w-full bg-[#fff]" onError={() => setFailed(true)} />
         </button>
       ) : null}
     </div>
   )
 }
 
+function Lightbox({ src, alt, onClose }) {
+  const ref = useOverlay(true, onClose)
+  return createPortal(
+    <div ref={ref} role="dialog" aria-modal="true" aria-label="Foto ampliada" tabIndex={-1} className="v-fade fixed inset-0 z-[210] flex items-center justify-center bg-[#000]/90 p-4 outline-none" onClick={onClose}>
+      <button type="button" aria-label="Fechar" onClick={onClose} className="absolute right-4 top-[max(16px,env(safe-area-inset-top))] z-10 grid h-11 w-11 place-items-center rounded-lg bg-[#000]/60 text-[#fff]">
+        <X size={22} strokeWidth={1.6} />
+      </button>
+      <img src={src} alt={alt || 'Foto ampliada'} className="max-h-[92dvh] max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
+    </div>,
+    document.body,
+  )
+}
+
 export function ImageMediaPreview({ src, alt, className, expandable = true }) {
   const [failed, setFailed] = useState(!src)
   const [expanded, setExpanded] = useState(false)
+  const close = useCallback(() => setExpanded(false), [])
 
   useEffect(() => {
     setFailed(!src)
   }, [src])
 
-  useEffect(() => {
-    if (!expanded) return undefined
-    const onKey = (e) => {
-      if (e.key === 'Escape') setExpanded(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [expanded])
-
   if (!src || failed) {
-    return (
-      <div className={`flex items-center justify-center rounded-lg border border-brand-700 bg-brand-900/70 p-4 text-xs text-stone-500 ${className || ''}`}>
-        Imagem anexada (prévia indisponível)
-      </div>
-    )
+    return <div className={`flex items-center justify-center rounded-lg border border-line bg-s2 p-4 text-xs text-ink2 ${className || ''}`}>Não dá para mostrar esta foto aqui.</div>
   }
 
-  const thumbnail = (
-    <img
-      src={src}
-      alt={alt || ''}
-      className={className}
-      onError={() => setFailed(true)}
-    />
-  )
-
+  const thumbnail = <img src={src} alt={alt || ''} className={className} onError={() => setFailed(true)} />
   if (!expandable) return thumbnail
-
-  const lightbox =
-    expanded &&
-    createPortal(
-      <div className="fixed inset-0 z-[10060] flex items-center justify-center p-4">
-        <button
-          type="button"
-          aria-label="Fechar imagem"
-          className="absolute inset-0 bg-black/85 backdrop-blur-sm"
-          onClick={() => setExpanded(false)}
-        />
-        <button
-          type="button"
-          aria-label="Fechar"
-          onClick={() => setExpanded(false)}
-          className="absolute right-4 top-4 z-10 rounded-full bg-black/50 p-2 text-stone-200 transition hover:bg-black/70"
-        >
-          <X className="h-5 w-5" />
-        </button>
-        <img
-          src={src}
-          alt={alt || 'Imagem ampliada'}
-          className="relative z-[1] max-h-[92vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
-          onClick={(e) => e.stopPropagation()}
-        />
-      </div>,
-      document.body,
-    )
-
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setExpanded(true)}
-        className="block max-w-full cursor-zoom-in text-left transition hover:opacity-95"
-        title="Clique para ampliar"
-      >
+      <button type="button" onClick={() => setExpanded(true)} aria-label="Ampliar foto" className="block max-w-full cursor-zoom-in text-left">
         {thumbnail}
       </button>
-      {lightbox}
+      {expanded ? <Lightbox src={src} alt={alt} onClose={close} /> : null}
     </>
   )
 }

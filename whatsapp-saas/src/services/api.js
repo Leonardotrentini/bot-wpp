@@ -31,7 +31,8 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error?.response?.status === 401 && typeof window !== 'undefined') {
+    // Senha atual errada também vem como 401, mas a sessão continua valendo.
+    if (error?.response?.status === 401 && error.response.data?.error !== 'INVALID_PASSWORD' && typeof window !== 'undefined') {
       // Resposta atrasada de um token que já foi trocado (entrou/saiu da conta de um cliente): não derruba a sessão atual.
       const current = localStorage.getItem('vg_auth_token')
       const sent = String(error.config?.headers?.Authorization || '').replace(/^Bearer /, '')
@@ -46,7 +47,8 @@ apiClient.interceptors.response.use(
       localStorage.removeItem('vg_auth')
       const path = window.location.pathname || ''
       if (!path.startsWith('/login') && !path.startsWith('/register')) {
-        window.location.href = '/login?expired=1'
+        if (path.startsWith('/dashboard')) sessionStorage.setItem('vg_back', path + window.location.search)
+        window.location.href = error.response.data?.error === 'ACCOUNT_SUSPENDED' ? '/login?expired=1&suspended=1' : '/login?expired=1'
       }
     }
     return Promise.reject(error)

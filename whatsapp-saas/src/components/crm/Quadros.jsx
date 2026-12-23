@@ -4,11 +4,14 @@
  * Quadros são da empresa: só o dono cria/gerencia (podeGerenciar); vendedores usam.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Archive, ArrowDown, ArrowUp, Check, GripVertical, Inbox, Kanban, Loader2, Pencil, Plus, Settings2, Star, Trash2, Users } from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, Check, Columns3, Inbox, Pencil, Plus, Settings2, Trash2, UsersRound } from 'lucide-react'
 import { Button } from '../common/Button.jsx'
-import { Modal } from '../common/Modal.jsx'
+import { Menu } from '../common/Menu.jsx'
+import { ConfirmModal, Modal } from '../common/Modal.jsx'
 import { Input } from '../common/Input.jsx'
 import { Select } from '../common/Select.jsx'
+import { Tabs } from '../common/Tabs.jsx'
+import { FieldLabel } from '../common/Field.jsx'
 import { useToast } from '../../contexts/ToastContext.jsx'
 import {
   getCrmQuadros,
@@ -19,6 +22,10 @@ import {
   unarchiveCrmQuadro,
   setCrmQuadroEquipe,
 } from '../../services/api.js'
+import { NameColorForm } from './funnel/NameColorForm.jsx'
+import { RowMenu } from './funnel/RowMenu.jsx'
+import { ColorField, Dot, useRowDrag } from './funnel/pieces.jsx'
+import { move, nameKey, plural, serverMessage, STAGE_COLORS } from './funnel/funnelHelpers.js'
 import { loadQuadrosWithRetry, normalizeQuadros, readQuadrosCache, writeQuadrosCache } from '../../lib/quadrosState.js'
 
 const storageKey = (userId) => `vesto.crm.quadro.${userId || 'anon'}`
@@ -48,6 +55,10 @@ export function useQuadros(userId) {
   const [podeGerenciar, setPodeGerenciar] = useState(initial.podeGerenciar)
   const [vendedores, setVendedores] = useState(initial.vendedores)
   const [selectedId, setSelectedIdState] = useState(() => readStoredBoard(userId))
+  /** O servidor já respondeu nesta visita. */
+  const [ready, setReady] = useState(false)
+  /** A primeira tentativa terminou, com ou sem resposta: a tela não precisa mais esperar. */
+  const [tried, setTried] = useState(false)
   const loadRef = useRef(null)
 
   const applyAll = useCallback((data) => {
@@ -63,9 +74,12 @@ export function useQuadros(userId) {
     loadRef.current?.cancel()
     loadRef.current = loadQuadrosWithRetry(getCrmQuadros, (data) => {
       applyAll(data)
+      setReady(true)
       writeQuadrosCache(userId, data)
     })
-    return loadRef.current.promise
+    const { promise } = loadRef.current
+    void promise.then(() => setTried(true))
+    return promise
   }, [userId, applyAll])
 
   useEffect(() => {
@@ -94,7 +108,7 @@ export function useQuadros(userId) {
     if (Array.isArray(data?.vendedores)) setVendedores(data.vendedores)
   }, [])
 
-  return { habilitado, quadros, ativos, padrao, selected, setSelectedId, setQuadros, applyPayload, podeGerenciar, vendedores, reload }
+  return { habilitado, quadros, ativos, padrao, selected, setSelectedId, setQuadros, applyPayload, podeGerenciar, vendedores, reload, ready, tried }
 }
 
 /** Quadro efetivo de uma etapa (stages vêm com quadroId quando pedidas com quadroId=all). */
@@ -108,207 +122,143 @@ export function boardStageLabel(stage, quadros) {
   return q ? `${q.nome} › ${stage.name}` : stage?.name || ''
 }
 
-/** Abas de quadros acima do Kanban + "+ Novo quadro" e "Gerenciar" (só o dono). */
+/** Abas de quadros + "Novo quadro" e "Organizar quadros" (só o dono). */
 export function QuadrosBar({ ativos, selected, onSelect, podeGerenciar = false, onNew, onManage }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-800/80 bg-brand-950/40 px-3 py-2">
-      <span className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-stone-500">
-        <Kanban className="h-3.5 w-3.5" /> Quadros
-      </span>
-      <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-        {ativos.map((q) => (
-          <button
-            key={q.id}
-            type="button"
-            onClick={() => onSelect(q.id)}
-            className={`flex items-center gap-1.5 rounded-lg border px-3 py-1 text-sm transition ${
-              selected?.id === q.id
-                ? 'border-accent-500/50 bg-accent-500/15 text-stone-100'
-                : 'border-brand-700 bg-brand-900/60 text-stone-400 hover:border-brand-600 hover:text-stone-200'
-            }`}
-            title={q.entradaDeLeads ? 'Recebe os leads novos' : undefined}
-          >
-            {q.entradaDeLeads ? <Inbox className="h-3.5 w-3.5 text-accent-300" /> : null}
-            <span className="max-w-[14rem] truncate">{q.nome}</span>
-            <span className="text-xs text-stone-500">{q.contatos ?? ''}</span>
-          </button>
-        ))}
-        {podeGerenciar ? (
-          <button
-            type="button"
-            onClick={onNew}
-            className="flex items-center gap-1 rounded-lg border border-dashed border-brand-600 px-3 py-1 text-sm text-stone-400 transition hover:border-accent-500/60 hover:text-accent-200"
-          >
-            <Plus className="h-3.5 w-3.5" /> Novo quadro
-          </button>
-        ) : null}
-      </div>
+    <div className="flex items-center gap-2">
+      <Tabs label="Quadros" tabs={ativos.map((q) => ({ id: q.id, label: q.nome }))} active={selected?.id} onChange={onSelect} className="min-w-0 flex-1" />
       {podeGerenciar ? (
-        <Button size="sm" variant="ghost" onClick={onManage}>
-          <Settings2 className="h-4 w-4" /> Gerenciar
-        </Button>
+        <Menu
+          label="Quadros"
+          icon={Settings2}
+          items={[
+            { label: 'Novo quadro', icon: Plus, onSelect: onNew },
+            { label: 'Organizar quadros', icon: Settings2, onSelect: onManage },
+          ]}
+        />
       ) : null}
     </div>
   )
 }
 
 const PERMISSOES = [
-  // usar: só usa o que já existe (move os próprios contatos, tags, conversas). editar_etapas: também mexe nas etapas.
-  { id: 'usar', label: 'Apenas mover e adicionar tags' },
-  { id: 'editar_etapas', label: 'Controle total' },
+  // usar: só usa o que já existe. editar_etapas: também mexe nas etapas do quadro, para toda a equipe.
+  { id: 'usar', label: 'Só mover e pôr tags' },
+  { id: 'editar_etapas', label: 'Controle total das etapas' },
 ]
 
-function LeadsCheck({ checked, disabled, onChange }) {
+function CheckRow({ checked, disabled, onChange, children, className = '' }) {
   return (
-    <label
-      className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs transition ${
-        checked && !disabled ? 'border-accent-500/50 bg-accent-500/15 text-accent-100' : 'border-brand-700 text-stone-400'
-      } ${disabled ? 'opacity-40' : 'cursor-pointer'}`}
-      title="Os leads novos desta pessoa entram na primeira etapa deste quadro"
-    >
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-      <Inbox className="h-3.5 w-3.5" /> Recebe leads novos
+    <label className={`flex min-h-9 min-w-0 items-center gap-2.5 text-sm max-lg:min-h-11 max-lg:text-base ${disabled ? 'opacity-60' : 'cursor-pointer'} ${className}`}>
+      <input type="checkbox" className="vg-checkbox shrink-0" checked={checked} disabled={disabled} onChange={(e) => onChange?.(e.target.checked)} />
+      {children}
     </label>
   )
 }
 
 /**
- * Equipe do quadro: quem atua, a permissão e quem recebe os leads novos aqui (por pessoa).
+ * Equipe do quadro: quem atua, a permissão e quem recebe os contatos novos aqui (por pessoa).
  * itens = [{ userId, nome, naEquipe, permissao, recebeLeads, contatos? }]. Linha do dono opcional (sempre atua).
  */
 export function EquipeLista({ itens, onChange, disabled = false, donoRecebeLeads, onDonoRecebeLeads }) {
   const set = (userId, patch) => onChange(itens.map((it) => (it.userId === userId ? { ...it, ...patch } : it)))
   return (
-    <div className="space-y-2">
-      {onDonoRecebeLeads ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-700/60 bg-brand-900/50 px-3 py-2">
-          <span className="flex min-w-0 flex-1 items-center gap-2 text-sm text-stone-200">
-            <input type="checkbox" checked disabled />
-            <span className="truncate">Você (dono)</span>
-            <span className="text-xs text-stone-500">· atua em todos</span>
-          </span>
-          <LeadsCheck checked={Boolean(donoRecebeLeads)} disabled={disabled} onChange={onDonoRecebeLeads} />
-        </div>
-      ) : null}
-      {itens.map((it) => (
-        <div key={it.userId} className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-700/60 bg-brand-900/50 px-3 py-2">
-          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm text-stone-200">
-            <input
-              type="checkbox"
-              checked={it.naEquipe}
-              disabled={disabled}
-              onChange={(e) => set(it.userId, { naEquipe: e.target.checked, ...(e.target.checked ? {} : { recebeLeads: false }) })}
-            />
-            <span className="truncate">{it.nome}</span>
-            {it.contatos ? <span className="text-xs text-stone-500">· {it.contatos} contato(s) aqui</span> : null}
-          </label>
-          <select
-            value={it.permissao || 'usar'}
-            disabled={disabled || !it.naEquipe}
-            onChange={(e) => set(it.userId, { permissao: e.target.value })}
-            className="rounded-lg border border-brand-700 bg-brand-950 px-2 py-1.5 text-xs text-stone-200 focus:border-accent-500/50 focus:outline-none disabled:opacity-40"
-            aria-label={`Permissão de ${it.nome}`}
-          >
-            {PERMISSOES.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-          <LeadsCheck checked={Boolean(it.recebeLeads)} disabled={disabled || !it.naEquipe} onChange={(v) => set(it.userId, { recebeLeads: v })} />
-        </div>
-      ))}
-      <p className="text-xs text-stone-500">
-        "Recebe leads novos": os leads que chegarem para essa pessoa entram na primeira etapa deste quadro. Quem não marcar continua recebendo onde
-        está hoje (normalmente o Principal). Contatos que já existem não mudam.
+    <div>
+      <ul className="divide-y divide-line rounded-xl border border-line px-4 py-1">
+        {onDonoRecebeLeads ? (
+          <li className="py-1.5">
+            <p className="flex min-h-9 items-center gap-1.5 text-sm font-semibold max-lg:text-base">
+              Você <span className="font-normal text-ink3">sempre vê todos os quadros</span>
+            </p>
+            <CheckRow checked={Boolean(donoRecebeLeads)} disabled={disabled} onChange={onDonoRecebeLeads}>
+              Recebe contatos novos aqui
+            </CheckRow>
+          </li>
+        ) : null}
+        {itens.map((it) => (
+          <li key={it.userId} className="py-1.5">
+            <CheckRow checked={it.naEquipe} disabled={disabled} onChange={(on) => set(it.userId, { naEquipe: on, ...(on ? {} : { recebeLeads: false }) })}>
+              <span className="truncate font-semibold">{it.nome}</span>
+              {it.contatos ? <span className="shrink-0 text-ink3">{plural(it.contatos, 'contato aqui', 'contatos aqui')}</span> : null}
+            </CheckRow>
+            {it.naEquipe ? (
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pb-1.5 pl-7">
+                <Select className="w-[230px] max-lg:w-full" aria-label={`O que ${it.nome} pode fazer`} value={it.permissao || 'usar'} disabled={disabled} onChange={(e) => set(it.userId, { permissao: e.target.value })}>
+                  {PERMISSOES.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </Select>
+                <CheckRow checked={Boolean(it.recebeLeads)} disabled={disabled} onChange={(v) => set(it.userId, { recebeLeads: v })}>
+                  Recebe contatos novos aqui
+                </CheckRow>
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-ink3">
+        Quem recebe contatos novos aqui: eles entram na primeira etapa deste quadro. Para os outros, continuam entrando onde entram hoje. Os contatos que já existem não mudam.
       </p>
     </div>
   )
 }
 
-const CORES_NOVAS = ['#38bdf8', '#60a5fa', '#a78bfa', '#f472b6', '#fb923c', '#facc15', '#34d399', '#f87171', '#94a3b8']
-const nomeKey = (n) => String(n || '').trim().toLowerCase()
-
-/**
- * Criar quadro: nome + etapas no estilo da tela Estágios (criar com cor, ou escolher as que já existem na conta),
- * arrastar para ordenar; a primeira é a etapa padrão. Opção de receber os leads novos.
- */
+/** Criar quadro: nome, etapas novas ou copiadas (com cor e ordem), equipe e quem recebe os contatos novos. */
 export function NovoQuadroModal({ open, onClose, existingStages = [], vendedores = [], onCreated }) {
   const toast = useToast()
   const [nome, setNome] = useState('')
   const [etapas, setEtapas] = useState([])
-  const [novaEtapa, setNovaEtapa] = useState('')
-  const [novaCor, setNovaCor] = useState(CORES_NOVAS[0])
   const [entrada, setEntrada] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [dragIdx, setDragIdx] = useState(null)
-  const [overIdx, setOverIdx] = useState(null)
+  const [error, setError] = useState('')
   const [equipe, setEquipe] = useState([])
+  const drag = useRowDrag((from, to) => setEtapas((prev) => move(prev, from, to)), saving)
 
+  const wasOpen = useRef(false)
   useEffect(() => {
-    if (!open) return
-    // Equipe: ninguém vem marcado. O dono escolhe quem atua (quem fica desmarcado não ganha nada na conta).
-    setEquipe(vendedores.map((v) => ({ userId: v.userId, nome: v.nome, naEquipe: false, permissao: 'usar', recebeLeads: false })))
-    setNome('')
-    setEtapas([])
-    setNovaEtapa('')
-    setNovaCor(CORES_NOVAS[0])
-    setEntrada(false)
+    // Só na abertura: a equipe relida no meio não pode apagar o que já foi preenchido.
+    if (open && !wasOpen.current) {
+      setEquipe(vendedores.map((v) => ({ userId: v.userId, nome: v.nome, naEquipe: false, permissao: 'usar', recebeLeads: false })))
+      setNome('')
+      setEtapas([])
+      setEntrada(false)
+      setError('')
+    }
+    wasOpen.current = open
   }, [open, vendedores])
 
   // Etapas que já existem na conta (todos os quadros), sem repetir nome.
   const existentes = useMemo(() => {
-    const seen = new Set()
-    const out = []
+    const seen = new Map()
     for (const s of existingStages) {
-      const k = nomeKey(s.name)
-      if (!k || seen.has(k)) continue
-      seen.add(k)
-      out.push({ nome: s.name, cor: s.color || '#64748b' })
+      const k = nameKey(s.name)
+      if (k && !seen.has(k)) seen.set(k, { nome: s.name, cor: s.color || '#64748b' })
     }
-    return out
+    return [...seen.values()]
   }, [existingStages])
 
-  const jaTem = (n) => etapas.some((e) => nomeKey(e.nome) === nomeKey(n))
-  // Chip marcado só quando a etapa foi reaproveitada pelo chip (cópia). Digitar um nome igual cria uma etapa nova.
-  const jaCopiou = (n) => etapas.some((e) => e.copia && nomeKey(e.nome) === nomeKey(n))
-
+  const jaTem = (n) => etapas.some((e) => nameKey(e.nome) === nameKey(n))
+  // Marcada só quando a etapa veio copiada. Digitar um nome igual cria uma etapa nova.
+  const jaCopiou = (n) => etapas.some((e) => e.copia && nameKey(e.nome) === nameKey(n))
   const adicionar = (n, cor, copia = false) => {
-    const nomeLimpo = String(n || '').trim().slice(0, 40)
-    if (!nomeLimpo) return
-    if (jaTem(nomeLimpo)) {
-      toast.error(`A etapa "${nomeLimpo}" já está na lista.`)
-      return
+    if (jaTem(n)) return `A etapa ${n} já está na lista.`
+    setEtapas((prev) => [...prev, { nome: n, cor, copia }])
+    return ''
+  }
+  // Copiar leva só nome e cor. A etapa original fica onde está, com os contatos dela.
+  const alternar = (e) => {
+    if (jaCopiou(e.nome)) setEtapas((prev) => prev.filter((x) => !(x.copia && nameKey(x.nome) === nameKey(e.nome))))
+    else {
+      const problema = adicionar(e.nome, e.cor, true)
+      if (problema) toast.info(problema)
     }
-    setEtapas((prev) => [...prev, { nome: nomeLimpo, cor, copia }])
-  }
-
-  const criarNova = () => {
-    if (!novaEtapa.trim()) return
-    adicionar(novaEtapa, novaCor)
-    setNovaEtapa('')
-    setNovaCor(CORES_NOVAS[(CORES_NOVAS.indexOf(novaCor) + 1) % CORES_NOVAS.length])
-  }
-
-  // Reaproveitar = COPIAR nome e cor para o quadro novo. A etapa original fica onde está, com os contatos dela.
-  const alternarExistente = (e) => {
-    if (jaCopiou(e.nome)) setEtapas((prev) => prev.filter((x) => !(x.copia && nomeKey(x.nome) === nomeKey(e.nome))))
-    else adicionar(e.nome, e.cor, true)
-  }
-
-  const moverPara = (from, to) => {
-    if (from == null || from === to) return
-    setEtapas((prev) => {
-      const next = [...prev]
-      const [item] = next.splice(from, 1)
-      next.splice(to, 0, item)
-      return next
-    })
   }
 
   const salvar = async () => {
-    if (!nome.trim() || !etapas.length) return
     setSaving(true)
+    setError('')
     try {
       const { data } = await createCrmQuadro({
         nome: nome.trim(),
@@ -318,539 +268,381 @@ export function NovoQuadroModal({ open, onClose, existingStages = [], vendedores
           ? { equipe: equipe.filter((e) => e.naEquipe).map((e) => ({ userId: e.userId, permissao: e.permissao, recebeLeads: Boolean(e.recebeLeads) })) }
           : {}),
       })
-      toast.success(`Quadro "${nome.trim()}" criado.`)
+      toast.success(`Quadro ${nome.trim()} criado.`)
       onCreated?.(data)
       onClose()
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Falha ao criar o quadro.')
+      setError(serverMessage(err, 'Não deu para criar o quadro.'))
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <Modal isOpen={open} onClose={onClose} title="Novo quadro" size="lg">
-      <div className="space-y-5">
-        <Input label="Nome do quadro" placeholder="Ex.: Agente IA" value={nome} onChange={(e) => setNome(e.target.value)} />
+    <Modal
+      isOpen={open}
+      onClose={() => (saving ? undefined : onClose())}
+      title="Novo quadro"
+      size="md"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>
+            Cancelar
+          </Button>
+          <Button onClick={salvar} disabled={!nome.trim() || !etapas.length} loading={saving}>
+            Criar quadro
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-6">
+        <Input label="Nome do quadro" placeholder="Pós-venda" value={nome} maxLength={40} onChange={(e) => setNome(e.target.value)} />
 
-        <div>
-          <p className="mb-2 text-sm text-stone-300">Etapas</p>
-          <div className="flex gap-2">
-            <input
-              value={novaEtapa}
-              onChange={(e) => setNovaEtapa(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  criarNova()
-                }
-              }}
-              placeholder="Nova etapa…"
-              className="flex-1 rounded-xl border border-brand-700 bg-brand-900/60 px-3 py-2 text-sm text-stone-100 placeholder:text-stone-500 outline-none focus:border-accent-500/60"
-            />
-            <input
-              type="color"
-              value={novaCor}
-              onChange={(e) => setNovaCor(e.target.value)}
-              className="h-10 w-12 cursor-pointer rounded-lg border border-brand-700 bg-brand-900"
-              title="Cor da etapa"
-            />
-            <Button size="sm" onClick={criarNova} disabled={!novaEtapa.trim()} title="Adicionar etapa">
-              <Plus className="h-4 w-4" />
-            </Button>
-          </div>
-
-          {existentes.length > 0 ? (
-            <div className="mt-3">
-              <p className="mb-1.5 text-xs text-stone-500">
-                Ou copie etapas que você já tem (só o nome e a cor; a original continua no quadro dela, com os contatos):
-              </p>
-              <div className="flex flex-wrap gap-1.5">
+        <div className="grid gap-3">
+          <FieldLabel>Etapas</FieldLabel>
+          {etapas.length ? (
+            <ul className="-mt-1 divide-y divide-line rounded-xl border border-line">
+              {etapas.map((e, i) => (
+                <li key={nameKey(e.nome)} {...drag.row(i)} className={`flex min-h-12 items-center gap-2 pl-2 pr-1.5 ${drag.rowClass(i)}`}>
+                  {drag.handle(i, `Arrastar ${e.nome}`)}
+                  <ColorField value={e.cor} label={`Cor de ${e.nome}`} onChange={(cor) => setEtapas((prev) => prev.map((x, j) => (j === i ? { ...x, cor } : x)))} />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium max-lg:text-base">{e.nome}</span>
+                  {i === 0 ? <span className="shrink-0 text-xs text-ink3">primeira</span> : null}
+                  <RowMenu
+                    label={`Mais opções de ${e.nome}`}
+                    items={[
+                      { label: 'Subir', icon: ArrowUp, disabled: i === 0, onSelect: () => setEtapas((p) => move(p, i, i - 1)) },
+                      { label: 'Descer', icon: ArrowDown, disabled: i === etapas.length - 1, onSelect: () => setEtapas((p) => move(p, i, i + 1)) },
+                      { label: 'Tirar', icon: Trash2, danger: true, onSelect: () => setEtapas((p) => p.filter((_, j) => j !== i)) },
+                    ]}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <NameColorForm
+            placeholder="Nova etapa"
+            colorLabel="Cor da etapa"
+            submitLabel="Adicionar"
+            nextColor={(c) => STAGE_COLORS[(STAGE_COLORS.indexOf(c) + 1) % STAGE_COLORS.length]}
+            onSubmit={async (f) => adicionar(f.name, f.color)}
+          />
+          {existentes.length ? (
+            <div>
+              <p className="mb-2 text-sm text-ink2">Ou copie das que você já tem. Vai só o nome e a cor.</p>
+              <div className="flex flex-wrap gap-2">
                 {existentes.map((e) => {
                   const on = jaCopiou(e.nome)
                   return (
                     <button
-                      key={nomeKey(e.nome)}
+                      key={nameKey(e.nome)}
                       type="button"
-                      onClick={() => alternarExistente(e)}
-                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${
-                        on
-                          ? 'border-accent-500/50 bg-accent-500/15 text-stone-100'
-                          : 'border-brand-700 bg-brand-900/60 text-stone-400 hover:border-brand-600 hover:text-stone-200'
-                      }`}
-                      title={on ? 'Tirar a cópia do quadro novo' : 'Copiar para o quadro novo'}
+                      aria-pressed={on}
+                      onClick={() => alternar(e)}
+                      className={`flex h-8 max-w-full items-center gap-2 rounded-lg border px-2.5 text-sm max-lg:h-11 ${on ? 'border-go bg-sel font-semibold text-ink' : 'border-line text-ink2 hover:bg-s2 hover:text-ink'}`}
                     >
-                      {on ? <Check className="h-3 w-3 text-accent-300" /> : <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: e.cor }} />}
-                      {e.nome}
+                      {on ? <Check size={14} strokeWidth={2} className="text-go" aria-hidden /> : <Dot color={e.cor} />}
+                      <span className="truncate">{e.nome}</span>
                     </button>
                   )
                 })}
               </div>
             </div>
           ) : null}
-
-          <p className="mt-4 text-xs text-stone-500">
-            Arraste pelo ícone <GripVertical className="mx-0.5 inline h-3.5 w-3.5 align-text-bottom" /> para reordenar as colunas. A
-            primeira é a etapa padrão.
-          </p>
-          <div className="mt-2 space-y-2">
-            {etapas.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-brand-700 px-3 py-4 text-center text-sm text-stone-500">
-                Nenhuma etapa ainda: crie acima ou escolha entre as que você já tem.
-              </p>
-            ) : null}
-            {etapas.map((e, i) => (
-              <div
-                key={nomeKey(e.nome)}
-                onDragOver={(ev) => {
-                  ev.preventDefault()
-                  if (dragIdx != null && dragIdx !== i) setOverIdx(i)
-                }}
-                onDrop={(ev) => {
-                  ev.preventDefault()
-                  moverPara(dragIdx, i)
-                  setDragIdx(null)
-                  setOverIdx(null)
-                }}
-                className={`flex items-center gap-2 rounded-xl border bg-brand-900/50 px-3 py-2 transition ${
-                  overIdx === i && dragIdx !== i
-                    ? 'border-accent-500/70 bg-accent-500/10'
-                    : dragIdx === i
-                      ? 'border-brand-600 opacity-50'
-                      : 'border-brand-700/60'
-                }`}
-              >
-                <button
-                  type="button"
-                  draggable
-                  onDragStart={(ev) => {
-                    setDragIdx(i)
-                    ev.dataTransfer.effectAllowed = 'move'
-                    ev.dataTransfer.setData('text/plain', String(i))
-                  }}
-                  onDragEnd={() => {
-                    setDragIdx(null)
-                    setOverIdx(null)
-                  }}
-                  className="cursor-grab touch-none rounded-lg p-1 text-stone-500 transition hover:bg-white/5 hover:text-stone-200 active:cursor-grabbing"
-                  title="Arrastar para reordenar"
-                  aria-label={`Arrastar etapa ${e.nome}`}
-                >
-                  <GripVertical className="h-4 w-4" />
-                </button>
-                <label className="relative h-3 w-3 shrink-0 cursor-pointer rounded-full" style={{ backgroundColor: e.cor }} title="Trocar a cor">
-                  <input
-                    type="color"
-                    value={e.cor}
-                    onChange={(ev) => setEtapas((prev) => prev.map((x, j) => (j === i ? { ...x, cor: ev.target.value } : x)))}
-                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                  />
-                </label>
-                <span className="flex-1 truncate text-sm text-stone-200">{e.nome}</span>
-                {e.copia ? <span className="rounded-full border border-brand-700 px-2 py-0.5 text-xs text-stone-500">cópia</span> : null}
-                {i === 0 ? (
-                  <span className="rounded-full border border-brand-600 px-2 py-0.5 text-xs text-stone-400">padrão</span>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => setEtapas((prev) => prev.filter((_, j) => j !== i))}
-                  className="rounded-lg p-1.5 text-stone-500 transition hover:bg-white/5 hover:text-red-400"
-                  title="Tirar etapa"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
         </div>
 
-        {vendedores.length > 0 ? (
+        {vendedores.length ? (
           <div>
-            <p className="mb-1 flex items-center gap-1.5 text-sm text-stone-300">
-              <Users className="h-4 w-4" /> Equipe do quadro
-            </p>
-            <p className="mb-2 text-xs text-stone-500">
-              Quem fica marcado vê o quadro. <strong className="text-stone-400">Apenas mover e adicionar tags</strong>: usa o que já foi
-              criado (move os próprios contatos, põe tags, atende). <strong className="text-stone-400">Controle total</strong>: também cria,
-              renomeia, reordena e exclui as etapas do quadro, para toda a equipe. Criar quadros e mexer na equipe continua só com você.
-            </p>
-            <EquipeLista itens={equipe} onChange={setEquipe} donoRecebeLeads={entrada} onDonoRecebeLeads={setEntrada} />
+            <FieldLabel>Quem usa este quadro</FieldLabel>
+            <EquipeLista itens={equipe} onChange={setEquipe} disabled={saving} donoRecebeLeads={entrada} onDonoRecebeLeads={setEntrada} />
           </div>
         ) : (
-          <label className="flex items-start gap-2 text-sm text-stone-300">
-            <input type="checkbox" className="mt-0.5" checked={entrada} onChange={(e) => setEntrada(e.target.checked)} />
-            <span>
-              Receber os leads novos neste quadro
-              <span className="block text-xs text-stone-500">Os leads que chegarem entram na primeira etapa dele.</span>
-            </span>
-          </label>
+          <CheckRow checked={entrada} disabled={saving} onChange={setEntrada}>
+            Os contatos novos entram neste quadro
+          </CheckRow>
         )}
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button onClick={salvar} disabled={!nome.trim() || !etapas.length || saving}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Criar quadro
-          </Button>
-        </div>
+        {error ? (
+          <p role="alert" className="text-sm text-err">
+            {error}
+          </p>
+        ) : null}
       </div>
     </Modal>
   )
 }
 
-/** Criar, renomear, reordenar, definir entrada e arquivar quadros. Nunca apaga. */
+function DestinoSelect({ quadros, stages, exceto, padraoId, value, onChange, disabled }) {
+  const ativos = quadros.filter((q) => !q.arquivado)
+  const destinos = (stages || []).filter((s) => {
+    const b = stageBoardId(s, padraoId)
+    return b && b !== exceto && ativos.some((q) => q.id === b)
+  })
+  return (
+    <Select label="Mover os contatos para" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Escolha a etapa</option>
+      {destinos.map((s) => (
+        <option key={s.id} value={s.id}>
+          {boardStageLabel({ ...s, quadroId: stageBoardId(s, padraoId) }, quadros)}
+        </option>
+      ))}
+    </Select>
+  )
+}
+
+function EquipeModal({ quadro, quadros, stages, padraoId, onClose, onSaved }) {
+  const toast = useToast()
+  const [itens, setItens] = useState(() => quadro.equipe.map((e) => ({ ...e })))
+  const [dono, setDono] = useState(Boolean(quadro.entradaDeLeads))
+  const [pendente, setPendente] = useState(null)
+  const [mover, setMover] = useState('')
+  const [busy, setBusy] = useState(false)
+  const salvar = async () => {
+    setBusy(true)
+    try {
+      const { data } = await setCrmQuadroEquipe(quadro.id, {
+        equipe: itens.map((e) => ({ userId: e.userId, naEquipe: e.naEquipe, permissao: e.permissao, recebeLeads: Boolean(e.naEquipe && e.recebeLeads) })),
+        donoRecebeLeads: dono,
+        ...(mover ? { moverParaEtapaId: mover } : {}),
+      })
+      toast.success('Equipe do quadro salva.')
+      onSaved(data)
+    } catch (err) {
+      const d = err?.response?.data
+      if (d?.error === 'QUADRO_COM_CONTATOS') setPendente(d)
+      else toast.error(serverMessage(err, 'Não deu para salvar a equipe.'))
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      isOpen
+      onClose={() => (busy ? undefined : onClose())}
+      title={`Equipe de ${quadro.nome}`}
+      size="md"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Cancelar
+          </Button>
+          <Button onClick={salvar} loading={busy} disabled={Boolean(pendente && !mover)}>
+            Salvar equipe
+          </Button>
+        </>
+      }
+    >
+      <EquipeLista itens={itens} onChange={setItens} disabled={busy} donoRecebeLeads={dono} onDonoRecebeLeads={setDono} />
+      {pendente ? (
+        <div role="alert" className="mt-4 grid gap-3 rounded-xl border border-warn/35 bg-warn-bg p-4 text-sm">
+          <p>{serverMessage({ response: { data: pendente } }, '')} Nada é apagado.</p>
+          <DestinoSelect quadros={quadros} stages={stages} exceto={quadro.id} padraoId={padraoId} value={mover} onChange={setMover} disabled={busy} />
+        </div>
+      ) : null}
+    </Modal>
+  )
+}
+
+function Renomear({ quadro, onSave, onCancel, busy }) {
+  const [nome, setNome] = useState(quadro.nome)
+  return (
+    <form
+      className="flex items-start gap-2 p-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (nome.trim()) onSave(nome.trim())
+      }}
+    >
+      <div className="min-w-0 flex-1">
+        <Input
+          aria-label="Nome do quadro"
+          autoFocus
+          maxLength={40}
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return
+            e.stopPropagation()
+            onCancel()
+          }}
+        />
+      </div>
+      <Button variant="ghost" onClick={onCancel} disabled={busy}>
+        Cancelar
+      </Button>
+      <Button type="submit" disabled={!nome.trim()} loading={busy}>
+        Salvar
+      </Button>
+    </form>
+  )
+}
+
+/** Criar, renomear, ordenar, escolher quem recebe contatos novos e arquivar quadros. Nunca apaga. */
 export function QuadrosManagerModal({ open, onClose, quadros, setQuadros, applyPayload, stages, onChanged, onNew, onEditStages }) {
   const toast = useToast()
   const [busy, setBusy] = useState(null)
-  const [dragId, setDragId] = useState(null)
-  const [overId, setOverId] = useState(null)
   const [renaming, setRenaming] = useState(null)
-  const [renameValue, setRenameValue] = useState('')
   const [archiving, setArchiving] = useState(null)
   const [moverPara, setMoverPara] = useState('')
   const [equipeDe, setEquipeDe] = useState(null)
-  const [equipeDraft, setEquipeDraft] = useState([])
-  const [equipeMover, setEquipeMover] = useState('')
-  const [equipePendente, setEquipePendente] = useState(null)
-  const [donoLeads, setDonoLeads] = useState(false)
 
   const ativos = quadros.filter((q) => !q.arquivado)
   const arquivados = quadros.filter((q) => q.arquivado)
   const padraoId = quadros.find((q) => q.padrao)?.id
+  const apply = (data) => {
+    if (applyPayload) applyPayload(data)
+    else if (Array.isArray(data?.quadros)) setQuadros(data.quadros)
+  }
 
   const run = async (key, fn, okMsg) => {
     setBusy(key)
     try {
       const { data } = await fn()
-      if (applyPayload) applyPayload(data)
-      else if (Array.isArray(data?.quadros)) setQuadros(data.quadros)
+      apply(data)
       if (okMsg) toast.success(okMsg)
       onChanged?.()
-      return data
+      return data || true
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Falha ao salvar.')
+      toast.error(serverMessage(err, 'Não deu para salvar.'))
       return null
     } finally {
       setBusy(null)
     }
   }
-
-  const saveOrder = (next) => void run('reorder', () => reorderCrmQuadros([...next, ...arquivados].map((q) => q.id)))
-
-  const move = (idx, dir) => {
-    const next = [...ativos]
-    const j = idx + dir
-    if (j < 0 || j >= next.length) return
-    ;[next[idx], next[j]] = [next[j], next[idx]]
-    saveOrder(next)
+  const order = (from, to) => {
+    const next = move(ativos, from, to)
+    if (next !== ativos) void run('ordem', () => reorderCrmQuadros([...next, ...arquivados].map((q) => q.id)))
   }
-
-  const dropBefore = (fromId, toId) => {
-    if (!fromId || fromId === toId) return
-    const next = ativos.filter((q) => q.id !== fromId)
-    const from = ativos.find((q) => q.id === fromId)
-    const at = next.findIndex((q) => q.id === toId)
-    if (!from || at < 0) return
-    next.splice(at, 0, from)
-    saveOrder(next)
-  }
-
-  const destinoOptions = archiving
-    ? (stages || []).filter((s) => {
-        const b = stageBoardId(s, padraoId)
-        return b && b !== archiving.id && ativos.some((q) => q.id === b)
-      })
-    : []
+  const drag = useRowDrag(order, Boolean(busy))
 
   return (
-    <Modal isOpen={open} onClose={onClose} title="Gerenciar quadros" size="lg">
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-stone-500">
-            Os quadros são da empresa: você cria e gerencia aqui, e cada pessoa marcada na equipe recebe o quadro na conta dela, com
-            as mesmas etapas. Quem não está na equipe não vê o quadro. O Principal é de cada conta. Arraste para mudar a ordem das
-            abas. Nada é apagado: quadros só são arquivados.
-          </p>
-          <Button size="sm" onClick={onNew}>
-            <Plus className="h-4 w-4" /> Novo quadro
+    <>
+      <Modal
+        isOpen={open}
+        onClose={onClose}
+        title="Quadros"
+        size="md"
+        footer={
+          <Button variant="secondary" onClick={onNew}>
+            <Plus size={18} strokeWidth={1.8} aria-hidden /> Novo quadro
           </Button>
-        </div>
-
-        <div className="space-y-2">
+        }
+      >
+        <p className="mb-3 text-sm text-ink2">Cada pessoa da equipe vê só os quadros em que você a colocou.</p>
+        <ul className="divide-y divide-line rounded-xl border border-line">
           {ativos.map((q, i) => (
-            <div
-              key={q.id}
-              onDragOver={(e) => {
-                e.preventDefault()
-                if (dragId && dragId !== q.id) setOverId(q.id)
-              }}
-              onDrop={(e) => {
-                e.preventDefault()
-                const fromId = dragId || e.dataTransfer.getData('text/plain')
-                setDragId(null)
-                setOverId(null)
-                dropBefore(fromId, q.id)
-              }}
-              className={`flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 transition ${
-                overId === q.id && dragId && dragId !== q.id
-                  ? 'border-accent-500/70 bg-accent-500/10'
-                  : dragId === q.id
-                    ? 'border-brand-600 bg-brand-900/60 opacity-50'
-                    : 'border-brand-700 bg-brand-900/60'
-              }`}
-            >
-              <button
-                type="button"
-                draggable={!busy}
-                onDragStart={(e) => {
-                  setDragId(q.id)
-                  e.dataTransfer.effectAllowed = 'move'
-                  e.dataTransfer.setData('text/plain', q.id)
-                }}
-                onDragEnd={() => {
-                  setDragId(null)
-                  setOverId(null)
-                }}
-                className="cursor-grab touch-none rounded-lg p-1 text-stone-500 hover:bg-white/5 hover:text-stone-200 active:cursor-grabbing"
-                title="Arrastar para reordenar"
-                aria-label={`Arrastar quadro ${q.nome}`}
-              >
-                <GripVertical className="h-4 w-4" />
-              </button>
-              <div className="flex flex-col">
-                <button type="button" className="text-stone-500 hover:text-stone-200 disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)}>
-                  <ArrowUp className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  className="text-stone-500 hover:text-stone-200 disabled:opacity-30"
-                  disabled={i === ativos.length - 1}
-                  onClick={() => move(i, 1)}
-                >
-                  <ArrowDown className="h-3.5 w-3.5" />
-                </button>
-              </div>
+            <li key={q.id} {...drag.row(i)} className={drag.rowClass(i)}>
               {renaming === q.id ? (
-                <div className="flex flex-1 gap-2">
-                  <Input value={renameValue} onChange={(e) => setRenameValue(e.target.value)} />
-                  <Button
-                    size="sm"
-                    onClick={() =>
-                      void run('rename', () => updateCrmQuadro(q.id, { nome: renameValue.trim() }), 'Quadro renomeado.').then(
-                        (d) => d && setRenaming(null),
-                      )
-                    }
-                    disabled={!renameValue.trim()}
-                  >
-                    Salvar
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setRenaming(null)}>
-                    Cancelar
-                  </Button>
-                </div>
+                <Renomear
+                  quadro={q}
+                  busy={busy === 'nome'}
+                  onCancel={() => setRenaming(null)}
+                  onSave={(nome) => void run('nome', () => updateCrmQuadro(q.id, { nome }), 'Quadro renomeado.').then((d) => d && setRenaming(null))}
+                />
               ) : (
-                <>
-                  <span className="min-w-0 flex-1 truncate text-sm text-stone-100">
-                    {q.nome}
-                    {q.padrao ? <span className="ml-2 text-xs text-stone-500">(padrão)</span> : null}
-                  </span>
-                  <span className="text-xs text-stone-500">
-                    {q.etapas ?? 0} etapa(s) · {q.contatos ?? 0} contato(s)
-                  </span>
-                  {q.entradaDeLeads ? (
-                    <span className="flex items-center gap-1 rounded-md bg-accent-500/15 px-2 py-0.5 text-xs text-accent-200">
-                      <Inbox className="h-3 w-3" /> Entrada de leads
-                    </span>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => void run(`entrada-${q.id}`, () => updateCrmQuadro(q.id, { entradaDeLeads: true }), `Leads novos agora entram em "${q.nome}".`)}
-                      disabled={Boolean(busy)}
-                      title="Leads novos de você e de todos que atuam neste quadro passam a entrar aqui (para escolher por pessoa, use Equipe)"
-                    >
-                      <Star className="h-3.5 w-3.5" /> Receber leads
-                    </Button>
-                  )}
-                  {!q.padrao && Array.isArray(q.equipe) && q.equipe.length > 0 ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      title="Quem atua neste quadro e as permissões"
-                      onClick={() => {
-                        setEquipeDe(q)
-                        setEquipeDraft(q.equipe.map((e) => ({ ...e })))
-                        setDonoLeads(Boolean(q.entradaDeLeads))
-                        setEquipeMover('')
-                        setEquipePendente(null)
-                      }}
-                    >
-                      <Users className="h-3.5 w-3.5" /> Equipe
-                    </Button>
-                  ) : null}
-                  <Button size="sm" variant="ghost" onClick={() => onEditStages?.(q.id)} title="Editar as etapas deste quadro">
-                    <Kanban className="h-3.5 w-3.5" /> Etapas
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    title="Renomear"
-                    onClick={() => {
-                      setRenaming(q.id)
-                      setRenameValue(q.nome)
-                    }}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  {!q.padrao ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setArchiving(q)
-                        setMoverPara('')
-                      }}
-                      disabled={q.entradaDeLeads}
-                      title={q.entradaDeLeads ? 'Escolha outro quadro de entrada antes de arquivar' : 'Arquivar'}
-                    >
-                      <Archive className="h-3.5 w-3.5" />
-                    </Button>
-                  ) : null}
-                </>
+                <div className="flex min-h-14 items-center gap-2 py-2 pl-2 pr-1.5 max-lg:pl-4">
+                  {drag.handle(i, `Arrastar ${q.nome}`)}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold max-lg:text-base">{q.nome}</p>
+                    <p className="text-xs text-ink3 max-lg:text-sm">
+                      {plural(q.etapas ?? 0, 'etapa', 'etapas')}, {plural(q.contatos ?? 0, 'contato', 'contatos')}
+                      {q.entradaDeLeads ? <span className="text-ink2">. Recebe os contatos novos</span> : null}
+                    </p>
+                  </div>
+                  <RowMenu
+                    label={`Mais opções de ${q.nome}`}
+                    items={[
+                      { label: 'Renomear', icon: Pencil, onSelect: () => setRenaming(q.id) },
+                      { label: 'Etapas', icon: Columns3, onSelect: () => onEditStages?.(q.id) },
+                      !q.padrao && q.equipe?.length ? { label: 'Equipe', icon: UsersRound, onSelect: () => setEquipeDe(q) } : null,
+                      q.entradaDeLeads
+                        ? null
+                        : {
+                            label: 'Receber os contatos novos',
+                            icon: Inbox,
+                            hint: 'Vale para você e para a equipe do quadro',
+                            onSelect: () => void run('entrada', () => updateCrmQuadro(q.id, { entradaDeLeads: true }), `Os contatos novos agora entram em ${q.nome}.`),
+                          },
+                      { divider: true },
+                      { label: 'Subir', icon: ArrowUp, disabled: i === 0 || Boolean(busy), onSelect: () => order(i, i - 1) },
+                      { label: 'Descer', icon: ArrowDown, disabled: i === ativos.length - 1 || Boolean(busy), onSelect: () => order(i, i + 1) },
+                      q.padrao ? null : { divider: true },
+                      q.padrao
+                        ? null
+                        : {
+                            label: 'Arquivar',
+                            icon: Archive,
+                            disabled: q.entradaDeLeads,
+                            hint: q.entradaDeLeads ? 'Antes, escolha outro quadro para os contatos novos' : undefined,
+                            onSelect: () => {
+                              setMoverPara('')
+                              setArchiving(q)
+                            },
+                          },
+                    ]}
+                  />
+                </div>
               )}
-            </div>
+            </li>
           ))}
-        </div>
-
-        {arquivados.length > 0 ? (
-          <div className="space-y-1">
-            <p className="text-xs uppercase tracking-wide text-stone-500">Arquivados</p>
-            {arquivados.map((q) => (
-              <div key={q.id} className="flex items-center gap-2 rounded-lg border border-brand-800 px-3 py-1.5 text-sm text-stone-400">
-                <span className="flex-1 truncate">{q.nome}</span>
-                <Button size="sm" variant="ghost" onClick={() => void run(`un-${q.id}`, () => unarchiveCrmQuadro(q.id), 'Quadro reativado.')}>
-                  Reativar
-                </Button>
-              </div>
-            ))}
+        </ul>
+        {arquivados.length ? (
+          <div className="mt-5">
+            <p className="mb-1 text-xs text-ink3">Arquivados</p>
+            <ul className="divide-y divide-line">
+              {arquivados.map((q) => (
+                <li key={q.id} className="flex min-h-12 items-center gap-3 text-sm text-ink2">
+                  <span className="min-w-0 flex-1 truncate">{q.nome}</span>
+                  <Button variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => void run('reativar', () => unarchiveCrmQuadro(q.id), 'Quadro de volta.')}>
+                    Reativar
+                  </Button>
+                </li>
+              ))}
+            </ul>
           </div>
         ) : null}
-
-        {equipeDe ? (
-          <div className="space-y-3 rounded-xl border border-accent-500/30 bg-accent-500/5 p-3 text-sm text-stone-200">
-            <p className="flex items-center gap-1.5">
-              <Users className="h-4 w-4" /> Equipe de <strong>{equipeDe.nome}</strong>
-            </p>
-            <EquipeLista
-              itens={equipeDraft}
-              onChange={setEquipeDraft}
-              disabled={busy === 'equipe'}
-              donoRecebeLeads={donoLeads}
-              onDonoRecebeLeads={setDonoLeads}
-            />
-            {equipePendente ? (
-              <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-amber-100">
-                <p>{equipePendente.message} Nada é apagado.</p>
-                <Select label="Mover os contatos para" value={equipeMover} onChange={(e) => setEquipeMover(e.target.value)}>
-                  <option value="">Escolha quadro › etapa</option>
-                  {(stages || [])
-                    .filter((s) => {
-                      const b = stageBoardId(s, padraoId)
-                      return b && b !== equipeDe.id && ativos.some((q) => q.id === b)
-                    })
-                    .map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {boardStageLabel({ ...s, quadroId: stageBoardId(s, padraoId) }, quadros)}
-                      </option>
-                    ))}
-                </Select>
-              </div>
-            ) : null}
-            <div className="flex justify-end gap-2">
-              <Button size="sm" variant="ghost" onClick={() => setEquipeDe(null)}>
-                Cancelar
-              </Button>
-              <Button
-                size="sm"
-                disabled={busy === 'equipe' || (equipePendente && !equipeMover)}
-                onClick={async () => {
-                  setBusy('equipe')
-                  try {
-                    const { data } = await setCrmQuadroEquipe(equipeDe.id, {
-                      equipe: equipeDraft.map((e) => ({
-                        userId: e.userId,
-                        naEquipe: e.naEquipe,
-                        permissao: e.permissao,
-                        recebeLeads: Boolean(e.naEquipe && e.recebeLeads),
-                      })),
-                      donoRecebeLeads: donoLeads,
-                      ...(equipeMover ? { moverParaEtapaId: equipeMover } : {}),
-                    })
-                    if (applyPayload) applyPayload(data)
-                    toast.success('Equipe do quadro atualizada.')
-                    setEquipeDe(null)
-                    onChanged?.()
-                  } catch (err) {
-                    const d = err?.response?.data
-                    if (d?.error === 'QUADRO_COM_CONTATOS') setEquipePendente(d)
-                    else toast.error(d?.message || 'Falha ao salvar a equipe.')
-                  } finally {
-                    setBusy(null)
-                  }
-                }}
-              >
-                {busy === 'equipe' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Salvar equipe
-              </Button>
-            </div>
+      </Modal>
+      {equipeDe ? (
+        <EquipeModal
+          quadro={equipeDe}
+          quadros={quadros}
+          stages={stages}
+          padraoId={padraoId}
+          onClose={() => setEquipeDe(null)}
+          onSaved={(data) => {
+            apply(data)
+            setEquipeDe(null)
+            onChanged?.()
+          }}
+        />
+      ) : null}
+      <ConfirmModal
+        isOpen={Boolean(archiving)}
+        onClose={() => (busy ? undefined : setArchiving(null))}
+        onConfirm={() => {
+          if (archiving.contatos > 0 && !moverPara) {
+            toast.info('Escolha a etapa de destino.')
+            return
+          }
+          void run('arquivar', () => archiveCrmQuadro(archiving.id, archiving.contatos > 0 ? { moverParaEtapaId: moverPara } : {}), 'Quadro arquivado.').then((d) => d && setArchiving(null))
+        }}
+        title={`Arquivar ${archiving?.nome || ''}?`}
+        confirmLabel="Arquivar quadro"
+        loadingLabel="Arquivando…"
+        variant="primary"
+        loading={busy === 'arquivar'}
+        message={archiving?.contatos > 0 ? `Nada é apagado. O quadro tem ${plural(archiving.contatos, 'contato', 'contatos')}: escolha para onde vão.` : 'Nada é apagado. O quadro está vazio e pode voltar quando você quiser.'}
+      >
+        {archiving?.contatos > 0 ? (
+          <div className="mt-4">
+            <DestinoSelect quadros={quadros} stages={stages} exceto={archiving.id} padraoId={padraoId} value={moverPara} onChange={setMoverPara} disabled={Boolean(busy)} />
           </div>
         ) : null}
-
-        {archiving ? (
-          <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100">
-            <p>
-              Arquivar <strong>{archiving.nome}</strong>? Nada é apagado.
-              {archiving.contatos > 0
-                ? ` Ele tem ${archiving.contatos} contato(s): escolha para onde movê-los antes.`
-                : ' O quadro está vazio.'}
-            </p>
-            {archiving.contatos > 0 ? (
-              <Select label="Mover os contatos para" value={moverPara} onChange={(e) => setMoverPara(e.target.value)}>
-                <option value="">Escolha quadro › etapa</option>
-                {destinoOptions.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {boardStageLabel({ ...s, quadroId: stageBoardId(s, padraoId) }, quadros)}
-                  </option>
-                ))}
-              </Select>
-            ) : null}
-            <div className="flex justify-end gap-2">
-              <Button size="sm" variant="ghost" onClick={() => setArchiving(null)}>
-                Cancelar
-              </Button>
-              <Button
-                size="sm"
-                variant="danger"
-                disabled={(archiving.contatos > 0 && !moverPara) || busy === 'archive'}
-                onClick={() =>
-                  void run(
-                    'archive',
-                    () => archiveCrmQuadro(archiving.id, archiving.contatos > 0 ? { moverParaEtapaId: moverPara } : {}),
-                    'Quadro arquivado.',
-                  ).then((d) => d && setArchiving(null))
-                }
-              >
-                {busy === 'archive' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Archive className="h-4 w-4" />} Arquivar
-              </Button>
-            </div>
-          </div>
-        ) : null}
-      </div>
-    </Modal>
+      </ConfirmModal>
+    </>
   )
 }
 
 /**
- * "Mover para outro quadro": escolhe quadro + etapa. value = stageId ('' = Sem estágio, só no quadro de entrada).
+ * "Mover para outro quadro": escolhe quadro + etapa. value = stageId ('' = Sem etapa, só no quadro de entrada).
  */
 export function BoardStagePicker({ quadros, stages, value, onChange }) {
   const ativos = quadros.filter((q) => !q.arquivado)
@@ -887,7 +679,7 @@ export function BoardStagePicker({ quadros, stages, value, onChange }) {
         ))}
       </Select>
       <Select label="Etapa" value={value || ''} onChange={(e) => onChange(e.target.value)}>
-        {board?.entradaDeLeads ? <option value="">Sem estágio</option> : null}
+        {board?.entradaDeLeads ? <option value="">Sem etapa</option> : null}
         {boardStages.map((s) => (
           <option key={s.id} value={s.id}>
             {s.name}

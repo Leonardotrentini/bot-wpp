@@ -35,6 +35,10 @@ export function setCachedConversationsList(params, conversations, userId) {
     narrow: isNarrowListParams(params),
     userId,
   })
+  if (!isNarrowListParams(params) && typeof window !== 'undefined') {
+    const unread = conversations.filter((c) => c.unreadCount > 0).length
+    window.dispatchEvent(new CustomEvent('vesto:inbox', { detail: { unread } }))
+  }
   if (cache.size > 24) {
     const oldest = cache.keys().next().value
     if (oldest != null) cache.delete(oldest)

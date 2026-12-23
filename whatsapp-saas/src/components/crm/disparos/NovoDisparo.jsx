@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ArrowLeft, Check, Clock, FileSpreadsheet, Loader2, Plus, Search, ShieldCheck, Sparkles, Trash2, Users } from 'lucide-react'
+import { AlertTriangle, Check, Clock, FileSpreadsheet, Loader2, Plus, Search, ShieldCheck, Sparkles, Trash2, Users } from 'lucide-react'
 import { Card } from '../../common/Card.jsx'
+import { ErrorState } from '../../common/States.jsx'
 import { Button } from '../../common/Button.jsx'
 import { useAuth } from '../../../contexts/AuthContext.jsx'
 import { useToast } from '../../../contexts/ToastContext.jsx'
@@ -29,15 +30,15 @@ function Selecao({ titulo, itens, marcados, onToggle, vazio, extra }) {
   return (
     <fieldset className="min-w-0">
       <div className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-2">
-        <legend className="float-left text-sm font-medium text-stone-200">
+        <legend className="float-left text-sm font-medium text-ink2">
           {titulo}
-          {marcados.length ? <span className="ml-2 text-xs text-accent-400">{marcados.length} selecionada(s)</span> : null}
+          {marcados.length ? <span className="ml-2 text-xs text-go">{marcados.length} selecionada(s)</span> : null}
         </legend>
         {extra}
       </div>
       {itens.length > 12 ? (
         <div className="relative mb-2">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-500" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink3" />
           <input className={`${inputClass} !py-1.5 pl-8`} placeholder="Buscar" aria-label={`Buscar em ${titulo}`} value={busca} onChange={(e) => setBusca(e.target.value)} />
         </div>
       ) : null}
@@ -50,17 +51,17 @@ function Selecao({ titulo, itens, marcados, onToggle, vazio, extra }) {
               type="button"
               aria-pressed={on}
               onClick={() => onToggle(i.id)}
-              className={`inline-flex max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition ${
-                on ? 'border-accent-500/60 bg-accent-500/15 text-accent-200' : 'border-brand-700 text-stone-300 hover:border-brand-500'
+              className={`inline-flex max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition max-lg:min-h-11 ${
+                on ? 'border-go bg-sel text-go' : 'border-line text-ink2 hover:border-field'
               }`}
             >
               {on ? <Check className="h-3.5 w-3.5 shrink-0" /> : i.cor ? <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: i.cor }} /> : null}
               <span className="truncate">{i.quadro ? `${i.quadro}: ${i.nome}` : i.nome}</span>
-              <span className="text-xs text-stone-500">{i.total}</span>
+              <span className="text-xs text-ink3">{i.total}</span>
             </button>
           )
         })}
-        {!visiveis.length ? <p className="text-sm text-stone-500">{termo ? 'Nada com esse nome.' : vazio}</p> : null}
+        {!visiveis.length ? <p className="text-sm text-ink3">{termo ? 'Nada com esse nome.' : vazio}</p> : null}
       </div>
     </fieldset>
   )
@@ -71,17 +72,18 @@ function Numero({ label, value, onChange, min, max, sufixo }) {
     <Campo label={label}>
       <div className="flex items-center gap-2">
         <input type="number" className={inputClass} min={min} max={max} value={value} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />
-        {sufixo ? <span className="shrink-0 text-xs text-stone-500">{sufixo}</span> : null}
+        {sufixo ? <span className="shrink-0 text-xs text-ink3">{sufixo}</span> : null}
       </div>
     </Campo>
   )
 }
 
-export function NovoDisparo({ inicial, onVoltar, onCriado }) {
+export function NovoDisparo({ inicial, onCriado }) {
   const toast = useToast()
   const { user } = useAuth()
   const [passo, setPasso] = useState(0)
   const [opcoes, setOpcoes] = useState(null)
+  const [falhou, setFalhou] = useState(false)
   const [userId, setUserId] = useState(inicial?.userId || '')
   const [nome, setNome] = useState(inicial ? `${inicial.nome} (cópia)`.slice(0, 80) : '')
   const [publico, setPublico] = useState({ ...PUBLICO_VAZIO, ...inicial?.publico })
@@ -107,6 +109,7 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
     async (id) => {
       try {
         const { data } = await getDisparoOpcoes(id || undefined)
+        setFalhou(false)
         setOpcoes(data)
         setUserId(data.userId)
         setRitmo((r) => r || { ...data.ritmos.seguro, ...JANELA })
@@ -120,6 +123,7 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
           etapaIds: so(p.etapaIds, data.etapas),
         }))
       } catch (err) {
+        setFalhou(true)
         toast.error(erroDe(err, 'Falha ao carregar tags e listas.'))
       }
     },
@@ -243,10 +247,11 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
     }
   }
 
+  if (!opcoes && falhou) return <ErrorState onRetry={() => carregarOpcoes(inicial?.userId)} />
   if (!opcoes || !ritmo) {
     return (
       <div className="flex justify-center py-20">
-        <Loader2 className="h-6 w-6 animate-spin text-accent-400" />
+        <Loader2 className="h-6 w-6 animate-spin text-go" />
       </div>
     )
   }
@@ -254,9 +259,6 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={onVoltar} aria-label="Voltar" className="rounded-lg p-2 text-stone-400 hover:bg-white/5 hover:text-stone-100">
-          <ArrowLeft className="h-5 w-5" />
-        </button>
         <ol className="flex flex-1 flex-wrap gap-x-5 gap-y-1 text-sm">
           {PASSOS.map((p, i) => (
             <li key={p}>
@@ -265,7 +267,7 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
                 disabled={i >= passo}
                 onClick={() => setPasso(i)}
                 aria-current={i === passo ? 'step' : undefined}
-                className={i === passo ? 'font-semibold text-accent-300' : i < passo ? 'text-stone-300 hover:text-accent-300' : 'text-stone-600'}
+                className={i === passo ? 'font-semibold text-go' : i < passo ? 'text-ink2 hover:text-go' : 'text-ink3'}
               >
                 {i + 1}. {p}
               </button>
@@ -298,7 +300,7 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
                 </select>
               </Campo>
             </div>
-            {conta && !conta.conectado ? <p className="text-sm text-amber-300">Este WhatsApp está desconectado. Conecte antes de iniciar, ou o disparo será pausado.</p> : null}
+            {conta && !conta.conectado ? <p className="text-sm text-warn">Este WhatsApp está desconectado. Conecte antes de iniciar, ou o disparo será pausado.</p> : null}
             <Selecao
               titulo="Tags"
               itens={opcoes.tags}
@@ -307,7 +309,7 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
               vazio="Este número ainda não tem tags."
               extra={
                 publico.tagIds.length > 1 ? (
-                  <select className={`${inputClass} !w-auto !py-1 text-xs`} aria-label="Como combinar as tags" value={publico.tagsModo} onChange={(e) => mudarPublico('tagsModo', e.target.value)}>
+                  <select className={`${inputClass} !w-auto`} aria-label="Como combinar as tags" value={publico.tagsModo} onChange={(e) => mudarPublico('tagsModo', e.target.value)}>
                     <option value="qualquer">Tem qualquer uma</option>
                     <option value="todas">Tem todas</option>
                   </select>
@@ -329,8 +331,8 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
               }
             />
             <Selecao titulo="Etapas do funil" itens={opcoes.etapas} marcados={publico.etapaIds} onToggle={(id) => mudarPublico('etapaIds', alternar(publico.etapaIds, id))} vazio="Nenhuma etapa." />
-            <div className="border-t border-brand-800 pt-5">
-              <p className="mb-3 text-sm font-medium text-stone-200">Compras e orçamentos</p>
+            <div className="border-t border-line pt-5">
+              <p className="mb-3 text-sm font-medium text-ink2">Compras e orçamentos</p>
               <div className="grid items-end gap-4 sm:grid-cols-2">
                 <Campo label="Compras">
                   <select className={inputClass} value={publico.compra} onChange={(e) => mudarPublico('compra', e.target.value)}>
@@ -357,9 +359,9 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
                   </select>
                 </Campo>
               </div>
-              <p className="mt-2 text-xs text-stone-500">Refina a seleção acima. Sem tag, lista ou etapa, vale para todos os contatos deste número.</p>
+              <p className="mt-2 text-xs text-ink3">Refina a seleção acima. Sem tag, lista ou etapa, vale para todos os contatos deste número.</p>
             </div>
-            <div className="space-y-4 border-t border-brand-800 pt-5">
+            <div className="space-y-4 border-t border-line pt-5">
               <Selecao titulo="Não enviar para quem tem a tag" itens={opcoes.tags} marcados={publico.excluirTagIds} onToggle={(id) => mudarPublico('excluirTagIds', alternar(publico.excluirTagIds, id))} vazio="Este número ainda não tem tags." />
               <div className="grid gap-4 sm:grid-cols-2">
                 <Numero label="Pular quem recebeu disparo nos últimos" min={0} max={90} sufixo="dias" value={publico.diasSemDisparo} onChange={(v) => mudarPublico('diasSemDisparo', Number(v))} />
@@ -368,15 +370,15 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
             </div>
           </Card>
           <Card className="h-fit lg:sticky lg:top-20">
-            <p className="flex items-center gap-2 text-sm text-stone-400">
+            <p className="flex items-center gap-2 text-sm text-ink2">
               <Users className="h-4 w-4" /> Vão receber
               {contando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
             </p>
-            <p className="mt-1 font-heading text-4xl font-semibold text-stone-100" aria-live="polite">
+            <p className="mt-1 v-title text-4xl font-semibold text-ink" aria-live="polite">
               {contagem ? contagem.total : temPublico ? '…' : 0}
             </p>
             {contagem ? (
-              <div className="mt-3 space-y-1 text-sm text-stone-400">
+              <div className="mt-3 space-y-1 text-sm text-ink2">
                 <p>{contagem.encontrados} encontrados na seleção</p>
                 {contagem.excluidos.map((e) => (
                   <p key={e.id} className="flex justify-between gap-3">
@@ -384,10 +386,10 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
                     <span>-{e.total}</span>
                   </p>
                 ))}
-                {contagem.semConversa ? <p className="pt-2 text-amber-300">{contagem.semConversa} nunca conversaram com este número.</p> : null}
+                {contagem.semConversa ? <p className="pt-2 text-warn">{contagem.semConversa} nunca conversaram com este número.</p> : null}
               </div>
             ) : (
-              <p className="mt-2 text-sm text-stone-500">Escolha tags, listas ou etapas, que se somam sem repetir ninguém, ou um filtro de compra.</p>
+              <p className="mt-2 text-sm text-ink3">Escolha tags, listas ou etapas, que se somam sem repetir ninguém, ou um filtro de compra.</p>
             )}
           </Card>
         </div>
@@ -395,23 +397,23 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
 
       {passo === 1 ? (
         <Card className="space-y-4">
-          <div className="text-sm text-stone-400">
+          <div className="text-sm text-ink2">
             <p>Escreva o mesmo recado de jeitos diferentes. Cada pessoa recebe uma variação, em rodízio.</p>
             <p className="mt-1">
-              <code className="text-accent-300">{'{nome}'}</code> e <code className="text-accent-300">{'{primeiro_nome}'}</code> viram o nome do cliente.{' '}
-              <code className="text-accent-300">{'{oi|olá|e aí}'}</code> sorteia uma das opções.
+              <code className="text-go">{'{nome}'}</code> e <code className="text-go">{'{primeiro_nome}'}</code> viram o nome do cliente.{' '}
+              <code className="text-go">{'{oi|olá|e aí}'}</code> sorteia uma das opções.
             </p>
           </div>
           <MidiaDisparo midia={midia} url={midiaUrl} onMudar={setMidia} limites={opcoes.limites} toast={toast} />
           <div className="grid gap-4 lg:grid-cols-2">
             {mensagens.map((m, i) => (
               <div key={i}>
-                <div className="mb-1 flex items-center justify-between text-xs text-stone-400">
+                <div className="mb-1 flex items-center justify-between text-xs text-ink2">
                   <label htmlFor={`variacao-${i}`}>Variação {i + 1}</label>
                   <span className="flex items-center gap-2">
-                    <span className={m.trim().length > maxTexto ? 'text-red-300' : ''}>{m.length}/{maxTexto}</span>
+                    <span className={m.trim().length > maxTexto ? 'text-err' : ''}>{m.length}/{maxTexto}</span>
                     {mensagens.length > 1 ? (
-                      <button type="button" aria-label={`Remover variação ${i + 1}`} className="rounded p-1 hover:text-red-300" onClick={() => setMensagens(mensagens.filter((_, x) => x !== i))}>
+                      <button type="button" aria-label={`Remover variação ${i + 1}`} className="relative rounded p-1 after:absolute after:-inset-2.5 hover:text-err" onClick={() => setMensagens(mensagens.filter((_, x) => x !== i))}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     ) : null}
@@ -421,7 +423,7 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
                   id={`variacao-${i}`}
                   rows={6}
                   maxLength={2000}
-                  className={`${inputClass} resize-y`}
+                  className={`${inputClass} !h-auto resize-y py-2`}
                   placeholder={i === 0 ? '{Oi|Olá} {primeiro_nome}, chegou a coleção nova! Quer que eu te mande as fotos?' : 'Outro jeito de dizer o mesmo'}
                   value={m}
                   onChange={(e) => setMensagens(mensagens.map((x, y) => (y === i ? e.target.value : x)))}
@@ -448,7 +450,7 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
               Incluir “{FRASE_SAIDA}”
             </Button>
           </div>
-          {textos.length < 3 ? <p className="text-sm text-amber-300">Escreva a primeira e peça as outras à IA, ou escreva pelo menos 3. Vazias são ignoradas.</p> : null}
+          {textos.length < 3 ? <p className="text-sm text-warn">Escreva a primeira e peça as outras à IA, ou escreva pelo menos 3. Vazias são ignoradas.</p> : null}
         </Card>
       ) : null}
 
@@ -468,29 +470,29 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
                     setPreset(p.id)
                     setRitmo((atual) => ({ ...atual, ...r }))
                   }}
-                  className={`flex flex-col items-start rounded-xl border p-4 text-left transition ${on ? 'border-accent-500/60 bg-accent-500/10' : 'border-brand-700 hover:border-brand-500'}`}
+                  className={`flex flex-col items-start rounded-xl border p-4 text-left transition ${on ? 'border-go bg-sel' : 'border-line hover:border-field'}`}
                 >
-                  <span className="flex items-center gap-2 font-semibold text-stone-100">
-                    {p.id === 'seguro' ? <ShieldCheck className="h-4 w-4 text-emerald-300" /> : null}
+                  <span className="flex items-center gap-2 font-semibold text-ink">
+                    {p.id === 'seguro' ? <ShieldCheck className="h-4 w-4 text-go" /> : null}
                     {p.nome}
                   </span>
-                  <span className="mt-1 block text-sm text-stone-300">
+                  <span className="mt-1 block text-sm text-ink2">
                     1 a cada {r.intervaloMin} a {r.intervaloMax} s, até {r.limiteDiario} por dia
                   </span>
-                  <span className="mt-1 block text-xs text-stone-500">{p.dica}</span>
+                  <span className="mt-1 block text-xs text-ink3">{p.dica}</span>
                 </button>
               )
             })}
           </div>
-          <label className="flex cursor-pointer gap-3 rounded-xl border border-brand-700 p-4 text-sm">
-            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-accent-500" checked={Boolean(ritmo.aquecer)} onChange={(e) => setRitmo({ ...ritmo, aquecer: e.target.checked })} />
+          <label className="flex cursor-pointer gap-3 rounded-xl border border-line p-4 text-sm">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--v-primary)]" checked={Boolean(ritmo.aquecer)} onChange={(e) => setRitmo({ ...ritmo, aquecer: e.target.checked })} />
             <span>
-              <span className="font-medium text-stone-100">Aquecer o número{opcoes.diasUsados < 3 ? ' (recomendado para este número)' : ''}</span>
-              <span className="mt-1 block text-stone-400">Começa com {opcoes.aquecimento[0]} por dia e sobe a cada dia de uso: {opcoes.aquecimento.slice(0, 5).join(', ')}, até o seu limite.</span>
+              <span className="font-medium text-ink">Aquecer o número{opcoes.diasUsados < 3 ? ' (recomendado para este número)' : ''}</span>
+              <span className="mt-1 block text-ink2">Começa com {opcoes.aquecimento[0]} por dia e sobe a cada dia de uso: {opcoes.aquecimento.slice(0, 5).join(', ')}, até o seu limite.</span>
             </span>
           </label>
           <details className="group" open={!preset}>
-            <summary className="mb-4 cursor-pointer text-sm text-accent-300">Ajustar intervalos e pausas</summary>
+            <summary className="mb-4 cursor-pointer text-sm text-go">Ajustar intervalos e pausas</summary>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Numero label="Intervalo mínimo" min={20} max={3600} sufixo="s" value={ritmo.intervaloMin} onChange={(v) => mudarRitmo('intervaloMin', v)} />
             <Numero label="Intervalo máximo" min={20} max={3600} sufixo="s" value={ritmo.intervaloMax} onChange={(v) => mudarRitmo('intervaloMax', v)} />
@@ -500,7 +502,7 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
             <Numero label="Pausa longa máxima" min={0} max={240} sufixo="min" value={ritmo.pausaMax} onChange={(v) => mudarRitmo('pausaMax', v)} />
           </div>
           </details>
-          <div className="grid gap-4 border-t border-brand-800 pt-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 border-t border-line pt-5 sm:grid-cols-2 lg:grid-cols-4">
             <Campo label="Enviar das">
               <select className={inputClass} value={ritmo.horaInicio} onChange={(e) => setRitmo({ ...ritmo, horaInicio: Number(e.target.value) })}>
                 {Array.from({ length: 15 }, (_, i) => i + 7).map((h) => (
@@ -516,7 +518,7 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
               </select>
             </Campo>
             <Campo label="Começar em (vazio = agora)" className="sm:col-span-2">
-              <input type="datetime-local" className={`${inputClass} [color-scheme:dark]`} value={agendar} onChange={(e) => setAgendar(e.target.value)} />
+              <input type="datetime-local" className={`${inputClass}`} value={agendar} onChange={(e) => setAgendar(e.target.value)} />
             </Campo>
             <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4" role="group" aria-label="Dias da semana">
               {DIAS.map((d, i) => (
@@ -525,7 +527,7 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
                   type="button"
                   aria-pressed={ritmo.dias.includes(i)}
                   onClick={() => setRitmo({ ...ritmo, dias: alternar(ritmo.dias, i).sort() })}
-                  className={`rounded-lg border px-3 py-1.5 text-sm ${ritmo.dias.includes(i) ? 'border-accent-500/60 bg-accent-500/15 text-accent-200' : 'border-brand-700 text-stone-400'}`}
+                  className={`rounded-lg border px-3 py-1.5 text-sm max-lg:h-11 ${ritmo.dias.includes(i) ? 'border-go bg-sel text-go' : 'border-line text-ink2'}`}
                 >
                   {d}
                 </button>
@@ -533,11 +535,11 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
             </div>
           </div>
           {estimativa?.termina ? (
-            <p className="text-sm text-stone-300">
-              Para {estimativa.total} contatos, começa {quando(estimativa.comeca)} e termina por volta de <span className="font-medium text-stone-100">{quando(estimativa.termina)}</span>.
+            <p className="text-sm text-ink2">
+              Para {estimativa.total} contatos, começa {quando(estimativa.comeca)} e termina por volta de <span className="font-medium text-ink">{quando(estimativa.termina)}</span>.
             </p>
           ) : null}
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-ink3">
             São regras práticas: o WhatsApp não publica limites para este tipo de conexão. Ritmo e variações reduzem o risco de bloqueio, mas não o eliminam.
           </p>
         </Card>
@@ -556,8 +558,8 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
                 ...(ritmo.aquecer ? [['Aquecimento', 'Ligado']] : []),
               ].map(([t, v]) => (
                 <div key={t} className="flex justify-between gap-4">
-                  <dt className="text-stone-400">{t}</dt>
-                  <dd className="text-right font-medium text-stone-100">{v}</dd>
+                  <dt className="text-ink2">{t}</dt>
+                  <dd className="text-right font-medium text-ink">{v}</dd>
                 </div>
               ))}
             </dl>
@@ -576,24 +578,24 @@ export function NovoDisparo({ inicial, onVoltar, onCriado }) {
                 <p className="mt-1 text-sm">Nenhum ponto de atenção.</p>
               )}
             </div>
-            <p className="flex gap-2 text-sm text-stone-400">
+            <p className="flex gap-2 text-sm text-ink2">
               <Clock className="mt-0.5 h-4 w-4 shrink-0" />
               Quem responder segue o atendimento normal, inclusive fluxos e agente de IA ligados neste número.
             </p>
-            <label className="flex cursor-pointer gap-3 text-sm text-stone-200">
-              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-accent-500" checked={aceito} onChange={(e) => setAceito(e.target.checked)} />
+            <label className="flex cursor-pointer gap-3 text-sm text-ink2">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--v-primary)]" checked={aceito} onChange={(e) => setAceito(e.target.checked)} />
               Estas pessoas aceitaram receber mensagens da minha loja.
             </label>
           </Card>
           <Card>
-            <p className="mb-3 text-sm font-medium text-stone-200">Como vai chegar</p>
+            <p className="mb-3 text-sm font-medium text-ink2">Como vai chegar</p>
             <ul className="max-h-[28rem] space-y-3 overflow-y-auto">
               {revisao.amostras.map((a, i) => (
                 <li key={i}>
-                  <p className="mb-1 text-xs text-stone-500">{a.nome}</p>
-                  <div className="w-fit max-w-full rounded-xl rounded-tl-sm bg-emerald-900/50 px-3 py-2 text-sm text-stone-100">
+                  <p className="mb-1 text-xs text-ink3">{a.nome}</p>
+                  <div className="w-fit max-w-full rounded-xl rounded-tl-sm bg-out px-3 py-2 text-sm text-ink">
                     {midia && i === 0 ? <VerMidia tipo={midia.tipo} url={midiaUrl} className="mb-2 max-h-52 max-w-full" /> : null}
-                    {midia && i > 0 ? <p className="mb-1 text-xs text-stone-400">{midia.tipo === 'video' ? 'Com o mesmo vídeo' : 'Com a mesma foto'}</p> : null}
+                    {midia && i > 0 ? <p className="mb-1 text-xs text-ink2">{midia.tipo === 'video' ? 'Com o mesmo vídeo' : 'Com a mesma foto'}</p> : null}
                     <p className="whitespace-pre-wrap break-words">{a.texto}</p>
                   </div>
                 </li>

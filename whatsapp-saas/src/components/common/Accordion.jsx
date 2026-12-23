@@ -4,31 +4,21 @@ import { useState } from 'react'
 export function Accordion({ items }) {
   const [open, setOpen] = useState(null)
   return (
-    <div className="space-y-2">
-      {items.map((item, i) => {
-        const isOpen = open === i
-        return (
-          <div
-            key={i}
-            className="rounded-xl border border-brand-800 bg-brand-900/40 overflow-hidden transition hover:border-brand-700"
+    <div className="border-t border-line">
+      {items.map((item, i) => (
+        <div key={item.q} className="border-b border-line">
+          <button
+            type="button"
+            className="flex min-h-14 w-full items-center gap-4 py-3 text-left text-base font-semibold text-ink"
+            onClick={() => setOpen(open === i ? null : i)}
+            aria-expanded={open === i}
           >
-            <button
-              type="button"
-              className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left"
-              onClick={() => setOpen(isOpen ? null : i)}
-              aria-expanded={isOpen}
-            >
-              <span className="font-medium text-stone-100 font-heading pr-4">{item.q}</span>
-              <ChevronDown className={`h-5 w-5 shrink-0 text-accent-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-            </button>
-            {isOpen && (
-              <div className="border-t border-brand-800 px-4 pb-4 pt-0">
-                <p className="pt-3 text-sm text-stone-400 leading-relaxed">{item.a}</p>
-              </div>
-            )}
-          </div>
-        )
-      })}
+            <span className="flex-1">{item.q}</span>
+            <ChevronDown size={20} strokeWidth={1.6} className={`shrink-0 text-ink3 transition-transform duration-200 ${open === i ? 'rotate-180' : ''}`} aria-hidden />
+          </button>
+          {open === i ? <p className="v-in max-w-[68ch] pb-5 text-[15px] leading-6 text-ink2">{item.a}</p> : null}
+        </div>
+      ))}
     </div>
   )
 }

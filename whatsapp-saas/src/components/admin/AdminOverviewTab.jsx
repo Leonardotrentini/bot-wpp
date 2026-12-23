@@ -17,7 +17,7 @@ export function AdminOverviewTab({ days, onDays, onOpenCompany, onFilterSituatio
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PeriodPicker days={days} onChange={onDays} />
-        <div className="flex items-center gap-3 text-sm text-stone-400">
+        <div className="flex items-center gap-3 text-sm text-ink2">
           {state.data && <span>Números de {fmtAgo(state.data.generatedAt)}</span>}
           <Button size="sm" variant="secondary" disabled={state.loading} onClick={() => state.reload({ refresh: true })}>
             <RefreshCw className={`h-4 w-4 ${state.loading ? 'animate-spin' : ''}`} /> Atualizar
@@ -66,22 +66,22 @@ export function AdminOverviewTab({ days, onDays, onOpenCompany, onFilterSituatio
 
             <div className="grid gap-4 xl:grid-cols-5">
               <Card className="xl:col-span-3">
-                <h2 className="mb-3 text-base font-semibold text-stone-100">Mensagens por dia</h2>
+                <h2 className="mb-3 text-base font-semibold text-ink">Mensagens por dia</h2>
                 <MessagesChart daily={d.daily} />
               </Card>
               <Card className="xl:col-span-2">
-                <h2 className="mb-3 text-base font-semibold text-stone-100">Situação das empresas</h2>
+                <h2 className="mb-3 text-base font-semibold text-ink">Situação das empresas</h2>
                 <ul className="space-y-1">
                   {d.companies.situations.map((s) => (
                     <li key={s.key}>
                       <button
                         type="button"
                         onClick={() => onFilterSituation(s.key)}
-                        className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left hover:bg-white/5"
+                        className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left hover:bg-s2"
                       >
                         <Situation situation={s} />
-                        <span className="flex items-center gap-1 text-sm tabular-nums text-stone-200">
-                          {fmtNumber(s.count)} <ChevronRight className="h-4 w-4 text-stone-500" />
+                        <span className="flex items-center gap-1 text-sm tabular-nums text-ink2">
+                          {fmtNumber(s.count)} <ChevronRight className="h-4 w-4 text-ink3" />
                         </span>
                       </button>
                     </li>
@@ -91,20 +91,20 @@ export function AdminOverviewTab({ days, onDays, onOpenCompany, onFilterSituatio
             </div>
 
             <Card>
-              <h2 className="text-base font-semibold text-stone-100">Precisam de atenção</h2>
+              <h2 className="text-base font-semibold text-ink">Precisam de atenção</h2>
               {d.attention.length === 0 ? (
-                <p className="py-6 text-sm text-stone-400">Nenhuma empresa com problema agora.</p>
+                <p className="py-6 text-sm text-ink2">Nenhuma empresa com problema agora.</p>
               ) : (
-                <ul className="mt-2 divide-y divide-brand-800/80">
+                <ul className="mt-2 divide-y divide-line">
                   {d.attention.map((c) => (
                     <li key={c.id}>
                       <button
                         type="button"
                         onClick={() => onOpenCompany(c.id)}
-                        className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-lg px-2 py-3 text-left hover:bg-white/5"
+                        className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-lg px-2 py-3 text-left hover:bg-s2"
                       >
-                        <span className="min-w-40 flex-1 font-medium text-stone-100">{c.name}</span>
-                        <span className="text-sm text-stone-400">{c.situation.reason}</span>
+                        <span className="min-w-40 flex-1 font-medium text-ink">{c.name}</span>
+                        <span className="text-sm text-ink2">{c.situation.reason}</span>
                         <Situation situation={c.situation} />
                       </button>
                     </li>
@@ -112,7 +112,7 @@ export function AdminOverviewTab({ days, onDays, onOpenCompany, onFilterSituatio
                 </ul>
               )}
               {d.attentionTotal > d.attention.length && (
-                <p className="mt-2 text-sm text-stone-400">
+                <p className="mt-2 text-sm text-ink2">
                   Mostrando {d.attention.length} de {d.attentionTotal}. Veja todas na aba Empresas.
                 </p>
               )}

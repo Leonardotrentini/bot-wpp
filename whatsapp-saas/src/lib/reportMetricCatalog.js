@@ -105,7 +105,7 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'groups.top_messages',
-    label: 'Mensagens com engajamento',
+    label: 'Mensagens com mais resposta',
     description: 'Mensagens com mais respostas e reações',
     category: 'groups',
     chartType: 'list',
@@ -130,8 +130,8 @@ export const REPORT_METRIC_CATALOG = [
   // CRM — KPIs
   {
     id: 'crm.conversations_started',
-    label: 'Total de leads',
-    description: 'Leads únicos no período: WhatsApp direto + grupos (sem duplicar)',
+    label: 'Contatos novos',
+    description: 'Quem chamou no WhatsApp ou entrou em grupo. Cada pessoa conta uma vez.',
     category: 'crm',
     chartType: 'kpi',
     format: 'number',
@@ -157,8 +157,8 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'crm.contacts',
-    label: 'Total contatos',
-    description: 'Contatos no CRM',
+    label: 'Total de contatos',
+    description: 'Todos os seus contatos',
     category: 'crm',
     chartType: 'kpi',
     format: 'number',
@@ -175,8 +175,8 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'crm.sales_count',
-    label: 'Total de compras',
-    description: 'Compras confirmadas no período',
+    label: 'Vendas',
+    description: 'Vendas registradas no período',
     category: 'crm',
     chartType: 'kpi',
     format: 'number',
@@ -194,7 +194,7 @@ export const REPORT_METRIC_CATALOG = [
   {
     id: 'crm.quotes_count',
     label: 'Total de orçamentos',
-    description: 'Orçamentos salvos no CRM no período',
+    description: 'Orçamentos registrados no período',
     category: 'crm',
     chartType: 'kpi',
     format: 'number',
@@ -211,8 +211,8 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'crm.avg_ticket',
-    label: 'Ticket médio',
-    description: 'Valor médio por venda',
+    label: 'Valor médio por venda',
+    description: 'Total vendido dividido pelas vendas',
     category: 'crm',
     chartType: 'kpi',
     format: 'currency',
@@ -229,8 +229,8 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'crm.sales_new_revenue',
-    label: 'Total em vendas de novos',
-    description: 'Soma das compras de clientes novos',
+    label: 'Vendido para clientes novos',
+    description: 'Soma das vendas para clientes novos',
     category: 'crm',
     chartType: 'kpi',
     format: 'currency',
@@ -238,8 +238,8 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'crm.sales_new_ticket',
-    label: 'Ticket médio de novos',
-    description: 'Valor médio por compra de cliente novo',
+    label: 'Valor médio de clientes novos',
+    description: 'Valor médio por venda para cliente novo',
     category: 'crm',
     chartType: 'kpi',
     format: 'currency',
@@ -247,8 +247,8 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'attr.cost_per_new_sale',
-    label: 'CPA de novos',
-    description: 'Gasto em anúncios dividido pelas compras de clientes novos',
+    label: 'Custo por cliente novo',
+    description: 'Gasto em anúncios dividido pelas vendas para clientes novos',
     category: 'attr',
     chartType: 'kpi',
     format: 'currency',
@@ -256,8 +256,8 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'crm.roas_new',
-    label: 'ROAS de novos',
-    description: 'Retorno dos anúncios só com vendas de clientes novos (vendas de novos ÷ gasto Meta)',
+    label: 'Retorno com clientes novos',
+    description: 'Retorno dos anúncios só com vendas de clientes novos (vendas de novos ÷ gasto)',
     category: 'crm',
     chartType: 'kpi',
     format: 'number',
@@ -265,7 +265,7 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'crm.sales_returning_count',
-    label: 'Vendas de clientes recorrentes',
+    label: 'Vendas de quem já comprou',
     description: 'Compras marcadas como cliente antigo no período',
     category: 'crm',
     chartType: 'kpi',
@@ -274,8 +274,8 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'crm.sales_returning_revenue',
-    label: 'Total em vendas de recorrentes',
-    description: 'Soma das compras da base (cliente antigo)',
+    label: 'Vendido para quem já comprou',
+    description: 'Soma das vendas para quem já comprou',
     category: 'crm',
     chartType: 'kpi',
     format: 'currency',
@@ -283,8 +283,8 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'crm.sales_returning_ticket',
-    label: 'Ticket médio de recorrentes',
-    description: 'Valor médio por compra de cliente recorrente',
+    label: 'Valor médio de quem já comprou',
+    description: 'Valor médio por venda para quem já comprou',
     category: 'crm',
     chartType: 'kpi',
     format: 'currency',
@@ -292,7 +292,7 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'crm.sales_returning_share',
-    label: 'Participação da base no faturamento',
+    label: 'Parte de quem já comprou',
     description: 'Percentual do valor vendido que veio de clientes recorrentes',
     category: 'crm',
     chartType: 'kpi',
@@ -301,8 +301,8 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'crm.roas',
-    label: 'ROAS',
-    description: 'Retorno sobre investimento em anúncios (vendas ÷ gasto Meta)',
+    label: 'Retorno dos anúncios',
+    description: 'Retorno sobre investimento em anúncios (vendas ÷ gasto)',
     category: 'crm',
     chartType: 'kpi',
     format: 'number',
@@ -311,16 +311,16 @@ export const REPORT_METRIC_CATALOG = [
   // CRM — gráficos
   {
     id: 'crm.funnel_stages',
-    label: 'Funil por estágio',
-    description: 'Distribuição de conversas no kanban',
+    label: 'Conversas por etapa',
+    description: 'Quantas conversas há em cada etapa do Funil',
     category: 'crm',
     chartType: 'funnel',
     defaultColSpan: 1,
   },
   {
     id: 'crm.funnel_events_series',
-    label: 'Eventos do funil',
-    description: 'Leads, orçamentos e vendas por dia',
+    label: 'Contatos, orçamentos e vendas',
+    description: 'Os três, dia a dia',
     category: 'crm',
     chartType: 'area',
     defaultColSpan: 2,
@@ -354,8 +354,8 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'meta.cpc',
-    label: 'CPC',
-    description: 'Custo por clique',
+    label: 'Quanto custa cada clique no anúncio',
+    description: 'Quanto custa cada clique no anúncio',
     category: 'meta',
     chartType: 'kpi',
     format: 'currency',
@@ -363,7 +363,7 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'meta.cpm',
-    label: 'CPM',
+    label: 'Custo por mil exibições',
     description: 'Custo por mil impressões',
     category: 'meta',
     chartType: 'kpi',
@@ -372,7 +372,7 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'meta.ctr',
-    label: 'CTR',
+    label: 'Taxa de cliques',
     description: 'Taxa de cliques',
     category: 'meta',
     chartType: 'kpi',
@@ -381,24 +381,24 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'meta.campaigns_table',
-    label: 'Campanhas Meta',
-    description: 'Performance por campanha',
+    label: 'Campanhas',
+    description: 'Resultado de cada campanha',
     category: 'meta',
     chartType: 'table',
     defaultColSpan: 2,
   },
   {
     id: 'meta.top_ads_clicks',
-    label: 'Top 5 anúncios (leads e vendas)',
-    description: 'Anúncios que trouxeram mais leads e vendas no período',
+    label: 'Anúncios que mais trouxeram contatos',
+    description: 'Anúncios que trouxeram mais contatos e vendas no período',
     category: 'meta',
     chartType: 'list',
     defaultColSpan: 2,
   },
   {
     id: 'meta.conversions',
-    label: 'Funil de conversão',
-    description: 'Etapas configuráveis por tags da conta',
+    label: 'Do primeiro oi à venda',
+    description: 'As etapas podem usar as suas tags',
     category: 'meta',
     chartType: 'conversions',
     defaultColSpan: 2,
@@ -406,8 +406,8 @@ export const REPORT_METRIC_CATALOG = [
   // Atribuição / métricas calculadas
   {
     id: 'attr.cost_per_lead',
-    label: 'Custo por lead',
-    description: 'Gasto em anúncios ÷ total de leads',
+    label: 'Custo por contato',
+    description: 'Gasto em anúncios ÷ total de contatos',
     category: 'attr',
     chartType: 'kpi',
     format: 'currency',
@@ -415,8 +415,8 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'attr.cost_per_qualified_lead',
-    label: 'Custo por lead qualificado',
-    description: 'Gasto em anúncios ÷ leads qualificados',
+    label: 'Custo por contato qualificado',
+    description: 'Gasto em anúncios ÷ contatos qualificados',
     category: 'attr',
     chartType: 'kpi',
     format: 'currency',
@@ -425,7 +425,7 @@ export const REPORT_METRIC_CATALOG = [
   {
     id: 'attr.cost_per_sale',
     label: 'Custo por venda',
-    description: 'Gasto em anúncios ÷ compras confirmadas',
+    description: 'Gasto em anúncios ÷ vendas registradas',
     category: 'attr',
     chartType: 'kpi',
     format: 'currency',
@@ -433,8 +433,8 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'attr.leads_count',
-    label: 'Leads da LP',
-    description: 'Cliques rastreados na landing page',
+    label: 'Contatos vindos do site',
+    description: 'Cliques no botão do WhatsApp do seu site',
     category: 'attr',
     chartType: 'kpi',
     format: 'number',
@@ -442,16 +442,16 @@ export const REPORT_METRIC_CATALOG = [
   },
   {
     id: 'attr.by_source',
-    label: 'Leads por origem',
-    description: 'Distribuição por utm_source',
+    label: 'Contatos por origem',
+    description: 'De onde vieram',
     category: 'attr',
     chartType: 'bar_horizontal',
     defaultColSpan: 1,
   },
   {
     id: 'attr.by_campaign',
-    label: 'Leads por campanha',
-    description: 'Distribuição por utm_campaign',
+    label: 'Contatos por campanha',
+    description: 'Qual campanha trouxe',
     category: 'attr',
     chartType: 'bar_horizontal',
     defaultColSpan: 1,
@@ -514,18 +514,20 @@ function formatCurrency(value) {
 
 function formatPercent(value) {
   if (value == null || !Number.isFinite(Number(value))) return '—'
-  return `${Number(value).toFixed(1)}%`
+  return `${Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
 }
 
 export function formatMetricValue(value, format) {
   if (value == null || value === '') return '—'
   if (format === 'currency') return formatCurrency(value)
   if (format === 'percent') return formatPercent(value)
-  if (typeof value === 'number') return String(value)
+  if (typeof value === 'number') return value.toLocaleString('pt-BR')
   return String(value)
 }
 
 /** Resolve dados de um widget a partir da resposta da API. */
+const n = (v, one, many) => `${Number(v).toLocaleString('pt-BR')} ${Number(v) === 1 ? one : many}`
+
 export function resolveMetricData(metricId, data) {
   if (!data) return { empty: true }
 
@@ -539,7 +541,7 @@ export function resolveMetricData(metricId, data) {
     case 'groups.active':
       return { value: g?.connectedGroupsCount ?? 0, hint: g?.connectedGroupsLabel }
     case 'groups.new_leads':
-      return { value: g?.newLeads ?? 0, hint: 'Novos membros nos grupos (não é CRM)' }
+      return { value: g?.newLeads ?? 0, hint: 'Entraram nos grupos' }
     case 'crm.conversations_started': {
       const l = data.leads
       const hintParts = []
@@ -550,7 +552,7 @@ export function resolveMetricData(metricId, data) {
       }
       return {
         value: l?.total ?? c?.overview?.conversationsStarted ?? 0,
-        hint: hintParts.length ? hintParts.join(' · ') : 'CRM + grupos, deduplicado por telefone',
+        hint: hintParts.length ? hintParts.join(', ') : 'Conversas e grupos, cada pessoa uma vez',
       }
     }
     case 'groups.exits':
@@ -558,7 +560,7 @@ export function resolveMetricData(metricId, data) {
     case 'groups.active_pct':
       return {
         value: g?.activeLeadsPct ?? 0,
-        hint: `${g?.activeLeads ?? 0} ativos · ${g?.inactiveLeads ?? 0} inativos`,
+        hint: `${g?.activeLeads ?? 0} ativos e ${g?.inactiveLeads ?? 0} inativos`,
       }
     case 'groups.messages_today':
       return { value: g?.messagesToday ?? 0 }
@@ -576,7 +578,7 @@ export function resolveMetricData(metricId, data) {
           id: msg.id,
           label: msg.title,
           sub: `${msg.group}${msg.senderName ? ` · ${msg.senderName}` : ''}`,
-          value: msg.interactions > 0 ? `${msg.interactions} interação(ões)` : 'Sem interações',
+          value: msg.interactions > 0 ? n(msg.interactions, 'interação', 'interações') : 'Sem interações',
         })),
       }
     case 'groups.comparison_table':
@@ -621,7 +623,7 @@ export function resolveMetricData(metricId, data) {
     case 'crm.quotes_value':
       return {
         value: c?.quotes?.totalAmount ?? 0,
-        hint: c?.quotes?.count ? `${c.quotes.count} orçamento(s) no período` : null,
+        hint: c?.quotes?.count ? `${n(c.quotes.count, 'orçamento', 'orçamentos')} no período` : null,
       }
     case 'crm.avg_ticket':
       return { value: c?.sales?.summary?.averageAmount ?? 0 }
@@ -652,7 +654,7 @@ export function resolveMetricData(metricId, data) {
       const roas = comp?.roas ?? (spend > 0 ? Math.round((revenue / spend) * 100) / 100 : null)
       return {
         value: roas,
-        hint: spend > 0 ? `${formatCurrency(revenue)} ÷ ${formatCurrency(spend)}` : 'Requer gasto em anúncios',
+        hint: spend > 0 ? `${formatCurrency(revenue)} ÷ ${formatCurrency(spend)}` : 'Precisa de gasto em anúncios',
       }
     }
     case 'crm.roas_new': {
@@ -663,7 +665,7 @@ export function resolveMetricData(metricId, data) {
         value: roas,
         hint: spend > 0 && revenue > 0
           ? `${formatCurrency(revenue)} ÷ ${formatCurrency(spend)}`
-          : 'Requer anúncios e vendas de clientes novos',
+          : 'Precisa de anúncios e vendas de clientes novos',
       }
     }
     case 'crm.funnel_stages':
@@ -727,7 +729,7 @@ export function resolveMetricData(metricId, data) {
           { key: 'name', label: 'Campanha' },
           { key: 'spend', label: 'Gasto' },
           { key: 'clicks', label: 'Cliques' },
-          { key: 'ctr', label: 'CTR' },
+          { key: 'ctr', label: 'Taxa de cliques' },
         ],
         rows: (m?.campaigns || []).map((row) => ({
           ...row,
@@ -784,7 +786,7 @@ export function resolveMetricData(metricId, data) {
       return {
         value: comp?.costPerLead ?? null,
         unavailable: !m?.summary,
-        hint: spend > 0 && leads > 0 ? `${formatCurrency(spend)} ÷ ${leads} leads` : 'Requer anúncios e leads',
+        hint: spend > 0 && leads > 0 ? `${formatCurrency(spend)} ÷ ${leads} contatos` : 'Precisa de anúncios e contatos',
       }
     }
     case 'attr.cost_per_qualified_lead': {
@@ -793,7 +795,7 @@ export function resolveMetricData(metricId, data) {
       return {
         value: comp?.costPerQualifiedLead ?? null,
         unavailable: !m?.summary,
-        hint: spend > 0 && qualified > 0 ? `${formatCurrency(spend)} ÷ ${qualified} qualificados` : 'Requer anúncios e leads qualificados',
+        hint: spend > 0 && qualified > 0 ? `${formatCurrency(spend)} ÷ ${qualified} qualificados` : 'Precisa de anúncios e contatos qualificados',
       }
     }
     case 'attr.cost_per_sale': {
@@ -802,7 +804,7 @@ export function resolveMetricData(metricId, data) {
       return {
         value: comp?.costPerSale ?? null,
         unavailable: !m?.summary,
-        hint: spend > 0 && sales > 0 ? `${formatCurrency(spend)} ÷ ${sales} compras` : 'Requer anúncios e compras',
+        hint: spend > 0 && sales > 0 ? `${formatCurrency(spend)} ÷ ${n(sales, 'venda', 'vendas')}` : 'Precisa de anúncios e de vendas',
       }
     }
     case 'attr.cost_per_new_sale': {
@@ -812,11 +814,11 @@ export function resolveMetricData(metricId, data) {
       return {
         value: comp?.costPerNewSale ?? fallback,
         unavailable: !m?.summary,
-        hint: spend > 0 && sales > 0 ? `${formatCurrency(spend)} ÷ ${sales} compras de novos` : 'Requer anúncios e compras de clientes novos',
+        hint: spend > 0 && sales > 0 ? `${formatCurrency(spend)} ÷ ${n(sales, 'venda para cliente novo', 'vendas para clientes novos')}` : 'Precisa de anúncios e de vendas para clientes novos',
       }
     }
     case 'attr.leads_count':
-      return { value: a?.total ?? 0, hint: 'Cliques rastreados na LP (TTL 14 dias)' }
+      return { value: a?.total ?? 0, hint: 'Cliques no site, guardados por 14 dias' }
     case 'attr.by_source':
       return {
         series: (a?.bySource || []).map((x) => ({ name: x.source, msgs: x.count })),
@@ -837,32 +839,32 @@ export function resolveMetricData(metricId, data) {
 export function getMetricSourceNote(metricId, data) {
   const retention = data?.meta_info?.groupsRetentionDays ?? 2
   if (metricId === 'crm.conversations_started') {
-    return 'Conta CRM (1ª msg) + novos membros em grupos; mesma pessoa não duplica quando o telefone coincide.'
+    return 'Primeira mensagem na conversa ou entrada em grupo. A mesma pessoa conta uma vez.'
   }
   if (metricId.startsWith('groups.')) {
     return `Mensagens de grupo: janela de ${retention} dias.`
   }
   if (metricId.startsWith('crm.')) {
-    return 'CRM: histórico completo no período selecionado.'
+    return 'Conta todo o período escolhido.'
   }
   if (metricId.startsWith('meta.')) {
     if (metricId === 'meta.top_ads_clicks') {
-      return 'Rankeado por leads (utm_content) e vendas atribuídas; se não houver, usa cliques.'
+      return 'Ordenado por contatos e vendas. Sem eles, por cliques.'
     }
     if (metricId === 'meta.conversions') {
       return 'Etapas padrão do sistema ou tags da conta (contato com a tag no período).'
     }
-    if (!data?.meta?.summary) return data?.meta?.message || 'Meta Ads não conectado.'
-    return 'Meta Ads: dados da Marketing API.'
+    if (!data?.meta?.summary) return data?.meta?.message || 'Anúncios não conectados.'
+    return 'Dados da sua conta de anúncios.'
   }
   if (metricId.startsWith('attr.')) {
     if (metricId.startsWith('attr.cost_') && !data?.meta?.summary) {
-      return data?.meta?.message || 'Meta Ads não conectado — necessário para calcular custos.'
+      return data?.meta?.message || 'Conecte os anúncios para calcular custos.'
     }
     if (metricId === 'attr.leads_count') {
       return 'Atribuição LP: leads com TTL de 14 dias.'
     }
-    return 'Calculado a partir de gasto Meta Ads e métricas do CRM.'
+    return 'Gasto em anúncios dividido pelo que aconteceu no CRM.'
   }
   return null
 }

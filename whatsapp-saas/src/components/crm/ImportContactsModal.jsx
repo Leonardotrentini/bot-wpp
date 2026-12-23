@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import * as XLSX from 'xlsx'
-import { Upload, CheckCircle2, AlertTriangle, Download, Undo2 } from 'lucide-react'
-import { Modal } from '../common/Modal.jsx'
-import { Button } from '../common/Button.jsx'
+import { Download, Undo2, Upload } from 'lucide-react'
+import { ConfirmModal, Modal } from '../common/Modal.jsx'
+import { Button, IconButton } from '../common/Button.jsx'
+import { Input } from '../common/Input.jsx'
+import { FieldLabel } from '../common/Field.jsx'
 import { Select } from '../common/Select.jsx'
 import { useToast } from '../../contexts/ToastContext.jsx'
 import {
@@ -14,14 +16,14 @@ import {
 } from '../../services/api.js'
 
 const FIELD_OPTIONS = [
-  { value: '', label: '— ignorar —' },
+  { value: '', label: 'Não importar' },
   { value: 'telefone', label: 'Telefone (obrigatório)' },
   { value: 'nome', label: 'Nome' },
   { value: 'tags', label: 'Tags' },
   { value: 'etapa', label: 'Etapa' },
   { value: 'origem', label: 'Origem' },
   { value: 'observacao', label: 'Observação' },
-  { value: 'extra', label: 'Campo extra' },
+  { value: 'extra', label: 'Outro dado' },
 ]
 
 function guessMapping(header) {
@@ -40,17 +42,17 @@ function guessMapping(header) {
 function parseSpreadsheet(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onerror = () => reject(new Error('Falha ao ler o arquivo.'))
+    reader.onerror = () => reject(new Error('Não deu para ler o arquivo.'))
     reader.onload = () => {
       try {
         const data = new Uint8Array(reader.result)
         const wb = XLSX.read(data, { type: 'array' })
         const sheet = wb.Sheets[wb.SheetNames[0]]
         const aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' })
-        if (!aoa.length) return reject(new Error('Planilha vazia.'))
+        if (!aoa.length) return reject(new Error('A planilha está vazia.'))
         const headers = (aoa[0] || []).map((h, i) => String(h || `coluna_${i + 1}`).trim() || `coluna_${i + 1}`)
         const rows = aoa.slice(1).filter((r) => (r || []).some((c) => String(c || '').trim()))
-        if (rows.length > 10000) return reject(new Error('Máximo de 10.000 linhas.'))
+        if (rows.length > 10000) return reject(new Error('A planilha pode ter até 10 mil linhas.'))
         resolve({ headers, rows, fileName: file.name })
       } catch (err) {
         reject(err)
@@ -80,24 +82,23 @@ function buildMappedRows(headers, rows, mapping, extraKeys) {
   })
 }
 
-function SampleTable({ title, rows, empty }) {
-  if (!rows?.length) {
-    return (
-      <div className="rounded-lg border border-brand-800 bg-brand-950/40 p-3 text-xs text-stone-500">
-        {title}: {empty || 'nenhum'}
-      </div>
-    )
-  }
+const plural = (n, one, many) => `${Number(n || 0).toLocaleString('pt-BR')} ${n === 1 ? one : many}`
+const STEPS = ['Arquivo', 'Colunas', 'Conferir', 'Pronto']
+const STATUS = { committed: 'Concluída', undone: 'Desfeita', pending: 'Em andamento', failed: 'Não terminou' }
+
+function Sample({ title, rows }) {
+  if (!rows?.length) return null
   return (
-    <div className="rounded-lg border border-brand-800 bg-brand-950/40 p-3">
-      <p className="mb-2 text-xs font-medium text-stone-300">{title}</p>
-      <div className="max-h-40 overflow-auto text-[11px] text-stone-400">
+    <div>
+      <p className="mb-1 text-sm font-semibold text-ink">{title}</p>
+      <ul className="vg-scrollbar max-h-40 overflow-auto text-sm text-ink2">
         {rows.map((r) => (
-          <div key={`${r.lineNumber}-${r.telefone}`} className="border-b border-brand-800/60 py-1">
-            L{r.lineNumber} · {r.telefone || '—'} · {r.nome || r.contactName || r.erro || '—'}
-          </div>
+          <li key={`${r.lineNumber}-${r.telefone}`} className="flex gap-2 border-b border-line py-1.5 last:border-0">
+            <span className="v-num shrink-0 text-ink3">Linha {r.lineNumber}</span>
+            <span className="min-w-0 truncate">{[r.nome || r.contactName || r.erro, r.telefone].filter(Boolean).join(', ') || 'Sem dados'}</span>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   )
 }
@@ -116,6 +117,8 @@ export function ImportContactsModal({ isOpen, onClose, stages = [], onDone }) {
   const [result, setResult] = useState(null)
   const [batches, setBatches] = useState([])
   const [busy, setBusy] = useState(false)
+  const [undoId, setUndoId] = useState(null)
+  const [batchesState, setBatchesState] = useState('idle')
 
   const mappedRows = useMemo(
     () => buildMappedRows(headers, rawRows, mapping, extraKeys),
@@ -128,8 +131,9 @@ export function ImportContactsModal({ isOpen, onClose, stages = [], onDone }) {
     try {
       const { data } = await listCrmImportBatches({ limit: 20 })
       setBatches(data?.importacoes || [])
+      setBatchesState('ready')
     } catch {
-      setBatches([])
+      setBatchesState('error')
     }
   }
 
@@ -154,9 +158,8 @@ export function ImportContactsModal({ isOpen, onClose, stages = [], onDone }) {
       setPreview(null)
       setResult(null)
       setStep(2)
-      toast.success(`${parsed.rows.length} linha(s) lidas.`)
     } catch (err) {
-      toast.error(err?.message || 'Falha ao ler planilha.')
+      toast.error(err?.message || 'Não deu para ler a planilha.')
     } finally {
       setBusy(false)
       e.target.value = ''
@@ -164,7 +167,7 @@ export function ImportContactsModal({ isOpen, onClose, stages = [], onDone }) {
   }
 
   async function runPreview() {
-    if (!hasPhone) return toast.error('Mapeie a coluna de telefone.')
+    if (!hasPhone) return toast.error('Diga qual coluna é o telefone.')
     setBusy(true)
     try {
       const { data } = await previewCrmContactImport({
@@ -176,7 +179,7 @@ export function ImportContactsModal({ isOpen, onClose, stages = [], onDone }) {
       setPreview(data)
       setStep(3)
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Falha na prévia.')
+      toast.error(err?.response?.data?.message || 'Não deu para conferir a lista.')
     } finally {
       setBusy(false)
     }
@@ -194,10 +197,10 @@ export function ImportContactsModal({ isOpen, onClose, stages = [], onDone }) {
       setResult(data)
       setStep(4)
       await loadBatches()
-      toast.success('Importação concluída.')
+      toast.success('Lista importada.')
       onDone?.()
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Falha ao confirmar.')
+      toast.error(err?.response?.data?.message || 'Não deu para importar.')
     } finally {
       setBusy(false)
     }
@@ -210,11 +213,11 @@ export function ImportContactsModal({ isOpen, onClose, stages = [], onDone }) {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `import-${batchId}.csv`
+      a.download = `importacao-${batchId}.csv`
       a.click()
       URL.revokeObjectURL(url)
     } catch {
-      toast.error('Falha ao baixar relatório.')
+      toast.error('Não deu para baixar o relatório.')
     }
   }
 
@@ -223,12 +226,14 @@ export function ImportContactsModal({ isOpen, onClose, stages = [], onDone }) {
     try {
       const { data } = await undoCrmImportBatch(batchId)
       toast.success(
-        `Importação desfeita. Contatos apagados: ${data.contactsDeleted || 0}. Tags removidas: ${data.tagsRemoved || 0}.`,
+        `Importação desfeita: ${plural(data.contactsDeleted || 0, 'contato apagado', 'contatos apagados')} e ${plural(data.tagsRemoved || 0, 'tag tirada', 'tags tiradas')}.`,
       )
+      setUndoId(null)
+      if (step === 4) reset()
       await loadBatches()
       onDone?.()
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Falha ao desfazer.')
+      toast.error(err?.response?.data?.message || 'Não deu para desfazer.')
     } finally {
       setBusy(false)
     }
@@ -247,223 +252,179 @@ export function ImportContactsModal({ isOpen, onClose, stages = [], onDone }) {
     setResult(null)
   }
 
+  const close = () => {
+    reset()
+    onClose?.()
+  }
+  const footer =
+    step === 2 ? (
+      <>
+        <Button variant="ghost" onClick={reset}>
+          Voltar
+        </Button>
+        <Button onClick={runPreview} disabled={!hasPhone} loading={busy}>
+          {busy ? 'Conferindo' : 'Conferir lista'}
+        </Button>
+      </>
+    ) : step === 3 ? (
+      <>
+        <Button variant="ghost" onClick={() => setStep(2)} disabled={busy}>
+          Voltar
+        </Button>
+        <Button onClick={runConfirm} loading={busy}>
+          {busy ? 'Importando' : `Importar ${plural((preview?.matchedCount || 0) + (preview?.createdCount || 0), 'contato', 'contatos')}`}
+        </Button>
+      </>
+    ) : step === 4 ? (
+      <Button onClick={close}>Fechar</Button>
+    ) : null
+
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={() => {
-        reset()
-        onClose?.()
-      }}
-      title="Importar lista"
-      size="xl"
-    >
-      <div className="space-y-4 text-sm text-stone-300">
-        <p className="text-xs text-stone-500">
-          CSV ou XLSX até 10 mil linhas. Casa por telefone (com/sem 55 e 9º dígito). Não envia mensagem e não dispara
-          fluxos.
-        </p>
+    <>
+      <Modal isOpen={isOpen} onClose={close} title="Importar lista" size="lg" footer={footer} dismissible={!busy}>
+        <ol className="mb-5 flex gap-1.5" aria-label="Passos">
+          {STEPS.map((name, i) => (
+            <li key={name} className="flex-1" aria-current={step === i + 1 ? 'step' : undefined}>
+              <i className={`block h-[3px] ${step >= i + 1 ? 'bg-go' : 'bg-track'}`} style={{ transform: 'skewX(-35deg)' }} />
+              <span className={`mt-1.5 block text-xs ${step === i + 1 ? 'font-semibold text-ink' : 'text-ink3'}`}>{name}</span>
+            </li>
+          ))}
+        </ol>
 
-        <div className="flex flex-wrap gap-2 text-[11px] text-stone-500">
-          <span className={step >= 1 ? 'text-accent-300' : ''}>1. Arquivo</span>
-          <span>→</span>
-          <span className={step >= 2 ? 'text-accent-300' : ''}>2. Mapeamento</span>
-          <span>→</span>
-          <span className={step >= 3 ? 'text-accent-300' : ''}>3. Prévia</span>
-          <span>→</span>
-          <span className={step >= 4 ? 'text-accent-300' : ''}>4. Resultado</span>
-        </div>
-
-        {step === 1 && (
-          <div className="space-y-3">
-            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-brand-700 bg-brand-950/50 px-4 py-10 text-center hover:border-accent-500/40">
-              <Upload className="h-8 w-8 text-stone-500" />
-              <span className="text-stone-200">Escolher CSV ou XLSX</span>
-              <input type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={onPickFile} disabled={busy} />
+        {step === 1 ? (
+          <div className="space-y-4">
+            <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-field px-4 text-center transition-colors focus-within:border-go hover:border-go">
+              <Upload size={24} strokeWidth={1.6} className="text-ink2" aria-hidden />
+              <span className="text-sm font-semibold text-ink">{busy ? 'Lendo a planilha' : 'Escolher planilha'}</span>
+              <span className="text-xs text-ink3">Excel ou CSV, até 10 mil linhas</span>
+              <input type="file" accept=".csv,.xlsx,.xls" className="sr-only" onChange={onPickFile} disabled={busy} />
             </label>
-            <Button size="sm" variant="ghost" onClick={loadBatches}>
-              Ver importações recentes
-            </Button>
-            {batches.length > 0 && (
-              <div className="max-h-48 space-y-2 overflow-auto">
-                {batches.map((b) => (
-                  <div
-                    key={b.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-800 px-3 py-2 text-xs"
-                  >
-                    <div>
-                      <p className="text-stone-200">
-                        {b.fileName || b.id.slice(0, 8)} · {b.status}
-                      </p>
-                      <p className="text-stone-500">
-                        {b.matchedCount} casados · {b.createdCount} novos · {new Date(b.createdAt).toLocaleString('pt-BR')}
-                      </p>
-                    </div>
-                    <div className="flex gap-1">
-                      <Button size="sm" variant="ghost" onClick={() => onDownloadReport(b.id)}>
-                        <Download className="h-3.5 w-3.5" />
-                      </Button>
-                      {b.status === 'committed' && (
-                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => onUndo(b.id)}>
-                          <Undo2 className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+            <p className="text-sm text-ink2">Quem já está nos contatos é achado pelo telefone e não se repete. Importar não manda mensagem para ninguém.</p>
+            {batchesState === 'idle' ? (
+              <Button size="sm" variant="ghost" onClick={loadBatches} className="-ml-3">
+                Ver importações recentes
+              </Button>
+            ) : batchesState === 'error' ? (
+              <p className="text-sm text-ink2">
+                Não deu para carregar as importações.{' '}
+                <button type="button" onClick={loadBatches} className="min-h-9 font-semibold text-go underline underline-offset-2">
+                  Tentar de novo
+                </button>
+              </p>
+            ) : (
+              <div>
+                <p className="text-sm font-semibold text-ink">Importações recentes</p>
+                {batches.length ? null : <p className="mt-1 text-sm text-ink2">Nenhuma ainda.</p>}
+                <ul>
+                  {batches.map((b) => (
+                    <li key={b.id} className="flex items-center gap-2 border-b border-line py-2.5 last:border-0">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-ink">{b.fileName || 'Lista sem nome'}</p>
+                        <p className="text-xs text-ink3">
+                          {STATUS[b.status] || 'Concluída'}, {plural(b.createdCount, 'novo', 'novos')}, {plural(b.matchedCount, 'já existia', 'já existiam')}, {new Date(b.createdAt).toLocaleDateString('pt-BR')}
+                        </p>
+                      </div>
+                      <IconButton icon={Download} label="Baixar relatório" onClick={() => onDownloadReport(b.id)} />
+                      {b.status === 'committed' ? <IconButton icon={Undo2} label="Desfazer importação" disabled={busy} onClick={() => setUndoId(b.id)} /> : null}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>
-        )}
+        ) : null}
 
-        {step === 2 && (
-          <div className="space-y-3">
-            <p className="text-xs text-stone-400">
-              Arquivo: <span className="text-stone-200">{fileName}</span> · {rawRows.length} linhas
+        {step === 2 ? (
+          <div className="space-y-5">
+            <p className="text-sm text-ink2">
+              <span className="font-medium text-ink">{fileName}</span>, {plural(rawRows.length, 'linha', 'linhas')}. Diga o que é cada coluna.
             </p>
-            <div className="max-h-56 space-y-2 overflow-auto">
+            <ul className="space-y-3">
               {headers.map((h) => (
-                <div key={h} className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <div className="truncate text-xs text-stone-400" title={h}>
+                <li key={h} className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+                  <span className="truncate text-sm font-medium text-ink" title={h}>
                     {h}
+                  </span>
+                  <div className="space-y-2">
+                    <Select aria-label={`O que é a coluna ${h}`} value={mapping[h] || ''} onChange={(e) => setMapping((prev) => ({ ...prev, [h]: typeof e === 'string' ? e : e?.target?.value }))}>
+                      {FIELD_OPTIONS.map((o) => (
+                        <option key={o.value || 'ignore'} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </Select>
+                    {mapping[h] === 'extra' ? <Input aria-label={`Nome do dado da coluna ${h}`} value={extraKeys[h] ?? h} onChange={(e) => setExtraKeys((prev) => ({ ...prev, [h]: e.target.value }))} placeholder="Nome deste dado" /> : null}
                   </div>
-                  <Select
-                    value={mapping[h] || ''}
-                    onChange={(e) =>
-                      setMapping((prev) => ({
-                        ...prev,
-                        [h]: typeof e === 'string' ? e : e?.target?.value,
-                      }))
-                    }
-                  >
-                    {FIELD_OPTIONS.map((o) => (
-                      <option key={o.value || 'ignore'} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </Select>
-                  {mapping[h] === 'extra' ? (
-                    <input
-                      className="rounded-lg border border-brand-700 bg-brand-950 px-2 py-1.5 text-xs"
-                      value={extraKeys[h] || h}
-                      onChange={(e) => setExtraKeys((prev) => ({ ...prev, [h]: e.target.value }))}
-                      placeholder="Nome do campo extra"
-                    />
-                  ) : (
-                    <span />
-                  )}
-                </div>
+                </li>
               ))}
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <label className="space-y-1 text-xs">
-                <span className="text-stone-500">Tag para todos (opcional)</span>
-                <input
-                  className="w-full rounded-lg border border-brand-700 bg-brand-950 px-3 py-2 text-sm"
-                  value={tagLote}
-                  onChange={(e) => setTagLote(e.target.value)}
-                  placeholder='Ex.: LISTA EVENTO DEZ'
-                />
-              </label>
-              <label className="space-y-1 text-xs">
-                <span className="text-stone-500">Etapa padrão (opcional)</span>
-                <Select
-                  value={etapaPadrao}
-                  onChange={(e) => setEtapaPadrao(typeof e === 'string' ? e : e?.target?.value || '')}
-                >
-                  <option value="">— nenhuma —</option>
+            </ul>
+            {hasPhone ? null : <p className="text-sm text-err">Escolha qual coluna é o telefone para continuar.</p>}
+            <div className="grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+              <Input label="Tag para todos (opcional)" value={tagLote} onChange={(e) => setTagLote(e.target.value)} placeholder="Feira de dezembro" />
+              <div>
+                <FieldLabel hint="opcional">Etapa</FieldLabel>
+                <Select aria-label="Etapa para quem não tem" value={etapaPadrao} onChange={(e) => setEtapaPadrao(typeof e === 'string' ? e : e?.target?.value || '')}>
+                  <option value="">Nenhuma</option>
                   {stages.map((s) => (
                     <option key={s.id} value={s.name}>
                       {s.name}
                     </option>
                   ))}
                 </Select>
-              </label>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={reset}>
-                Voltar
-              </Button>
-              <Button onClick={runPreview} disabled={busy || !hasPhone}>
-                Gerar prévia
-              </Button>
+              </div>
             </div>
           </div>
-        )}
+        ) : null}
 
-        {step === 3 && preview && (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-center">
-                <p className="text-lg font-semibold text-emerald-300">{preview.matchedCount}</p>
-                <p className="text-[11px] text-stone-400">Casaram</p>
-              </div>
-              <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 text-center">
-                <p className="text-lg font-semibold text-sky-300">{preview.createdCount}</p>
-                <p className="text-[11px] text-stone-400">Novos</p>
-              </div>
-              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-center">
-                <p className="text-lg font-semibold text-amber-300">{preview.invalidCount}</p>
-                <p className="text-[11px] text-stone-400">Inválidos</p>
-              </div>
-              <div className="rounded-lg border border-stone-500/30 bg-stone-500/10 p-3 text-center">
-                <p className="text-lg font-semibold text-stone-200">{preview.duplicateCount}</p>
-                <p className="text-[11px] text-stone-400">Duplicados</p>
-              </div>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <SampleTable title="Amostra casados" rows={preview.amostras?.matched} />
-              <SampleTable title="Amostra novos" rows={preview.amostras?.created} />
-              <SampleTable title="Amostra inválidos" rows={preview.amostras?.invalid} />
-              <SampleTable title="Amostra duplicados" rows={preview.amostras?.duplicates} />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setStep(2)}>
-                Ajustar
-              </Button>
-              <Button onClick={runConfirm} disabled={busy}>
-                <CheckCircle2 className="h-4 w-4" /> Confirmar importação
-              </Button>
-            </div>
+        {step === 3 && preview ? (
+          <div className="space-y-5">
+            <dl className="grid grid-cols-2 gap-y-4 sm:grid-cols-4">
+              {[
+                ['Novos', preview.createdCount],
+                ['Já existem', preview.matchedCount],
+                ['Repetidos', preview.duplicateCount],
+                ['Com erro', preview.invalidCount],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-sm text-ink2">{k}</dt>
+                  <dd className="v-title v-num text-2xl leading-8">{Number(v || 0).toLocaleString('pt-BR')}</dd>
+                </div>
+              ))}
+            </dl>
+            <Sample title="Com erro, não entram" rows={preview.amostras?.invalid} />
+            <Sample title="Novos" rows={preview.amostras?.created} />
+            <Sample title="Já existem" rows={preview.amostras?.matched} />
+            <Sample title="Repetidos na planilha" rows={preview.amostras?.duplicates} />
           </div>
-        )}
+        ) : null}
 
-        {step === 4 && result && (
-          <div className="space-y-3">
-            <div className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <div>
-                Importação gravada. Lote <code className="text-xs">{result.batchId}</code>
-                <p className="mt-1 text-xs text-emerald-200/80">
-                  {result.matchedCount} casados · {result.createdCount} novos · {result.invalidCount} inválidos ·{' '}
-                  {result.duplicateCount} duplicados
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => onDownloadReport(result.batchId)}>
-                <Download className="h-4 w-4" /> Baixar relatório CSV
-              </Button>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => onUndo(result.batchId)}>
-                <Undo2 className="h-4 w-4" /> Desfazer importação
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  reset()
-                  onClose?.()
-                }}
-              >
-                Fechar
-              </Button>
-            </div>
-            <p className="flex items-center gap-1 text-[11px] text-stone-500">
-              <AlertTriangle className="h-3 w-3" />
-              Contatos novos ficam sem conversa; fluxos não disparam pela importação.
+        {step === 4 && result ? (
+          <div className="space-y-4">
+            <p className="text-base font-semibold text-ink">Lista importada.</p>
+            <p className="text-sm text-ink2">
+              {plural(result.createdCount, 'contato novo', 'contatos novos')}, {plural(result.matchedCount, 'já existia', 'já existiam')}, {plural(result.duplicateCount, 'repetido', 'repetidos')} e {plural(result.invalidCount, 'com erro', 'com erro')}. Quem é novo aparece em Conversas depois da primeira mensagem.
             </p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" onClick={() => onDownloadReport(result.batchId)}>
+                <Download size={18} strokeWidth={1.6} aria-hidden /> Baixar relatório
+              </Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setUndoId(result.batchId)}>
+                <Undo2 size={18} strokeWidth={1.6} aria-hidden /> Desfazer importação
+              </Button>
+            </div>
           </div>
-        )}
-      </div>
-    </Modal>
+        ) : null}
+      </Modal>
+      <ConfirmModal
+        isOpen={Boolean(undoId)}
+        onClose={() => setUndoId(null)}
+        onConfirm={() => onUndo(undoId)}
+        loading={busy}
+        loadingLabel="Desfazendo"
+        title="Desfazer importação"
+        message="Os contatos criados por esta lista são apagados, e as tags que ela colocou saem. Isso não tem volta."
+        confirmLabel="Desfazer importação"
+      />
+    </>
   )
 }

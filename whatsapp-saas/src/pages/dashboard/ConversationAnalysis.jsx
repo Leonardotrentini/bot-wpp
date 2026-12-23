@@ -1,839 +1,374 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import {
-  Brain,
-  Loader2,
-  Play,
-  Users,
-  MessageSquare,
-  AlertTriangle,
-  ChevronDown,
-  ChevronUp,
-  Save,
-  Plus,
-  Trash2,
-  Download,
-} from 'lucide-react'
-import { Card } from '../../components/common/Card.jsx'
+import { Check, Download, RotateCcw } from 'lucide-react'
+import { CriteriaPanel } from '../../components/analysis/CriteriaPanel.jsx'
+import { Conversations, Summary } from '../../components/analysis/Results.jsx'
 import { Button } from '../../components/common/Button.jsx'
-import { Select } from '../../components/common/Select.jsx'
-import { useToast } from '../../contexts/ToastContext.jsx'
+import { Input } from '../../components/common/Input.jsx'
+import { Menu } from '../../components/common/Menu.jsx'
+import { ConfirmModal } from '../../components/common/Modal.jsx'
+import { PeriodTabs } from '../../components/common/PeriodTabs.jsx'
+import { ListSkeleton } from '../../components/common/Skeleton.jsx'
+import { EmptyState, ErrorState, Notice } from '../../components/common/States.jsx'
+import { Tabs } from '../../components/common/Tabs.jsx'
+import { CutBar } from '../../components/common/Trilho.jsx'
+import { Fold, Step } from '../../components/integrations/ui.jsx'
+import { Page } from '../../components/layout/Page.jsx'
+import { errorText } from '../../components/settings/helpers.js'
 import { useAuth } from '../../contexts/AuthContext.jsx'
+import { useToast } from '../../contexts/ToastContext.jsx'
+import { downloadGeneralReport, downloadSellerReport } from '../../lib/analysisReportExport.js'
+import { dayEndIso, dayStartIso, rangeOf } from '../../lib/period.js'
 import {
-  getAnalysisStatus,
-  fetchAnalysisProfiles,
   createDefaultAnalysisProfile,
-  saveAnalysisProfile,
-  startAnalysisRun,
+  fetchAnalysisDefaults,
+  fetchAnalysisProfiles,
+  fetchOrgMembers,
   getAnalysisRun,
   getAnalysisRunResults,
-  fetchOrgMembers,
-  fetchAnalysisDefaults,
+  getAnalysisStatus,
   previewAnalysisRun,
+  saveAnalysisProfile,
+  startAnalysisRun,
 } from '../../services/api.js'
-import { downloadGeneralReport, downloadSellerReport } from '../../lib/analysisReportExport.js'
 
-function formatYmd(date) {
-  const d = date instanceof Date ? date : new Date(date)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toISOString().slice(0, 10)
-}
-
-function presetRange(days) {
-  const to = new Date()
-  const from = new Date(Date.now() - days * 86400000)
-  return { dateFrom: formatYmd(from), dateTo: formatYmd(to) }
-}
-
-function toPeriodIso(dateFrom, dateTo) {
-  if (!dateFrom || !dateTo) return null
-  const fromTs = new Date(`${dateFrom}T00:00:00`).getTime()
-  const toTs = new Date(`${dateTo}T23:59:59.999`).getTime()
-  if (Number.isNaN(fromTs) || Number.isNaN(toTs) || fromTs > toTs) return null
-  return {
-    periodFrom: new Date(fromTs).toISOString(),
-    periodTo: new Date(toTs).toISOString(),
-  }
-}
-
-function ScoreBadge({ score }) {
-  if (score == null) return <span className="text-slate-400">—</span>
-  const n = Number(score)
-  const color = n >= 4 ? 'text-emerald-400' : n >= 3 ? 'text-amber-300' : 'text-rose-400'
-  return <span className={`font-semibold ${color}`}>{n.toFixed(1)}/5</span>
-}
-
-function CriteriaEditor({ criteria, onChange }) {
-  const update = (index, patch) => {
-    const next = criteria.map((c, i) => (i === index ? { ...c, ...patch } : c))
-    onChange(next)
-  }
-  const add = () => {
-    onChange([
-      ...criteria,
-      { id: `criterio_${criteria.length + 1}`, label: 'Novo critério', description: '', weight: 1 },
-    ])
-  }
-  const remove = (index) => onChange(criteria.filter((_, i) => i !== index))
-
-  return (
-    <div className="space-y-3">
-      {criteria.map((c, i) => (
-        <div key={c.id || i} className="rounded-lg border border-white/10 bg-white/5 p-3 space-y-2">
-          <div className="flex gap-2">
-            <input
-              className="flex-1 rounded-md border border-white/10 bg-brand-900 px-2 py-1.5 text-sm"
-              value={c.label}
-              onChange={(e) => update(i, { label: e.target.value })}
-              placeholder="Nome do critério"
-            />
-            <Button type="button" size="sm" variant="ghost" onClick={() => remove(i)} aria-label="Remover">
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-          <textarea
-            className="w-full rounded-md border border-white/10 bg-brand-900 px-2 py-1.5 text-sm min-h-[60px]"
-            value={c.description || ''}
-            onChange={(e) => update(i, { description: e.target.value })}
-            placeholder="O que a IA deve avaliar neste critério?"
-          />
-        </div>
-      ))}
-      <Button type="button" size="sm" variant="secondary" onClick={add}>
-        <Plus className="h-4 w-4 mr-1" /> Adicionar critério
-      </Button>
-    </div>
-  )
+const chats = (n) => `${n} ${n === 1 ? 'conversa' : 'conversas'}`
+/** A análise em andamento fica anotada nesta aba do navegador, para dar para sair da tela e voltar. */
+const memory = {
+  get: (key) => { try { return sessionStorage.getItem(key) } catch { return null } },
+  set: (key, id) => { try { if (id) sessionStorage.setItem(key, id); else sessionStorage.removeItem(key) } catch { /* sem armazenamento, só não lembra */ } },
 }
 
 export function ConversationAnalysis() {
   const toast = useToast()
   const { user, isOrgOwner, isImpersonating, impersonation } = useAuth()
-  const [aiOk, setAiOk] = useState(null)
+  const userId = user?.id
+  const runKey = `vesto:analise:${userId || ''}`
+  const [phase, setPhase] = useState('loading')
+  const [aiOk, setAiOk] = useState(true)
+  const [members, setMembers] = useState([])
   const [profiles, setProfiles] = useState([])
   const [profile, setProfile] = useState(null)
   const [saving, setSaving] = useState(false)
-  const [members, setMembers] = useState([])
-  const [selectedSellers, setSelectedSellers] = useState([])
-  const initialRange = presetRange(7)
-  const [periodMode, setPeriodMode] = useState('7')
-  const [dateFrom, setDateFrom] = useState(initialRange.dateFrom)
-  const [dateTo, setDateTo] = useState(initialRange.dateTo)
-  const [maxConversations, setMaxConversations] = useState('50')
-  const [minMessagesFilter, setMinMessagesFilter] = useState('4')
+  const [restore, setRestore] = useState(false)
+  const [restoring, setRestoring] = useState(false)
+  const [picked, setPicked] = useState([])
+  const [period, setPeriod] = useState({ period: '7d', start: '', end: '' })
+  const [max, setMax] = useState('50')
+  const [min, setMin] = useState('4')
   const [preview, setPreview] = useState(null)
-  const [previewLoading, setPreviewLoading] = useState(false)
+  const [previewTry, setPreviewTry] = useState(0)
+  const [confirm, setConfirm] = useState(false)
+  const [starting, setStarting] = useState(false)
   const [run, setRun] = useState(null)
   const [results, setResults] = useState([])
-  const [tab, setTab] = useState('summary')
-  const [expandedId, setExpandedId] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [exportingGeneral, setExportingGeneral] = useState(false)
-  const [exportingSellerId, setExportingSellerId] = useState(null)
+  const [resultsFailed, setResultsFailed] = useState(false)
+  const [tab, setTab] = useState('resumo')
+  const [downloading, setDownloading] = useState('')
 
-  const sellers = useMemo(() => {
-    if (!isOrgOwner) return [{ userId: user?.id, name: user?.name || 'Você' }]
-    return members.filter((m) => m.role === 'SELLER' || m.role === 'OWNER')
-  }, [isOrgOwner, members, user])
+  const sellers = useMemo(() => members.filter((m) => m.role === 'SELLER' || m.role === 'OWNER'), [members])
+  const nameOf = (id) => members.find((m) => m.userId === id)?.name || run?.sellerSummaries?.sellers?.find((s) => s.userId === id)?.sellerName || (id === userId ? user?.name : '') || ''
 
-  const loadProfiles = useCallback(async () => {
-    let data = await fetchAnalysisProfiles()
-    if (!data.profiles?.length) {
-      const created = await createDefaultAnalysisProfile()
-      if (created.profile) data = { profiles: [created.profile] }
-    }
-    setProfiles(data.profiles || [])
-    if (data.profiles?.[0]) setProfile(data.profiles[0])
+  /** Só mostra o resultado quando as conversas chegaram, para nunca parecer vazio. */
+  const showRun = useCallback(async (fresh) => {
+    if (fresh?.status !== 'done' && fresh?.status !== 'error') return setRun(fresh)
+    let rows = null
+    try {
+      rows = (await getAnalysisRunResults(fresh.id, { limit: 500 })).results || []
+    } catch { /* a tela mostra o erro com Tentar de novo */ }
+    setResults(rows || [])
+    setResultsFailed(!rows)
+    if (!fresh.sellerSummaries && rows?.length) setTab('conversas')
+    return setRun(fresh)
   }, [])
 
-  useEffect(() => {
-    let cancelled = false
-    ;(async () => {
-      try {
-        const [status, mem] = await Promise.all([
-          getAnalysisStatus(),
-          isOrgOwner ? fetchOrgMembers() : Promise.resolve({ members: [] }),
-        ])
-        if (cancelled) return
-        setAiOk(status.aiConfigured)
-        setMembers(mem.members || [])
-        await loadProfiles()
-      } catch (err) {
-        toast.error(err?.response?.data?.message || 'Falha ao carregar análise.')
-      } finally {
-        if (!cancelled) setLoading(false)
+  const load = useCallback(async () => {
+    setPhase('loading')
+    try {
+      const [status, team, list] = await Promise.all([getAnalysisStatus(), isOrgOwner ? fetchOrgMembers() : { members: [] }, fetchAnalysisProfiles()])
+      let rows = list.profiles || []
+      if (!rows.length) {
+        const made = await createDefaultAnalysisProfile()
+        rows = made.profile ? [made.profile] : []
       }
-    })()
-    return () => {
-      cancelled = true
+      setAiOk(status.aiConfigured !== false)
+      setMembers(team.members || [])
+      setPicked(isOrgOwner ? (team.members || []).filter((m) => m.role === 'SELLER' || m.role === 'OWNER').map((m) => m.userId) : userId ? [userId] : [])
+      setProfiles(rows)
+      setProfile(rows[0] || null)
+      setPhase('ready')
+      const last = memory.get(runKey)
+      if (last) {
+        getAnalysisRun(last)
+          .then(({ run: r }) => (r ? showRun(r) : memory.set(runKey, null)))
+          .catch((err) => err?.response?.status === 404 && memory.set(runKey, null))
+      }
+    } catch {
+      setPhase('failed')
     }
-  }, [isOrgOwner, loadProfiles, toast])
+  }, [isOrgOwner, runKey, showRun, userId])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const stored = profiles.find((p) => p.id === profile?.id)
+  const dirty = Boolean(profile && stored && (JSON.stringify(profile.criteria) !== JSON.stringify(stored.criteria) || (profile.systemPrompt || '') !== (stored.systemPrompt || '')))
+  const range = rangeOf(period)
+  const from = range ? dayStartIso(range.start) : ''
+  const to = range ? dayEndIso(range.end) : ''
+  const maxN = Number(max) >= 1 ? Math.min(500, Math.floor(Number(max))) : undefined
+  const minN = Number(min) >= 2 ? Math.min(50, Math.floor(Number(min))) : 2
+  const ids = picked.join(',')
+  const profileId = profile?.id
 
   useEffect(() => {
-    if (!isOrgOwner && user?.id) setSelectedSellers([user.id])
-  }, [isOrgOwner, user?.id])
-
-  const sellerIdsForRun = useMemo(
-    () => (isOrgOwner ? selectedSellers : user?.id ? [user.id] : []),
-    [isOrgOwner, selectedSellers, user?.id],
-  )
-
-  const periodIso = useMemo(() => toPeriodIso(dateFrom, dateTo), [dateFrom, dateTo])
-
-  const parsedMaxConversations = useMemo(() => {
-    const n = Number(maxConversations)
-    if (!maxConversations.trim() || !Number.isFinite(n) || n < 1) return undefined
-    return Math.min(500, Math.floor(n))
-  }, [maxConversations])
-
-  const parsedMinMessages = useMemo(() => {
-    const n = Number(minMessagesFilter)
-    if (!Number.isFinite(n) || n < 2) return 2
-    return Math.min(50, Math.floor(n))
-  }, [minMessagesFilter])
-
-  useEffect(() => {
-    if (!profile?.id || !periodIso || !sellerIdsForRun.length) {
-      setPreview(null)
-      return undefined
-    }
-    let cancelled = false
+    setPreview(null)
+    if (!profileId || !from || !ids) return undefined
+    let alive = true
     const t = setTimeout(async () => {
-      setPreviewLoading(true)
       try {
-        const data = await previewAnalysisRun({
-          profileId: profile.id,
-          sellerUserIds: sellerIdsForRun,
-          periodFrom: periodIso.periodFrom,
-          periodTo: periodIso.periodTo,
-          maxConversations: parsedMaxConversations,
-          minMessages: parsedMinMessages,
-        })
-        if (!cancelled) setPreview(data)
+        const data = await previewAnalysisRun({ profileId, sellerUserIds: ids.split(','), periodFrom: from, periodTo: to, maxConversations: maxN, minMessages: minN })
+        if (alive) setPreview(data)
       } catch {
-        if (!cancelled) setPreview(null)
-      } finally {
-        if (!cancelled) setPreviewLoading(false)
+        if (alive) setPreview({ failed: true })
       }
     }, 450)
     return () => {
-      cancelled = true
+      alive = false
       clearTimeout(t)
     }
-  }, [profile?.id, periodIso, sellerIdsForRun, parsedMaxConversations, parsedMinMessages])
+  }, [profileId, ids, from, to, maxN, minN, previewTry])
 
-  const applyPeriodPreset = (mode) => {
-    setPeriodMode(mode)
-    if (mode === 'custom') return
-    const range = presetRange(Number(mode) || 7)
-    setDateFrom(range.dateFrom)
-    setDateTo(range.dateTo)
-  }
-
+  const runId = run?.id
+  const running = run?.status === 'running'
   useEffect(() => {
-    if (!run?.id || run.status !== 'running') return undefined
+    if (!runId || !running) return undefined
     const t = setInterval(async () => {
       try {
-        const { run: fresh } = await getAnalysisRun(run.id)
-        setRun(fresh)
-        if (fresh?.status === 'done') {
-          const res = await getAnalysisRunResults(fresh.id)
-          setResults(res.results || [])
-          toast.success('Análise concluída.')
-        } else if (fresh?.status === 'error') {
-          toast.error(fresh.error || 'Erro na análise.')
+        const { run: fresh } = await getAnalysisRun(runId)
+        if (!fresh) return
+        if (fresh.status !== 'running') clearInterval(t)
+        await showRun(fresh)
+        if (fresh.status === 'done') toast.success('Análise pronta.')
+      } catch (err) {
+        if (err?.response?.status === 404) {
+          clearInterval(t)
+          memory.set(runKey, null)
+          setRun((r) => ({ ...r, status: 'error', error: 'A análise não foi encontrada no servidor.' }))
         }
-      } catch {
-        /* poll */
       }
     }, 2500)
     return () => clearInterval(t)
-  }, [run, toast])
+  }, [runId, running, runKey, showRun, toast])
 
-  const handleRestoreDefaults = async () => {
-    if (!profile) return
-    try {
-      const { criteria, systemPrompt } = await fetchAnalysisDefaults()
-      setProfile({ ...profile, criteria, systemPrompt })
-      toast.success('Critérios padrão carregados. Clique em Salvar para persistir.')
-    } catch {
-      toast.error('Falha ao carregar padrão.')
-    }
-  }
-
-  const handleSaveProfile = async () => {
-    if (!profile) return
+  const saveCriteria = async () => {
     setSaving(true)
     try {
-      const payload = {
-        name: profile.name,
-        criteria: profile.criteria,
-        systemPrompt: profile.systemPrompt,
-        model: profile.model,
-        temperature: profile.temperature,
-        minMessages: profile.minMessages,
-        maxMessages: profile.maxMessages,
-        locale: profile.locale,
-      }
+      const { name, criteria, systemPrompt, model, temperature, minMessages, maxMessages, locale } = profile
+      const payload = { name, criteria: criteria.map((c) => ({ ...c, label: c.label.trim(), weight: Math.min(5, Math.max(0.1, Number(c.weight) || 1)) })), systemPrompt, model, temperature, minMessages, maxMessages, locale }
       const { profile: saved } = await saveAnalysisProfile(profile.id, payload)
+      setProfiles((list) => list.map((p) => (p.id === saved.id ? saved : p)))
       setProfile(saved)
       toast.success('Critérios salvos.')
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Falha ao salvar.')
+      toast.error(errorText(err, 'Não deu para salvar. Tente de novo.'))
     } finally {
       setSaving(false)
     }
   }
-
-  const handleRun = async () => {
-    if (!profile?.id) return
-    if (!aiOk) {
-      toast.error('IA não configurada no servidor (OPENAI_API_KEY).')
-      return
-    }
-    if (!sellerIdsForRun.length) {
-      toast.error('Selecione ao menos um vendedor.')
-      return
-    }
-    if (!periodIso) {
-      toast.error('Informe um período válido (data inicial e final).')
-      return
-    }
-    if (preview && preview.willAnalyze === 0) {
-      toast.error('Nenhuma conversa elegível no período selecionado.')
-      return
-    }
+  const restoreDefaults = async () => {
+    setRestoring(true)
     try {
-      const payload = {
-        profileId: profile.id,
-        sellerUserIds: sellerIdsForRun,
-        periodFrom: periodIso.periodFrom,
-        periodTo: periodIso.periodTo,
-      }
-      if (parsedMaxConversations) payload.maxConversations = parsedMaxConversations
-      payload.minMessages = parsedMinMessages
-      const { run: started } = await startAnalysisRun(payload)
-      setRun(started)
-      setResults([])
-      setTab('summary')
-      toast.info(
-        `Análise iniciada — ${preview?.willAnalyze ?? '…'} conversa(s). Isso pode levar alguns minutos.`,
-      )
+      const { criteria, systemPrompt } = await fetchAnalysisDefaults()
+      const { name, model, temperature, minMessages, maxMessages, locale } = stored
+      const { profile: saved } = await saveAnalysisProfile(stored.id, { name, model, temperature, minMessages, maxMessages, locale, criteria, systemPrompt })
+      setProfiles((list) => list.map((p) => (p.id === saved.id ? saved : p)))
+      setProfile(saved)
+      setRestore(false)
+      toast.success('Critérios originais de volta.')
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Falha ao iniciar análise.')
+      toast.error(errorText(err, 'Não deu para restaurar. Tente de novo.'))
+    } finally {
+      setRestoring(false)
     }
   }
-
-  const toggleSeller = (userId) => {
-    setSelectedSellers((prev) =>
-      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId],
-    )
+  const start = async () => {
+    setStarting(true)
+    try {
+      const { run: started } = await startAnalysisRun({ profileId, sellerUserIds: picked, periodFrom: from, periodTo: to, minMessages: minN, ...(maxN ? { maxConversations: maxN } : {}) })
+      memory.set(runKey, started.id)
+      setResults([])
+      setRun(started)
+      setTab('resumo')
+      setConfirm(false)
+    } catch (err) {
+      setConfirm(false)
+      toast.error(errorText(err, 'Não deu para começar. Tente de novo.'))
+    } finally {
+      setStarting(false)
+    }
   }
-
-  const narrative = run?.sellerSummaries?.narrative
-  const sellerRows = run?.sellerSummaries?.sellers || []
-  const orgIssues = run?.sellerSummaries?.orgTopIssues || []
   const accountName = impersonation?.name || user?.name || null
-
-  const handleDownloadGeneral = async () => {
-    if (!run?.id) return
-    setExportingGeneral(true)
+  const download = async (seller) => {
+    setDownloading(seller?.userId || 'geral')
     try {
-      const { results: allResults } = await getAnalysisRunResults(run.id, { limit: 500 })
-      downloadGeneralReport({
-        run,
-        profile,
-        results: allResults?.length ? allResults : results,
-        accountName,
-      })
-      toast.success('Relatório geral baixado.')
+      const { results: rows } = await getAnalysisRunResults(run.id, { limit: 500, ...(seller ? { sellerUserId: seller.userId } : {}) })
+      const used = profiles.find((p) => p.id === run.profileId) || stored
+      if (seller) downloadSellerReport({ run, profile: used, seller, results: rows || [], accountName })
+      else downloadGeneralReport({ run, profile: used, results: rows?.length ? rows : results, accountName })
+      toast.success(seller ? `Relatório de ${seller.sellerName} baixado.` : 'Relatório baixado.')
     } catch {
-      toast.error('Falha ao gerar relatório.')
+      toast.error('Não deu para baixar o relatório. Tente de novo.')
     } finally {
-      setExportingGeneral(false)
+      setDownloading('')
     }
   }
 
-  const handleDownloadSeller = async (seller) => {
-    if (!run?.id || !seller?.userId) return
-    setExportingSellerId(seller.userId)
-    try {
-      const { results: sellerResults } = await getAnalysisRunResults(run.id, {
-        sellerUserId: seller.userId,
-        limit: 500,
-      })
-      downloadSellerReport({
-        run,
-        profile,
-        seller,
-        results: sellerResults || [],
-        accountName,
-      })
-      toast.success(`Relatório de ${seller.sellerName} baixado.`)
-    } catch {
-      toast.error('Falha ao gerar relatório.')
-    } finally {
-      setExportingSellerId(null)
-    }
-  }
+  const will = preview?.willAnalyze ?? 0
+  const finished = run?.status === 'done' || run?.status === 'error'
+  const ready = Boolean(aiOk && !running && preview && !preview.failed && will > 0)
+  const forecast = !picked.length
+    ? 'Escolha pelo menos um vendedor.'
+    : !range
+      ? 'Escolha o período.'
+      : !preview
+        ? 'Contando as conversas'
+        : preview.failed
+          ? 'Não deu para contar as conversas.'
+          : !will
+            ? `Nenhuma conversa com ${preview.minMessages ?? minN} mensagens ou mais neste período.`
+            : preview.capped
+              ? `Vamos ler ${chats(will)}, de ${preview.totalEligible} no período.`
+              : `Vamos ler ${chats(will)}.`
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-20 text-slate-400">
-        <Loader2 className="h-6 w-6 animate-spin mr-2" /> Carregando…
-      </div>
+  let body
+  if (phase === 'failed') body = <ErrorState onRetry={load} />
+  else if (phase === 'loading') body = <ListSkeleton rows={6} avatar={false} />
+  else {
+    body = (
+      <>
+        {!aiOk ? <Notice tone="warn" title="A inteligência artificial não está ligada." className="mb-4 max-w-[760px]">Fale com o suporte do Vesto para ligar.</Notice> : null}
+        {isImpersonating ? <p className="mb-2 text-sm text-ink2">Conversas de {impersonation?.name || user?.name}.</p> : null}
+        <div className="max-w-[760px]">
+          <Step n={1} title={isOrgOwner ? 'Vendedores e período' : 'Período'}>
+            {isOrgOwner ? (
+              <div role="group" aria-label="Vendedores" className="flex flex-wrap gap-2">
+                {sellers.map((s) => {
+                  const on = picked.includes(s.userId)
+                  return (
+                    <button
+                      key={s.userId}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setPicked((list) => (on ? list.filter((id) => id !== s.userId) : [...list, s.userId]))}
+                      className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm transition-colors max-lg:h-11 ${on ? 'border-go bg-sel font-semibold text-ink' : 'border-line text-ink2 hover:text-ink'}`}
+                    >
+                      {on ? <Check size={16} strokeWidth={1.8} className="text-go" aria-hidden /> : null}
+                      {s.name}
+                    </button>
+                  )
+                })}
+              </div>
+            ) : null}
+            <PeriodTabs value={period} onChange={setPeriod} extras={[{ id: '90d', label: '90 dias' }]} />
+          </Step>
+          <Step n={2} title="Ler as conversas">
+            <p role="status" className="v-num -mt-1 text-sm text-ink2">{forecast}</p>
+            {preview?.failed ? <Button variant="secondary" onClick={() => setPreviewTry((n) => n + 1)}>Tentar de novo</Button> : <Button disabled={!ready} onClick={() => setConfirm(true)}>Analisar conversas</Button>}
+          </Step>
+          <Fold title="Mais opções" hint={`Conversas com ${minN} mensagens ou mais, ${maxN ? `no máximo ${maxN}` : 'até 500'}`}>
+            <div className="flex flex-wrap gap-4">
+              <div className="w-44"><Input label="Mínimo de mensagens" type="number" inputMode="numeric" min="2" max="50" value={min} onChange={(e) => setMin(e.target.value)} /></div>
+              <div className="w-44"><Input label="Máximo de conversas" type="number" inputMode="numeric" min="1" max="500" placeholder="Todas, até 500" value={max} onChange={(e) => setMax(e.target.value)} /></div>
+            </div>
+            <p className="mt-2 text-sm text-ink2">Contam só as mensagens do vendedor e do cliente. As automáticas ficam de fora.</p>
+          </Fold>
+          {profile ? (
+            <Fold title="Critérios" hint={`${(stored?.criteria || []).length} pontos avaliados em cada conversa`}>
+              <CriteriaPanel
+                profiles={profiles}
+                profile={profile}
+                dirty={dirty}
+                saving={saving}
+                onPick={(id) => setProfile(profiles.find((p) => p.id === id))}
+                onChange={(patch) => setProfile((p) => ({ ...p, ...patch }))}
+                onSave={saveCriteria}
+                onDiscard={() => setProfile(stored)}
+              />
+            </Fold>
+          ) : null}
+        </div>
+
+        <section className="mt-10" aria-label="Resultado">
+          {!run ? <div className="max-w-[760px]"><EmptyState title="O resultado aparece aqui">Toque em Analisar conversas para ver o que cada vendedor faz bem e o que pode melhorar.</EmptyState></div> : null}
+          {running ? (
+            <div className="max-w-[760px]">
+              <p role="status" className="v-num mb-3 text-sm">Lendo {run.doneConversations} de {chats(run.totalConversations)}. Pode sair desta tela.</p>
+              <CutBar value={run.doneConversations} max={run.totalConversations} />
+            </div>
+          ) : null}
+          {finished ? (
+            <>
+              {run.status === 'error' ? (
+                <Notice tone="err" title={results.length ? 'A análise parou no meio. O que ficou pronto está abaixo.' : 'A análise parou antes de ler as conversas.'} className="mb-5 max-w-[760px]">
+                  Tente analisar de novo.
+                </Notice>
+              ) : null}
+              {resultsFailed ? (
+                <ErrorState onRetry={() => showRun(run)} />
+              ) : (
+                <>
+                  <Tabs label="Resultado" tabs={[{ id: 'resumo', label: 'Resumo' }, { id: 'conversas', label: 'Conversas', count: results.length }]} active={tab} onChange={setTab} className="mb-6" />
+                  {tab === 'resumo' ? (
+                    <Summary summaries={run.sellerSummaries} onDownload={download} downloading={downloading} />
+                  ) : (
+                    <Conversations results={results} criteria={(profiles.find((p) => p.id === run.profileId) || stored)?.criteria || []} nameOf={nameOf} />
+                  )}
+                </>
+              )}
+            </>
+          ) : null}
+        </section>
+      </>
     )
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-semibold text-white">
-            <Brain className="h-6 w-6 text-accent-400" />
-            Análise de conversas (IA)
-          </h1>
-          <p className="mt-1 text-sm text-slate-400 max-w-2xl">
-            A IA analisa cada conversa dos vendedores selecionados, critério a critério, gera um resumo individual e um
-            panorama geral de onde a equipe está errando.
-          </p>
-        </div>
-        {!aiOk && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">
-            Configure <code className="text-amber-200">OPENAI_API_KEY</code> no backend.
-          </div>
-        )}
-      </div>
-
-      {isImpersonating && (
-        <div className="rounded-lg border border-accent-500/30 bg-accent-500/10 px-4 py-3 text-sm text-accent-100">
-          Modo admin — analisando o atendimento da conta{' '}
-          <strong>{impersonation?.name || user?.name}</strong>.
-        </div>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-1 space-y-4 p-4">
-          <h2 className="font-medium text-white">Critérios de avaliação</h2>
-          {profiles.length > 1 && (
-            <Select
-              value={profile?.id || ''}
-              onChange={(e) => setProfile(profiles.find((p) => p.id === e.target.value))}
-            >
-              {profiles.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-          )}
-          {profile && (
-            <>
-              <CriteriaEditor
-                criteria={profile.criteria || []}
-                onChange={(criteria) => setProfile({ ...profile, criteria })}
-              />
-              <textarea
-                className="w-full rounded-md border border-white/10 bg-brand-900 px-2 py-1.5 text-xs min-h-[200px]"
-                value={profile.systemPrompt || ''}
-                onChange={(e) => setProfile({ ...profile, systemPrompt: e.target.value })}
-                placeholder="Instruções gerais para a IA auditora"
-              />
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" type="button" onClick={handleRestoreDefaults}>
-                  Restaurar padrão atacado
-                </Button>
-                <Button size="sm" onClick={handleSaveProfile} disabled={saving}>
-                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  <span className="ml-1">Salvar critérios</span>
-                </Button>
-              </div>
-            </>
-          )}
-        </Card>
-
-        <Card className="lg:col-span-2 space-y-4 p-4">
-          <h2 className="font-medium text-white flex items-center gap-2">
-            <Users className="h-4 w-4" /> Vendedores e execução
-          </h2>
-
-          {isOrgOwner && (
-            <div className="flex flex-wrap gap-2">
-              {sellers.map((s) => (
-                <button
-                  key={s.userId}
-                  type="button"
-                  onClick={() => toggleSeller(s.userId)}
-                  className={`rounded-full px-3 py-1 text-sm border transition ${
-                    selectedSellers.includes(s.userId)
-                      ? 'border-accent-400 bg-accent-500/20 text-accent-100'
-                      : 'border-white/10 text-slate-400 hover:border-white/20'
-                  }`}
-                >
-                  {s.name}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="space-y-3">
-            <div>
-              <label className="text-xs text-slate-500 block mb-1">Período</label>
-              <div className="flex flex-wrap gap-2 mb-2">
-                {[
-                  { id: '7', label: '7 dias' },
-                  { id: '30', label: '30 dias' },
-                  { id: '90', label: '90 dias' },
-                  { id: 'custom', label: 'Personalizado' },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => applyPeriodPreset(opt.id)}
-                    className={`rounded-full px-3 py-1 text-sm border transition ${
-                      periodMode === opt.id
-                        ? 'border-accent-400 bg-accent-500/20 text-accent-100'
-                        : 'border-white/10 text-slate-400 hover:border-white/20'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-end gap-3">
-                <div>
-                  <label className="text-xs text-slate-500 block mb-1">De</label>
-                  <input
-                    type="date"
-                    className="rounded-md border border-white/10 bg-brand-900 px-2 py-1.5 text-sm text-white"
-                    value={dateFrom}
-                    onChange={(e) => {
-                      setDateFrom(e.target.value)
-                      setPeriodMode('custom')
-                    }}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-slate-500 block mb-1">Até</label>
-                  <input
-                    type="date"
-                    className="rounded-md border border-white/10 bg-brand-900 px-2 py-1.5 text-sm text-white"
-                    value={dateTo}
-                    onChange={(e) => {
-                      setDateTo(e.target.value)
-                      setPeriodMode('custom')
-                    }}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-slate-500 block mb-1">Mín. mensagens</label>
-                  <input
-                    type="number"
-                    min={2}
-                    max={50}
-                    title="Conversas com menos mensagens humanas são ignoradas"
-                    className="w-28 rounded-md border border-white/10 bg-brand-900 px-2 py-1.5 text-sm text-white"
-                    value={minMessagesFilter}
-                    onChange={(e) => setMinMessagesFilter(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-slate-500 block mb-1">Máx. conversas</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={500}
-                    placeholder="Todas"
-                    className="w-28 rounded-md border border-white/10 bg-brand-900 px-2 py-1.5 text-sm text-white"
-                    value={maxConversations}
-                    onChange={(e) => setMaxConversations(e.target.value)}
-                  />
-                </div>
-              </div>
-              <p className="text-xs text-slate-500 mt-2">
-                Só entram conversas com pelo menos o mínimo de mensagens (vendedor + cliente, sem bot/fluxo).
-                Limite de até 500 conversas por execução — deixe máx. vazio para analisar todas no período.
-              </p>
-            </div>
-
-            {(previewLoading || preview) && (
-              <div className="rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-300">
-                {previewLoading ? (
-                  <span className="flex items-center gap-2">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Contando conversas…
-                  </span>
-                ) : preview?.willAnalyze === 0 ? (
-                  `Nenhuma conversa elegível no período (mínimo ${preview?.minMessages ?? parsedMinMessages} mensagens humanas).`
-                ) : preview?.capped ? (
-                  <>
-                    <strong>{preview.willAnalyze}</strong> conversa(s) serão analisadas (de{' '}
-                    <strong>{preview.totalEligible}</strong> com ≥{preview.minMessages ?? parsedMinMessages} msgs no
-                    período).
-                  </>
-                ) : (
-                  <>
-                    <strong>{preview?.willAnalyze ?? 0}</strong> conversa(s) com ≥
-                    {preview?.minMessages ?? parsedMinMessages} mensagens serão analisadas.
-                  </>
-                )}
-              </div>
-            )}
-
-            <Button
-              onClick={handleRun}
-              disabled={!aiOk || run?.status === 'running' || previewLoading || !periodIso}
-            >
-              {run?.status === 'running' ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-1" />
-              ) : (
-                <Play className="h-4 w-4 mr-1" />
-              )}
-              Analisar conversas
-            </Button>
-          </div>
-
-          {run && (
-            <div className="rounded-lg border border-white/10 bg-white/5 p-3 text-sm">
-              <div className="flex justify-between text-slate-300 mb-2">
-                <span>Status: {run.status}</span>
-                <span>
-                  {run.doneConversations}/{run.totalConversations} conversas
-                </span>
-              </div>
-              {run.totalConversations > 0 && (
-                <div className="h-2 rounded-full bg-brand-800 overflow-hidden">
-                  <div
-                    className="h-full bg-accent-500 transition-all"
-                    style={{ width: `${Math.min(100, (run.doneConversations / run.totalConversations) * 100)}%` }}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </Card>
-      </div>
-
-      {run?.status === 'done' && (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className={`px-3 py-1.5 text-sm rounded-md ${tab === 'summary' ? 'bg-accent-500/20 text-accent-100' : 'text-slate-400'}`}
-                onClick={() => setTab('summary')}
-              >
-                Resumo geral
-              </button>
-              <button
-                type="button"
-                className={`px-3 py-1.5 text-sm rounded-md ${tab === 'conversations' ? 'bg-accent-500/20 text-accent-100' : 'text-slate-400'}`}
-                onClick={() => setTab('conversations')}
-              >
-                Por conversa ({results.length})
-              </button>
-            </div>
-            <Button
-              size="sm"
-              variant="secondary"
-              type="button"
-              onClick={handleDownloadGeneral}
-              disabled={exportingGeneral}
-            >
-              {exportingGeneral ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-1" />
-              ) : (
-                <Download className="h-4 w-4 mr-1" />
-              )}
-              Baixar relatório geral
-            </Button>
-          </div>
-
-          {tab === 'summary' && (
-            <div className="space-y-4">
-              {narrative && (
-                <Card className="p-4">
-                  <h3 className="font-medium text-white mb-2">Onde a equipe está errando</h3>
-                  <p className="text-sm text-slate-300 whitespace-pre-line">{narrative}</p>
-                </Card>
-              )}
-              {orgIssues.length > 0 && (
-                <Card className="p-4">
-                  <h3 className="font-medium text-white mb-3 flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 text-amber-400" />
-                    Falhas mais frequentes
-                  </h3>
-                  <ul className="space-y-2">
-                    {orgIssues.map((issue) => (
-                      <li key={issue.criterionId} className="flex justify-between text-sm text-slate-300">
-                        <span>{issue.label}</span>
-                        <span className="text-rose-300">{issue.count} ocorrências</span>
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
-              )}
-              <div className="grid gap-4 md:grid-cols-2">
-                {sellerRows.map((s) => (
-                  <Card key={s.userId} className="p-4">
-                    <div className="flex justify-between items-start mb-2 gap-2">
-                      <h4 className="font-medium text-white">{s.sellerName}</h4>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <ScoreBadge score={s.overallAvg} />
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          type="button"
-                          title="Baixar relatório individual"
-                          aria-label={`Baixar relatório de ${s.sellerName}`}
-                          onClick={() => handleDownloadSeller(s)}
-                          disabled={exportingSellerId === s.userId}
-                        >
-                          {exportingSellerId === s.userId ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Download className="h-4 w-4" />
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                    <p className="text-xs text-slate-500 mb-2">{s.conversationCount} conversa(s) analisada(s)</p>
-                    {s.topFailureAreas?.length > 0 && (
-                      <ul className="text-sm text-slate-400 space-y-1">
-                        {s.topFailureAreas.slice(0, 4).map((f) => (
-                          <li key={f.criterionId}>
-                            {f.label}: <span className="text-rose-300">{f.count}x</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </Card>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {tab === 'conversations' && (
-            <div className="space-y-3">
-              {results.length === 0 && (
-                <p className="text-slate-500 text-sm">Nenhum resultado neste lote.</p>
-              )}
-              {results.map((r) => (
-                <Card key={r.id} className="p-4">
-                  <button
-                    type="button"
-                    className="w-full text-left"
-                    onClick={() => setExpandedId(expandedId === r.id ? null : r.id)}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <MessageSquare className="h-4 w-4 text-slate-500" />
-                        <span className="font-medium text-white">{r.contactName || 'Contato'}</span>
-                        <ScoreBadge score={r.overallScore} />
-                      </div>
-                      <div className="flex items-center gap-2 text-slate-500 text-xs">
-                        {r.messageCount} msgs
-                        {expandedId === r.id ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                      </div>
-                    </div>
-                    <p className="mt-2 text-sm text-slate-400 line-clamp-2">{r.summary}</p>
-                  </button>
-                  {expandedId === r.id && (
-                    <div className="mt-4 pt-4 border-t border-white/10 space-y-4 text-sm">
-                      {r.resumoGeral?.momentoCritico && (
-                        <div className="rounded-md border border-amber-500/20 bg-amber-500/10 p-3">
-                          <p className="text-xs uppercase text-amber-200/80 mb-1">Momento crítico</p>
-                          <p className="text-slate-200">{r.resumoGeral.momentoCritico}</p>
-                        </div>
-                      )}
-                      {r.resumoGeral?.acaoPrioritaria && (
-                        <div className="rounded-md border border-accent-500/20 bg-accent-500/10 p-3">
-                          <p className="text-xs uppercase text-accent-200/80 mb-1">Ação prioritária</p>
-                          <p className="text-slate-200">{r.resumoGeral.acaoPrioritaria}</p>
-                        </div>
-                      )}
-                      {!r.resumoGeral?.momentoCritico && r.summary && (
-                        <p className="text-slate-300">{r.summary}</p>
-                      )}
-                      {r.strengths?.length > 0 && (
-                        <div>
-                          <p className="text-xs uppercase text-slate-500 mb-1">Pontos fortes</p>
-                          <ul className="list-disc pl-4 text-emerald-300/90">
-                            {r.strengths.map((w, i) => (
-                              <li key={i}>{w}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      {r.weaknesses?.length > 0 && (
-                        <div>
-                          <p className="text-xs uppercase text-slate-500 mb-1">Pontos fracos</p>
-                          <ul className="list-disc pl-4 text-slate-400">
-                            {r.weaknesses.map((w, i) => (
-                              <li key={i}>{w}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      {r.scores && Object.keys(r.scores).length > 0 && (
-                        <div>
-                          <p className="text-xs uppercase text-slate-500 mb-2">Notas por critério</p>
-                          <ul className="space-y-1">
-                            {(profile?.criteria || []).map((c) => {
-                              const nota = r.scores[c.id]
-                              if (nota == null) return null
-                              return (
-                                <li key={c.id} className="flex justify-between text-slate-300">
-                                  <span>{c.label}</span>
-                                  <ScoreBadge score={nota} />
-                                </li>
-                              )
-                            })}
-                          </ul>
-                        </div>
-                      )}
-                      {r.failures?.length > 0 && (
-                        <div>
-                          <p className="text-xs uppercase text-slate-500 mb-2">Análise por critério</p>
-                          <ul className="space-y-3">
-                            {r.failures.map((f, i) => (
-                              <li key={i} className="rounded-md bg-white/5 border border-white/10 p-3">
-                                <div className="flex justify-between items-start gap-2 mb-1">
-                                  <p className="font-medium text-white">{f.criterionName || f.criterionId}</p>
-                                  {f.nota != null && <ScoreBadge score={f.nota} />}
-                                </div>
-                                {f.issue && <p className="text-slate-300">{f.issue}</p>}
-                                {f.positiveQuote && (
-                                  <p className="text-emerald-300/90 italic mt-2 text-xs">
-                                    ✓ &ldquo;{f.positiveQuote}&rdquo;
-                                  </p>
-                                )}
-                                {f.quote && (
-                                  <p className="text-rose-300/90 italic mt-1 text-xs">
-                                    ✗ &ldquo;{f.quote}&rdquo;
-                                  </p>
-                                )}
-                                {f.suggestion && (
-                                  <p className="text-accent-300/90 mt-2 text-xs">→ {f.suggestion}</p>
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      <Link
-                        to={`/dashboard/chat?conversation=${r.conversationId}`}
-                        className="text-accent-400 hover:underline text-xs"
-                      >
-                        Abrir conversa no chat
-                      </Link>
-                    </div>
-                  )}
-                </Card>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-    </div>
+    <Page
+      title="Análise"
+      actions={
+        phase === 'ready' ? (
+          <Menu
+            items={[
+              { label: 'Baixar relatório', icon: Download, disabled: run?.status !== 'done' || Boolean(downloading), onSelect: () => download() },
+              { label: 'Restaurar critérios', icon: RotateCcw, disabled: !stored, onSelect: () => setRestore(true) },
+            ]}
+          />
+        ) : null
+      }
+    >
+      {body}
+      <ConfirmModal
+        isOpen={confirm}
+        onClose={() => !starting && setConfirm(false)}
+        onConfirm={start}
+        loading={starting}
+        variant="primary"
+        title={`Analisar ${chats(will)}?`}
+        message={<>A IA cobra por conversa lida.{dirty ? <span className="mt-2 block">Seus critérios mudaram e não foram salvos. A análise usa os que já estavam salvos.</span> : null}</>}
+        confirmLabel="Analisar"
+        loadingLabel="Começando"
+      />
+      <ConfirmModal
+        isOpen={restore}
+        onClose={() => !restoring && setRestore(false)}
+        onConfirm={restoreDefaults}
+        loading={restoring}
+        variant="primary"
+        title="Restaurar critérios?"
+        message="Seus critérios são trocados pelos originais."
+        confirmLabel="Restaurar"
+        loadingLabel="Restaurando"
+      />
+    </Page>
   )
 }

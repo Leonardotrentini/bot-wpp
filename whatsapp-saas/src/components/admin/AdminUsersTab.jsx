@@ -102,7 +102,7 @@ export function AdminUsersTab() {
           <>
             <Card padding={false} className={tableCardClass}>
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-brand-800 text-stone-400">
+                <thead className="border-b border-line text-ink2">
                   <tr>
                     {['Usuário', 'Empresa', 'Plano', 'WhatsApp', 'Último acesso', 'Criado em'].map((h) => (
                       <th key={h} className={`whitespace-nowrap px-3 py-3 font-medium ${h === 'Criado em' ? 'hidden 2xl:table-cell' : ''}`}>
@@ -114,22 +114,22 @@ export function AdminUsersTab() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-brand-800/80 text-stone-300">
+                <tbody className="divide-y divide-line text-ink2">
                   {d.users.map((u) => {
                     const staff = u.role === 'ADMIN'
                     return (
-                      <tr key={u.id} className="hover:bg-white/[0.03]">
+                      <tr key={u.id} className="hover:bg-s2">
                         <td className="px-3 py-3">
-                          <p className="flex items-center gap-2 font-medium text-stone-100">
+                          <p className="flex items-center gap-2 font-medium text-ink">
                             <span className="max-w-48 truncate" title={u.name}>{u.name}</span>
                             {staff && <Badge variant="warning" className="whitespace-nowrap">{u.staffLabel || 'Equipe'}</Badge>}
                             {(u.suspendedAt || u.organization?.suspended) && <Badge variant="muted" className="whitespace-nowrap">{u.suspendedAt ? 'Suspenso' : 'Empresa suspensa'}</Badge>}
                           </p>
-                          <p className="text-xs text-stone-400">{u.email}</p>
+                          <p className="text-xs text-ink2">{u.email}</p>
                         </td>
                         <td className="px-3 py-3">
-                          <span className="block max-w-44 truncate" title={u.organization?.name}>{u.organization?.name || '—'}</span>
-                          {u.organization && <span className="block text-xs text-stone-400">{u.organization.role === 'OWNER' ? 'Dono' : 'Vendedor'}</span>}
+                          <span className="block max-w-44 truncate" title={u.organization?.name}>{u.organization?.name || '–'}</span>
+                          {u.organization && <span className="block text-xs text-ink2">{u.organization.role === 'OWNER' ? 'Dono' : 'Vendedor'}</span>}
                         </td>
                         <td className="px-3 py-3">
                           {can('plans.manage') && plans.length ? (
@@ -148,11 +148,11 @@ export function AdminUsersTab() {
                               ))}
                             </select>
                           ) : (
-                            u.plan?.name || '—'
+                            u.plan?.name || '–'
                           )}
                         </td>
                         <td className="whitespace-nowrap px-3 py-3">{u.whatsappConnected == null ? 'Nunca conectou' : u.whatsappConnected ? 'Conectado' : 'Desconectado'}</td>
-                        <td className="whitespace-nowrap px-3 py-3">{u.lastSeenAt ? fmtAgo(u.lastSeenAt) : '—'}</td>
+                        <td className="whitespace-nowrap px-3 py-3">{u.lastSeenAt ? fmtAgo(u.lastSeenAt) : '–'}</td>
                         <td className="hidden whitespace-nowrap px-3 py-3 2xl:table-cell">{fmtDate(u.createdAt)}</td>
                         <td className={actionCellClass}>
                           <div className="flex justify-end gap-2">
@@ -169,7 +169,7 @@ export function AdminUsersTab() {
                   })}
                 </tbody>
               </table>
-              {!d.users.length && <p className="py-12 text-center text-sm text-stone-400">Nenhum usuário com esses filtros.</p>}
+              {!d.users.length && <p className="py-12 text-center text-sm text-ink2">Nenhum usuário com esses filtros.</p>}
             </Card>
             <Pager page={d.page} pageSize={d.pageSize} total={d.total} onChange={setPage} />
           </>
@@ -216,7 +216,7 @@ function ManageUserModal({ user, busy, onClose, onEdit, onSuspend, onDelete, onF
   return (
     <Modal isOpen onClose={() => !busy && onClose()} title={user.name}>
       <div className="space-y-5">
-        <p className="text-sm text-stone-400">{user.email}</p>
+        <p className="text-sm text-ink2">{user.email}</p>
         {can('features.manage') && (
           <div className="space-y-4">
             <Feature
@@ -235,7 +235,7 @@ function ManageUserModal({ user, busy, onClose, onEdit, onSuspend, onDelete, onF
             />
           </div>
         )}
-        {staff && <p className="text-sm text-stone-400">Pessoa da equipe: para suspender ou excluir, tire da equipe antes.</p>}
+        {staff && <p className="text-sm text-ink2">Pessoa da equipe: para suspender ou excluir, tire da equipe antes.</p>}
         <div className="flex flex-wrap gap-2">
           {can('users.manage') && (
             <Button variant="secondary" size="sm" disabled={busy} onClick={onEdit}>
@@ -262,8 +262,8 @@ function Feature({ title, description, ...toggle }) {
   return (
     <div className="flex items-center justify-between gap-4">
       <div>
-        <p className="text-sm font-medium text-stone-200">{title}</p>
-        <p className="text-sm text-stone-400">{description}</p>
+        <p className="text-sm font-medium text-ink2">{title}</p>
+        <p className="text-sm text-ink2">{description}</p>
       </div>
       <Toggle {...toggle} />
     </div>
@@ -287,7 +287,7 @@ function CreateUserModal({ busy, onClose, onSave }) {
           onSave(body)
         }}
       >
-        <p className="text-sm text-stone-400">A pessoa vira dona de uma empresa nova com o nome dela. Para um vendedor, abra a empresa e use Adicionar.</p>
+        <p className="text-sm text-ink2">A pessoa vira dona de uma empresa nova com o nome dela. Para um vendedor, abra a empresa e use Adicionar.</p>
         <Input label="Nome" autoFocus {...bind('name')} />
         <Input label="E-mail (login)" type="email" {...bind('email')} />
         <Input label="Senha inicial" type="password" revealable autoComplete="new-password" {...bind('password')} />

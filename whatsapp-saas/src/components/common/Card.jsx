@@ -1,8 +1,7 @@
-export function Card({ children, className = '', padding = true }) {
+/** Bloco com moldura. `padding={false}` quando o conteúdo cuida das próprias margens. */
+export function Card({ children, className = '', padding = true, ...props }) {
   return (
-    <div
-      className={`rounded-2xl border border-brand-800/90 bg-brand-900/45 shadow-xl shadow-black/25 backdrop-blur-sm transition hover:border-accent-500/15 ${padding ? 'p-5' : ''} ${className}`}
-    >
+    <div className={`rounded-xl border border-line bg-s1 text-ink ${padding ? 'p-5 max-lg:p-4' : ''} ${className}`} {...props}>
       {children}
     </div>
   )

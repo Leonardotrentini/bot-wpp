@@ -1,13 +1,13 @@
 const nf = new Intl.NumberFormat('pt-BR')
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
-export const fmtNumber = (n) => (n == null ? '—' : nf.format(n))
+export const fmtNumber = (n) => (n == null ? '–' : nf.format(n))
 /** plural(1, 'venda', 'vendas') → '1 venda' */
 export const plural = (n, one, many) => `${fmtNumber(n)} ${n === 1 ? one : many}`
-export const fmtMoney = (n) => (n == null ? '—' : money.format(n))
+export const fmtMoney = (n) => (n == null ? '–' : money.format(n))
 export const fmtDateTime = (iso) =>
-  iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'
-export const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—')
+  iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '–'
+export const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '–')
 /** 'YYYY-MM-DD' → 'DD/MM', sem passar por fuso. */
 export const fmtDay = (day) => `${day.slice(8, 10)}/${day.slice(5, 7)}`
 

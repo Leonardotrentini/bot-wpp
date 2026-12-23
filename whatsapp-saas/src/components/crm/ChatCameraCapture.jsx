@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Camera, Loader2, SwitchCamera, Video, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Camera, SwitchCamera, Video, X } from 'lucide-react'
 import { Button } from '../common/Button.jsx'
+import { Segmented } from '../common/Tabs.jsx'
+import { useOverlay } from '../../hooks/useOverlay.js'
 import { rememberCamPermission } from '../../lib/mediaPermissions.js'
 
 function pickVideoRecorderMime() {
@@ -21,8 +24,9 @@ function stopStream(stream) {
 }
 
 /**
- * Câmera full-screen (mobile). Foto via canvas (JPEG).
- * Vídeo só com MediaRecorder MP4; senão usa input nativo capture.
+ * Câmera em tela cheia no celular. A foto ou o vídeo volta para a conversa
+ * como anexo, com prévia e legenda: nada sai direto daqui.
+ * Vídeo só quando o aparelho grava MP4; senão abre o gravador dele.
  */
 export function ChatCameraCapture({ open, onClose, onCapture, onError }) {
   const videoRef = useRef(null)
@@ -71,7 +75,7 @@ export function ChatCameraCapture({ open, onClose, onCapture, onError }) {
   const startCamera = useCallback(
     async (nextFacing = facing) => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        onError?.('Câmera indisponível neste navegador.')
+        onError?.('Este navegador não abre a câmera.')
         return
       }
       setStarting(true)
@@ -95,7 +99,7 @@ export function ChatCameraCapture({ open, onClose, onCapture, onError }) {
         }
         setReady(true)
       } catch {
-        onError?.('Permita o acesso à câmera para tirar foto ou gravar vídeo.')
+        onError?.('Libere a câmera no navegador para tirar foto ou gravar vídeo.')
       } finally {
         setStarting(false)
       }
@@ -128,6 +132,8 @@ export function ChatCameraCapture({ open, onClose, onCapture, onError }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode])
 
+  const shellRef = useOverlay(open, closeAll)
+
   if (!open) return null
 
   async function flipCamera() {
@@ -150,7 +156,7 @@ export function ChatCameraCapture({ open, onClose, onCapture, onError }) {
     canvas.toBlob(
       (blob) => {
         if (!blob) {
-          onError?.('Não foi possível capturar a foto.')
+          onError?.('Não deu para tirar a foto. Tente de novo.')
           return
         }
         const file = new File([blob], `foto-${Date.now()}.jpg`, { type: 'image/jpeg' })
@@ -198,7 +204,7 @@ export function ChatCameraCapture({ open, onClose, onCapture, onError }) {
       setSeconds(0)
       timerRef.current = setInterval(() => setSeconds((s) => s + 1), 1000)
     } catch {
-      onError?.('Não foi possível gravar vídeo neste aparelho.')
+      onError?.('Não deu para gravar vídeo neste aparelho.')
       fileVideoRef.current?.click()
     }
   }
@@ -219,7 +225,7 @@ export function ChatCameraCapture({ open, onClose, onCapture, onError }) {
     }
   }
 
-  function confirmSend() {
+  function confirmUse() {
     if (!preview?.file) return
     onCapture?.(preview.file)
     if (preview.url) URL.revokeObjectURL(preview.url)
@@ -235,8 +241,10 @@ export function ChatCameraCapture({ open, onClose, onCapture, onError }) {
   const mm = String(Math.floor(seconds / 60)).padStart(1, '0')
   const ss = String(seconds % 60).padStart(2, '0')
 
-  return (
-    <div className="fixed inset-0 z-[95] flex flex-col bg-black lg:hidden" role="dialog" aria-modal="true">
+  const dark = 'grid h-11 w-11 place-items-center rounded-lg bg-[#000]/50 text-[#fff]'
+  const shutter = 'grid h-[72px] w-[72px] place-items-center rounded-full border-4 border-[#fff] disabled:opacity-40'
+  return createPortal(
+    <div ref={shellRef} tabIndex={-1} className="fixed inset-0 z-[198] flex flex-col bg-[#000] text-[#fff] outline-none" role="dialog" aria-modal="true" aria-label="Câmera">
       <input
         ref={fileVideoRef}
         type="file"
@@ -253,130 +261,82 @@ export function ChatCameraCapture({ open, onClose, onCapture, onError }) {
         }}
       />
 
-      <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <button
-          type="button"
-          onClick={closeAll}
-          className="rounded-full bg-black/40 p-2.5 text-white"
-          aria-label="Fechar câmera"
-        >
-          <X className="h-5 w-5" />
+      <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-[max(12px,env(safe-area-inset-top))]">
+        <button type="button" onClick={closeAll} className={dark} aria-label="Fechar câmera">
+          <X size={22} strokeWidth={1.6} />
         </button>
-        {!preview && (
-          <div className="inline-flex rounded-full bg-black/45 p-1">
-            <button
-              type="button"
-              onClick={() => setMode('photo')}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium ${
-                mode === 'photo' ? 'bg-accent-500 text-brand-950' : 'text-stone-200'
-              }`}
-            >
-              Foto
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!mp4Ok) {
-                  fileVideoRef.current?.click()
-                  return
-                }
-                setMode('video')
-              }}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium ${
-                mode === 'video' ? 'bg-accent-500 text-brand-950' : 'text-stone-200'
-              }`}
-            >
-              Vídeo
-            </button>
-          </div>
+        {preview ? null : (
+          <Segmented
+            label="O que gravar"
+            className="bg-bg"
+            value={mode}
+            onChange={(next) => {
+              if (next === 'video' && !mp4Ok) fileVideoRef.current?.click()
+              else setMode(next)
+            }}
+            options={[
+              { value: 'photo', label: 'Foto', disabled: recording },
+              { value: 'video', label: 'Vídeo', disabled: recording },
+            ]}
+          />
         )}
-        {!preview ? (
-          <button
-            type="button"
-            onClick={flipCamera}
-            className="rounded-full bg-black/40 p-2.5 text-white"
-            aria-label="Inverter câmera"
-          >
-            <SwitchCamera className="h-5 w-5" />
-          </button>
+        {preview || recording ? (
+          <span className="w-11" />
         ) : (
-          <span className="w-10" />
+          <button type="button" onClick={flipCamera} className={dark} aria-label="Virar câmera">
+            <SwitchCamera size={22} strokeWidth={1.6} />
+          </button>
         )}
       </div>
 
-      <div className="relative min-h-0 flex-1 bg-black">
+      <div className="relative min-h-0 flex-1">
         {preview ? (
           preview.type === 'video' ? (
             <video src={preview.url} controls playsInline className="h-full w-full object-contain" />
           ) : (
-            <img src={preview.url} alt="Prévia" className="h-full w-full object-contain" />
+            <img src={preview.url} alt="Foto tirada agora" className="h-full w-full object-contain" />
           )
         ) : (
           <>
             <video ref={videoRef} playsInline muted autoPlay className="h-full w-full object-cover" />
-            {(starting || !ready) && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/50">
-                <Loader2 className="h-8 w-8 animate-spin text-accent-300" />
-              </div>
-            )}
-            {recording && (
-              <div className="absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-red-600/90 px-3 py-1 text-xs font-semibold text-white">
-                REC {mm}:{ss}
-              </div>
-            )}
+            {starting ? <p className="absolute inset-0 grid place-items-center text-sm" role="status">Abrindo a câmera</p> : null}
+            {recording ? (
+              <p className="v-num absolute left-1/2 top-4 flex -translate-x-1/2 items-center gap-2 rounded-lg bg-[#000]/70 px-3 py-1.5 text-sm font-semibold" role="timer">
+                <span className="h-2 w-2 rounded-full bg-danger" aria-hidden /> {mm}:{ss}
+              </p>
+            ) : null}
           </>
         )}
       </div>
 
-      <div className="flex items-center justify-center gap-6 px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <div className="flex items-center justify-center gap-3 px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-5">
         {preview ? (
           <>
-            <Button type="button" variant="secondary" onClick={retake}>
+            <Button variant="secondary" size="lg" className="flex-1" onClick={retake}>
               Refazer
             </Button>
-            <Button type="button" onClick={confirmSend}>
-              Enviar
+            <Button size="lg" className="flex-1" onClick={confirmUse}>
+              {preview.type === 'video' ? 'Usar vídeo' : 'Usar foto'}
             </Button>
           </>
         ) : mode === 'photo' ? (
-          <button
-            type="button"
-            disabled={!ready || starting}
-            onClick={takePhoto}
-            className="flex h-18 w-18 items-center justify-center rounded-full border-4 border-white/80 bg-white/20 p-1 disabled:opacity-40"
-            aria-label="Tirar foto"
-            style={{ height: 72, width: 72 }}
-          >
-            <span className="flex h-full w-full items-center justify-center rounded-full bg-white text-brand-950">
-              <Camera className="h-7 w-7" />
+          <button type="button" disabled={!ready || starting} onClick={takePhoto} className={shutter} aria-label="Tirar foto">
+            <span className="grid h-14 w-14 place-items-center rounded-full bg-[#fff] text-[#111]">
+              <Camera size={26} strokeWidth={1.6} />
             </span>
           </button>
         ) : recording ? (
-          <button
-            type="button"
-            onClick={stopVideoRecording}
-            className="flex h-[72px] w-[72px] items-center justify-center rounded-full border-4 border-red-400 bg-red-500/30"
-            aria-label="Parar vídeo"
-          >
-            <span className="h-7 w-7 rounded-md bg-red-500" />
+          <button type="button" onClick={stopVideoRecording} className={shutter} aria-label="Parar vídeo">
+            <span className="h-7 w-7 rounded-md bg-danger" />
           </button>
         ) : (
-          <button
-            type="button"
-            disabled={!ready || starting}
-            onClick={startVideoRecording}
-            className="flex h-[72px] w-[72px] items-center justify-center rounded-full border-4 border-white/80 bg-white/15 text-white disabled:opacity-40"
-            aria-label="Gravar vídeo"
-          >
-            <Video className="h-7 w-7" />
+          <button type="button" disabled={!ready || starting} onClick={startVideoRecording} className={shutter} aria-label="Gravar vídeo">
+            <Video size={26} strokeWidth={1.6} />
           </button>
         )}
       </div>
-      {!mp4Ok && mode === 'photo' && (
-        <p className="px-4 pb-3 text-center text-[11px] text-stone-400">
-          Neste aparelho, vídeo pela câmera abre o gravador nativo (MP4).
-        </p>
-      )}
-    </div>
+      {!mp4Ok && mode === 'photo' ? <p className="px-4 pb-3 text-center text-xs text-[#fff]/80">Neste aparelho, o vídeo abre a câmera do próprio celular.</p> : null}
+    </div>,
+    document.body,
   )
 }

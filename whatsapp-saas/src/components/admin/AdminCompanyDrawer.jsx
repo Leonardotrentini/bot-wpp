@@ -72,11 +72,11 @@ export function AdminCompanyDrawer({ companyId, days, onClose, onChanged }) {
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <Situation situation={company.situation} />
-                <span className="text-sm text-stone-400">
+                <span className="text-sm text-ink2">
                   {company.suspendedReason ? `Motivo: ${company.suspendedReason}` : company.situation.reason || 'Tudo funcionando.'}
                 </span>
               </div>
-              <p className="text-sm text-stone-400">
+              <p className="text-sm text-ink2">
                 Cliente desde {fmtDate(company.createdAt)} · Plano {company.plan?.name || 'não definido'} · Último acesso{' '}
                 {company.lastSeenAt ? fmtAgo(company.lastSeenAt) : 'ainda não registrado'}
               </p>
@@ -114,34 +114,34 @@ export function AdminCompanyDrawer({ companyId, days, onClose, onChanged }) {
                   detail={company.sales ? plural(company.sales.count, 'venda', 'vendas') : 'Indisponível agora'}
                 />
               )}
-              <Stat label="Última mensagem" value={company.lastMessageAt ? fmtAgo(company.lastMessageAt) : '—'} detail={company.lastMessageAt ? null : `Nenhuma nos últimos ${days * 2} dias`} />
+              <Stat label="Última mensagem" value={company.lastMessageAt ? fmtAgo(company.lastMessageAt) : '–'} detail={company.lastMessageAt ? null : `Nenhuma nos últimos ${days * 2} dias`} />
             </div>
 
             <section>
-              <h3 className="mb-2 text-base font-semibold text-stone-100">Mensagens por dia</h3>
+              <h3 className="mb-2 text-base font-semibold text-ink">Mensagens por dia</h3>
               <MessagesChart daily={daily} height={190} />
             </section>
 
             <section>
               <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-base font-semibold text-stone-100">Pessoas ({members.length})</h3>
+                <h3 className="text-base font-semibold text-ink">Pessoas ({members.length})</h3>
                 {can('companies.manage') && (
                   <Button size="sm" variant="secondary" onClick={() => setModal({ type: 'add' })}>
                     <UserPlus className="h-4 w-4" /> Adicionar
                   </Button>
                 )}
               </div>
-              <ul className="divide-y divide-brand-800">
+              <ul className="divide-y divide-line">
                 {members.map((m) => (
                   <li key={m.userId} className="space-y-2 py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="flex flex-wrap items-center gap-2 font-medium text-stone-100">
+                        <p className="flex flex-wrap items-center gap-2 font-medium text-ink">
                           {m.name}
                           {m.isStaff && <Badge variant="warning">Equipe</Badge>}
                           {m.suspendedAt && <Badge variant="muted">Suspenso</Badge>}
                         </p>
-                        <p className="truncate text-sm text-stone-400">{m.email}</p>
+                        <p className="truncate text-sm text-ink2">{m.email}</p>
                       </div>
                       {can('companies.manage') ? (
                         <select
@@ -155,10 +155,10 @@ export function AdminCompanyDrawer({ companyId, days, onClose, onChanged }) {
                           <option value="SELLER">Vendedor</option>
                         </select>
                       ) : (
-                        <span className="text-sm text-stone-400">{m.role === 'OWNER' ? 'Dono' : 'Vendedor'}</span>
+                        <span className="text-sm text-ink2">{m.role === 'OWNER' ? 'Dono' : 'Vendedor'}</span>
                       )}
                     </div>
-                    <p className="text-sm text-stone-400">
+                    <p className="text-sm text-ink2">
                       WhatsApp: {m.whatsapp ? `${WHATSAPP_STATE[m.whatsapp.state] || m.whatsapp.state}${m.whatsapp.phone ? ` (${m.whatsapp.phone})` : ''}` : 'nunca conectou'} · Acesso:{' '}
                       {m.lastSeenAt ? fmtAgo(m.lastSeenAt) : 'ainda não registrado'}
                     </p>
@@ -177,26 +177,26 @@ export function AdminCompanyDrawer({ companyId, days, onClose, onChanged }) {
                     </div>
                   </li>
                 ))}
-                {!members.length && <li className="py-4 text-sm text-stone-400">Ninguém tem acesso a esta empresa.</li>}
+                {!members.length && <li className="py-4 text-sm text-ink2">Ninguém tem acesso a esta empresa.</li>}
               </ul>
             </section>
 
             {audit && (
               <section>
-                <h3 className="mb-2 text-base font-semibold text-stone-100">Últimas ações da equipe</h3>
+                <h3 className="mb-2 text-base font-semibold text-ink">Últimas ações da equipe</h3>
                 {audit.length ? (
                   <ul className="space-y-2 text-sm">
                     {audit.map((a) => (
-                      <li key={a.id} className="flex justify-between gap-4 text-stone-300">
+                      <li key={a.id} className="flex justify-between gap-4 text-ink2">
                         <span>
                           {a.actor.name}: {AUDIT_ACTIONS[a.action] || a.action}
                         </span>
-                        <span className="shrink-0 text-stone-400">{fmtDateTime(a.createdAt)}</span>
+                        <span className="shrink-0 text-ink2">{fmtDateTime(a.createdAt)}</span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-sm text-stone-400">Nenhuma ação registrada.</p>
+                  <p className="text-sm text-ink2">Nenhuma ação registrada.</p>
                 )}
               </section>
             )}

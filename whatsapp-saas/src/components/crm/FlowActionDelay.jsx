@@ -1,57 +1,24 @@
-import { Clock } from 'lucide-react'
-import { Input } from '../common/Input.jsx'
-import { Select } from '../common/Select.jsx'
+import { X } from 'lucide-react'
+import { IconButton } from '../common/Button.jsx'
+import { InlineSelect, NumberField } from './flows/fields.jsx'
 import { buildActionDelayPatch, getActionDelayUi, maxDelayForUnit } from '../../lib/flowActionDelay.js'
 
-export function FlowActionDelay({ action, onChange, isFirst = false }) {
-  const delay = getActionDelayUi(action)
-  const max = maxDelayForUnit(delay.unit)
-
+/** "Esperar 2 horas antes deste passo". Zero tira a espera. */
+export function FlowActionDelay({ action, onChange }) {
+  const { value, unit } = getActionDelayUi(action)
   return (
-    <div className="rounded-lg border border-brand-800/80 bg-brand-950/40 p-2.5">
-      <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-stone-400">
-        <Clock className="h-3.5 w-3.5 text-accent-400" />
-        {isFirst ? 'Aguardar antes de começar' : 'Aguardar antes desta ação'}
-      </div>
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-[100px] flex-1">
-          <Input
-            label="Tempo"
-            type="number"
-            min={0}
-            max={max}
-            value={delay.value}
-            onChange={(e) => {
-              const n = Math.max(0, Number(e.target.value) || 0)
-              onChange(buildActionDelayPatch(n, delay.unit))
-            }}
-          />
-        </div>
-        <div className="w-32">
-          <p className="mb-1.5 text-sm font-medium text-stone-300">Unidade</p>
-          <Select
-            value={delay.unit}
-            onChange={(e) => {
-              const unit =
-                e.target.value === 'seconds' || e.target.value === 'hours' ? e.target.value : 'minutes'
-              onChange(buildActionDelayPatch(delay.value, unit))
-            }}
-          >
-            <option value="seconds">Segundos</option>
-            <option value="minutes">Minutos</option>
-            <option value="hours">Horas</option>
-          </Select>
-        </div>
-      </div>
-      <p className="mt-1.5 text-[11px] text-stone-500">
-        {delay.value > 0
-          ? isFirst
-            ? 'O fluxo espera esse tempo após o gatilho antes da primeira ação.'
-            : 'O fluxo espera esse tempo após a ação anterior antes de executar esta.'
-          : isFirst
-            ? 'Deixe 0 para executar assim que o gatilho disparar.'
-            : 'Deixe 0 para executar logo após a ação anterior.'}
-      </p>
+    <div className="flex flex-wrap items-center gap-2 text-sm text-ink2">
+      Esperar
+      <NumberField label="Tempo de espera" min={1} max={maxDelayForUnit(unit)} value={value} onChange={(n) => onChange(buildActionDelayPatch(n, unit))} className="w-[72px]" />
+      <InlineSelect
+        label="Unidade da espera"
+        value={unit}
+        menu={140}
+        options={[['seconds', value === 1 ? 'segundo' : 'segundos'], ['minutes', value === 1 ? 'minuto' : 'minutos'], ['hours', value === 1 ? 'hora' : 'horas']]}
+        onChange={(u) => onChange(buildActionDelayPatch(Math.min(value, maxDelayForUnit(u)), u))}
+      />
+      <span className="max-lg:hidden">antes deste passo</span>
+      <IconButton icon={X} size={18} label="Tirar a espera" onClick={() => onChange(buildActionDelayPatch(0, 'minutes'))} />
     </div>
   )
 }

@@ -3,6 +3,7 @@ import {
   addWidgetToLayout,
   loadReportLayout,
   moveWidgetInLayout,
+  placeWidgetInLayout,
   removeWidgetFromLayout,
   resetReportLayout,
   saveReportLayout,
@@ -65,6 +66,13 @@ export function useReportLayout(userId) {
     [persist],
   )
 
+  const placeWidget = useCallback(
+    (widgetId, target) => {
+      persist((prev) => placeWidgetInLayout(prev, widgetId, target))
+    },
+    [persist],
+  )
+
   const restoreDefault = useCallback(() => {
     const next = resetReportLayout(userId)
     setLayout(next)
@@ -80,6 +88,7 @@ export function useReportLayout(userId) {
     addWidget,
     removeWidget,
     moveWidget,
+    placeWidget,
     restoreDefault,
   }
 }

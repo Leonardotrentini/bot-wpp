@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 import { useEffect } from 'react'
-import { BrandLogo } from '../components/common/BrandLogo.jsx'
-import { MiniMarkdown } from '../lib/miniMarkdown.jsx'
+import { LandingFooter } from '../components/layout/LandingFooter.jsx'
+import { LandingHeader } from '../components/layout/LandingHeader.jsx'
+import { headingId, MiniMarkdown } from '../lib/miniMarkdown.jsx'
 import legalRaw from '../content/legal/politica-privacidade-vesto.md?raw'
 
 /**
@@ -21,33 +22,41 @@ function splitLegal(raw) {
 
 const PARTS = splitLegal(legalRaw)
 
-function LegalPage({ kind }) {
-  const isTerms = kind === 'termos'
-  const title = isTerms ? 'Termos de Uso' : 'Política de Privacidade'
+const TABS = [
+  { to: '/privacidade', kind: 'privacidade', label: 'Privacidade' },
+  { to: '/termos', kind: 'termos', label: 'Termos de uso' },
+]
+const sectionsOf = (source) => [...source.matchAll(/^## (.+)$/gm)].map((m) => m[1].trim())
 
+function LegalPage({ kind }) {
+  const source = PARTS[kind]
+  const sections = sectionsOf(source)
   useEffect(() => {
-    document.title = `${title} — Vesto Group`
-  }, [title])
+    document.title = `${kind === 'termos' ? 'Termos de uso' : 'Política de privacidade'} · Vesto`
+    window.scrollTo(0, 0)
+  }, [kind])
 
   return (
-    <div className="min-h-screen bg-brand-950 text-stone-300">
-      <header className="border-b border-brand-800">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
-          <Link to="/" aria-label="Vesto Group"><BrandLogo /></Link>
-          <nav className="flex gap-5 text-sm">
-            <Link to="/privacidade" className={isTerms ? 'text-stone-400 hover:text-accent-400' : 'font-semibold text-accent-400'}>Privacidade</Link>
-            <Link to="/termos" className={isTerms ? 'font-semibold text-accent-400' : 'text-stone-400 hover:text-accent-400'}>Termos de Uso</Link>
-          </nav>
+    <div className="min-h-dvh bg-bg text-ink">
+      <LandingHeader simple />
+      <div className="mx-auto max-w-[1160px] px-5 pb-16 pt-6 lg:px-8 lg:pt-10">
+        <nav aria-label="Documentos" className="mb-6 flex gap-5">
+          {TABS.map((t) => (
+            <Link key={t.kind} to={t.to} aria-current={t.kind === kind ? 'page' : undefined} className={`relative pb-3 pt-3 text-[15px] ${t.kind === kind ? 'v-cut-x font-semibold' : 'font-medium text-ink2 hover:text-ink'}`}>{t.label}</Link>
+          ))}
+        </nav>
+        <div className="flex gap-16">
+          {sections.length > 1 ? (
+            <nav aria-label="Neste documento" className="sticky top-24 hidden w-[240px] shrink-0 self-start lg:block">
+              <ul className="space-y-0.5">
+                {sections.map((s) => <li key={s}><a href={`#${headingId(s)}`} className="block py-1 text-sm text-ink2 hover:text-ink">{s}</a></li>)}
+              </ul>
+            </nav>
+          ) : null}
+          <main className="min-w-0 max-w-[68ch] flex-1 text-base leading-7 text-ink2"><MiniMarkdown source={source} /></main>
         </div>
-      </header>
-      <main className="mx-auto max-w-3xl px-4 py-10 text-[15px]">
-        <article>
-          <MiniMarkdown source={isTerms ? PARTS.termos : PARTS.privacidade} />
-        </article>
-      </main>
-      <footer className="border-t border-brand-800 py-8 text-center text-xs text-stone-500">
-        © {new Date().getFullYear()} Vesto Group. Todos os direitos reservados.
-      </footer>
+      </div>
+      <LandingFooter />
     </div>
   )
 }

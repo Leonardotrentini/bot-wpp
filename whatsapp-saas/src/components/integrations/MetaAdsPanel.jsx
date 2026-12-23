@@ -1,373 +1,208 @@
-import { useCallback, useState } from 'react'
-import {
-  BarChart3,
-  Loader2,
-  RefreshCw,
-  Image as ImageIcon,
-  AlertCircle,
-  CheckCircle2,
-  ExternalLink,
-} from 'lucide-react'
-import { Input } from '../common/Input.jsx'
-import { Button } from '../common/Button.jsx'
-import { Toggle } from '../common/Toggle.jsx'
-import { Badge } from '../common/Badge.jsx'
-import { useToast } from '../../contexts/ToastContext.jsx'
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { ExternalLink, Image as ImageIcon } from 'lucide-react'
+import { ago } from '../../lib/relativeTime.js'
 import { getMetaAdsDashboard, testMetaAdsConnection } from '../../services/api.js'
+import { Button } from '../common/Button.jsx'
+import { Input } from '../common/Input.jsx'
+import { ListSkeleton } from '../common/Skeleton.jsx'
+import { EmptyState, ErrorState, Notice } from '../common/States.jsx'
+import { Segmented } from '../common/Tabs.jsx'
+import { Toggle } from '../common/Toggle.jsx'
+import { errorText } from '../settings/helpers.js'
+import { Fold, Step } from './ui.jsx'
 
 const PERIODS = [
-  { id: 'today', label: 'Hoje' },
-  { id: '7d', label: '7 dias' },
-  { id: '30d', label: '30 dias' },
-  { id: 'month', label: 'Este mês' },
+  { value: 'today', label: 'Hoje' },
+  { value: '7d', label: '7 dias' },
+  { value: '30d', label: '30 dias' },
+  { value: 'month', label: 'Este mês' },
 ]
+const cash = (v, currency = 'BRL') => (v == null ? 'sem dado' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(v))
+const count = (v) => (v == null ? 'sem dado' : new Intl.NumberFormat('pt-BR').format(v))
+const AD_STATUS = { ACTIVE: 'No ar', ENABLED: 'No ar', PAUSED: 'Pausado', CAMPAIGN_PAUSED: 'Campanha pausada', ADSET_PAUSED: 'Conjunto pausado', ARCHIVED: 'Arquivado', DELETED: 'Excluído', DISAPPROVED: 'Reprovado', PENDING_REVIEW: 'Em análise', IN_PROCESS: 'Em análise', WITH_ISSUES: 'Com problema' }
 
-function formatMoney(value, currency = 'BRL') {
-  if (value == null) return '—'
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(value)
+function Results({ data, currency }) {
+  const s = data.summary || {}
+  const cards = [['Gasto', cash(s.spend, currency)], ['Vezes que apareceu', count(s.impressions)], ['Cliques', count(s.clicks)], ['Custo por clique', cash(s.cpc, currency)]]
+  const campaigns = data.campaigns || []
+  const ads = data.creatives || []
+  return (
+    <>
+      <dl className="grid grid-cols-4 border-y border-line max-lg:grid-cols-2">
+        {cards.map(([label, value]) => (
+          <div key={label} className="py-4 pr-4">
+            <dt className="text-sm text-ink2">{label}</dt>
+            <dd className="v-title v-num mt-1 text-xl leading-7">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {campaigns.length ? (
+        <div className="mt-8">
+          <h3 className="mb-2 text-base font-semibold">Campanhas</h3>
+          <table className="w-full text-left text-sm max-lg:hidden">
+            <thead>
+              <tr className="text-xs text-ink3 [&>th]:py-2.5 [&>th]:font-normal">
+                <th>Campanha</th><th className="text-right">Gasto</th><th className="text-right">Apareceu</th><th className="text-right">Cliques</th><th className="text-right">Por clique</th>
+              </tr>
+            </thead>
+            <tbody>
+              {campaigns.map((c) => (
+                <tr key={c.id} className="h-[46px] border-t border-line [&>td+td]:v-num [&>td+td]:pl-4 [&>td+td]:text-right">
+                  <td className="font-semibold">{c.name}</td><td>{cash(c.spend, currency)}</td><td>{count(c.impressions)}</td><td>{count(c.clicks)}</td><td>{cash(c.cpc, currency)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <ul className="divide-y divide-line border-t border-line lg:hidden">
+            {campaigns.map((c) => (
+              <li key={c.id} className="py-3">
+                <p className="flex gap-3 text-[15px] font-semibold"><span className="min-w-0 flex-1">{c.name}</span><span className="v-num">{cash(c.spend, currency)}</span></p>
+                <p className="v-num text-sm text-ink2">{count(c.clicks)} cliques, {cash(c.cpc, currency)} cada</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {ads.length ? (
+        <div className="mt-8">
+          <h3 className="mb-2 text-base font-semibold">Anúncios</h3>
+          <ul className="grid grid-cols-2 gap-x-8 border-t border-line max-lg:grid-cols-1">
+            {ads.map((a) => (
+              <li key={a.id} className="flex gap-3 border-b border-line py-3.5">
+                <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-s2">
+                  {a.thumbnailUrl ? <img src={a.thumbnailUrl} alt="" className="h-full w-full object-cover" /> : <ImageIcon size={22} strokeWidth={1.6} className="text-ink3" aria-hidden />}
+                </span>
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="flex items-baseline gap-3"><b className="min-w-0 flex-1 truncate font-semibold" title={a.name}>{a.name}</b><span className="shrink-0 text-ink2">{AD_STATUS[String(a.status || '').toUpperCase()] || 'Parado'}</span></p>
+                  <p className="truncate text-ink2">{a.campaignName}</p>
+                  {a.title || a.body ? <p className="mt-0.5 line-clamp-2 text-ink3">{[a.title, a.body].filter(Boolean).join('. ')}</p> : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </>
+  )
 }
 
-function formatNumber(value) {
-  if (value == null) return '—'
-  return new Intl.NumberFormat('pt-BR').format(value)
-}
-
-function formatWhen(iso) {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
-function statusVariant(status) {
-  const s = String(status || '').toUpperCase()
-  if (s === 'ACTIVE' || s === 'ENABLED') return 'success'
-  if (s === 'PAUSED') return 'muted'
-  return 'muted'
-}
-
-function adsBadge(meta) {
-  if (meta?.adsConnected) return { variant: 'success', label: 'Anúncios ativo' }
-  if (meta?.adsVerified) return { variant: 'success', label: 'Conta verificada' }
-  if (meta?.adsConfigured) return { variant: 'muted', label: 'Credenciais salvas' }
-  return { variant: 'muted', label: 'Anúncios não configurado' }
-}
-
-export function MetaAdsPanel({ form, setForm, meta, onConfirmAccount, confirming }) {
-  const toast = useToast()
+/** Conta de anúncios: resultado em cima; ID, chave e teste embaixo. */
+export function MetaAdsPanel({ form, setForm, meta, onSave, saving, ref }) {
   const [period, setPeriod] = useState('7d')
+  const [data, setData] = useState(null)
+  const [failed, setFailed] = useState('')
   const [loading, setLoading] = useState(false)
   const [testing, setTesting] = useState(false)
-  const [testResult, setTestResult] = useState(null)
-  const [dashboard, setDashboard] = useState(null)
+  const [test, setTest] = useState(null)
+  const seq = useRef(0)
+  const active = Boolean(meta?.adsEnabled && (meta?.adsConnected || meta?.adsConfigured))
 
-  const canFetch = Boolean(meta?.adsConnected || (form.adAccountId?.trim() && meta?.adsConfigured))
-  const canTest = Boolean(form.adAccountId?.trim())
-  const canConfirmAccount = Boolean(testResult?.ok && testResult?.matchesRequested && onConfirmAccount)
-
-  const loadDashboard = useCallback(async (overridePeriod) => {
-    if (!meta?.adsEnabled) return
-    const activePeriod = overridePeriod || period
+  const load = useCallback(async () => {
+    if (!active) return
+    const mine = ++seq.current
     setLoading(true)
+    setFailed('')
     try {
-      const { data } = await getMetaAdsDashboard(activePeriod)
-      setDashboard(data)
+      const { data: d } = await getMetaAdsDashboard(period)
+      if (mine === seq.current) setData(d)
     } catch (err) {
-      setDashboard(null)
-      toast.error(err?.response?.data?.message || 'Falha ao carregar dados de anúncios.')
+      if (mine === seq.current) {
+        setData(null)
+        setFailed(errorText(err, 'A Meta não respondeu. Tente de novo.'))
+      }
     } finally {
-      setLoading(false)
+      if (mine === seq.current) setLoading(false)
     }
-  }, [meta?.adsEnabled, period, toast])
+  }, [active, period])
+  useEffect(() => {
+    load()
+  }, [load])
+  useImperativeHandle(ref, () => ({ reload: load }), [load])
 
-  const handleTest = async () => {
+  const runTest = async () => {
     const adAccountId = form.adAccountId.trim()
-    if (!adAccountId) {
-      toast.error('Informe o ID da conta de anúncios.')
-      return
-    }
     setTesting(true)
-    setTestResult(null)
+    setTest(null)
     try {
-      const payload = { adAccountId }
-      if (form.adsAccessToken.trim()) {
-        payload.adsAccessToken = form.adsAccessToken.trim()
-      }
-      const { data } = await testMetaAdsConnection(payload)
-      setTestResult(data)
-      if (data.account?.id) {
-        setForm((f) => ({ ...f, adAccountId: data.account.id }))
-      }
-      if (data.ok && data.matchesRequested) {
-        toast.success(data.message || 'Conexão confirmada.')
-      } else {
-        toast.error(data.message || 'A Meta devolveu outra conta. Confira o ID.')
-      }
+      const token = form.adsAccessToken.trim()
+      const { data: d } = await testMetaAdsConnection({ adAccountId, ...(token ? { adsAccessToken: token } : {}) })
+      setTest(d)
+      if (d.account?.id) setForm((f) => ({ ...f, adAccountId: d.account.id }))
     } catch (err) {
-      setTestResult(null)
-      toast.error(err?.response?.data?.message || 'Falha ao testar conta de anúncios.')
+      setTest({ ok: false, message: errorText(err, 'A Meta não respondeu. Tente de novo.') })
     } finally {
       setTesting(false)
     }
   }
-
-  const handleConfirmAccount = async () => {
-    if (!canConfirmAccount) return
-    await onConfirmAccount()
+  const confirmed = Boolean(test?.ok && test?.matchesRequested)
+  const confirm = async () => {
+    if (await onSave('Conta de anúncios salva.')) setTest(null)
   }
+  const edit = (key) => (e) => {
+    setTest(null)
+    setForm((f) => ({ ...f, [key]: e.target.value }))
+  }
+  const currency = data?.account?.currency || 'BRL'
+  const nothing = data && !Number(data.summary?.spend) && !Number(data.summary?.impressions) && !(data.campaigns || []).length
 
-  const currency = dashboard?.account?.currency || 'BRL'
-  const badge = adsBadge(meta)
-
-  return (
-    <div className="space-y-4 rounded-xl border border-brand-800 bg-brand-950/20 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="rounded-lg bg-[#1877F2]/10 p-2 text-[#4d9fff]">
-            <BarChart3 className="h-5 w-5" />
-          </div>
-          <div>
-            <h4 className="text-sm font-semibold text-stone-100">Conta de Anúncios</h4>
-            <p className="mt-1 text-xs text-stone-500">
-              Leia gastos, campanhas e criativos via Marketing API (token manual).
-            </p>
-            <Badge variant={badge.variant} className="mt-2">
-              {badge.label}
-            </Badge>
-            {meta?.adsVerified && !meta?.adsEnabled ? (
-              <p className="mt-1 text-[11px] text-stone-500">
-                Ative o toggle abaixo e salve para sincronizar gastos e criativos.
-              </p>
-            ) : null}
-          </div>
+  const setup = (
+    <div className="max-w-[640px]">
+      <Step
+        title={active ? undefined : 'Ligar a conta de anúncios'}
+        hint={active ? undefined : 'Mostra quanto você gastou e quais anúncios trazem contatos.'}
+      >
+        <div>
+          <Input label="Número da conta de anúncios" placeholder="act_123456789 ou só os números" value={form.adAccountId} onChange={edit('adAccountId')} autoComplete="off" />
+          <p className="mt-1.5 text-sm text-ink2">No Gerenciador de Anúncios, em Configurações da conta.</p>
         </div>
-        <a
-          href="https://business.facebook.com/settings/system-users"
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 text-xs text-accent-400 hover:text-accent-300"
-        >
-          System Users <ExternalLink className="h-3.5 w-3.5" />
-        </a>
-      </div>
-
-      <Input
-        label="ID da conta de anúncios"
-        placeholder="Ex.: act_123456789 ou só os números"
-        value={form.adAccountId}
-        onChange={(e) => {
-          setTestResult(null)
-          setForm((f) => ({ ...f, adAccountId: e.target.value }))
-        }}
-      />
-      <p className="-mt-2 text-xs text-stone-500">
-        Encontre em{' '}
-        <strong className="text-stone-400">Gerenciador de Anúncios → Configurações da conta</strong> — ID no formato{' '}
-        <code className="text-stone-400">act_XXXXXXXXX</code>.
-      </p>
-
-      <Input
-        label="Token da Marketing API (opcional)"
-        type="password"
-        placeholder={
-          meta?.hasAdsAccessToken
-            ? `Salvo (${meta.adsAccessTokenHint}) — deixe vazio para manter`
-            : 'Cole token com ads_read — ou use o mesmo da CAPI se tiver a permissão'
-        }
-        value={form.adsAccessToken}
-        onChange={(e) => {
-          setTestResult(null)
-          setForm((f) => ({ ...f, adsAccessToken: e.target.value }))
-        }}
-      />
-      <p className="-mt-2 text-xs text-stone-500">
-        No Business Manager: System User → Gerar token → permissão <strong className="text-stone-400">ads_read</strong>{' '}
-        na conta de anúncios. Se o token da CAPI já tiver <code className="text-stone-400">ads_read</code>, não precisa
-        colar outro.
-      </p>
-
-      <Toggle
-        checked={form.adsEnabled}
-        onChange={(v) => setForm((f) => ({ ...f, adsEnabled: v }))}
-        label="Ativar leitura de gastos e criativos"
-      />
-
-      {meta?.lastAdsSyncAt && (
-        <div className="flex items-start gap-2 rounded-xl border border-brand-800 bg-brand-900/40 px-3 py-2.5 text-xs">
-          {meta.lastAdsError ? (
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-          ) : (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-          )}
-          <div>
-            <p className="text-stone-300">Última sincronização: {formatWhen(meta.lastAdsSyncAt)}</p>
-            {meta.lastAdsError ? <p className="mt-1 text-red-300">{meta.lastAdsError}</p> : null}
-          </div>
-        </div>
-      )}
-
-      {testResult?.account ? (
-        <div
-          className={`rounded-xl border px-3 py-2.5 text-xs ${
-            testResult.ok && testResult.matchesRequested
-              ? 'border-emerald-800/70 bg-emerald-950/30'
-              : 'border-amber-800/70 bg-amber-950/30'
-          }`}
-        >
-          <p className="font-medium text-stone-100">{testResult.account.name}</p>
-          <p className="mt-0.5 font-mono text-stone-300">{testResult.account.id}</p>
-          <p className="mt-0.5 text-stone-500">
-            {testResult.account.currency}
-            {testResult.requestedAdAccountId && testResult.requestedAdAccountId !== testResult.account.id
-              ? ` · você pediu ${testResult.requestedAdAccountId}`
-              : ''}
+        <div>
+          <Input
+            label="Chave da conta de anúncios (opcional)"
+            type="password"
+            autoComplete="off"
+            placeholder={meta?.hasAdsAccessToken ? `Salva, ${meta.adsAccessTokenHint}. Deixe vazio para manter` : 'Só se for diferente da chave do Pixel'}
+            value={form.adsAccessToken}
+            onChange={edit('adsAccessToken')}
+          />
+          <p className="mt-1.5 text-sm text-ink2">
+            Precisa da permissão ads_read. <a href="https://business.facebook.com/settings/system-users" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-go hover:underline max-lg:min-h-11">Abrir usuários do sistema<ExternalLink size={14} aria-hidden /></a>
           </p>
-          <p className="mt-1 text-stone-400">{testResult.message}</p>
         </div>
-      ) : null}
+        {test ? (
+          <Notice tone={confirmed ? 'info' : 'warn'} title={confirmed ? 'Conta encontrada' : 'Conta não confirmada'}>
+            {test.account ? <span className="block">{test.account.name}, {test.account.id}</span> : null}
+            {!confirmed && test.requestedAdAccountId && test.account?.id && test.requestedAdAccountId !== test.account.id ? <span className="block">Você pediu {test.requestedAdAccountId}. Confira o número.</span> : null}
+            {test.message ? <span className="block">{test.message}</span> : null}
+          </Notice>
+        ) : null}
+        <Toggle checked={form.adsEnabled} onChange={(v) => setForm((f) => ({ ...f, adsEnabled: v }))} label="Mostrar gastos e anúncios" />
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" loading={testing} disabled={!form.adAccountId.trim()} onClick={runTest}>{testing ? 'Testando' : 'Testar conta'}</Button>
+          <Button loading={saving} disabled={!confirmed || testing} onClick={confirm}>{saving ? 'Salvando' : 'Confirmar conta'}</Button>
+        </div>
+      </Step>
+    </div>
+  )
 
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={handleTest} disabled={testing || !canTest}>
-          {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirmar conexão'}
-        </Button>
-        <Button
-          onClick={handleConfirmAccount}
-          disabled={confirming || testing || !canConfirmAccount}
-        >
-          {confirming ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirmar conta'}
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={loadDashboard}
-          disabled={loading || !meta?.adsEnabled || !canFetch}
-        >
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-          Atualizar dados
-        </Button>
+  if (!active) {
+    return (
+      <>
+        {meta?.adsVerified && !meta?.adsEnabled ? <Notice tone="info" className="mt-4">A conta está confirmada. Ligue "Mostrar gastos e anúncios" e salve para ver os resultados.</Notice> : null}
+        {setup}
+      </>
+    )
+  }
+  return (
+    <div className="pt-4">
+      {meta?.lastAdsError ? <Notice tone="err" title="A última atualização falhou" className="mb-5">{meta.lastAdsError}</Notice> : null}
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <Segmented label="Período" options={PERIODS} value={period} onChange={setPeriod} />
+        <p className="text-sm text-ink3" role="status">{loading ? 'Atualizando' : data?.syncedAt ? `Atualizado ${ago(data.syncedAt)}` : ''}</p>
       </div>
-
-      {meta?.adsEnabled && dashboard?.summary ? (
-        <div className="space-y-4 border-t border-brand-800 pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-medium text-stone-200">{dashboard.account?.name}</p>
-              <p className="text-xs text-stone-500">
-                {dashboard.account?.id} · {currency} · sincronizado {formatWhen(dashboard.syncedAt)}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {PERIODS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => {
-                    setPeriod(p.id)
-                    if (dashboard) loadDashboard(p.id)
-                  }}
-                  className={`rounded-lg px-2.5 py-1 text-xs transition ${
-                    period === p.id
-                      ? 'bg-accent-500/20 text-accent-300'
-                      : 'text-stone-500 hover:bg-brand-900 hover:text-stone-300'
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { label: 'Gasto', value: formatMoney(dashboard.summary.spend, currency) },
-              { label: 'Impressões', value: formatNumber(dashboard.summary.impressions) },
-              { label: 'Cliques', value: formatNumber(dashboard.summary.clicks) },
-              { label: 'CPC', value: formatMoney(dashboard.summary.cpc, currency) },
-            ].map((card) => (
-              <div key={card.label} className="rounded-lg border border-brand-800 bg-brand-950/50 p-3">
-                <p className="text-xs text-stone-500">{card.label}</p>
-                <p className="mt-1 text-lg font-semibold text-stone-100">{card.value}</p>
-              </div>
-            ))}
-          </div>
-
-          {dashboard.campaigns?.length > 0 ? (
-            <div>
-              <p className="mb-2 text-sm font-medium text-stone-300">Campanhas</p>
-              <div className="overflow-x-auto rounded-lg border border-brand-800">
-                <table className="w-full min-w-[520px] text-left text-xs">
-                  <thead className="bg-brand-950/60 text-stone-500">
-                    <tr>
-                      <th className="px-3 py-2 font-medium">Nome</th>
-                      <th className="px-3 py-2 font-medium">Gasto</th>
-                      <th className="px-3 py-2 font-medium">Impressões</th>
-                      <th className="px-3 py-2 font-medium">Cliques</th>
-                      <th className="px-3 py-2 font-medium">CPC</th>
-                    </tr>
-                  </thead>
-                  <tbody className="text-stone-400">
-                    {dashboard.campaigns.map((c) => (
-                      <tr key={c.id} className="border-t border-brand-800/60">
-                        <td className="px-3 py-2 text-stone-300">{c.name}</td>
-                        <td className="px-3 py-2">{formatMoney(c.spend, currency)}</td>
-                        <td className="px-3 py-2">{formatNumber(c.impressions)}</td>
-                        <td className="px-3 py-2">{formatNumber(c.clicks)}</td>
-                        <td className="px-3 py-2">{formatMoney(c.cpc, currency)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ) : null}
-
-          {dashboard.creatives?.length > 0 ? (
-            <div>
-              <p className="mb-2 text-sm font-medium text-stone-300">Criativos recentes</p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {dashboard.creatives.map((creative) => (
-                  <div
-                    key={creative.id}
-                    className="flex gap-3 rounded-lg border border-brand-800 bg-brand-950/40 p-3"
-                  >
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-brand-900">
-                      {creative.thumbnailUrl ? (
-                        <img
-                          src={creative.thumbnailUrl}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <ImageIcon className="h-6 w-6 text-stone-600" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-sm font-medium text-stone-200">{creative.name}</p>
-                        <Badge variant={statusVariant(creative.status)}>{creative.status}</Badge>
-                      </div>
-                      <p className="mt-0.5 truncate text-xs text-stone-500">{creative.campaignName}</p>
-                      {creative.title ? (
-                        <p className="mt-1 truncate text-xs text-stone-400">{creative.title}</p>
-                      ) : null}
-                      {creative.body ? (
-                        <p className="mt-0.5 line-clamp-2 text-[11px] text-stone-500">{creative.body}</p>
-                      ) : null}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
-        </div>
-      ) : meta?.adsEnabled ? (
-        <p className="text-xs text-stone-500">
-          Salve a integração e clique em <strong className="text-stone-400">Atualizar dados</strong> para carregar
-          gastos e criativos.
-        </p>
-      ) : null}
+      {failed ? <ErrorState onRetry={load}>{failed}</ErrorState> : !data ? <ListSkeleton rows={5} avatar={false} /> : nothing ? <EmptyState title="Nenhum gasto neste período.">Escolha um período maior ou confira se há campanha no ar.</EmptyState> : <Results data={data} currency={currency} />}
+      <div className="mt-8">
+        <Fold title="Conta e chave" hint={[data?.account?.name, meta.adAccountId].filter(Boolean).join(', ')}>{setup}</Fold>
+      </div>
     </div>
   )
 }

@@ -44,7 +44,11 @@ export function AuthProvider({ children }) {
     if (!token) return
     fetchMe()
       .then((d) => setUser(d.user))
-      .catch(() => {
+      .catch((err) => {
+        // Sem internet ou servidor fora: a sessão guardada continua. Só a recusa encerra.
+        const { status, data } = err?.response || {}
+        // 404 sem NOT_FOUND é a hospedagem respondendo com o servidor fora, não uma conta apagada.
+        if (![401, 403].includes(status) && !(status === 404 && data?.error === 'NOT_FOUND')) return
         // O acesso à conta do cliente caiu e a sessão da equipe já foi restaurada: não apagar.
         if (localStorage.getItem('vg_auth_token') !== token) return
         apiLogout()

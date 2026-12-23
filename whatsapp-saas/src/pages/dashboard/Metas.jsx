@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Card } from '../../components/common/Card.jsx'
-import { Button } from '../../components/common/Button.jsx'
+import { Button, IconButton } from '../../components/common/Button.jsx'
+import { ListSkeleton } from '../../components/common/Skeleton.jsx'
+import { ErrorState } from '../../components/common/States.jsx'
+import { Tabs } from '../../components/common/Tabs.jsx'
+import { Page } from '../../components/layout/Page.jsx'
 import { Avisos } from '../../components/metas/Avisos.jsx'
 import { ConfigurarMeta } from '../../components/metas/ConfigurarMeta.jsx'
 import { PainelEmpresa } from '../../components/metas/PainelEmpresa.jsx'
@@ -84,7 +88,7 @@ export function Metas() {
     setErro('')
   }
 
-  if (!real) return <Card>As metas usam os dados reais do CRM e não aparecem no modo demonstração.</Card>
+  if (!real) return <Page title="Metas"><Card>As metas usam os dados reais do CRM e não aparecem no modo demonstração.</Card></Page>
 
   const dono = dados?.dono
   const temMeta = Boolean(dados?.meta)
@@ -100,46 +104,20 @@ export function Metas() {
   const ativa = abas.some(([id]) => id === aba) ? aba : abas[0][0]
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" aria-label="Mês anterior" onClick={() => trocarMes(-1)}>
-            <ChevronLeft className="h-5 w-5" />
-          </Button>
-          <h2 className="min-w-44 text-center text-lg font-semibold text-stone-50">{nomeDoMes(mes)}</h2>
-          <Button variant="ghost" size="sm" aria-label="Próximo mês" onClick={() => trocarMes(1)}>
-            <ChevronRight className="h-5 w-5" />
-          </Button>
+    <Page
+      title="Metas"
+      actions={
+        <div className="flex items-center gap-0.5">
+          <IconButton icon={ChevronLeft} label="Mês anterior" onClick={() => trocarMes(-1)} />
+          <span className="min-w-[118px] text-center text-sm font-semibold text-ink max-lg:min-w-[104px]" aria-live="polite">{nomeDoMes(mes)}</span>
+          <IconButton icon={ChevronRight} label="Próximo mês" onClick={() => trocarMes(1)} />
         </div>
-        {dados && (
-          <div className="flex flex-wrap gap-1" role="tablist">
-            {abas.map(([id, nome]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={id === ativa}
-                onClick={() => setAba(id)}
-                className={`rounded-lg px-3 py-2 text-sm font-medium transition ${id === ativa ? 'bg-accent-500/15 text-accent-400' : 'text-stone-400 hover:bg-white/5 hover:text-stone-100'}`}
-              >
-                {nome}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {erro && (
-        <Card className="flex flex-wrap items-center justify-between gap-3 text-sm text-amber-200">
-          {erro}
-          <Button size="sm" variant="secondary" onClick={carregar}>Tentar de novo</Button>
-        </Card>
-      )}
-      {!dados && !erro && (
-        <div className="flex justify-center py-16 text-stone-400">
-          <Loader2 className="h-6 w-6 animate-spin" aria-label="Carregando" />
-        </div>
-      )}
+      }
+      tabs={dados ? <Tabs label="Partes das metas" tabs={abas.map(([id, label]) => ({ id, label }))} active={ativa} onChange={setAba} /> : null}
+      contentClassName="!pt-5"
+    >
+      {erro ? <ErrorState title={erro} onRetry={carregar}>{dados ? 'Mostrando os últimos números carregados.' : undefined}</ErrorState> : null}
+      {!dados && !erro && <ListSkeleton />}
 
       {dados && ativa === 'empresa' && <PainelEmpresa dados={dados} />}
       {dados && ativa === 'vendedores' && <Vendedores vendedores={dados.vendedores} />}
@@ -147,8 +125,8 @@ export function Metas() {
       {dados && ativa === 'ranking' && (
         <Card className="max-w-3xl space-y-4">
           <div>
-            <h3 className="font-semibold text-stone-50">Ranking do mês</h3>
-            <p className="text-xs text-stone-500">Conta a % da meta de cada um, então metas diferentes competem de igual para igual.</p>
+            <h3 className="font-semibold text-ink">Ranking do mês</h3>
+            <p className="text-xs text-ink3">Conta a % da meta de cada um, então metas diferentes competem de igual para igual.</p>
           </div>
           <Ranking linhas={dados.ranking} />
         </Card>
@@ -166,6 +144,6 @@ export function Metas() {
         />
       )}
       {dados && ativa === 'avisos' && <Avisos dados={dados} aoMudar={(novo) => setDados((a) => ({ ...a, ...novo }))} />}
-    </div>
+    </Page>
   )
 }
