@@ -287,6 +287,7 @@ export function Orcamentos() {
         <OrcamentoEditor
           orcamentoId={editor.id}
           duplicar={editor.duplicar}
+          onConfig={setConfig}
           onClose={() => setEditor(null)}
           onSaved={(o) => {
             setEditor(null)

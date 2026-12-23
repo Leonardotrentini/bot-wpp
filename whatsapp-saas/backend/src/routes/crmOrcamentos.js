@@ -114,16 +114,11 @@ function mountOrcamentoRoutes(router, { prisma, io, scopeWhere, canMutate, findS
       }
       userId = contato.userId
     }
-    const itens = []
-    for (const item of d.itens) {
-      itens.push({ ...item, foto: await reprocessarImagem(item.foto, { max: 360, formato: "jpeg" }) })
-    }
-    const { validadeDias, contactId, itens: _itens, ...campos } = d
+    const { validadeDias, contactId, ...campos } = d
     const emitidoEm = new Date()
     return {
       ...campos,
       ...totais,
-      itens,
       userId,
       contactId: contactId || null,
       emitidoEm,
