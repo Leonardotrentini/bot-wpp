@@ -43,6 +43,13 @@ function AnalysisRoute({ children }) {
   return children
 }
 
+function DisparosRoute() {
+  const { podeDisparar } = useAuth()
+  // Sessão aberta antes desta versão: a resposta chega em instantes com /auth/me.
+  if (podeDisparar === undefined) return null
+  return podeDisparar ? <Disparos /> : <Navigate to="/dashboard" replace />
+}
+
 function DashboardShell() {
   return (
     <SidebarProvider>
@@ -74,7 +81,7 @@ export default function App() {
         <Route path="groups/:id" element={<GroupDetails />} />
         <Route path="chat" element={<Chat />} />
         <Route path="crm" element={<Crm />} />
-        <Route path="disparos" element={<Disparos />} />
+        <Route path="disparos" element={<DisparosRoute />} />
         <Route path="metas" element={<Metas />} />
         <Route path="sales" element={<Sales />} />
         <Route

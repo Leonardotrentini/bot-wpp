@@ -77,6 +77,8 @@ export function AuthProvider({ children }) {
       isAdmin: user?.role === 'ADMIN' && !impersonation,
       /** Análise IA: admin na própria conta ou visualizando conta de cliente */
       canAccessAnalysis: can('analysis.view'),
+      /** Aba Disparos: o servidor diz quais empresas já podem usar */
+      podeDisparar: user?.disparos,
       can,
       isReadOnly: Boolean(impersonation && impersonation.mode === 'view'),
       org: user?.orgId ? { id: user.orgId, name: user.orgName || '' } : null,

@@ -3,6 +3,7 @@
 const { z } = require("zod")
 const D = require("../lib/disparos")
 const R = require("../lib/disparoRegras")
+const { disparoLiberado } = require("../lib/disparoAcesso")
 const { DIAS_ATRIBUICAO, conversoes } = require("../lib/disparoVendas")
 const { prepararMidia, MAX_LEGENDA, LIMITE } = require("../lib/disparoMidia")
 const { sugerirVariacoes } = require("../lib/disparoIa")
@@ -19,6 +20,10 @@ const legendaLonga = (mensagens) =>
   mensagens.some((m) => m.length > MAX_LEGENDA) ? `Com foto ou vídeo, cada variação pode ter até ${MAX_LEGENDA.toLocaleString("pt-BR")} caracteres.` : null
 
 function mountDisparoRoutes(router, { prisma, scopeWhere, canMutate }) {
+  router.use("/disparos", (req, res, next) =>
+    disparoLiberado(req.dataScope?.orgId) ? next() : res.status(403).json({ error: "FORBIDDEN", message: "Disparos ainda não está disponível para a sua empresa." }),
+  )
+
   const rota = (fn) => async (req, res) => {
     try {
       return await fn(req, res)

@@ -48,7 +48,7 @@ const navSections = [
     label: 'CRM',
     items: [
       { to: '/dashboard/chat', label: 'Conversas', icon: MessageSquare },
-      { to: '/dashboard/disparos', label: 'Disparos', icon: Megaphone },
+      { to: '/dashboard/disparos', label: 'Disparos', icon: Megaphone, soDisparos: true },
       { to: '/dashboard/crm', label: 'CRM', icon: Kanban },
       { to: '/dashboard/metas', label: 'Metas', icon: Trophy },
       { to: '/dashboard/sales', label: 'Vendas', icon: Receipt },
@@ -68,7 +68,7 @@ const navSections = [
 
 export function DashboardSidebar() {
   const { collapsed, setCollapsed, isMobile, mobileOpen, closeMobile } = useSidebar()
-  const { isAdmin, isOrgOwner, isOrgSeller, canAccessAnalysis } = useAuth()
+  const { isAdmin, isOrgOwner, isOrgSeller, canAccessAnalysis, podeDisparar } = useAuth()
 
   const visibleSections = useMemo(() => {
     return navSections
@@ -77,11 +77,11 @@ export function DashboardSidebar() {
         ...section,
         items: section.items.filter(
           (item) =>
-            (!item.ownerOnly || isOrgOwner) && (!item.adminOnly || canAccessAnalysis),
+            (!item.ownerOnly || isOrgOwner) && (!item.adminOnly || canAccessAnalysis) && (!item.soDisparos || podeDisparar),
         ),
       }))
       .filter((section) => section.items.length > 0)
-  }, [isOrgOwner, canAccessAnalysis])
+  }, [isOrgOwner, canAccessAnalysis, podeDisparar])
 
   // Mobile: drawer overlay. Desktop: sidebar fixa (comportamento original).
   const asideWidthClass = isMobile ? 'w-60' : collapsed ? 'w-[72px]' : 'w-60'
