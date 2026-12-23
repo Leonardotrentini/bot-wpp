@@ -19,6 +19,7 @@
     "test:groups": "node scripts/test-group-discovery.js",
     "test:crm": "node scripts/test-crm.js",
     "test:crm:ai": "node scripts/test-crm-ai.js",
+    "test:metas": "node scripts/_test-metas.js",
     "test:quadros": "node scripts/_test-quadros.js",
     "test:quadros:empresa": "node scripts/_test-quadros-empresa.js",
     "test:quadros:auditoria": "node scripts/_test-quadros-auditoria.js",

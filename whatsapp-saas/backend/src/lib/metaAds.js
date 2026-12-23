@@ -287,14 +287,14 @@ async function enrichTopAdsWithCreatives(token, ads) {
   }
 }
 
-async function graphGet(path, accessToken, params = {}) {
+async function graphGet(path, accessToken, params = {}, init = undefined) {
   const url = new URL(`https://graph.facebook.com/${GRAPH_API_VERSION}/${path}`)
   url.searchParams.set("access_token", accessToken)
   for (const [key, value] of Object.entries(params)) {
     if (value != null && value !== "") url.searchParams.set(key, String(value))
   }
 
-  const res = await fetch(url.toString())
+  const res = await fetch(url.toString(), init)
   const json = await res.json().catch(() => ({}))
   if (!res.ok) {
     const err = new Error(formatMetaError(json))
@@ -523,7 +523,27 @@ async function testMetaAdsConnection(prisma, userId, integration, overrides = {}
   }
 }
 
+/** Gasto por dia (centavos) para comparar com a meta. Só contas em BRL. */
+async function fetchMetaAdsDailySpend(integration, { since, until }) {
+  const json = await graphGet(
+    `${normalizeAdAccountId(integration.adAccountId)}/insights`,
+    resolveAdsToken(integration),
+    {
+      fields: "spend,account_currency",
+      time_range: JSON.stringify({ since, until }),
+      time_increment: 1,
+      limit: 100,
+    },
+    { signal: AbortSignal.timeout(12000) },
+  )
+  const rows = json.data || []
+  const moeda = rows.find((r) => r.account_currency)?.account_currency
+  if (moeda && moeda !== "BRL") throw new Error(`Conta de anúncios em ${moeda}, não em BRL.`)
+  return rows.map((r) => ({ dia: r.date_start, gasto: Math.round((parseMetricNumber(r.spend) || 0) * 100) }))
+}
+
 module.exports = {
+  fetchMetaAdsDailySpend,
   normalizeAdAccountId,
   resolveAdsToken,
   formatAdsFields,
