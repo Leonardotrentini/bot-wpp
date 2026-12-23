@@ -217,7 +217,7 @@ async function shouldSkipSdr(deps, conversation, opts = {}) {
     let streak = 0
     for (const m of recent) {
       if (!m.fromMe) break
-      if (["ai", "ai_sdr", "flow", "sdr"].includes(m.source)) streak += 1
+      if (OUR_SOURCES.includes(m.source)) streak += 1
       else break
     }
     if (streak >= MAX_OUTBOUND_WITHOUT_REPLY) return { skip: true, reason: "max_outbound_streak" }
@@ -866,7 +866,9 @@ async function buildSdrMessages(prisma, conversation) {
   let audioBudget = 4
   for (const row of chronological) {
     let text = ""
-    if (row.type === "audio" || row.mediaMime?.includes("audio")) {
+    if (row.fromMe && row.source === "agent_media" && String(row.body || "").trim()) {
+      text = String(row.body).trim() // áudio do próprio SDR: o corpo é o texto falado
+    } else if (row.type === "audio" || row.mediaMime?.includes("audio")) {
       if (audioBudget > 0) {
         audioBudget -= 1
         try {
@@ -1014,7 +1016,8 @@ function modelOpts() {
   return { model: st["cerebro.modelo"] || undefined, fallbackModel: st["cerebro.modeloReserva"] || undefined }
 }
 
-const OUR_SOURCES = ["ai", "ai_sdr", "flow", "sdr"]
+// agent_media = resposta em áudio do SDR (crmAiSdrAudio.js)
+const OUR_SOURCES = ["ai", "ai_sdr", "flow", "sdr", "agent_media"]
 /**
  * Primeiras 24h desde a 1ª mensagem do lead: no máximo N mensagens nossas sem resposta (a abertura conta).
  * Devolve a data para segurar o toque (fim das 24h) ou null.
@@ -1717,12 +1720,20 @@ async function materializeSdrDelivery(deps, delivery) {
       return null
     }
     const parts = guarded.parts
-    const burst = await sendCrmTextBurst(deps, {
-      userId: conversation.userId,
-      conversationId: conversation.id,
+    // Seção Áudio do painel: um trecho pode sair falado. Desligada, é o mesmo burst de texto de sempre.
+    const burst = await require("./crmAiSdrAudio").enviarResposta(deps, {
+      conversation,
       parts,
-      source: "sdr",
-      modeHint: "auto",
+      reativa: !isFu && !composed.openingPhase,
+      genStart,
+      enviarTexto: (textos) =>
+        sendCrmTextBurst(deps, {
+          userId: conversation.userId,
+          conversationId: conversation.id,
+          parts: textos,
+          source: "sdr",
+          modeHint: "auto",
+        }),
     })
     if (!burst.ok) {
       await trackEvent(prisma, {

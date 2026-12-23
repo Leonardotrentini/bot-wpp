@@ -94,10 +94,10 @@ async function main() {
     assert.ok(reads.length > 0, "esperava leituras")
   })
 
-  ok("12 blocos: 11 seções (ordem do pedido) + atividade", () => {
+  ok("13 blocos: 12 seções (ordem do pedido) + atividade", () => {
     assert.deepEqual(
       panel.sections.map((s) => s.id),
-      ["status", "mensagens", "formato", "follow_up", "qualificacao_preco", "ofertas", "regras", "raul", "agenda", "onde_atua", "cerebro", "fluxos"],
+      ["status", "mensagens", "formato", "audio", "follow_up", "qualificacao_preco", "ofertas", "regras", "raul", "agenda", "onde_atua", "cerebro", "fluxos"],
     )
     assert.ok(panel.activity && Array.isArray(panel.activity.events))
     assert.equal(panel.readOnly, false)

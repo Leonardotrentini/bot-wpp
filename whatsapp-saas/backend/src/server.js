@@ -4579,7 +4579,7 @@ async function handleCrmIncomingRecord(userId, record, instanceName = null, opti
       },
       { priority: "normal" },
     )
-  } else if (!["flow", "ai"].includes(message.source)) {
+  } else if (!["flow", "ai", "agent_media"].includes(message.source)) {
     // Humano no WhatsApp (ou espelho): cancela fila de fluxos com cancelIfHumanReplies.
     onHumanOutboundMessage(getCrmDeps(), { conversationId: conversation.id, userId }).catch((err) =>
       console.warn("[crm-flow] cancel on human webhook:", err?.message || err),

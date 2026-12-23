@@ -770,7 +770,7 @@ function createCrmMcpServer(userId) {
       {
         title: "Ver configuração do SDR",
         description:
-          "Só leitura. Configuração em vigor do SDR Vesto v2 em JSON, por seção (mensagens, formato, follow_up, qualificacao_preco, ofertas, regras, raul, agenda, onde_atua, cerebro), com valor, padrão e origem. Sem segredos; telefones mascarados.",
+          "Só leitura. Configuração em vigor do SDR Vesto v2 em JSON, por seção (mensagens, formato, audio, follow_up, qualificacao_preco, ofertas, regras, raul, agenda, onde_atua, cerebro), com valor, padrão e origem. Sem segredos; telefones mascarados.",
         inputSchema: {
           secao: z
             .enum(Object.keys(sdrMcp.SECTION_TITLES))

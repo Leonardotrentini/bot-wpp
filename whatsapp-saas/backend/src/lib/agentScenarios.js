@@ -214,7 +214,7 @@ async function daConversa(prisma, conversationId) {
   return { name: "", messages, stage: null, tags: [], expected: { responde: true, avisou: null, tag: "", etapa: "", proibidos: [] } }
 }
 
-const FONTES_SDR = ["sdr", "ai_sdr"]
+const FONTES_SDR = ["sdr", "ai_sdr", "agent_media"]
 const EVENTOS_RESPOSTA = ["resposta", "abertura", "rascunho_aprovado"]
 const vestoId = () => require("./crmAiSdrConfig").VESTO_USER_ID
 

@@ -2595,7 +2595,7 @@ export function Chat() {
                           )}
                           <div className="mt-1 flex items-center justify-end gap-1">
                             {item.msg.edited ? <span className="text-[10px] text-stone-500">editada</span> : null}
-                            {(item.msg.source === 'ai' || item.msg.source === 'sdr' || item.msg.source === 'ai_sdr') && (
+                            {(item.msg.source === 'ai' || item.msg.source === 'sdr' || item.msg.source === 'ai_sdr' || item.msg.source === 'agent_media') && (
                               <Bot className="h-3 w-3 text-sky-400" />
                             )}
                             {item.msg.source === 'flow' && <Zap className="h-3 w-3 text-amber-400" />}

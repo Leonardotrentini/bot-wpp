@@ -17,6 +17,7 @@ const { audit } = require("./agents/store")
 const SECTION_TITLES = {
   mensagens: "Mensagens",
   formato: "Formato",
+  audio: "Áudio",
   follow_up: "Follow-up",
   qualificacao_preco: "Qualificação e preço",
   ofertas: "Ofertas com roteiro",
@@ -204,6 +205,7 @@ async function verConfigSdr(userId, { secao = null } = {}) {
       faixaBaloes: vars.faixaBaloes,
       agendaAberta: vars.agendaAberta,
       resumoFollowUp: vars.resumoFollowUp,
+      vozes_ativadas: await require("./crmAiSdrAudio").vozesAtivadas(prisma),
       /** A consultoria de hoje no formato de ofertas.lista, desligada e ainda sem a regra do aceite. */
       oferta_da_consultoria: settings.offerFromDownsell(),
     },

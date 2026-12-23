@@ -297,6 +297,31 @@ function buildStatusSection() {
   }
 }
 
+/** vozes = as da empresa já ativadas em "Ouvir vozes" (null = não deu para ler). */
+function buildAudioSection(vozes) {
+  const voz = fieldItem("audio.voz", {
+    note: vozes?.length ? 'Só aparecem as vozes já ativadas em "Ouvir vozes" (Agentes IA).' : 'Nenhuma voz ativada encontrada. Ative uma em "Ouvir vozes" (Agentes IA) e volte aqui.',
+  })
+  const atual = voz.edit.value
+  const options = [{ value: "", label: "Nenhuma voz escolhida" }, ...(vozes || []).map((v) => ({ value: v.id, label: v.nome }))]
+  if (atual && !options.some((o) => o.value === atual)) options.push({ value: atual, label: `${atual} (não ativada)` })
+  voz.edit = { ...voz.edit, type: "enum", options }
+  voz.value = options.find((o) => o.value === atual)?.label || "Nenhuma voz escolhida"
+  return {
+    id: "audio",
+    title: "Áudio",
+    items: [
+      fieldItem("audio.ativo", { note: "Só respostas ao lead. Abertura, follow-up, sugestões e alertas continuam em texto. Se o áudio falhar, a mesma resposta sai em texto." }),
+      voz,
+      fieldItem("audio.quando"),
+      fieldItem("audio.limiteConversaDia"),
+      fieldItem("audio.maxCaracteres", { note: "Preço, número, link, Pix, horário, dia da semana, endereço e lista sempre saem em texto." }),
+      fieldItem("audio.telefonesTeste", { note: 'Com "Liberar para todos" desligado, só estes números recebem áudio. Números bloqueados no SDR não são respondidos, nem em áudio.' }),
+      fieldItem("audio.liberarTodos", { note: "Ligado, qualquer lead que mandar áudio pode receber áudio." }),
+    ],
+  }
+}
+
 function buildScopeSection() {
   const vesto = readSource("crmAiSdrVesto.js")
   const maxStreak = numConst(vesto, "MAX_OUTBOUND_WITHOUT_REPLY")
@@ -1173,6 +1198,7 @@ async function buildSdrPanel(prisma, { userId = cfg.VESTO_USER_ID, organizationI
     .findMany({ where: require("./crmQuadros").defaultBoardStageWhere(cfg.VESTO_USER_ID, {}), select: { name: true } })
     .then((rows) => rows.map((r) => r.name))
     .catch(() => [])
+  const vozes = await require("./crmAiSdrAudio").vozesAtivadas(prisma)
   const status = buildStatusSection()
   status.items.splice(1, 0, {
     label: "Pausa de emergência",
@@ -1192,6 +1218,7 @@ async function buildSdrPanel(prisma, { userId = cfg.VESTO_USER_ID, organizationI
     status,
     buildMessagesSection(),
     buildFormatSection(),
+    buildAudioSection(vozes),
     buildFollowUpSection(),
     buildQualificationSection(),
     buildOffersSection(),

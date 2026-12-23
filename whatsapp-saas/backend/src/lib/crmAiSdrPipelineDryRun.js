@@ -27,7 +27,7 @@ const AUTO_EXCLUDE_STAGES = new Set(
   ].map((s) => s.toLowerCase()),
 )
 
-const BOT_SOURCES = new Set(["sdr", "ai_sdr", "ai", "flow"])
+const BOT_SOURCES = new Set(["sdr", "ai_sdr", "ai", "flow", "agent_media"])
 const THIN_REPLY = /^(sim+|ok+|bom+|oi+|oii+|olá|ola|show+|valeu|obrigad[oa]|entendi|blz|beleza|tá|ta|hmm+|uhum|sss+|kk+|haha+|👍|🙂|😊|.\s*){1,3}$/i
 
 function priorityScore(row) {
