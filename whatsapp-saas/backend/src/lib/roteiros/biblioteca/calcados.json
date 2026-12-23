@@ -1,0 +1,304 @@
+[
+  {
+    "tipo": "oferta",
+    "destino": "anuncio",
+    "titulo": "A ponta da grade",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Prateleira de caixas com o número virado para a frente. A mão puxa as do meio e sobram as das pontas.",
+        "fala": "O meio da grade vende. A ponta fica olhando pra você.",
+        "textoNaTela": "Pra quem tem loja de calçados"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Você põe uma caixa de grade no balcão, abre a tampa e aponta os números das caixinhas.",
+        "fala": "Então a condição aqui é na numeração: [sua condição de grade].",
+        "textoNaTela": "Condição no atacado"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão tira uma rasteira da caixa e coloca o par em cima da tampa.",
+        "fala": "Nesta rasteira, o par sai a [seu preço de atacado].",
+        "textoNaTela": "Preço deste modelo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Você no estoque, ao lado da pilha do mesmo modelo.",
+        "fala": "Dá pra trabalhar assim por causa de [motivo da condição].",
+        "textoNaTela": "O motivo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "A mão alinha cinco caixas, abre cada tampa e vira uma sola para a câmera ler o número.",
+        "fala": "Antes de lacrar, abro as caixas. Número da sola igual ao da etiqueta.",
+        "textoNaTela": "Conferência na sua frente"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "A caixa de grade fecha com fita. Close no número escrito na lateral.",
+        "fala": "Aí passa a fita e vai.",
+        "textoNaTela": "Conferido, lacrado"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 6,
+        "imagem": "Você na frente da prateleira do começo, apontando o vazio do meio.",
+        "fala": "Qual número acaba primeiro aí? Manda no WhatsApp que eu vejo o que tenho dele.",
+        "textoNaTela": "Mande só o número"
+      }
+    ],
+    "legenda": "Lojista: sobrou ponta de grade aí? A condição na numeração é [sua condição de grade]. Manda no WhatsApp o número que acaba primeiro na sua loja.",
+    "dica": "Monte a prateleira do gancho com caixas de verdade e números legíveis. É o número faltando que faz o lojista parar.",
+    "nota": 9.2
+  },
+  {
+    "tipo": "humor",
+    "destino": "grupo",
+    "titulo": "Atrás da porta",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Uma mulher entra na ponta dos pés, abraçada a uma caixa de sapato, e olha para os lados.",
+        "fala": "Casa quieta. Dá pra esconder a caixa atrás da porta.",
+        "textoNaTela": "Operação sapato novo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Ela empurra a caixa atrás da porta. A caixa bate em alguma coisa e volta.",
+        "fala": "Ué. Tem alguma coisa aqui.",
+        "textoNaTela": "A vaga está ocupada"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Ela puxa de trás da porta outra caixa, que não é a dela.",
+        "fala": "Outra caixa. Essa eu não comprei.",
+        "textoNaTela": "Suspense no corredor"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Ela tira um sapato masculino, encosta a sola na sola do dela e olha a diferença.",
+        "fala": "E esse pé, com certeza, não é o meu.",
+        "textoNaTela": "Prova do crime"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Ele aparece na porta e congela. Ela levanta o sapato. Ele aponta, sem graça.",
+        "fala": "Aí ele me vem com essa: \"É só mais um. Esse é caramelo.\"",
+        "textoNaTela": "Ele aprendeu com quem?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Ela abre a própria caixa, tira um sapato nude e coloca ao lado do caramelo. Os dois se encaram.",
+        "fala": "Eu ia brigar como? O meu é só mais um, nude.",
+        "textoNaTela": "Empate técnico"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Os dois calçados na frente do espelho: o caramelo com a calça jeans dele, o nude com o vestido estampado dela.",
+        "fala": "Caramelo foi com o jeans dele. Nude, com o meu vestido florido. Absolvidos.",
+        "textoNaTela": "Combinou, tá perdoado"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Os dois, já calçados, empurram juntos as caixas vazias para trás da porta e disfarçam.",
+        "fala": "E na sua casa, onde fica a caixa escondida? Pode entregar.",
+        "textoNaTela": "Conte o esconderijo"
+      }
+    ],
+    "legenda": "\"É só mais um, esse é caramelo.\" Quem nunca ouviu, já falou. Onde fica a caixa escondida na sua casa?",
+    "dica": "A pausa dele congelado na porta é a piada: segure um segundo em silêncio. Escolha roupas que combinem de verdade com os dois pares.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "diferenciais",
+    "destino": "anuncio",
+    "titulo": "O risco do pé",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Um pé descalço em cima de uma folha. A caneta contorna o calcanhar e os dedos.",
+        "fala": "Pisa na folha e risca. Vou calçar esse desenho.",
+        "textoNaTela": "Comprar sapato sem provar"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Duas palmilhas do mesmo número, de modelos diferentes, encostadas pelo calcanhar. O dedo aponta as pontas.",
+        "fala": "Mesmo número, dois modelos. Olha a ponta: uma passa da outra.",
+        "textoNaTela": "Cada forma é uma"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão tira a palmilha do sapato e deita em cima do pé riscado.",
+        "fala": "Por isso eu confiro a palmilha do modelo com o pé.",
+        "textoNaTela": "Palmilha contra o desenho"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close na folga entre o risco do dedão e o fim da palmilha, com uma régua do lado.",
+        "fala": "Tem que sobrar no dedão. Encostou, eu subo o número.",
+        "textoNaTela": "Folga na ponta"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão dobra o sapato na altura dos dedos e gira a lateral para a câmera.",
+        "fala": "Achei o par? Dobro e procuro cola abrindo na lateral.",
+        "textoNaTela": "Solado dobrado"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O mesmo par, com o número da sola visível, entra na caixa sem corte no vídeo.",
+        "fala": "E o par que eu dobrei é o que vai na caixa.",
+        "textoNaTela": "Sem trocar de par"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 5,
+        "imagem": "Você segura a folha riscada, com a régua do calcanhar ao dedão.",
+        "fala": "Mede do calcanhar ao dedão e me manda os centímetros no WhatsApp.",
+        "textoNaTela": "Só a medida do pé"
+      }
+    ],
+    "legenda": "O número muda de uma forma pra outra. O seu pé, você mede em casa: risca na folha, mede do calcanhar ao dedão e manda pra gente no WhatsApp.",
+    "dica": "Escolha dois modelos de palmilha removível e com diferença visível. Se a palmilha for colada, corte uma tira de papel do comprimento de dentro do sapato e use no lugar dela.",
+    "nota": 9.2
+  },
+  {
+    "tipo": "detalhes",
+    "destino": "produto",
+    "titulo": "Papete no teste da meia",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Close: a mão, vestida com uma meia fina, entra por baixo das tiras fechadas da papete.",
+        "fala": "Meia fina por dentro da papete. Se tiver rebarba, desfia.",
+        "textoNaTela": "O teste da meia"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão corre a beirada das tiras, sai e abre os dedos contra a luz. A meia aparece inteira.",
+        "fala": "Saiu inteira. É nessa beirada que papete costuma raspar o pé.",
+        "textoNaTela": "Procure um fio puxado"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "O polegar aperta a palmilha no calcanhar, segura e solta. A câmera fica rente.",
+        "fala": "Aperto no calcanhar, porque é ali que cai o peso de quem trabalha em pé.",
+        "textoNaTela": "Repare quanto afunda"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "As duas mãos dobram a papete na altura dos dedos. Aparece o desenho da sola.",
+        "fala": "O tratorado dobra aqui, bem onde o pé dobra pra andar.",
+        "textoNaTela": "Solado tratorado"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "No pé, a pessoa abre o velcro da tira de cima, com som, e prende em outro ponto.",
+        "fala": "Peito do pé alto, solta esta tira. Pé fino, fecha mais.",
+        "textoNaTela": "Regula em cima"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Vista de lado, a pessoa anda no piso da loja. Som ambiente alto, sem música.",
+        "fala": "Escuta o passo. Se o calcanhar bater solto, aperta a tira.",
+        "textoNaTela": "Som real, andando"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Um pé com a régua dentro, do calcanhar à ponta. O outro pé virado ao lado, com o número da sola.",
+        "fala": "Régua por dentro, neste número: [medida da palmilha].",
+        "textoNaTela": "Compare com seu pé"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 5,
+        "imagem": "A papete no pé, com as cores disponíveis enfileiradas ao lado.",
+        "fala": "Me fala seu número e a cor. Eu separo o par.",
+        "textoNaTela": "Número + cor"
+      }
+    ],
+    "legenda": "Passou no teste da meia, na dobra e no passo. Neste número, a palmilha mede [medida da palmilha]. Me fala o seu número e a cor.",
+    "dica": "Deixe o velcro fechado no teste, porque ele puxa a meia. Teste antes: se a beirada desfiar, escolha outro modelo. Não prometa alívio de dor.",
+    "nota": 9.2
+  },
+  {
+    "tipo": "prova",
+    "destino": "grupo",
+    "titulo": "A rasteira que voltou no pedido",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "A rasteira cai em cima de dois romaneios no balcão, nome da loja coberto. A sola bate no papel e a câmera desce para os dois pedidos.",
+        "fala": "Mesma lojista, mesma rasteira, grade nova. Olha o que ela pediu.",
+        "textoNaTela": "Dois pedidos, a mesma rasteira"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 6,
+        "imagem": "O dedo desliza da data e da quantidade do primeiro papel para as do segundo.",
+        "fala": "Em [mês do primeiro pedido] ela levou [pares do primeiro pedido]. Agora pediu [pares do segundo].",
+        "textoNaTela": "Compare as quantidades"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "No estoque, a mão tira da caixa um pé da rasteira pedida, dobra a sola para a câmera e solta. Close na sola voltando.",
+        "fala": "É esta aqui. Dobro a sola e ela volta, sem marcar.",
+        "textoNaTela": "A rasteira que voltou"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Na edição, entra o print da mensagem autorizada, com nome e foto cobertos.",
+        "fala": "Perguntei por que repetiu. Ela deixou mostrar: [mensagem autorizada].",
+        "textoNaTela": "Publicado com autorização"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Close na linha da numeração do romaneio novo. A caneta circula os números pedidos.",
+        "fala": "Vai montar grade? Os números que ela pediu de novo: [numeração do pedido novo].",
+        "textoNaTela": "Anota a numeração"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Você segura um pé da rasteira e aponta o número na sola para a câmera.",
+        "fala": "E na sua loja, qual número acaba primeiro?",
+        "textoNaTela": "Responde o número"
+      }
+    ],
+    "legenda": "Mesma lojista, mesma rasteira, pedido novo. Na sua loja, qual número acaba primeiro?",
+    "dica": "Só grave se a recompra existir. Teste a sola antes: se marcar ou não voltar, mostre outro detalhe da rasteira. Cubra nome, endereço e telefone.",
+    "nota": 9.1
+  }
+]

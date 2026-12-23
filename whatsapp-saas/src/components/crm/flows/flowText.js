@@ -1,7 +1,6 @@
 import { DEFAULT_FLOW_COOLDOWN_HOURS, buildFlowApiPayload, emptyFlowMessageMedia, flowMessageHasContent, normalizeFlowCooldown } from '../../../lib/flowMedia.js'
 import { extraTriggersFromConditions, hydrateFlowForEditor } from '../../../lib/flowTriggers.js'
 import { resolveNoReplyMinutes } from '../../../lib/flowNoReplyDelay.js'
-import { isLostStage } from '../../common/Trilho.jsx'
 
 /** Etapa que a pessoa ainda precisa escolher (só na tela; nunca é gravada). */
 export const PICK_STAGE = '__pick__'
@@ -264,42 +263,4 @@ export function flowProblems(form, { tags, stages, agents }) {
   })
   const steps = !form.actions.length ? 'Adicione pelo menos um passo.' : ''
   return { ...out, steps, count: (out.trigger ? 1 : 0) + (steps ? 1 : 0) + Object.keys(out.extras).length + Object.keys(out.actions).length }
-}
-
-// ── modelos ──
-export function flowModels(stages) {
-  const won = stages.find((s) => /fechad|vend(a|ido) |vendid|ganh/i.test(`${s.name} `) && !isLostStage(s.name) && !/p[oó]s/i.test(s.name))
-  const message = (body) => [{ ...newAction('send_message'), body }]
-  return [
-    {
-      id: 'boas-vindas',
-      name: 'Boas-vindas',
-      hint: 'Quando chega conversa nova',
-      build: () => ({ ...blankFlow(), name: 'Boas-vindas', actions: message('Oi, {primeiro_nome}! Que bom ter você aqui. Me conta: o que você está procurando?') }),
-    },
-    {
-      id: 'cobrar',
-      name: 'Cobrar quem não respondeu',
-      hint: 'Depois de 2 dias sem resposta',
-      build: () => ({
-        ...blankFlow(),
-        name: 'Cobrar quem não respondeu',
-        trigger: { type: 'no_reply', minutes: 2880, hours: 48, delayUnit: 'hours', delayValue: 48 },
-        actions: message('Oi, {primeiro_nome}! Conseguiu olhar o que eu te mandei? Se tiver dúvida, me chama aqui.'),
-        cooldownPerContactHours: 168,
-        quietHours: { enabled: true, start: '20:00', end: '08:00' },
-      }),
-    },
-    {
-      id: 'pos-venda',
-      name: 'Pós-venda',
-      hint: won ? `Quando entra em ${won.name}` : 'Quando entra na etapa de venda',
-      build: () => ({
-        ...blankFlow(),
-        name: 'Pós-venda',
-        trigger: { type: 'stage_change', stageId: won?.id || PICK_STAGE },
-        actions: message('Oi, {primeiro_nome}! Obrigado pela compra. Qualquer dúvida, é só me chamar aqui.'),
-      }),
-    },
-  ]
 }

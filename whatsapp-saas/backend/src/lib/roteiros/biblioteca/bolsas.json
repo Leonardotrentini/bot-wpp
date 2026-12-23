@@ -1,0 +1,325 @@
+[
+  {
+    "tipo": "oferta",
+    "destino": "anuncio",
+    "titulo": "Presente sem número",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Você de meio corpo, no balcão, procura o tamanho na etiqueta de uma blusa, faz cara de dúvida, larga a blusa e levanta uma bolsa.",
+        "fala": "Você não sabe o número dela. Dá bolsa: [seu preço].",
+        "textoNaTela": "Presente sem errar o tamanho"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mesma bolsa no ombro de uma pessoa. A mão corre o regulador e ela vira transversal.",
+        "fala": "O ajuste é na alça. Curta vai no ombro, solta atravessa.",
+        "textoNaTela": "Alça regulável"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close na mão colocando carteira, óculos e chave dentro da bolsa.",
+        "fala": "Carteira, óculos, chave. Entrou o que ela não larga.",
+        "textoNaTela": "Cabe o básico"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "O zíper fecha com tudo dentro, abre e fecha de novo.",
+        "fala": "E fecha cheia, que é o que interessa.",
+        "textoNaTela": "Zíper com a bolsa cheia"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "A bolsa ao lado de uma garrafinha, no balcão, com sua mão atrás dando a medida.",
+        "fala": "O tamanho é este, do lado da garrafinha. Sem susto no pacote.",
+        "textoNaTela": "Tamanho de verdade"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Você segura a bolsa e fala para a câmera, com o preço escrito à mão ao lado.",
+        "fala": "Por que escolhi essa pra oferta? [motivo da condição].",
+        "textoNaTela": "Condição explicada"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 5,
+        "imagem": "Três cores da mesma bolsa no balcão. A mão passa por elas e para no meio.",
+        "fala": "Me conta no WhatsApp que cor ela mais usa. Mando foto das que combinam.",
+        "textoNaTela": "Só a cor que ela usa"
+      }
+    ],
+    "legenda": "Blusa tem tamanho, sapato tem número. A alça da bolsa regula. Presente por [seu preço]: me conta no WhatsApp que cor ela mais usa.",
+    "dica": "No gancho, apoie o celular na altura do balcão para pegar rosto e mãos. A cara de dúvida com a etiqueta tem que aparecer antes da bolsa.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "humor",
+    "destino": "grupo",
+    "titulo": "Guarda pra mim?",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Uma mulher fecha uma transversal pequena, orgulhosa, com três coisas dentro.",
+        "fala": "Bolsa pequena, só pro celular, batom e chave. Era o plano.",
+        "textoNaTela": "Vida nova, bolsa leve"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Uma mão entra no quadro e entrega uma carteira gorda.",
+        "fala": "\"Amor, guarda minha carteira?\"",
+        "textoNaTela": "Primeiro pedido"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Outra mão entrega um carregador com o fio todo enrolado.",
+        "fala": "\"Já que abriu, leva meu carregador.\"",
+        "textoNaTela": "Segundo pedido"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Uma terceira mão coloca uma pedra comum em cima do carregador. Ela encara a pedra.",
+        "fala": "\"Leva essa pedra? Achei bonita.\"",
+        "textoNaTela": "Pedra. De rua."
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Ela força o zíper com a bolsa estufada até fechar, e respira fundo.",
+        "fala": "Fechou. Esse zíper merece férias.",
+        "textoNaTela": "Zíper guerreiro"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Ela puxa o regulador da alça até o fim e veste a bolsa atravessada no marido.",
+        "fala": "Aí descobri pra que serve a alça regulável.",
+        "textoNaTela": "No tamanho dele"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Ele, de bolsa, apalpa os bolsos da calça. Ela só aponta para a bolsa no peito dele.",
+        "fala": "\"Amor, cadê minha carteira?\" Está com você, meu bem.",
+        "textoNaTela": "Entrega concluída"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 5,
+        "imagem": "Ela, de mãos livres, tira a pedra da bolsa dele e mostra para a câmera.",
+        "fala": "O que já pediram pra você guardar que não fazia o menor sentido?",
+        "textoNaTela": "Vale foto da sua pedra"
+      }
+    ],
+    "legenda": "Toda bolsa pequena começa leve. Aí a família descobre. Qual foi a coisa mais sem sentido que já pediram pra você guardar?",
+    "dica": "As mãos entram sempre pelo mesmo lado e cada vez mais rápido. Quem recebe a bolsa no fim fica sério.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "diferenciais",
+    "destino": "anuncio",
+    "titulo": "A bolsa no gancho",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Uma bolsa pendurada num gancho pela alça. Duas garrafas cheias entram nela e a alça estica.",
+        "fala": "Duas garrafas cheias nesta alça. Chega perto da costura.",
+        "textoNaTela": "Pra quem revende bolsa"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close no ponto onde a alça prende, com o peso ainda dentro. O dedo contorna a costura.",
+        "fala": "É daqui que a cliente reclama. Vê se algum ponto abriu.",
+        "textoNaTela": "Costura com peso"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Do outro lado da bolsa, close na argola e no regulador da alça, ainda com peso.",
+        "fala": "Agora a argola e o regulador. Se escorregar, você percebe.",
+        "textoNaTela": "Ferragem segurando"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "As garrafas saem da bolsa e a alça volta. Close rápido na costura vazia.",
+        "fala": "Tirei o peso. Olha a alça de novo.",
+        "textoNaTela": "Depois do teste"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "A mesma bolsa, já vazia, no balcão. O zíper passa devagar pela curva do canto, vai e volta com som.",
+        "fala": "Zíper trava é na curva. Então passo na curva. Vai e volta.",
+        "textoNaTela": "O canto do zíper"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 6,
+        "imagem": "Na edição, entra a foto pronta, tirada antes: a mesma bolsa no balcão entre uma garrafa e uma caneta.",
+        "fala": "Na foto que eu te mando vai uma caneta do lado, pra dar o tamanho.",
+        "textoNaTela": "Foto com medida"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 5,
+        "imagem": "Você ao lado do gancho vazio, apontando para ele, com outros modelos atrás.",
+        "fala": "Escolhe um modelo no WhatsApp. Eu penduro aqui e te mando o vídeo.",
+        "textoNaTela": "Qual vai pro gancho?"
+      }
+    ],
+    "legenda": "Antes de revender, vê a alça com peso, o zíper na curva e o tamanho ao lado de uma caneta. Escolhe um modelo no WhatsApp que ele vai pro gancho.",
+    "dica": "Tire a foto da bolsa com a caneta antes de gravar. Teste o peso também: se algum modelo não aguentar, ele não entra no vídeo nem na venda.",
+    "nota": 9
+  },
+  {
+    "tipo": "detalhes",
+    "destino": "produto",
+    "titulo": "A mudança de bolsa",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Uma bolsa velha é virada de ponta-cabeça dentro de uma tote aberta. Cai tudo de uma vez.",
+        "fala": "Bolsa velha, de ponta-cabeça, dentro da nova. Será que fecha?",
+        "textoNaTela": "Dia de mudança"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "De cima, a mão arruma a garrafa em pé, o estojo e o carregador no fundo.",
+        "fala": "Garrafa em pé, estojo, carregador. Ainda tem este espaço.",
+        "textoNaTela": "Vista de cima"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão coloca a chave no bolso interno, fecha, sacode a bolsa e tira a chave de primeira.",
+        "fala": "A chave mora no bolso de dentro. Sacudi, continua lá.",
+        "textoNaTela": "Fim da caça à chave"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close no forro: os dedos puxam o tecido e mostram a costura no fundo.",
+        "fala": "Puxo o forro no canto, onde caneta e chave costumam furar.",
+        "textoNaTela": "Forro e costura"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "O fecho corre de uma ponta à outra com a bolsa cheia.",
+        "fala": "Hora da verdade... fechou.",
+        "textoNaTela": "Cheia e fechada"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A bolsa cheia é colocada na mesa e a mão solta. A câmera espera.",
+        "fala": "Agora solto cheia na mesa. Quero ver se para em pé.",
+        "textoNaTela": "Fica em pé ou tomba?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A pessoa põe a tote no ombro, por cima de um casaco, e anda.",
+        "fala": "No ombro, de casaco, a alça passa. Bate no quadril.",
+        "textoNaTela": "Altura da alça"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Fita métrica aberta na largura da bolsa.",
+        "fala": "De largura, dá [largura da bolsa].",
+        "textoNaTela": "Medida"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Duas cores da mesma tote, uma em cada mão.",
+        "fala": "Sua mudança vai pra qual: [cor] ou [outra cor]?",
+        "textoNaTela": "Responda a cor"
+      }
+    ],
+    "legenda": "Fizemos a mudança da bolsa velha pra nova na frente da câmera. A sua vai pra qual cor: [cor] ou [outra cor]?",
+    "dica": "Encha a bolsa velha com coisas de verdade e ensaie uma vez se fecha. Se não fechar, tire um item e mostre.",
+    "nota": 9.2
+  },
+  {
+    "tipo": "prova",
+    "destino": "grupo",
+    "titulo": "A bolsa que já tem dona",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Uma bolsa com uso visível cai no balcão. A mão vira e mostra o canto de baixo.",
+        "fala": "Peguei emprestada a bolsa de uma cliente. Vou direto nos cantos.",
+        "textoNaTela": "Bolsa usada, dona autorizou"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close no canto inferior, onde a bolsa encosta em mesa e chão, com luz de lado.",
+        "fala": "É aqui que descasca primeiro. O dela está deste jeito.",
+        "textoNaTela": "Canto sem filtro"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Você mostra o registro da compra com o nome coberto e aponta a data.",
+        "fala": "Ela comprou com a gente em [mês da compra].",
+        "textoNaTela": "Data da compra"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Os dedos correm a alça, dobram no ponto do regulador e puxam a costura.",
+        "fala": "Alça: dobro onde o regulador fica apertando todo dia.",
+        "textoNaTela": "Onde a alça sofre"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "O zíper vai e volta uma vez, com som.",
+        "fala": "Zíper dela, com a tralha dela dentro.",
+        "textoNaTela": "Som real"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "A bolsa usada ao lado de uma nova do mesmo modelo. A câmera vai de uma para a outra.",
+        "fala": "Agora do lado de uma nova. A diferença é essa que você está vendo.",
+        "textoNaTela": "Usada e nova"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close na mensagem autorizada da cliente, com nome e foto cobertos.",
+        "fala": "E o que ela acha? Ela deixou ler: [mensagem autorizada].",
+        "textoNaTela": "Publicado com autorização"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Você devolve a bolsa para a mão da dona, que aparece só até o ombro.",
+        "fala": "Tem bolsa nossa rodando por aí? Manda foto dela como está.",
+        "textoNaTela": "Pode ser com tralha dentro"
+      }
+    ],
+    "legenda": "Bolsa nova é fácil de mostrar. Essa já tem dona e tem história. Se você usa uma nossa, manda a foto dela do jeito que está hoje.",
+    "dica": "Mostre também a marca de uso que aparecer. Se esconder um canto, quem é do grupo percebe e a prova perde o valor.",
+    "nota": 9.3
+  }
+]

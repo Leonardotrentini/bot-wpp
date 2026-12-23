@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { ChevronRight, FileUp, Plus } from 'lucide-react'
+import { FileUp, Plus } from 'lucide-react'
 import { Button, IconButton } from '../../components/common/Button.jsx'
 import { Menu } from '../../components/common/Menu.jsx'
 import { ConfirmModal } from '../../components/common/Modal.jsx'
@@ -12,7 +12,8 @@ import { FlowTestModal } from '../../components/crm/FlowTester.jsx'
 import { boardStageLabel, useQuadros } from '../../components/crm/Quadros.jsx'
 import { FlowEditor } from '../../components/crm/flows/FlowEditor.jsx'
 import { FlowList } from '../../components/crm/flows/FlowList.jsx'
-import { blankFlow, flowModels, flowToForm } from '../../components/crm/flows/flowText.js'
+import { blankFlow, flowToForm } from '../../components/crm/flows/flowText.js'
+import { FlowLibrary, LibraryEntry } from '../../components/crm/flows/library/FlowLibrary.jsx'
 import { PackPanel } from '../../components/crm/funnel/PackPanel.jsx'
 import { serverMessage } from '../../components/crm/funnel/funnelHelpers.js'
 import { useFunnelMeta } from '../../components/crm/funnel/useFunnelMeta.js'
@@ -57,28 +58,6 @@ function useLastRuns(flows) {
   return runs
 }
 
-function Models({ models, onPick }) {
-  return (
-    <section className="mt-9 max-lg:mt-7">
-      <h2 className="mb-3 text-base font-semibold max-lg:mb-2">Comece por um modelo</h2>
-      <ul className="grid gap-3 md:max-lg:gap-0 lg:grid-cols-3 max-lg:gap-0">
-        {models.map((m) => (
-          <li key={m.id} className="max-lg:border-t max-lg:border-line">
-            <button type="button" onClick={() => onPick(m)} className="flex h-full w-full items-center gap-3 rounded-xl border border-line bg-s1 px-3 py-3 text-left hover:bg-s2 max-lg:min-h-[59px] max-lg:rounded-lg max-lg:border-0 max-lg:bg-transparent max-lg:px-0 max-lg:py-2">
-              <span className="min-w-0 flex-1 text-sm max-lg:text-[15px]">
-                <span className="block font-semibold">{m.name}</span>
-                <span className="mt-1.5 block text-ink2 max-lg:mt-0.5 max-lg:text-sm">{m.hint}</span>
-              </span>
-              <ChevronRight size={18} strokeWidth={1.6} className="shrink-0 text-ink3 lg:hidden" aria-hidden />
-            </button>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2.5 text-xs text-ink3">Os modelos nascem desligados. Você revisa o texto antes de ligar.</p>
-    </section>
-  )
-}
-
 function FlowsScreen({ userId, canImport }) {
   const { isMobile: phone } = useSidebar()
   const { whatsapp } = useAttention()
@@ -93,6 +72,7 @@ function FlowsScreen({ userId, canImport }) {
   const [flows, setFlows] = useState([])
   const [state, setState] = useState('loading')
   const [editing, setEditing] = useState(null)
+  const [library, setLibrary] = useState(null)
   const [testing, setTesting] = useState(null)
   const [deleting, setDeleting] = useState(null)
   const [removing, setRemoving] = useState(false)
@@ -119,6 +99,7 @@ function FlowsScreen({ userId, canImport }) {
   if (opened !== visit) {
     setOpened(visit)
     setEditing(null)
+    setLibrary(null)
   }
 
   // Sem os nomes de etapas e tags, as frases sairiam erradas.
@@ -130,7 +111,6 @@ function FlowsScreen({ userId, canImport }) {
     const stages = meta.stages.filter((s) => !boardsOn || !s.quadroId || live.has(s.quadroId)).map((s) => ({ ...s, label: ativos.length > 1 ? boardStageLabel(s, ativos) : s.name }))
     return { tags: meta.tags, stages, agents }
   }, [meta.stages, meta.tags, agents, ativos, boardsOn])
-  const models = useMemo(() => flowModels(ctx.stages), [ctx.stages])
 
   const toggle = async (flow, on) => {
     setBusy(flow.id)
@@ -175,9 +155,26 @@ function FlowsScreen({ userId, canImport }) {
         onSaved={(flow, turnedOn) => {
           setFlows((list) => (list.some((f) => f.id === flow.id) ? list.map((f) => (f.id === flow.id ? flow : f)) : [flow, ...list]))
           setEditing(null)
+          setLibrary(null)
           window.scrollTo(0, 0)
           toast.success(turnedOn ? 'Fluxo ligado. Vale só para o que acontecer a partir de agora.' : 'Fluxo salvo.')
         }}
+      />
+    )
+  }
+
+  if (library) {
+    return (
+      <FlowLibrary
+        userId={userId}
+        initialGoal={library}
+        ctx={ctx}
+        flows={flows}
+        metaFailed={meta.failed}
+        onRetryMeta={meta.reload}
+        onTags={meta.setTags}
+        onBack={() => setLibrary(null)}
+        onUse={open}
       />
     )
   }
@@ -231,7 +228,14 @@ function FlowsScreen({ userId, canImport }) {
       ) : (
         <EmptyState title="Nenhum fluxo ainda" className="!py-8">Comece por um modelo; ele nasce desligado.</EmptyState>
       )}
-      {loading || state !== 'ready' || flows.length > 3 ? null : <Models models={models} onPick={(m) => open(m.build())} />}
+      {loading || state !== 'ready' ? null : (
+        <LibraryEntry
+          onOpen={(goal) => {
+            setLibrary(goal)
+            window.scrollTo(0, 0)
+          }}
+        />
+      )}
 
       <FlowTestModal isOpen={Boolean(testing)} onClose={() => setTesting(null)} flow={testing} flowId={testing?.id} ctx={ctx} waConnected={waConnected} />
       {canImport ? <PackPanel open={packing} onClose={() => setPacking(false)} onImported={() => { load(); meta.reload() }} /> : null}

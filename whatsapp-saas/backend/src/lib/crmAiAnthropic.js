@@ -10,8 +10,10 @@ const ANTHROPIC_VERSION = process.env.ANTHROPIC_VERSION || "2023-06-01"
 
 /** USD / MTok — base Anthropic (prompt cache read = 10% input / Opus&Sonnet 5% per docs). */
 const PRICE = {
+  "claude-opus-5-6": { in: 4, out: 20, cacheWrite: 5, cacheRead: 0.2 },
   "claude-opus-5-5": { in: 4, out: 20, cacheWrite: 5, cacheRead: 0.4 },
   "claude-sonnet-5-5": { in: 2, out: 10, cacheWrite: 2.5, cacheRead: 0.2 },
+  "claude-haiku-5-5": { in: 0.1, out: 0.5, cacheWrite: 0.125, cacheRead: 0.01 },
 }
 
 function getApiKey() {
@@ -80,9 +82,10 @@ function extractToolUses(content) {
  * @param {Array} [opts.tools]
  * @param {string} [opts.model]
  * @param {number} [opts.maxTokens]
+ * @param {string} [opts.apiKey] - chave própria de quem chama; sem ela, usa ANTHROPIC_API_KEY
  */
 async function callAnthropicMessages(opts = {}) {
-  const apiKey = getApiKey()
+  const apiKey = String(opts.apiKey || "").trim() || getApiKey()
   if (!apiKey) {
     const err = new Error("ANTHROPIC_API_KEY não configurada.")
     err.code = "AI_NOT_CONFIGURED"
@@ -104,9 +107,12 @@ async function callAnthropicMessages(opts = {}) {
   if (opts.effort) {
     body.output_config = { effort: opts.effort }
   }
+  if (opts.outputSchema) {
+    body.output_config = { ...body.output_config, format: { type: "json_schema", schema: opts.outputSchema } }
+  }
 
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs || TIMEOUT_MS)
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",

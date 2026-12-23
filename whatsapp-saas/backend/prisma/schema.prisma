@@ -2218,3 +2218,20 @@ model CrmOrcamento {
   @@index([userId, createdAt(sort: Desc)])
   @@index([contactId])
 }
+
+/// Gerador de Roteiro: um pedido e os roteiros aprovados (ou não) pelo juiz.
+model RoteiroGeracao {
+  id        String   @id @default(cuid())
+  userId    String
+  orgId     String?
+  status    String   @default("rodando") // rodando | pronto | erro
+  pedido    Json
+  roteiros  Json?
+  erro      String?
+  custoUsd  Float    @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([orgId, createdAt])
+}
