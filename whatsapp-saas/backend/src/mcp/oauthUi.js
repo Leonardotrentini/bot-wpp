@@ -2,6 +2,7 @@ const express = require("express")
 const bcrypt = require("bcryptjs")
 const jwt = require("jsonwebtoken")
 const { prisma } = require("../lib/prisma")
+const { isUserSuspended } = require("../lib/auth")
 const { completeAuthorization, getPendingAuth } = require("./oauthProvider")
 
 const SESSION_COOKIE = "mcp_oauth_session"
@@ -165,7 +166,7 @@ function createMcpOAuthUiRouter() {
     }
 
     const user = await prisma.user.findUnique({ where: { email } })
-    const ok = user && (await bcrypt.compare(password, user.passwordHash))
+    const ok = user && (await bcrypt.compare(password, user.passwordHash)) && !(await isUserSuspended(user.id))
     if (!ok) {
       return res.redirect(
         `/mcp/oauth/login?request_id=${encodeURIComponent(requestId)}&error=${encodeURIComponent("E-mail ou senha inválidos.")}`,

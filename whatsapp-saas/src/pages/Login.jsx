@@ -35,7 +35,7 @@ export function Login() {
       toast.success('Login realizado com sucesso!')
       navigate('/dashboard')
     } catch (err) {
-      toast.error(err.message || 'Falha no login')
+      toast.error(err.response?.data?.message || err.message || 'Falha no login')
     } finally {
       setLoading(false)
     }

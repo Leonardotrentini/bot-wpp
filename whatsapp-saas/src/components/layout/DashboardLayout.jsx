@@ -33,7 +33,7 @@ export function DashboardLayout() {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const { width, isMobile } = useSidebar()
-  const { user, isImpersonating, impersonation, exitImpersonation } = useAuth()
+  const { user, isImpersonating, impersonation, exitImpersonation, isReadOnly } = useAuth()
   const demoMode = !resolveUseRealApi()
 
   useEffect(() => {
@@ -74,6 +74,9 @@ export function DashboardLayout() {
             <p className="inline-flex items-center gap-2 text-sm text-accent-200">
               <Eye className="h-4 w-4 shrink-0" />
               Visualizando conta de <strong className="font-semibold text-accent-100">{impersonation?.name}</strong>
+              <span className="rounded-full border border-accent-500/40 px-2 py-0.5 text-xs">
+                {isReadOnly ? 'Somente leitura' : 'Controle total'}
+              </span>
             </p>
             <Button
               size="sm"

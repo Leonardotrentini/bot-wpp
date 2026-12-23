@@ -261,6 +261,10 @@ async function handleAcceptInvite(req, res) {
 
   let user = await prisma.user.findUnique({ where: { email: normalizedEmail } })
   if (user) {
+    // Convite de empresa nunca redefine a senha de alguém da equipe da plataforma.
+    if (user.role === "ADMIN") {
+      return res.status(409).json({ error: "EMAIL_IN_USE", message: "Este e-mail não pode ser usado em convites." })
+    }
     const existingMember = await prisma.organizationMember.findUnique({ where: { userId: user.id } })
     if (existingMember) {
       return res.status(409).json({ error: "ALREADY_MEMBER", message: "Este usuário já pertence a uma empresa." })

@@ -28,7 +28,8 @@ const {
 const { enqueueUserSend } = require("./lib/sendQueue")
 const { scheduleParticipantSync } = require("./lib/participantSyncQueue")
 const { ensureDefaultPlans } = require("./lib/ensureBillingDefaults")
-const { signToken, authMiddleware } = require("./lib/auth")
+const { signToken, authMiddleware, isSuspended, isUserSuspended } = require("./lib/auth")
+const { staffSessionFields } = require("./lib/adminPermissions")
 const {
   ensureUserOrganization,
   readUserFilter,
@@ -240,8 +241,9 @@ io.on("connection", (socket) => {
     try {
       const payload = jwt.verify(token, process.env.JWT_SECRET)
       if (!payload?.sub) return
-      socket.join(`user:${payload.sub}`)
       const scope = await resolveDataScope(payload.sub)
+      if (!payload.imp && isSuspended(scope)) return
+      socket.join(`user:${payload.sub}`)
       if (scope?.isOwner && scope.orgId) {
         socket.join(`org:${scope.orgId}`)
       }
@@ -441,6 +443,7 @@ app.post("/api/auth/register", authRateLimit, async (req, res) => {
       phone: user.phone || "",
       avatar: user.avatarUrl || null,
       role: user.role,
+      ...staffSessionFields(user),
       showReadReceipts: user.showReadReceipts !== false,
       orgId: orgMember?.organizationId || null,
       orgRole: orgMember?.role || null,
@@ -464,8 +467,13 @@ app.post("/api/auth/login", authRateLimit, async (req, res) => {
 
   const ok = await bcrypt.compare(password, user.passwordHash)
   if (!ok) return res.status(401).json({ error: "INVALID_CREDENTIALS", message: "E-mail ou senha inválidos." })
+  if (await isUserSuspended(user.id)) {
+    return res.status(403).json({ error: "ACCOUNT_SUSPENDED", message: "Seu acesso está suspenso. Fale com o suporte." })
+  }
 
   await ensureUserOrganization(user.id)
+  const loginAt = new Date()
+  await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: loginAt, lastSeenAt: loginAt } })
   const token = await signToken(user)
   const orgMember = await prisma.organizationMember.findUnique({
     where: { userId: user.id },
@@ -479,6 +487,7 @@ app.post("/api/auth/login", authRateLimit, async (req, res) => {
       phone: user.phone || "",
       avatar: user.avatarUrl || null,
       role: user.role,
+      ...staffSessionFields(user),
       showReadReceipts: user.showReadReceipts !== false,
       orgId: orgMember?.organizationId || null,
       orgRole: orgMember?.role || null,
@@ -519,6 +528,7 @@ app.get("/api/auth/me", authMiddleware, async (req, res) => {
       phone: user.phone || "",
       avatar: user.avatarUrl || null,
       role: user.role,
+      ...staffSessionFields(user),
       showReadReceipts: user.showReadReceipts !== false,
       orgId: orgMember?.organizationId || null,
       orgRole: orgMember?.role || null,
