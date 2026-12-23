@@ -14,17 +14,19 @@ const assert = require("node:assert/strict")
 const express = require("express")
 const { prisma } = require("../src/lib/prisma")
 const { signToken } = require("../src/lib/auth")
-const { createRoteirosRouter } = require("../src/routes/roteiros")
+const { createRoteirosRouter, pedidoSchema } = require("../src/routes/roteiros")
 const { conferirRoteiro } = require("../src/lib/roteiros/regras")
 const { fecharNota, CRITERIOS } = require("../src/lib/roteiros/juiz")
 const { criarRoteiro, ESQUEMA_ROTEIRO } = require("../src/lib/roteiros/gerador")
 const { conferirMensagem } = require("../src/lib/roteiros/mensagens")
+const { FECHO, roteiroComFecho, mensagemComFecho, textoComFecho } = require("../src/lib/roteiros/fecho")
+const { BIBLIOTECA } = require("../src/lib/roteiros/biblioteca")
 const { contarTemas } = require("../src/lib/roteiros/temas")
 const { NICHOS } = require("../src/lib/roteiros/nichos")
 const { TIPOS } = require("../src/lib/roteiros/tipos")
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms))
-const pedido = { destino: "anuncio", nichos: ["fitness"], venda: "atacado", oferta: "a partir de 6 peças" }
+const pedido = { destino: "anuncio", nichos: ["fitness"], tipos: ["oferta"], venda: "atacado", oferta: "a partir de 6 peças" }
 const roteiro = (titulo = "Bom") => ({
   titulo,
   cenas: [
@@ -186,7 +188,7 @@ async function main() {
     assert.doesNotMatch(JSON.stringify(t), /Maria/)
   })
 
-  await teste("rota: gera os cinco ângulos, guarda e lista só para quem pediu", async () => {
+  await teste("rota: gera um por vez, guarda e lista só para quem pediu", async () => {
     const { pede, fechar } = await api(createRoteirosRouter({ chamar: ia({ notas: [9.3] }), configurada: () => true }))
     const [a, b] = [await usuario(), await usuario()]
     assert.equal((await pede(null, "GET", "/opcoes")).status, 401)
@@ -196,21 +198,21 @@ async function main() {
     let g
     for (let i = 0; i < 100 && (g = (await pede(a, "GET", `/${novo.body.geracao.id}`)).body.geracao).status === "rodando"; i++) await espera(30)
     assert.equal(g.status, "pronto")
-    assert.deepEqual(g.roteiros.map((r) => r.tipo), TIPOS.map((t) => t.id))
+    assert.deepEqual(g.roteiros.map((r) => r.tipo), ["oferta"])
+    for (const tipos of [[], ["oferta", "humor"], undefined]) assert.equal((await pede(a, "POST", "/", { ...pedido, tipos })).status, 400)
     assert.ok(g.roteiros.every((r) => r.aprovado && r.nota >= 7 && r.duracao <= 50))
     assert.equal((await pede(b, "GET", `/${g.id}`)).status, 404)
     assert.equal((await pede(b, "GET", "/")).body.geracoes.length, 0)
     fechar()
   })
-  await teste("rota: um ângulo que falha não derruba os outros", async () => {
-    const boa = ia()
-    const { pede, fechar } = await api(createRoteirosRouter({ chamar: async (p) => (p.messages[0].content.includes("Prova social") ? resposta("", "refusal") : boa(p)), configurada: () => true }))
+  await teste("rota: recusa da IA vira erro com explicação", async () => {
+    const { pede, fechar } = await api(createRoteirosRouter({ chamar: async () => resposta("", "refusal"), configurada: () => true }))
     const a = await usuario()
     const { body } = await pede(a, "POST", "/", pedido)
     let g
     for (let i = 0; i < 100 && (g = (await pede(a, "GET", `/${body.geracao.id}`)).body.geracao).status === "rodando"; i++) await espera(30)
-    assert.equal(g.status, "pronto")
-    assert.deepEqual(g.roteiros.map((r) => r.situacao), ["pronto", "pronto", "pronto", "pronto", "erro"])
+    assert.equal(g.status, "erro")
+    assert.match(g.erro, /recusou/)
     fechar()
   })
   await teste("rota: valida o pedido, uma por vez, limite do dia, sem chave e geração travada", async () => {
@@ -234,6 +236,82 @@ async function main() {
     const semChave = await api(createRoteirosRouter({ chamar: ia(), configurada: () => false }))
     assert.equal((await semChave.pede(await usuario(), "POST", "/", pedido)).status, 503)
     semChave.fechar()
+  })
+  await teste("fecho: vídeo, legenda e texto do anúncio sempre terminam em Saiba mais; conversa não", async () => {
+    const r = roteiroComFecho(roteiro())
+    assert.deepEqual([r.cenas.at(-1).fala, r.cenas.at(-1).textoNaTela, r.legenda], [FECHO, "Saiba mais", FECHO])
+    assert.deepEqual(conferirRoteiro(r, pedido), [])
+    assert.equal(roteiroComFecho({ ...r, cenas: [{ bloco: "CTA", segundos: 2, fala: "Gostou? Clique em Saiba mais.", textoNaTela: "" }] }).cenas[0].fala, "Gostou? Clique em Saiba mais.")
+    assert.equal(textoComFecho("Sai por [preço. ou faixa]. Me chama no WhatsApp!"), "Sai por [preço. ou faixa]. Clique em Saiba mais.")
+    assert.equal(mensagemComFecho({ mensagens: ["Tecido grosso. Me chama."] }, { destino: "anuncio" }).mensagens[0], "Tecido grosso. Clique em Saiba mais.")
+    assert.equal(mensagemComFecho(msg, { destino: "conversa" }), msg)
+    const feito = await criarRoteiro({ chamar: ia(), pedido, tipo: oferta })
+    assert.equal(feito.cenas.at(-1).fala, FECHO)
+    assert.ok(BIBLIOTECA.every((x) => /Saiba mais/.test(x.cenas.at(-1).fala) && !/whats/i.test(x.cenas.at(-1).fala + x.legenda)))
+  })
+  await teste("rascunho: aparece antes da nota e nunca vem com nota", async () => {
+    const passos = []
+    await criarRoteiro({ chamar: ia({ notas: [5, 7], escreve: (v) => roteiro(`Versão ${"AB"[v - 1]}`) }), pedido, tipo: oferta, aoAvancar: (p) => passos.push(p) })
+    assert.deepEqual(passos.map((p) => [p.etapa, p.rascunho?.titulo]), [["escrevendo", undefined], ["julgando", "Versão A"], ["escrevendo", undefined], ["julgando", "Versão A"]])
+    assert.ok(passos[1].rascunho.duracao > 0 && !("nota" in passos[1].rascunho))
+  })
+  const RAIO = { resumo: "Teste de tecido", gancho: "Mão estica a peça", porQuePrende: "Dúvida se marca", partes: [{ inicio: 0, fim: 3, funcao: "Dúvida", acontece: "Estica" }], ritmo: "Rápido", tecnicas: ["Close"], manter: ["Teste no começo"], angulo: "detalhes", estilo: "narrado" }
+  const FALA = "olha só como essa peça branca não fica transparente nem contra a luz da janela"
+  await teste("referência: redator recebe o esqueleto, não a fala, e cópia é barrada", async () => {
+    const com = { ...pedido, referencia: { ...RAIO, fala: FALA, duracao: 20 } }
+    const chamar = ia()
+    await criarRoteiro({ chamar, pedido: com, tipo: oferta })
+    assert.match(chamar.chamadas[0].texto, /video_de_referencia[\s\S]*Mão estica a peça/)
+    for (const c of chamar.chamadas) assert.ok(!c.texto.includes(FALA))
+    const r = roteiroComFecho(roteiro())
+    r.cenas[1].fala = "Essa peça branca não fica transparente nem marca."
+    assert.ok(conferirRoteiro(r, com).some((e) => /Copiou a fala/.test(e)))
+    assert.ok(!conferirRoteiro(r, pedido).some((e) => /Copiou/.test(e)))
+  })
+  await teste("raio X: manda quadros e fala ao modelo barato, aceita ficar sem fala e barra arquivo errado", async () => {
+    const pedidos = []
+    let falha = false
+    const chamar = async (p) => (pedidos.push(p), resposta(RAIO))
+    const { pede, fechar } = await api(createRoteirosRouter({ chamar, transcrever: async () => { if (falha) throw new Error("fora"); return FALA }, configurada: () => true }))
+    const a = await usuario()
+    const envio = { duracao: 20, audio: "AAAA", quadros: [0, 1, 2].map((t) => ({ t, jpeg: "/9j/AAAA" })) }
+    const { status, body } = await pede(a, "POST", "/raio-x", envio)
+    assert.deepEqual([status, body.raioX.angulo, body.raioX.fala], [200, "detalhes", FALA])
+    assert.match(pedidos[0].model, /haiku/)
+    assert.equal(pedidos[0].messages[0].content.filter((x) => x.type === "image").length, 3)
+    falha = true
+    assert.equal((await pede(a, "POST", "/raio-x", envio)).body.raioX.fala, "")
+    for (const ruim of [{ ...envio, quadros: [] }, { ...envio, quadros: envio.quadros.map((q) => ({ ...q, jpeg: "iVBORw0K" })) }, { ...envio, duracao: 0 }]) assert.equal((await pede(a, "POST", "/raio-x", ruim)).status, 400)
+    // O raio X devolvido volta no pedido sem erro de validação.
+    assert.ok(pedidoSchema.safeParse({ ...pedido, referencia: body.raioX }).success)
+    fechar()
+  })
+  await teste("estrelas: guarda, troca, só o dono avalia, e o próximo pedido da mesma loja aprende", async () => {
+    const chamar = ia({ escreve: () => roteiro("Teste da janela") })
+    const { pede, fechar } = await api(createRoteirosRouter({ chamar, configurada: () => true }))
+    const [a, b] = [await usuario(), await usuario()]
+    const gera = async (u) => {
+      const id = (await pede(u, "POST", "/", pedido)).body.geracao.id
+      let g
+      for (let i = 0; i < 100 && (g = (await pede(u, "GET", `/${id}`)).body.geracao).status === "rodando"; i++) await espera(30)
+      return g
+    }
+    const g = await gera(a)
+    assert.equal(g.roteiros[0].aprendeu, 0)
+    assert.doesNotMatch(chamar.chamadas[0].texto, /gosto_da_loja/)
+    assert.equal((await pede(b, "PUT", `/${g.id}/nota`, { tipo: "oferta", estrelas: 5 })).status, 404)
+    for (const estrelas of [0, 6, 2.5]) assert.equal((await pede(a, "PUT", `/${g.id}/nota`, { tipo: "oferta", estrelas })).status, 400)
+    assert.equal((await pede(a, "PUT", `/${g.id}/nota`, { tipo: "oferta", estrelas: 2, motivos: ["Muito genérico"] })).status, 200)
+    assert.equal((await pede(a, "PUT", `/${g.id}/nota`, { tipo: "oferta", estrelas: 5, motivos: ["Fala natural"], comentario: "parece eu" })).status, 200)
+    assert.deepEqual((await pede(a, "GET", `/${g.id}`)).body.geracao.avaliacoes, { oferta: { estrelas: 5, motivos: ["Fala natural"], comentario: "parece eu" } })
+    let antes = chamar.chamadas.length
+    assert.equal((await gera(a)).roteiros[0].aprendeu, 1)
+    assert.match(chamar.chamadas[antes].texto, /gosto_da_loja[\s\S]*Fala natural; parece eu[\s\S]*Teste da janela/)
+    assert.doesNotMatch(chamar.chamadas[antes + 1].texto, /gosto_da_loja/)
+    antes = chamar.chamadas.length
+    assert.equal((await gera(b)).roteiros[0].aprendeu, 0)
+    assert.doesNotMatch(chamar.chamadas[antes].texto, /gosto_da_loja/)
+    fechar()
   })
   console.info(`\n${certo} passaram, ${errado} falharam.`)
 }

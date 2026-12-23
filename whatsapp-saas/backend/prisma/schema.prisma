@@ -2281,3 +2281,24 @@ model RoteiroGeracao {
   @@index([userId, createdAt])
   @@index([orgId, createdAt])
 }
+
+/// Estrelas de 1 a 5 que a loja deu a um roteiro. Guarda o texto avaliado para ensinar os próximos.
+model RoteiroNota {
+  id         String   @id @default(cuid())
+  geracaoId  String
+  tipo       String
+  userId     String
+  orgId      String?
+  formato    String   @default("video")
+  nichos     String[]
+  estrelas   Int
+  motivos    String[]
+  comentario String   @default("")
+  texto      Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([geracaoId, tipo])
+  @@index([orgId, formato, updatedAt])
+  @@index([userId, formato, updatedAt])
+}

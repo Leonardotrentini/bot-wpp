@@ -8,7 +8,7 @@ const MAX_TOTAL = 600
 const DESTINOS_MENSAGEM = {
   conversa: { nome: "Conversa individual", regra: "Vai para uma pessoa só, no WhatsApp. Escreva como o vendedor escreve para ela, respondendo ao momento da conversa. Termina com uma pergunta fácil de responder." },
   grupo: { nome: "Grupo", regra: "Vai para o grupo da loja, lida no meio de várias outras. Uma ideia só. Quem lê já conhece a loja. Pede uma resposta simples no grupo ou no privado." },
-  anuncio: { nome: "Texto do anúncio", regra: "É o texto que acompanha o anúncio, em um balão só. Quem lê nunca ouviu falar da loja. A primeira linha tem de funcionar sozinha, porque o resto fica escondido. Leva ao WhatsApp." },
+  anuncio: { nome: "Texto do anúncio", regra: "É o texto que acompanha o anúncio, em um balão só. Quem lê nunca ouviu falar da loja. A primeira linha tem de funcionar sozinha, porque o resto fica escondido. Termina com \"Clique em Saiba mais.\" e não pede mais nada." },
   produto: { nome: "Produto específico", regra: "Fala só desta peça, com os dados informados. Pede tamanho, cor ou quantidade." },
 }
 
@@ -48,7 +48,7 @@ const OFICIO_MENSAGEM = `Você escreve mensagens de WhatsApp e textos de anúnci
 Formato:
 - De 1 a ${MAX_BALOES} balões, até ${MAX_BALAO} caracteres cada e ${MAX_TOTAL} no total. Menos é melhor: a maioria cabe em um ou dois.
 - A primeira linha já traz o assunto. Sem "tudo bem?", sem apresentar a loja.
-- Um pedido só, no fim, que dê para responder em poucas palavras.
+- Um pedido só, no fim, que dê para responder em poucas palavras. No texto do anúncio, o pedido é clicar em Saiba mais.
 - No máximo um emoji. Sem palavras inteiras em maiúsculas.
 
 Texto:
