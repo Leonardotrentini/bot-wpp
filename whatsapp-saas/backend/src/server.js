@@ -19,6 +19,7 @@ const { z } = require("zod")
 const { createServer } = require("http")
 const { Server } = require("socket.io")
 const { disparoLiberado } = require("./lib/disparoAcesso")
+const { checklistLiberado } = require("./lib/checklistAcesso")
 const { prisma } = require("./lib/prisma")
 const { isPlausibleWhatsAppGroup, cleanupGhostGroups } = require("./lib/groupDiscovery")
 const {
@@ -361,6 +362,7 @@ app.use("/api/roteiros", require("./routes/roteiros").createRoteirosRouter())
   app.use("/api/integrations", createIntegrationsRouter())
   app.use("/api/push", createPushRouter())
   app.use("/api/metas", require("./routes/metas").createMetasRouter({ io }))
+  app.use("/api/checklist", require("./routes/checklist").createChecklistRouter({ io }))
 
 const { createMcpRouter, mountMcpOAuth } = require("./routes/mcp")
 mountMcpOAuth(app)
@@ -452,6 +454,7 @@ app.post("/api/auth/register", authRateLimit, async (req, res) => {
       orgRole: orgMember?.role || null,
       orgName: orgMember?.organization?.name || null,
       disparos: disparoLiberado(orgMember?.organizationId),
+      checklist: checklistLiberado(orgMember?.organizationId),
     },
     token,
   })
@@ -497,6 +500,7 @@ app.post("/api/auth/login", authRateLimit, async (req, res) => {
       orgRole: orgMember?.role || null,
       orgName: orgMember?.organization?.name || null,
       disparos: disparoLiberado(orgMember?.organizationId),
+      checklist: checklistLiberado(orgMember?.organizationId),
     },
     token,
   })
@@ -539,6 +543,7 @@ app.get("/api/auth/me", authMiddleware, async (req, res) => {
       orgRole: orgMember?.role || null,
       orgName: orgMember?.organization?.name || null,
       disparos: disparoLiberado(orgMember?.organizationId),
+      checklist: checklistLiberado(orgMember?.organizationId),
       plan: sub ? { id: sub.plan.id, name: sub.plan.name, slug: sub.plan.slug, maxGroups: sub.plan.maxGroups } : null,
     },
   })
@@ -5780,6 +5785,13 @@ httpServer.listen(port, () => {
         .processarDisparos(getCrmDeps())
         .catch((err) => console.error("[disparos] tick:", err?.message || err))
     }, 5000)
+
+    // Checklist diário: monta as listas a partir das 7h e confere o que já foi respondido.
+    setInterval(() => {
+      void require("./lib/checklist")
+        .processarChecklists(io)
+        .catch((err) => console.error("[checklist] tick:", err?.message || err))
+    }, 60_000)
 
     let crmMaintenanceTicks = 0
     setInterval(() => {

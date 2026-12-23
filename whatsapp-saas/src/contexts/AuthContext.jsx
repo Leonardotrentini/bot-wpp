@@ -83,6 +83,7 @@ export function AuthProvider({ children }) {
       canAccessAnalysis: can('analysis.view'),
       /** Aba Disparos: o servidor diz quais empresas já podem usar */
       podeDisparar: user?.disparos,
+      temChecklist: user?.checklist,
       can,
       isReadOnly: Boolean(impersonation && impersonation.mode === 'view'),
       org: user?.orgId ? { id: user.orgId, name: user.orgName || '' } : null,
