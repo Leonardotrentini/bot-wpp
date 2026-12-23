@@ -31,12 +31,24 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error?.response?.status === 401 && typeof window !== 'undefined') {
+    // Senha atual errada também vem como 401, mas a sessão continua valendo.
+    if (error?.response?.status === 401 && error.response.data?.error !== 'INVALID_PASSWORD' && typeof window !== 'undefined') {
+      // Resposta atrasada de um token que já foi trocado (entrou/saiu da conta de um cliente): não derruba a sessão atual.
+      const current = localStorage.getItem('vg_auth_token')
+      const sent = String(error.config?.headers?.Authorization || '').replace(/^Bearer /, '')
+      if (sent && current && sent !== current) return Promise.reject(error)
+      // Acesso à conta do cliente expirou ou foi encerrado: volta para a sessão da equipe.
+      if (sessionStorage.getItem('vg_impersonating') && sessionStorage.getItem('vg_admin_token')) {
+        exitImpersonation()
+        window.location.href = '/dashboard/admin'
+        return Promise.reject(error)
+      }
       localStorage.removeItem('vg_auth_token')
       localStorage.removeItem('vg_auth')
       const path = window.location.pathname || ''
       if (!path.startsWith('/login') && !path.startsWith('/register')) {
-        window.location.href = '/login?expired=1'
+        if (path.startsWith('/dashboard')) sessionStorage.setItem('vg_back', path + window.location.search)
+        window.location.href = error.response.data?.error === 'ACCOUNT_SUSPENDED' ? '/login?expired=1&suspended=1' : '/login?expired=1'
       }
     }
     return Promise.reject(error)
@@ -65,7 +77,12 @@ export async function login(email, password) {
   await delay()
   if (!email || !password) throw new Error('E-mail e senha são obrigatórios')
   const asAdmin = /admin/i.test(String(email))
-  sessionUser = { ...mockUser, email, role: asAdmin ? 'ADMIN' : mockUser.role }
+  sessionUser = {
+    ...mockUser,
+    email,
+    role: asAdmin ? 'ADMIN' : mockUser.role,
+    ...(asAdmin ? { staffLevel: 'SUPER', staffLabel: 'Dono da plataforma', permissions: ['overview.view', 'users.view', 'infra.view'] } : {}),
+  }
   localStorage.setItem('vg_auth', JSON.stringify(sessionUser))
   const { clearSessionScopedCaches } = await import('../lib/sessionIsolation.js')
   clearSessionScopedCaches()
@@ -366,10 +383,30 @@ export async function getAdminEvoHost(id) {
   return apiClient.get(`/admin/evo-hosts/${encodeURIComponent(id)}`)
 }
 
-export async function backfillAdminOrganizations() {
-  if (!resolveUseRealApi()) return { data: { scanned: 0, created: 0 } }
-  return apiClient.post('/admin/organizations/backfill')
+// Os indicadores varrem muitas mensagens na primeira carga; depois saem do cache do servidor.
+const ADMIN_METRICS_TIMEOUT = 90000
+
+function adminCall(run) {
+  if (!resolveUseRealApi()) return Promise.reject(new Error('Disponível apenas com API real.'))
+  return run()
 }
+
+export const getAdminOverview = (params) =>
+  adminCall(() => apiClient.get('/admin/overview', { params, timeout: ADMIN_METRICS_TIMEOUT }))
+export const getAdminCompanies = (params) =>
+  adminCall(() => apiClient.get('/admin/companies', { params, timeout: ADMIN_METRICS_TIMEOUT }))
+export const getAdminCompany = (id, params) =>
+  adminCall(() => apiClient.get(`/admin/companies/${encodeURIComponent(id)}`, { params, timeout: ADMIN_METRICS_TIMEOUT }))
+export const setAdminCompanySuspension = (id, body) =>
+  adminCall(() => apiClient.post(`/admin/companies/${encodeURIComponent(id)}/suspension`, body))
+export const setAdminUserSuspension = (id, body) =>
+  adminCall(() => apiClient.post(`/admin/users/${encodeURIComponent(id)}/suspension`, body))
+export const getAdminTeam = () => adminCall(() => apiClient.get('/admin/team'))
+export const addAdminTeamMember = (body) => adminCall(() => apiClient.post('/admin/team', body))
+export const setAdminTeamLevel = (id, level) =>
+  adminCall(() => apiClient.patch(`/admin/team/${encodeURIComponent(id)}`, { level }))
+export const removeAdminTeamMember = (id) => adminCall(() => apiClient.delete(`/admin/team/${encodeURIComponent(id)}`))
+export const getAdminAudit = (params) => adminCall(() => apiClient.get('/admin/audit', { params }))
 
 export async function getAdminOrganizations(params = {}) {
   if (!resolveUseRealApi()) {
@@ -438,6 +475,14 @@ export function getImpersonationInfo() {
   }
 }
 
+function readStashedStaffPermissions() {
+  try {
+    return JSON.parse(sessionStorage.getItem('vg_admin_auth') || '{}').permissions || []
+  } catch {
+    return []
+  }
+}
+
 function stashAdminSessionForImpersonation() {
   const token = localStorage.getItem('vg_auth_token')
   const auth = localStorage.getItem('vg_auth')
@@ -445,13 +490,20 @@ function stashAdminSessionForImpersonation() {
   if (auth) sessionStorage.setItem('vg_admin_auth', auth)
 }
 
-export async function impersonateAdminUser(userId) {
+/** mode: 'view' (só ver) | 'full' (controle total). */
+export async function impersonateAdminUser(userId, mode = 'view') {
   if (!resolveUseRealApi()) throw new Error('Disponível apenas com API real.')
-  const { data } = await apiClient.post(`/admin/users/${encodeURIComponent(userId)}/impersonate`)
+  const { data } = await apiClient.post(`/admin/users/${encodeURIComponent(userId)}/impersonate`, { mode })
   stashAdminSessionForImpersonation()
   sessionStorage.setItem(
     'vg_impersonating',
-    JSON.stringify({ userId: data.user.id, name: data.user.name, email: data.user.email }),
+    JSON.stringify({
+      userId: data.user.id,
+      name: data.user.name,
+      email: data.user.email,
+      mode: data.mode,
+      staffPermissions: readStashedStaffPermissions(),
+    }),
   )
   sessionUser = data.user
   localStorage.setItem('vg_auth', JSON.stringify(data.user))
@@ -1524,6 +1576,32 @@ export async function updateCrmContactActivity(contactId, activityId, payload) {
   return mockResponse({ activity: { id: activityId, ...payload }, contact: { id: contactId } })
 }
 
+/** Disparo em massa. Na demonstração não há dados nem envio. */
+const disparosApi = (metodo, caminho = '', dados = undefined) => {
+  if (!resolveUseRealApi()) return Promise.reject(new Error('Indisponível no modo demonstração.'))
+  const url = `/crm/disparos${caminho}`
+  if (metodo === 'get') return apiClient.get(url, { params: dados, timeout: 60000 })
+  if (metodo === 'delete') return apiClient.delete(url)
+  return apiClient.post(url, dados, { timeout: dados?.midia ? 180000 : 60000 })
+}
+export const getDisparos = () => disparosApi('get')
+export const getDisparo = (id) => disparosApi('get', `/${encodeURIComponent(id)}`)
+export const getDisparoDestinos = (id, params) => disparosApi('get', `/${encodeURIComponent(id)}/destinos`, params)
+export const getDisparoOpcoes = (userId) => disparosApi('get', '/opcoes', userId ? { userId } : {})
+export const previaDisparo = (payload) => disparosApi('post', '/previa', payload)
+export const criarDisparo = (payload) => disparosApi('post', '', payload)
+/** Foto ou vídeo do disparo, como Blob. */
+export const getDisparoMidia = (id) =>
+  resolveUseRealApi()
+    ? apiClient.get(`/crm/disparos/${encodeURIComponent(id)}/midia`, { responseType: 'blob', timeout: 60000 })
+    : Promise.reject(new Error('Indisponível no modo demonstração.'))
+export const sugerirVariacoes = (payload) => disparosApi('post', '/variacoes', payload)
+/** acao: pausar | retomar | cancelar */
+export const acaoDisparo = (id, acao) => disparosApi('post', `/${encodeURIComponent(id)}/${acao}`)
+export const getDescadastros = () => disparosApi('get', '/descadastros')
+export const criarDescadastro = (telefone) => disparosApi('post', '/descadastros', { telefone })
+export const desfazerDescadastro = (id) => disparosApi('delete', `/descadastros/${encodeURIComponent(id)}`)
+
 export async function getCrmSales({ from, to, q, page, limit, sellerUserId, tagId, customerType } = {}) {
   if (resolveUseRealApi()) {
     return apiClient.get('/crm/sales', {
@@ -1544,6 +1622,61 @@ export async function getCrmSales({ from, to, q, page, limit, sellerUserId, tagI
     summary: { count: 0, totalAmount: 0, averageAmount: 0 },
     pagination: { page: 1, limit: 30, total: 0, pages: 0 },
   })
+}
+
+const SEM_ORCAMENTO_NA_DEMO = () => Promise.reject(new Error('Indisponível no modo demonstração.'))
+
+export async function getOrcamentoConfig() {
+  if (resolveUseRealApi()) return apiClient.get('/crm/orcamentos/config')
+  return mockResponse({ config: { cor: '#1d4836', validadeDias: 7 }, podeEditar: false })
+}
+
+export async function saveOrcamentoConfig(payload) {
+  if (resolveUseRealApi()) return apiClient.put('/crm/orcamentos/config', payload, { timeout: 60000 })
+  return SEM_ORCAMENTO_NA_DEMO()
+}
+
+/** Clientes do CRM para o orçamento. Sem `q`, os mais recentes. */
+export async function getOrcamentoContatos(params = {}) {
+  if (resolveUseRealApi()) return apiClient.get('/crm/orcamentos/contatos', { params })
+  return mockResponse({ contatos: [] })
+}
+
+export async function getOrcamentos(params = {}) {
+  if (resolveUseRealApi()) return apiClient.get('/crm/orcamentos', { params })
+  return mockResponse({ orcamentos: [], total: 0, page: 1, pages: 1 })
+}
+
+export async function getOrcamento(id) {
+  if (resolveUseRealApi()) return apiClient.get(`/crm/orcamentos/${encodeURIComponent(id)}`, { timeout: 60000 })
+  return SEM_ORCAMENTO_NA_DEMO()
+}
+
+export async function getOrcamentoPdf(id) {
+  if (resolveUseRealApi()) {
+    return apiClient.get(`/crm/orcamentos/${encodeURIComponent(id)}/pdf`, { responseType: 'blob', timeout: 60000 })
+  }
+  return SEM_ORCAMENTO_NA_DEMO()
+}
+
+/** Sem id cria; com id atualiza. */
+export async function saveOrcamento(id, payload) {
+  if (resolveUseRealApi()) {
+    return id
+      ? apiClient.put(`/crm/orcamentos/${encodeURIComponent(id)}`, payload, { timeout: 60000 })
+      : apiClient.post('/crm/orcamentos', payload, { timeout: 60000 })
+  }
+  return SEM_ORCAMENTO_NA_DEMO()
+}
+
+export async function setOrcamentoStatus(id, status) {
+  if (resolveUseRealApi()) return apiClient.post(`/crm/orcamentos/${encodeURIComponent(id)}/status`, { status })
+  return SEM_ORCAMENTO_NA_DEMO()
+}
+
+export async function deleteOrcamento(id) {
+  if (resolveUseRealApi()) return apiClient.delete(`/crm/orcamentos/${encodeURIComponent(id)}`)
+  return SEM_ORCAMENTO_NA_DEMO()
 }
 
 export async function saveCrmContactQuote(contactId, { amount }) {

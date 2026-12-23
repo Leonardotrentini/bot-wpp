@@ -5,16 +5,16 @@ const REAIS_SEM_CENTAVOS = new Intl.NumberFormat('pt-BR', { style: 'currency', c
 const NUMERO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 
 export function reais(centavos) {
-  if (centavos == null) return '—'
+  if (centavos == null) return '–'
   return (Math.abs(centavos) >= 100_000 ? REAIS_SEM_CENTAVOS : REAIS).format(centavos / 100)
 }
 
 export function numero(n) {
-  return n == null ? '—' : NUMERO.format(n)
+  return n == null ? '–' : NUMERO.format(n)
 }
 
 export function porcento(n) {
-  return n == null ? '—' : `${NUMERO.format(n)}%`
+  return n == null ? '–' : `${NUMERO.format(n)}%`
 }
 
 /** "1.250,90" → 1250.9. Vazio = null; inválido = NaN. */

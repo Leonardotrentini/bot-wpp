@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { ChevronRight, RotateCcw } from 'lucide-react'
+import { Button } from '../../components/common/Button.jsx'
+import { Select } from '../../components/common/Select.jsx'
+import { ListSkeleton } from '../../components/common/Skeleton.jsx'
+import { EmptyState, ErrorState, Notice } from '../../components/common/States.jsx'
+import { Tabs } from '../../components/common/Tabs.jsx'
+import { Page } from '../../components/layout/Page.jsx'
+import { RoteiroForm } from '../../components/roteiros/RoteiroForm.jsx'
+import { MensagemView } from '../../components/roteiros/MensagemView.jsx'
+import { RoteiroView } from '../../components/roteiros/RoteiroView.jsx'
+import { pedidoHint, pedidoTitle } from '../../components/roteiros/roteiroText.js'
+import { serverMessage } from '../../components/crm/funnel/funnelHelpers.js'
+import { useToast } from '../../contexts/ToastContext.jsx'
+import { roteirosApi } from '../../services/roteirosApi.js'
+
+const PRODUTO = { nome: '', preco: '', tecido: '', tamanhos: '', cores: '', detalhes: '', paraQuem: '' }
+const TIPOS = ['oferta', 'humor', 'diferenciais', 'detalhes', 'prova']
+const BLANK = { formato: 'video', destino: 'anuncio', estilo: 'variado', etapa: 'chegada', tipos: TIPOS, nichos: [], venda: 'atacado', oferta: '', diferenciais: '', prova: '', produto: PRODUTO }
+const TABS = [{ id: 'gerar', label: 'Gerar' }, { id: 'prontos', label: 'Prontos' }, { id: 'meus', label: 'Gerados' }]
+const POLL_MS = 4000
+const clean = ({ produto, ...p }) => (p.destino === 'produto' ? { ...p, produto } : p)
+
+/** Busca que nunca mostra a resposta de um pedido antigo. */
+function useLoad(load) {
+  const [state, setState] = useState({ load: null, data: null, failed: false })
+  const [turn, setTurn] = useState(0)
+  useEffect(() => {
+    let live = true
+    load()
+      .then(({ data }) => live && setState({ load, data, failed: false }))
+      .catch(() => live && setState({ load, data: null, failed: true }))
+    return () => {
+      live = false
+    }
+  }, [load, turn])
+  const retry = () => {
+    setState({ load: null, data: null, failed: false })
+    setTurn((n) => n + 1)
+  }
+  return { ...(state.load === load ? state : { data: null, failed: false }), retry }
+}
+
+export function Roteiros() {
+  const [params, setParams] = useSearchParams()
+  const [pedido, setPedido] = useState(BLANK)
+  const [busy, setBusy] = useState(false)
+  const toast = useToast()
+  const opcoes = useLoad(roteirosApi.opcoes)
+  const tab = TABS.some((t) => t.id === params.get('aba')) ? params.get('aba') : 'gerar'
+  const id = params.get('id')
+  const goTab = (aba) => setParams(aba === 'gerar' ? {} : { aba })
+
+  const gerar = async (body) => {
+    setBusy(true)
+    try {
+      const { data } = await roteirosApi.gerar(body)
+      setParams({ id: data.geracao.id })
+      window.scrollTo(0, 0)
+    } catch (err) {
+      toast.error(serverMessage(err, 'Não deu para começar. Tente de novo.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (id) return <Geracao key={id} id={id} onBack={() => goTab('meus')} onRedo={gerar} busy={busy} />
+  const off = opcoes.data && !opcoes.data.iaPronta
+  return (
+    <Page title="Gerador de Roteiro" tabs={<Tabs label="Roteiros" tabs={TABS} active={tab} onChange={goTab} />} contentClassName="lg:max-w-[860px]">
+      <div className="pt-4">
+        {tab === 'meus' ? (
+          <Meus onOpen={(x) => setParams({ id: x })} onNew={() => goTab('gerar')} />
+        ) : opcoes.failed ? (
+          <ErrorState onRetry={opcoes.retry} />
+        ) : !opcoes.data ? (
+          <ListSkeleton rows={5} avatar={false} />
+        ) : tab === 'prontos' ? (
+          <Prontos nichos={opcoes.data.nichos} params={params} setParams={setParams} />
+        ) : (
+          <>
+            {off ? (
+              <Notice title="A geração com IA ainda não está ligada" className="mb-6" action={<Button variant="secondary" onClick={() => goTab('prontos')}>Ver prontos</Button>}>
+                Os roteiros prontos já podem ser usados.
+              </Notice>
+            ) : null}
+            <RoteiroForm opcoes={opcoes.data} pedido={pedido} onChange={setPedido} onSubmit={() => gerar(clean(pedido))} busy={busy} disabled={off} />
+          </>
+        )}
+      </div>
+    </Page>
+  )
+}
+
+/** Biblioteca: um segmento por vez, cinco ângulos. */
+function Prontos({ nichos, params, setParams }) {
+  const nicho = nichos.some((n) => n.id === params.get('nicho')) ? params.get('nicho') : nichos[0].id
+  const load = useCallback(() => roteirosApi.prontos(nicho), [nicho])
+  const { data, failed, retry } = useLoad(load)
+  const [tipo, setTipo] = useState('oferta')
+  const list = data?.roteiros || []
+  const current = list.find((r) => r.tipo === tipo) || list[0]
+  return (
+    <>
+      <Select label="Segmento" value={nicho} onChange={(e) => setParams({ aba: 'prontos', nicho: e.target.value }, { replace: true })} className="w-full lg:w-[300px]">
+        {nichos.map((n) => (
+          <option key={n.id} value={n.id}>{n.nome}</option>
+        ))}
+      </Select>
+      {failed ? (
+        <ErrorState onRetry={retry} />
+      ) : !data ? (
+        <ListSkeleton rows={5} avatar={false} className="mt-6" />
+      ) : current ? (
+        <>
+          <Tabs label="Tipo de vídeo" active={current.tipo} onChange={setTipo} tabs={list.map((r) => ({ id: r.tipo, label: r.nome }))} className="mb-6 mt-5" />
+          <RoteiroView key={current.id} roteiro={current} />
+        </>
+      ) : (
+        <EmptyState title="Ainda não há roteiro pronto deste segmento" />
+      )}
+    </>
+  )
+}
+
+const STATUS = { rodando: 'Gerando', erro: 'Não saiu' }
+function Meus({ onOpen, onNew }) {
+  const { data, failed, retry } = useLoad(roteirosApi.lista)
+  if (failed) return <ErrorState onRetry={retry} />
+  if (!data) return <ListSkeleton rows={5} avatar={false} />
+  if (!data.geracoes.length) return <EmptyState title="Você ainda não gerou nada" action={<Button onClick={onNew}>Gerar os primeiros</Button>} />
+  return (
+    <ul className="overflow-hidden rounded-xl border border-line bg-s1">
+      {data.geracoes.map((g) => (
+        <li key={g.id} className="border-t border-line first:border-t-0">
+          <button type="button" onClick={() => onOpen(g.id)} className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-s2 focus-visible:-outline-offset-2 max-lg:min-h-[59px]">
+            <span className="min-w-0 flex-1 text-sm leading-5">
+              <span className="block truncate font-semibold">{pedidoTitle(g)}</span>
+              <span className="block text-ink2">
+                {pedidoHint(g.pedido)} ·{' '}
+                {new Date(g.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+              </span>
+            </span>
+            {STATUS[g.status] ? <span className={`text-sm ${g.status === 'erro' ? 'text-err' : 'text-ink2'}`}>{STATUS[g.status]}</span> : null}
+            <ChevronRight size={18} strokeWidth={1.6} className="shrink-0 text-ink3" aria-hidden />
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const progress = (r) => (r.situacao === 'julgando' ? 'O juiz está dando a nota' : r.rodada > 1 ? `Refazendo, versão ${r.rodada}` : 'Escrevendo')
+
+function Geracao({ id, onBack, onRedo, busy }) {
+  const [g, setG] = useState(null)
+  const [failed, setFailed] = useState(false)
+  const [turn, setTurn] = useState(0)
+  const [tipo, setTipo] = useState(null)
+  useEffect(() => {
+    let live = true
+    let timer
+    const tick = async () => {
+      try {
+        const { data } = await roteirosApi.ver(id)
+        if (!live) return
+        setG(data.geracao)
+        setFailed(false)
+        if (data.geracao.status === 'rodando') timer = setTimeout(tick, POLL_MS)
+      } catch {
+        if (live) setFailed(true)
+      }
+    }
+    tick()
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [id, turn])
+  const list = g?.roteiros || []
+  const current = list.find((r) => r.tipo === tipo) || list.find((r) => r.situacao === 'pronto') || list[0]
+  const redo = current ? (
+    <Button variant="secondary" loading={busy} disabled={g.status === 'rodando'} onClick={() => onRedo({ ...g.pedido, tipos: [current.tipo] })}>
+      <RotateCcw size={16} strokeWidth={1.8} aria-hidden /> Fazer outro
+    </Button>
+  ) : null
+  return (
+    <Page title={g ? pedidoTitle(g) : 'Roteiros'} back={onBack} contentClassName="lg:max-w-[860px]">
+      {failed ? (
+        <ErrorState title="Perdi o contato com o servidor" onRetry={() => { setFailed(false); setTurn((n) => n + 1) }}>
+          A geração continua mesmo com esta tela fechada.
+        </ErrorState>
+      ) : !g ? (
+        <ListSkeleton rows={5} avatar={false} />
+      ) : g.status === 'erro' && !list.some((r) => r.situacao === 'pronto') ? (
+        <ErrorState title="A geração não saiu" onRetry={busy ? undefined : () => onRedo(g.pedido)}>{g.erro}</ErrorState>
+      ) : current ? (
+        <>
+          {list.length > 1 ? <Tabs label="Versões" active={current.tipo} onChange={setTipo} tabs={list.map((r) => ({ id: r.tipo, label: r.nome }))} className="mb-6" /> : null}
+          {current.situacao === 'pronto' ? (
+            current.mensagens ? <MensagemView key={current.tipo} mensagem={current} action={redo} /> : <RoteiroView key={current.tipo} roteiro={current} action={redo} />
+          ) : current.situacao === 'erro' ? (
+            <EmptyState title="Este não saiu" action={redo}>{current.erro}</EmptyState>
+          ) : g.status === 'erro' ? (
+            <EmptyState title="Este ficou pela metade" action={redo}>{g.erro}</EmptyState>
+          ) : (
+            <div role="status">
+              <p className="font-semibold">{progress(current)}</p>
+              <p className="mb-5 mt-0.5 text-sm text-ink2">Pode sair desta tela. O resultado fica em Gerados.</p>
+              <ListSkeleton rows={5} avatar={false} />
+            </div>
+          )}
+        </>
+      ) : (
+        <ListSkeleton rows={5} avatar={false} />
+      )}
+    </Page>
+  )
+}

@@ -3,7 +3,10 @@ const { z } = require("zod")
 const bcrypt = require("bcryptjs")
 const { prisma } = require("../lib/prisma")
 const { authMiddleware, signToken } = require("../lib/auth")
-const { requireAdmin } = require("../lib/adminAuth")
+const { requirePermission } = require("../lib/adminAuth")
+const { LEVELS, LEVEL_KEYS, levelOf, can, catalog } = require("../lib/adminPermissions")
+const { audit, writeAudit, diff } = require("../lib/adminAudit")
+const metrics = require("../lib/adminMetrics")
 const { ensureDefaultPlans } = require("../lib/ensureBillingDefaults")
 const { ensureUserOrganization, backfillAllUserOrganizations, cleanupEmptyOrganizations } = require("../lib/orgScope")
 const { purgeUserById, purgeOrganizationById } = require("../lib/adminPurge")
@@ -11,6 +14,43 @@ const { compactMessageRawAll } = require("../lib/messageRawCompact")
 const { runCrmStorageMaintenance } = require("../lib/crmMaintenance")
 
 const router = express.Router()
+
+const adminUserSelect = {
+  id: true,
+  name: true,
+  email: true,
+  phone: true,
+  role: true,
+  staffLevel: true,
+  suspendedAt: true,
+  suspendedReason: true,
+  lastSeenAt: true,
+  scannerEnabled: true,
+  scannerEnabledAt: true,
+  quadrosHabilitado: true,
+  createdAt: true,
+  whatsappConnection: { select: { connected: true, phone: true } },
+  organizationMember: {
+    include: { organization: { select: { id: true, name: true, suspendedAt: true } } },
+  },
+  subscriptions: {
+    where: { status: "ACTIVE" },
+    take: 1,
+    orderBy: { startedAt: "desc" },
+    select: { plan: { select: { id: true, name: true, slug: true, maxGroups: true } } },
+  },
+}
+
+const STAFF_PROTECTED = "Esta pessoa é da equipe da plataforma. Remova da equipe antes."
+
+function denied(res, message = "Seu nível de acesso não permite esta ação.") {
+  return res.status(403).json({ error: "FORBIDDEN", message })
+}
+
+/** Contas da equipe só são alteradas por quem gerencia a equipe (evita um nível menor tomar a conta de um maior). */
+function canTouchUser(req, target) {
+  return target.role !== "ADMIN" || target.id === req.adminUser.id || can(req.adminUser, "team.manage")
+}
 
 function mapAdminUserRow(u) {
   const plan = u.subscriptions[0]?.plan ?? null
@@ -25,12 +65,19 @@ function mapAdminUserRow(u) {
     scannerEnabledAt: u.scannerEnabledAt ? u.scannerEnabledAt.toISOString() : null,
     ...(u.quadrosHabilitado !== undefined ? { quadrosHabilitado: Boolean(u.quadrosHabilitado) } : {}),
     createdAt: u.createdAt.toISOString(),
+    staffLevel: levelOf(u),
+    staffLabel: levelOf(u) ? LEVELS[levelOf(u)].label : null,
+    suspendedAt: u.suspendedAt ? u.suspendedAt.toISOString() : null,
+    suspendedReason: u.suspendedReason || null,
+    lastSeenAt: u.lastSeenAt ? u.lastSeenAt.toISOString() : null,
+    whatsappConnected: u.whatsappConnection ? Boolean(u.whatsappConnection.connected) : null,
     plan: plan ? { id: plan.id, name: plan.name, slug: plan.slug, maxGroups: plan.maxGroups } : null,
     organization: member
       ? {
           id: member.organizationId,
           name: member.organization?.name || "",
           role: member.role,
+          suspended: Boolean(member.organization?.suspendedAt),
         }
       : null,
   }
@@ -89,16 +136,30 @@ const orgInclude = {
   },
 }
 
-router.get("/users", authMiddleware, requireAdmin, async (req, res) => {
+router.get("/users", authMiddleware, requirePermission("users.view"), async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page || "1", 10) || 1)
   const pageSize = Math.min(50, Math.max(1, parseInt(req.query.pageSize || "20", 10) || 20))
   const q = typeof req.query.q === "string" ? req.query.q.trim() : ""
 
-  const where = q
-    ? {
-        OR: [{ email: { contains: q, mode: "insensitive" } }, { name: { contains: q, mode: "insensitive" } }],
-      }
-    : {}
+  const filter = String(req.query.filter || "")
+  const dormantCut = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000)
+  const filters = {
+    staff: { role: "ADMIN" },
+    suspended: { OR: [{ suspendedAt: { not: null } }, { organizationMember: { organization: { suspendedAt: { not: null } } } }] },
+    dormant: { role: "USER", OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: dormantCut } }] },
+    no_whatsapp: { role: "USER", OR: [{ whatsappConnection: null }, { whatsappConnection: { connected: false } }] },
+  }
+  const where = { AND: [] }
+  if (q) {
+    where.AND.push({
+      OR: [
+        { email: { contains: q, mode: "insensitive" } },
+        { name: { contains: q, mode: "insensitive" } },
+        { organizationMember: { organization: { name: { contains: q, mode: "insensitive" } } } },
+      ],
+    })
+  }
+  if (Object.hasOwn(filters, filter)) where.AND.push(filters[filter])
 
   const [total, rows] = await prisma.$transaction([
     prisma.user.count({ where }),
@@ -107,35 +168,19 @@ router.get("/users", authMiddleware, requireAdmin, async (req, res) => {
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        role: true,
-        scannerEnabled: true,
-        scannerEnabledAt: true,
-        quadrosHabilitado: true,
-        createdAt: true,
-        organizationMember: {
-          include: { organization: { select: { id: true, name: true } } },
-        },
-        subscriptions: {
-          where: { status: "ACTIVE" },
-          take: 1,
-          orderBy: { startedAt: "desc" },
-          select: {
-            plan: { select: { id: true, name: true, slug: true, maxGroups: true } },
-          },
-        },
-      },
+      select: adminUserSelect,
     }),
   ])
 
   res.json({ users: rows.map(mapAdminUserRow), total, page, pageSize })
 })
 
-router.post("/users/:id/impersonate", authMiddleware, requireAdmin, async (req, res) => {
+router.post("/users/:id/impersonate", authMiddleware, requirePermission("impersonate.view"), async (req, res) => {
+  // Sem "mode" = controle total (compatível com os scripts existentes); o painel sempre informa.
+  const mode = req.body?.mode === "view" ? "view" : "full"
+  if (mode === "full" && !can(req.adminUser, "impersonate.full")) {
+    return denied(res, "Seu nível só permite entrar em modo de visualização.")
+  }
   const target = await prisma.user.findUnique({
     where: { id: req.params.id },
     select: {
@@ -159,13 +204,22 @@ router.post("/users/:id/impersonate", authMiddleware, requireAdmin, async (req, 
   }
 
   const sub = target.subscriptions[0]
-  const token = await signToken(target)
+  const token = await signToken(target, { impersonation: { adminId: req.adminUser.id, mode } })
   const orgMember = await prisma.organizationMember.findUnique({
     where: { userId: target.id },
     include: { organization: { select: { id: true, name: true } } },
   })
+  // Aqui a auditoria é obrigatória: sem registro, não há entrada na conta.
+  await writeAudit(req, {
+    action: mode === "full" ? "conta.entrar" : "conta.visualizar",
+    targetType: "usuario",
+    targetId: target.id,
+    targetLabel: `${target.name} (${target.email})`,
+    organizationId: orgMember?.organizationId,
+  })
   return res.json({
     token,
+    mode,
     user: {
       id: target.id,
       name: target.name,
@@ -183,10 +237,9 @@ router.post("/users/:id/impersonate", authMiddleware, requireAdmin, async (req, 
   })
 })
 
-router.patch("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
+router.patch("/users/:id", authMiddleware, requirePermission("users.view"), async (req, res) => {
   const schema = z.object({
-    role: z.enum(["USER", "ADMIN"]).optional(),
-    name: z.string().min(2).optional(),
+    name: z.string().trim().min(2).optional(),
     email: z.string().trim().email().optional(),
     password: z.string().min(6).max(128).optional(),
     scannerEnabled: z.boolean().optional(),
@@ -196,9 +249,23 @@ router.patch("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
   const parsed = schema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Dados inválidos." })
 
+  if (req.body?.role !== undefined || req.body?.staffLevel !== undefined) {
+    return res.status(400).json({ error: "USE_TEAM", message: "Níveis de acesso são alterados na aba Equipe." })
+  }
+
   const id = req.params.id
-  const existing = await prisma.user.findUnique({ where: { id } })
+  const existing = await prisma.user.findUnique({
+    where: { id },
+    include: { organizationMember: { select: { organizationId: true } } },
+  })
   if (!existing) return res.status(404).json({ error: "NOT_FOUND", message: "Utilizador não encontrado." })
+  if (!canTouchUser(req, existing)) return denied(res, "Só quem gerencia a equipe altera contas da equipe.")
+
+  const d = parsed.data
+  const editsAccount = d.name !== undefined || d.email !== undefined || d.password !== undefined
+  const editsFeatures = d.scannerEnabled !== undefined || d.quadrosHabilitado !== undefined
+  if (editsAccount && !can(req.adminUser, "users.manage")) return denied(res)
+  if (editsFeatures && !can(req.adminUser, "features.manage")) return denied(res)
 
   if (parsed.data.scannerEnabled !== undefined) {
     try {
@@ -222,7 +289,6 @@ router.patch("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
   }
 
   const data = {}
-  if (parsed.data.role !== undefined) data.role = parsed.data.role
   if (parsed.data.name !== undefined) data.name = parsed.data.name
   if (parsed.data.email !== undefined) data.email = parsed.data.email
   if (parsed.data.scannerEnabled !== undefined) {
@@ -241,36 +307,27 @@ router.patch("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
   const user = await prisma.user.update({
     where: { id },
     data,
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      role: true,
-      scannerEnabled: true,
-      scannerEnabledAt: true,
-      quadrosHabilitado: true,
-      createdAt: true,
-      organizationMember: {
-        include: { organization: { select: { id: true, name: true } } },
-      },
-      subscriptions: {
-        where: { status: "ACTIVE" },
-        take: 1,
-        orderBy: { startedAt: "desc" },
-        select: { plan: { select: { id: true, name: true, slug: true, maxGroups: true } } },
-      },
-    },
+    select: adminUserSelect,
   })
   if (data.quadrosHabilitado === true) {
     // Flag por empresa: ligar no dono cria o Principal de todos os membros (e os espelhos dos quadros, se houver).
     await require("../lib/crmQuadrosEmpresa").syncEmpresa(prisma, id).catch((err) => console.error("[quadros] sync:", err?.message || err))
   }
 
+  const { passwordHash, scannerEnabledAt, ...visible } = data
+  await audit(req, {
+    action: "usuario.editar",
+    targetType: "usuario",
+    targetId: id,
+    targetLabel: `${user.name} (${user.email})`,
+    organizationId: existing.organizationMember?.organizationId,
+    detail: { ...diff(existing, visible), ...(passwordHash ? { senha: "redefinida" } : {}) },
+  })
+
   res.json({ user: mapAdminUserRow(user) })
 })
 
-router.get("/organizations", authMiddleware, requireAdmin, async (req, res) => {
+router.get("/organizations", authMiddleware, requirePermission("companies.view"), async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page || "1", 10) || 1)
   const pageSize = Math.min(200, Math.max(1, parseInt(req.query.pageSize || "20", 10) || 20))
   const q = typeof req.query.q === "string" ? req.query.q.trim() : ""
@@ -304,7 +361,7 @@ router.get("/organizations", authMiddleware, requireAdmin, async (req, res) => {
   })
 })
 
-router.get("/organizations/:id", authMiddleware, requireAdmin, async (req, res) => {
+router.get("/organizations/:id", authMiddleware, requirePermission("companies.view"), async (req, res) => {
   const org = await prisma.organization.findUnique({
     where: { id: req.params.id },
     include: orgInclude,
@@ -313,22 +370,30 @@ router.get("/organizations/:id", authMiddleware, requireAdmin, async (req, res) 
   res.json({ organization: mapAdminOrganization(org) })
 })
 
-router.post("/organizations/backfill", authMiddleware, requireAdmin, async (_req, res) => {
+router.post("/organizations/backfill", authMiddleware, requirePermission("companies.manage"), async (_req, res) => {
   const result = await backfillAllUserOrganizations()
   res.json(result)
 })
 
-router.patch("/organizations/:id", authMiddleware, requireAdmin, async (req, res) => {
+router.patch("/organizations/:id", authMiddleware, requirePermission("companies.manage"), async (req, res) => {
   const schema = z.object({ name: z.string().trim().min(2).max(120) })
   const parsed = schema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Nome inválido." })
 
-  const existing = await prisma.organization.findUnique({ where: { id: req.params.id }, select: { id: true } })
+  const existing = await prisma.organization.findUnique({ where: { id: req.params.id }, select: { id: true, name: true } })
   if (!existing) return res.status(404).json({ error: "NOT_FOUND", message: "Empresa não encontrada." })
 
   await prisma.organization.update({
     where: { id: req.params.id },
     data: { name: parsed.data.name },
+  })
+  await audit(req, {
+    action: "empresa.renomear",
+    targetType: "empresa",
+    targetId: existing.id,
+    targetLabel: parsed.data.name,
+    organizationId: existing.id,
+    detail: diff(existing, { name: parsed.data.name }),
   })
   const org = await prisma.organization.findUnique({
     where: { id: req.params.id },
@@ -337,9 +402,22 @@ router.patch("/organizations/:id", authMiddleware, requireAdmin, async (req, res
   res.json({ organization: mapAdminOrganization(org) })
 })
 
-router.delete("/organizations/:id", authMiddleware, requireAdmin, async (req, res) => {
+router.delete("/organizations/:id", authMiddleware, requirePermission("accounts.delete"), async (req, res) => {
   try {
+    const staff = await prisma.organizationMember.findFirst({
+      where: { organizationId: req.params.id, user: { role: "ADMIN" } },
+      select: { id: true },
+    })
+    if (staff) return denied(res, "Esta empresa tem alguém da equipe da plataforma. Remova da equipe antes.")
     const result = await purgeOrganizationById(req.params.id, { actorId: req.adminUser.id })
+    await audit(req, {
+      action: "empresa.excluir",
+      targetType: "empresa",
+      targetId: result.id,
+      targetLabel: result.name,
+      organizationId: result.id,
+      detail: { contasExcluidas: result.deletedUsers },
+    })
     res.json({ ok: true, ...result })
   } catch (err) {
     const status = Number(err?.status) || 500
@@ -351,7 +429,7 @@ router.delete("/organizations/:id", authMiddleware, requireAdmin, async (req, re
   }
 })
 
-router.post("/organizations/:id/members", authMiddleware, requireAdmin, async (req, res) => {
+router.post("/organizations/:id/members", authMiddleware, requirePermission("companies.manage"), async (req, res) => {
   const schema = z.object({
     userId: z.string().min(1),
     role: z.enum(["OWNER", "SELLER"]).default("SELLER"),
@@ -365,6 +443,7 @@ router.post("/organizations/:id/members", authMiddleware, requireAdmin, async (r
 
   const user = await prisma.user.findUnique({ where: { id: parsed.data.userId } })
   if (!user) return res.status(404).json({ error: "NOT_FOUND", message: "Usuário não encontrado." })
+  if (!canTouchUser(req, user)) return denied(res, "Só quem gerencia a equipe altera contas da equipe.")
 
   const existing = await prisma.organizationMember.findUnique({ where: { userId: parsed.data.userId } })
   if (existing) {
@@ -389,6 +468,14 @@ router.post("/organizations/:id/members", authMiddleware, requireAdmin, async (r
     },
   })
 
+  await audit(req, {
+    action: "empresa.membro_adicionar",
+    targetType: "usuario",
+    targetId: user.id,
+    targetLabel: `${user.name} (${user.email})`,
+    organizationId: orgId,
+    detail: { empresa: org.name, papel: parsed.data.role },
+  })
   res.status(201).json({
     member: {
       userId: member.userId,
@@ -398,7 +485,7 @@ router.post("/organizations/:id/members", authMiddleware, requireAdmin, async (r
   })
 })
 
-router.post("/organizations/:id/members/create", authMiddleware, requireAdmin, async (req, res) => {
+router.post("/organizations/:id/members/create", authMiddleware, requirePermission("companies.manage"), async (req, res) => {
   const schema = z.object({
     name: z.string().trim().min(2),
     email: z.string().trim().email(),
@@ -452,6 +539,14 @@ router.post("/organizations/:id/members/create", authMiddleware, requireAdmin, a
     return u
   })
 
+  await audit(req, {
+    action: "usuario.criar",
+    targetType: "usuario",
+    targetId: user.id,
+    targetLabel: `${user.name} (${user.email})`,
+    organizationId: orgId,
+    detail: { empresa: org.name, papel: parsed.data.role },
+  })
   res.status(201).json({
     user: {
       id: user.id,
@@ -463,15 +558,17 @@ router.post("/organizations/:id/members/create", authMiddleware, requireAdmin, a
   })
 })
 
-router.patch("/organizations/:orgId/members/:userId", authMiddleware, requireAdmin, async (req, res) => {
+router.patch("/organizations/:orgId/members/:userId", authMiddleware, requirePermission("companies.manage"), async (req, res) => {
   const schema = z.object({ role: z.enum(["OWNER", "SELLER"]) })
   const parsed = schema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Papel inválido." })
 
   const member = await prisma.organizationMember.findFirst({
     where: { organizationId: req.params.orgId, userId: req.params.userId },
+    include: { user: { select: { id: true, name: true, email: true, role: true } }, organization: { select: { name: true } } },
   })
   if (!member) return res.status(404).json({ error: "NOT_FOUND", message: "Membro não encontrado." })
+  if (!canTouchUser(req, member.user)) return denied(res, "Só quem gerencia a equipe altera contas da equipe.")
 
   if (parsed.data.role === "OWNER" && member.role !== "OWNER") {
     const hasOwner = await prisma.organizationMember.findFirst({
@@ -486,24 +583,42 @@ router.patch("/organizations/:orgId/members/:userId", authMiddleware, requireAdm
     where: { id: member.id },
     data: { role: parsed.data.role },
   })
+  await audit(req, {
+    action: "empresa.membro_papel",
+    targetType: "usuario",
+    targetId: member.userId,
+    targetLabel: `${member.user.name} (${member.user.email})`,
+    organizationId: member.organizationId,
+    detail: { empresa: member.organization.name, ...diff({ papel: member.role }, { papel: parsed.data.role }) },
+  })
 
   res.json({ member: { userId: updated.userId, role: updated.role, organizationId: updated.organizationId } })
 })
 
-router.delete("/organizations/:orgId/members/:userId", authMiddleware, requireAdmin, async (req, res) => {
+router.delete("/organizations/:orgId/members/:userId", authMiddleware, requirePermission("companies.manage"), async (req, res) => {
   const member = await prisma.organizationMember.findFirst({
     where: { organizationId: req.params.orgId, userId: req.params.userId },
+    include: { user: { select: { id: true, name: true, email: true, role: true } }, organization: { select: { name: true } } },
   })
   if (!member) return res.status(404).json({ error: "NOT_FOUND", message: "Membro não encontrado." })
+  if (!canTouchUser(req, member.user)) return denied(res, "Só quem gerencia a equipe altera contas da equipe.")
   if (member.role === "OWNER") {
     return res.status(400).json({ error: "CANNOT_REMOVE_OWNER", message: "Não é possível remover o dono da empresa." })
   }
 
   await prisma.organizationMember.delete({ where: { id: member.id } })
+  await audit(req, {
+    action: "empresa.membro_remover",
+    targetType: "usuario",
+    targetId: member.userId,
+    targetLabel: `${member.user.name} (${member.user.email})`,
+    organizationId: member.organizationId,
+    detail: { empresa: member.organization.name },
+  })
   res.json({ ok: true })
 })
 
-router.patch("/users/:id/subscription", authMiddleware, requireAdmin, async (req, res) => {
+router.patch("/users/:id/subscription", authMiddleware, requirePermission("plans.manage"), async (req, res) => {
   const schema = z.object({ planId: z.string().min(1) })
   const parsed = schema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Plano inválido." })
@@ -520,6 +635,7 @@ router.patch("/users/:id/subscription", authMiddleware, requireAdmin, async (req
   const active = await prisma.subscription.findFirst({
     where: { userId: id, status: "ACTIVE" },
     orderBy: { startedAt: "desc" },
+    include: { plan: { select: { name: true } } },
   })
 
   if (active) {
@@ -530,29 +646,21 @@ router.patch("/users/:id/subscription", authMiddleware, requireAdmin, async (req
 
   const user = await prisma.user.findUnique({
     where: { id },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      role: true,
-      createdAt: true,
-      organizationMember: {
-        include: { organization: { select: { id: true, name: true } } },
-      },
-      subscriptions: {
-        where: { status: "ACTIVE" },
-        take: 1,
-        orderBy: { startedAt: "desc" },
-        select: { plan: { select: { id: true, name: true, slug: true, maxGroups: true } } },
-      },
-    },
+    select: adminUserSelect,
   })
 
+  await audit(req, {
+    action: "usuario.plano",
+    targetType: "usuario",
+    targetId: id,
+    targetLabel: `${user.name} (${user.email})`,
+    organizationId: user.organizationMember?.organizationId,
+    detail: diff({ plano: active?.plan?.name }, { plano: plan.name }),
+  })
   res.json({ user: mapAdminUserRow(user) })
 })
 
-router.post("/organizations", authMiddleware, requireAdmin, async (req, res) => {
+router.post("/organizations", authMiddleware, requirePermission("companies.manage"), async (req, res) => {
   const schema = z.object({
     name: z.string().trim().min(2).max(120),
     ownerUserId: z.string().optional(),
@@ -639,14 +747,34 @@ router.post("/organizations", authMiddleware, requireAdmin, async (req, res) => 
     include: orgInclude,
   })
 
+  await audit(req, {
+    action: "empresa.criar",
+    targetType: "empresa",
+    targetId: full.id,
+    targetLabel: full.name,
+    organizationId: full.id,
+    detail: { dono: full.members[0]?.user.email || null },
+  })
   res.status(201).json({
     organization: mapAdminOrganization(full),
   })
 })
 
-router.delete("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
+router.delete("/users/:id", authMiddleware, requirePermission("accounts.delete"), async (req, res) => {
   try {
-    await purgeUserById(req.params.id, { actorId: req.adminUser.id })
+    const target = await prisma.user.findUnique({
+      where: { id: req.params.id },
+      select: { role: true, organizationMember: { select: { organizationId: true } } },
+    })
+    if (target?.role === "ADMIN") return denied(res, STAFF_PROTECTED)
+    const gone = await purgeUserById(req.params.id, { actorId: req.adminUser.id })
+    await audit(req, {
+      action: "usuario.excluir",
+      targetType: "usuario",
+      targetId: gone.id,
+      targetLabel: `${gone.name} (${gone.email})`,
+      organizationId: target?.organizationMember?.organizationId,
+    })
     await cleanupEmptyOrganizations().catch(() => {})
     res.json({ ok: true })
   } catch (err) {
@@ -659,12 +787,11 @@ router.delete("/users/:id", authMiddleware, requireAdmin, async (req, res) => {
   }
 })
 
-router.post("/users", authMiddleware, requireAdmin, async (req, res) => {
+router.post("/users", authMiddleware, requirePermission("users.manage"), async (req, res) => {
   const schema = z.object({
     name: z.string().trim().min(2),
     email: z.string().trim().email(),
     password: z.string().min(6),
-    role: z.enum(["USER", "ADMIN"]).optional().default("USER"),
   })
   const parsed = schema.safeParse(req.body)
   if (!parsed.success) {
@@ -674,7 +801,8 @@ router.post("/users", authMiddleware, requireAdmin, async (req, res) => {
     })
   }
 
-  const { name, email, password, role } = parsed.data
+  const { name, password } = parsed.data
+  const email = parsed.data.email.toLowerCase()
   const exists = await prisma.user.findUnique({ where: { email } })
   if (exists) {
     return res.status(409).json({ error: "EMAIL_IN_USE", message: "E-mail já cadastrado." })
@@ -696,7 +824,7 @@ router.post("/users", authMiddleware, requireAdmin, async (req, res) => {
         name,
         email,
         passwordHash,
-        role,
+        role: "USER",
       },
       select: { id: true, name: true, email: true, role: true, createdAt: true },
     })
@@ -706,35 +834,24 @@ router.post("/users", authMiddleware, requireAdmin, async (req, res) => {
     return user
   })
 
-  if (role === "USER") {
-    await ensureUserOrganization(created.id)
-  }
+  await ensureUserOrganization(created.id)
 
   const full = await prisma.user.findUnique({
     where: { id: created.id },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      role: true,
-      createdAt: true,
-      organizationMember: {
-        include: { organization: { select: { id: true, name: true } } },
-      },
-      subscriptions: {
-        where: { status: "ACTIVE" },
-        take: 1,
-        orderBy: { startedAt: "desc" },
-        select: { plan: { select: { id: true, name: true, slug: true, maxGroups: true } } },
-      },
-    },
+    select: adminUserSelect,
   })
 
+  await audit(req, {
+    action: "usuario.criar",
+    targetType: "usuario",
+    targetId: full.id,
+    targetLabel: `${full.name} (${full.email})`,
+    organizationId: full.organizationMember?.organizationId,
+  })
   res.status(201).json({ user: mapAdminUserRow(full) })
 })
 
-router.get("/plans", authMiddleware, requireAdmin, async (_req, res) => {
+router.get("/plans", authMiddleware, requirePermission("users.view"), async (_req, res) => {
   const plans = await prisma.plan.findMany({
     where: { active: true },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
@@ -762,7 +879,7 @@ router.get("/plans", authMiddleware, requireAdmin, async (_req, res) => {
  * POST /api/admin/organizations/:id/meta/resend-purchases
  * body: { days?: number } — máx. 2; sempre dryRun
  */
-router.post("/organizations/:id/meta/resend-purchases", authMiddleware, requireAdmin, async (req, res) => {
+router.post("/organizations/:id/meta/resend-purchases", authMiddleware, requirePermission("revenue.view"), async (req, res) => {
   const { resolveMetaIntegrationForTracking } = require("../lib/metaConversions")
 
   const schema = z.object({
@@ -857,7 +974,7 @@ router.post("/organizations/:id/meta/resend-purchases", authMiddleware, requireA
   })
 })
 
-router.post("/maintenance/compact-message-raw", authMiddleware, requireAdmin, async (req, res) => {
+router.post("/maintenance/compact-message-raw", authMiddleware, requirePermission("infra.manage"), async (req, res) => {
   const schema = z.object({
     limit: z.number().int().min(50).max(500).optional(),
     maxBatches: z.number().int().min(1).max(100).optional(),
@@ -871,6 +988,7 @@ router.post("/maintenance/compact-message-raw", authMiddleware, requireAdmin, as
   const { limit = 200, maxBatches = 20, target = "both" } = parsed.data
   try {
     const result = await compactMessageRawAll(prisma, { limit, maxBatches, target })
+    await audit(req, { action: "infra.manutencao", targetType: "sistema", targetLabel: "Compactar mensagens" })
     return res.json({
       ok: true,
       message: result.finished
@@ -888,7 +1006,7 @@ router.post("/maintenance/compact-message-raw", authMiddleware, requireAdmin, as
   }
 })
 
-router.post("/maintenance/crm-storage", authMiddleware, requireAdmin, async (req, res) => {
+router.post("/maintenance/crm-storage", authMiddleware, requirePermission("infra.manage"), async (req, res) => {
   const schema = z.object({ full: z.boolean().optional() })
   const parsed = schema.safeParse(req.body || {})
   if (!parsed.success) {
@@ -896,6 +1014,7 @@ router.post("/maintenance/crm-storage", authMiddleware, requireAdmin, async (req
   }
   try {
     const result = await runCrmStorageMaintenance(prisma, { full: parsed.data.full !== false })
+    await audit(req, { action: "infra.manutencao", targetType: "sistema", targetLabel: "Limpeza do CRM" })
     return res.json({
       ok: true,
       message: "Manutenção CRM executada.",
@@ -914,7 +1033,7 @@ router.post("/maintenance/crm-storage", authMiddleware, requireAdmin, async (req
 })
 
 /** Uso / Performance por Evolution host + conexões (admin). */
-router.get("/evo-usage", authMiddleware, requireAdmin, async (req, res) => {
+router.get("/evo-usage", authMiddleware, requirePermission("infra.view"), async (req, res) => {
   try {
     const { getEvoUsageReport } = require("../lib/evoUsage")
     const unhealthyRaw = String(req.query.unhealthy || "").trim().toLowerCase()
@@ -936,11 +1055,9 @@ router.get("/evo-usage", authMiddleware, requireAdmin, async (req, res) => {
 })
 
 /** Lista hosts dinâmicos (Evo3+) + capability de provisionamento. */
-router.get("/evo-hosts", authMiddleware, requireAdmin, async (_req, res) => {
+router.get("/evo-hosts", authMiddleware, requirePermission("infra.view"), async (_req, res) => {
   try {
     const { listEvoHosts, getProvisionCapability } = require("../lib/evoProvision")
-    const { refreshDynamicHostsFromDb } = require("../lib/evolutionHosts")
-    await refreshDynamicHostsFromDb(prisma).catch(() => [])
     const hosts = await listEvoHosts()
     return res.json({ ok: true, hosts, provision: getProvisionCapability() })
   } catch (err) {
@@ -953,10 +1070,11 @@ router.get("/evo-hosts", authMiddleware, requireAdmin, async (_req, res) => {
 })
 
 /** Provisiona nova Evolution no Railway (EvoN). */
-router.post("/evo-hosts", authMiddleware, requireAdmin, async (req, res) => {
+router.post("/evo-hosts", authMiddleware, requirePermission("infra.manage"), async (req, res) => {
   try {
     const { startEvoHostProvision } = require("../lib/evoProvision")
-    const host = await startEvoHostProvision({ triggeredBy: req.user?.id || req.userId })
+    const host = await startEvoHostProvision({ triggeredBy: req.adminUser.id })
+    await audit(req, { action: "infra.criar_servidor", targetType: "servidor", targetId: host?.id, targetLabel: host?.label })
     return res.status(202).json({ ok: true, host })
   } catch (err) {
     console.error("[admin] evo-hosts create:", err)
@@ -970,7 +1088,7 @@ router.post("/evo-hosts", authMiddleware, requireAdmin, async (req, res) => {
 })
 
 /** Status de um host provisionado. */
-router.get("/evo-hosts/:id", authMiddleware, requireAdmin, async (req, res) => {
+router.get("/evo-hosts/:id", authMiddleware, requirePermission("infra.view"), async (req, res) => {
   try {
     const { getEvoHostById } = require("../lib/evoProvision")
     const host = await getEvoHostById(String(req.params.id || "").trim())
@@ -988,7 +1106,7 @@ router.get("/evo-hosts/:id", authMiddleware, requireAdmin, async (req, res) => {
 })
 
 /** Métricas de órfãos LID + silêncio de webhook — saúde de sync CRM platform-wide. */
-router.get("/crm-sync-health", authMiddleware, requireAdmin, async (req, res) => {
+router.get("/crm-sync-health", authMiddleware, requirePermission("infra.view"), async (req, res) => {
   try {
     const { getOrphanLidStats } = require("../lib/crmLidOrphanJob")
     const {
@@ -1069,7 +1187,7 @@ router.get("/crm-sync-health", authMiddleware, requireAdmin, async (req, res) =>
 })
 
 /** Query pronta: eventos de zumbi / disconnect 7d ou 30d. */
-router.get("/zombie-events", authMiddleware, requireAdmin, async (req, res) => {
+router.get("/zombie-events", authMiddleware, requirePermission("infra.view"), async (req, res) => {
   try {
     const { queryZombieEvents } = require("../lib/zombieEvents")
     const days = Math.min(30, Math.max(1, Number(req.query.days) || 7))
@@ -1093,7 +1211,7 @@ router.get("/zombie-events", authMiddleware, requireAdmin, async (req, res) => {
  * Status operacional por conta: OK / ZOMBIE / MODO_PONTE / PRECISA_QR
  * GET /api/admin/zombie-status
  */
-router.get("/zombie-status", authMiddleware, requireAdmin, async (_req, res) => {
+router.get("/zombie-status", authMiddleware, requirePermission("infra.view"), async (_req, res) => {
   try {
     const { listZombieStatuses } = require("../lib/zombieUpsertSilence")
     const accounts = await listZombieStatuses(prisma)
@@ -1117,7 +1235,7 @@ router.get("/zombie-status", authMiddleware, requireAdmin, async (_req, res) => 
  * Leads que entraram via modo ponte (atendimento manual).
  * GET /api/admin/bridge-leads?limit=100&attended=false
  */
-router.get("/bridge-leads", authMiddleware, requireAdmin, async (req, res) => {
+router.get("/bridge-leads", authMiddleware, requirePermission("infra.view"), async (req, res) => {
   try {
     const { listBridgeLeads } = require("../lib/zombieUpsertSilence")
     const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100))
@@ -1139,7 +1257,7 @@ router.get("/bridge-leads", authMiddleware, requireAdmin, async (req, res) => {
  * Relatório de alertas do sistema (sem WhatsApp).
  * GET /api/admin/system-alerts?limit=200
  */
-router.get("/system-alerts", authMiddleware, requireAdmin, async (req, res) => {
+router.get("/system-alerts", authMiddleware, requirePermission("infra.view"), async (req, res) => {
   try {
     const { readRecentAlerts, waAlertsDisabled, REPORT_FILE } = require("../lib/systemAlertReport")
     const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 200))
@@ -1180,7 +1298,7 @@ router.get("/system-alerts", authMiddleware, requireAdmin, async (req, res) => {
  * GET /api/admin/zombie-report?days=5
  * GET /api/admin/zombie-report?days=5&host=primary
  */
-router.get("/zombie-report", authMiddleware, requireAdmin, async (req, res) => {
+router.get("/zombie-report", authMiddleware, requirePermission("infra.view"), async (req, res) => {
   try {
     const { summarizeZombieReport } = require("../lib/zombieEvents")
     const days = Math.min(30, Math.max(1, Number(req.query.days) || 5))
@@ -1202,7 +1320,7 @@ router.get("/zombie-report", authMiddleware, requireAdmin, async (req, res) => {
  * Relatório da sonda ativa Evo1 vs Evo2 (72h):
  * GET /api/admin/probe-report?hours=72
  */
-router.get("/probe-report", authMiddleware, requireAdmin, async (req, res) => {
+router.get("/probe-report", authMiddleware, requirePermission("infra.view"), async (req, res) => {
   try {
     const { buildProbeReport, PROBE_ENABLED, PROBE_AS_HARD_PROOF, PROBE_INTERVAL_MS } = require("../lib/whatsappSocketProbe")
     const hours = Math.min(168, Math.max(1, Number(req.query.hours) || 72))
@@ -1223,7 +1341,7 @@ router.get("/probe-report", authMiddleware, requireAdmin, async (req, res) => {
 })
 
 /** Checagem de sucesso do canário Evolution (72h / findChats / msgs pós-ociosidade). */
-router.get("/canary-sync-health", authMiddleware, requireAdmin, async (req, res) => {
+router.get("/canary-sync-health", authMiddleware, requirePermission("infra.view"), async (req, res) => {
   try {
     const instanceName = String(req.query.instanceName || "").trim()
     const userId = String(req.query.userId || "").trim() || null
@@ -1250,7 +1368,7 @@ router.get("/canary-sync-health", authMiddleware, requireAdmin, async (req, res)
 })
 
 /** Força resolução LID↔telefone + unify + archive inativo numa conta. */
-router.post("/users/:id/crm-lid-resolve", authMiddleware, requireAdmin, async (req, res) => {
+router.post("/users/:id/crm-lid-resolve", authMiddleware, requirePermission("infra.manage"), async (req, res) => {
   try {
     const userId = String(req.params.id || "").trim()
     const conn = await prisma.whatsAppConnection.findUnique({ where: { userId } })
@@ -1284,7 +1402,7 @@ router.post("/users/:id/crm-lid-resolve", authMiddleware, requireAdmin, async (r
 })
 
 /** Arquiva só LID legado inativo (sem resolve Evolution) — limpa dívida que o mapa não cobre. */
-router.post("/users/:id/crm-lid-archive-inactive", authMiddleware, requireAdmin, async (req, res) => {
+router.post("/users/:id/crm-lid-archive-inactive", authMiddleware, requirePermission("infra.manage"), async (req, res) => {
   try {
     const userId = String(req.params.id || "").trim()
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } })
@@ -1307,5 +1425,254 @@ router.post("/users/:id/crm-lid-archive-inactive", authMiddleware, requireAdmin,
     })
   }
 })
+
+// ───────── Painel de controle: indicadores, equipe, suspensão e auditoria ─────────
+
+function metricsOptions(req) {
+  return {
+    days: metrics.normalizeDays(req.query.days),
+    refresh: String(req.query.refresh || "") === "1",
+    revenue: can(req.adminUser, "revenue.view"),
+  }
+}
+
+function wrap(fn) {
+  return async (req, res) => {
+    try {
+      await fn(req, res)
+    } catch (err) {
+      const status = Number(err?.status) || 500
+      if (status >= 500) console.error("[admin]", req.method, req.path, err)
+      res.status(status).json({
+        error: err?.code || "INTERNAL_ERROR",
+        message: status >= 500 ? "Não foi possível concluir. Tente de novo." : err.message,
+      })
+    }
+  }
+}
+
+function fail(status, code, message) {
+  return Object.assign(new Error(message), { status, code })
+}
+
+router.get("/overview", authMiddleware, requirePermission("overview.view"), wrap(async (req, res) => {
+  res.json(await metrics.getOverview(metricsOptions(req)))
+}))
+
+router.get("/companies", authMiddleware, requirePermission("companies.view"), wrap(async (req, res) => {
+  res.json(await metrics.getCompanies(metricsOptions(req)))
+}))
+
+router.get("/companies/:id", authMiddleware, requirePermission("companies.view"), wrap(async (req, res) => {
+  const detail = await metrics.getCompanyDetail(req.params.id, metricsOptions(req))
+  if (!detail) throw fail(404, "NOT_FOUND", "Empresa não encontrada.")
+  if (can(req.adminUser, "audit.view")) {
+    const rows = await prisma.adminAuditLog.findMany({
+      where: { organizationId: req.params.id },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    })
+    detail.audit = rows.map(mapAuditRow)
+  }
+  res.json(detail)
+}))
+
+const suspendSchema = z.object({ suspended: z.boolean(), reason: z.string().trim().max(300).optional() })
+
+router.post("/companies/:id/suspension", authMiddleware, requirePermission("accounts.suspend"), wrap(async (req, res) => {
+  const parsed = suspendSchema.safeParse(req.body)
+  if (!parsed.success) throw fail(400, "VALIDATION_ERROR", "Dados inválidos.")
+  const org = await prisma.organization.findUnique({
+    where: { id: req.params.id },
+    include: { members: { select: { user: { select: { role: true } } } } },
+  })
+  if (!org) throw fail(404, "NOT_FOUND", "Empresa não encontrada.")
+  const { suspended, reason } = parsed.data
+  if (suspended && org.members.some((m) => m.user.role === "ADMIN")) {
+    throw fail(403, "FORBIDDEN", "Esta empresa tem alguém da equipe da plataforma e não pode ser suspensa.")
+  }
+  await prisma.organization.update({
+    where: { id: org.id },
+    data: { suspendedAt: suspended ? new Date() : null, suspendedReason: suspended ? reason || null : null },
+  })
+  await audit(req, {
+    action: suspended ? "empresa.suspender" : "empresa.reativar",
+    targetType: "empresa",
+    targetId: org.id,
+    targetLabel: org.name,
+    organizationId: org.id,
+    detail: reason ? { motivo: reason } : undefined,
+  })
+  res.json({ ok: true, suspended })
+}))
+
+router.post("/users/:id/suspension", authMiddleware, requirePermission("accounts.suspend"), wrap(async (req, res) => {
+  const parsed = suspendSchema.safeParse(req.body)
+  if (!parsed.success) throw fail(400, "VALIDATION_ERROR", "Dados inválidos.")
+  const user = await prisma.user.findUnique({
+    where: { id: req.params.id },
+    include: { organizationMember: { select: { organizationId: true } } },
+  })
+  if (!user) throw fail(404, "NOT_FOUND", "Usuário não encontrado.")
+  if (user.role === "ADMIN") throw fail(403, "FORBIDDEN", STAFF_PROTECTED)
+  const { suspended, reason } = parsed.data
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { suspendedAt: suspended ? new Date() : null, suspendedReason: suspended ? reason || null : null },
+  })
+  await audit(req, {
+    action: suspended ? "usuario.suspender" : "usuario.reativar",
+    targetType: "usuario",
+    targetId: user.id,
+    targetLabel: `${user.name} (${user.email})`,
+    organizationId: user.organizationMember?.organizationId,
+    detail: reason ? { motivo: reason } : undefined,
+  })
+  res.json({ ok: true, suspended })
+}))
+
+function mapTeamRow(u) {
+  const level = levelOf(u)
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    level,
+    levelLabel: level ? LEVELS[level].label : "Sem nível",
+    lastSeenAt: u.lastSeenAt?.toISOString() || null,
+    createdAt: u.createdAt.toISOString(),
+  }
+}
+
+const teamSelect = { id: true, name: true, email: true, role: true, staffLevel: true, lastSeenAt: true, createdAt: true }
+
+router.get("/team", authMiddleware, requirePermission("team.manage"), wrap(async (_req, res) => {
+  const rows = await prisma.user.findMany({ where: { role: "ADMIN" }, select: teamSelect, orderBy: { createdAt: "asc" } })
+  res.json({ team: rows.map(mapTeamRow), ...catalog() })
+}))
+
+/**
+ * Muda nível numa transação com trava única: revalida quem pede e nunca deixa a plataforma sem dono,
+ * mesmo com dois donos se rebaixando ao mesmo tempo.
+ */
+async function changeLevel(req, userId, level) {
+  if (userId === req.adminUser.id) throw fail(403, "FORBIDDEN", "Você não pode mudar o próprio nível.")
+  const { before, after } = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('admin-team'))`
+    const actor = await tx.user.findUnique({ where: { id: req.adminUser.id }, select: { role: true, staffLevel: true } })
+    if (!can(actor, "team.manage")) throw fail(403, "FORBIDDEN", "Seu nível de acesso não permite esta ação.")
+    const target = await tx.user.findUnique({ where: { id: userId }, select: { ...teamSelect, suspendedAt: true } })
+    if (!target) throw fail(404, "NOT_FOUND", "Usuário não encontrado.")
+    if (level && target.suspendedAt) throw fail(409, "SUSPENDED", "Reative esta conta antes de colocar na equipe.")
+    const updated = await tx.user.update({
+      where: { id: userId },
+      data: level ? { role: "ADMIN", staffLevel: level } : { role: "USER", staffLevel: null },
+      select: teamSelect,
+    })
+    return { before: target, after: updated }
+  })
+  await audit(req, {
+    action: !level ? "equipe.remover" : before.role === "ADMIN" ? "equipe.nivel" : "equipe.adicionar",
+    targetType: "usuario",
+    targetId: after.id,
+    targetLabel: `${after.name} (${after.email})`,
+    detail: diff({ nivel: levelOf(before) && LEVELS[levelOf(before)].label }, { nivel: level ? LEVELS[level].label : null }),
+  })
+  return after
+}
+
+/** Coloca na equipe: promove um e-mail já cadastrado ou cria a conta. */
+router.post("/team", authMiddleware, requirePermission("team.manage"), wrap(async (req, res) => {
+  const schema = z.object({
+    email: z.string().trim().toLowerCase().email(),
+    level: z.enum(LEVEL_KEYS),
+    name: z.string().trim().min(2).optional(),
+    password: z.string().min(8).max(128).optional(),
+  })
+  const parsed = schema.safeParse(req.body)
+  if (!parsed.success) throw fail(400, "VALIDATION_ERROR", "Confira e-mail, nível e senha (mínimo 8 caracteres).")
+  const { email, level, name, password } = parsed.data
+
+  const existing = await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } } })
+  if (existing) {
+    if (existing.role === "ADMIN") throw fail(409, "ALREADY_STAFF", "Esta pessoa já está na equipe.")
+    return res.json({ member: mapTeamRow(await changeLevel(req, existing.id, level)), created: false })
+  }
+  if (!name || !password) {
+    throw fail(422, "NEEDS_ACCOUNT", "Este e-mail ainda não tem conta. Informe nome e senha inicial.")
+  }
+  await ensureDefaultPlans()
+  const freePlan = await prisma.plan.findUnique({ where: { slug: "free" } })
+  const passwordHash = await bcrypt.hash(password, 10)
+  const user = await prisma.user.create({
+    data: {
+      name,
+      email,
+      passwordHash,
+      role: "ADMIN",
+      staffLevel: level,
+      ...(freePlan ? { subscriptions: { create: { planId: freePlan.id, status: "ACTIVE" } } } : {}),
+    },
+    select: teamSelect,
+  })
+  await audit(req, {
+    action: "equipe.adicionar",
+    targetType: "usuario",
+    targetId: user.id,
+    targetLabel: `${user.name} (${user.email})`,
+    detail: { nivel: { de: null, para: LEVELS[level].label } },
+  })
+  res.status(201).json({ member: mapTeamRow(user), created: true })
+}))
+
+router.patch("/team/:id", authMiddleware, requirePermission("team.manage"), wrap(async (req, res) => {
+  const parsed = z.object({ level: z.enum(LEVEL_KEYS) }).safeParse(req.body)
+  if (!parsed.success) throw fail(400, "VALIDATION_ERROR", "Nível inválido.")
+  const target = await prisma.user.findUnique({ where: { id: req.params.id }, select: { role: true } })
+  if (target?.role !== "ADMIN") throw fail(404, "NOT_FOUND", "Esta pessoa não está na equipe.")
+  res.json({ member: mapTeamRow(await changeLevel(req, req.params.id, parsed.data.level)) })
+}))
+
+/** Tira da equipe: a conta continua existindo como cliente comum. */
+router.delete("/team/:id", authMiddleware, requirePermission("team.manage"), wrap(async (req, res) => {
+  const target = await prisma.user.findUnique({ where: { id: req.params.id }, select: { role: true } })
+  if (target?.role !== "ADMIN") throw fail(404, "NOT_FOUND", "Esta pessoa não está na equipe.")
+  await changeLevel(req, req.params.id, null)
+  res.json({ ok: true })
+}))
+
+function mapAuditRow(r) {
+  return {
+    id: r.id,
+    actor: { id: r.actorId, name: r.actorName, email: r.actorEmail, level: r.actorLevel },
+    action: r.action,
+    targetType: r.targetType,
+    targetId: r.targetId,
+    targetLabel: r.targetLabel,
+    organizationId: r.organizationId,
+    detail: r.detail || null,
+    ip: r.ip,
+    createdAt: r.createdAt.toISOString(),
+  }
+}
+
+router.get("/audit", authMiddleware, requirePermission("audit.view"), wrap(async (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page || "1", 10) || 1)
+  const pageSize = 30
+  const q = typeof req.query.q === "string" ? req.query.q.trim() : ""
+  const area = typeof req.query.area === "string" ? req.query.area.trim() : ""
+  const where = {
+    ...(area ? { action: { startsWith: `${area}.` } } : {}),
+    ...(req.query.actorId ? { actorId: String(req.query.actorId) } : {}),
+    ...(q
+      ? { OR: ["targetLabel", "actorName", "actorEmail"].map((f) => ({ [f]: { contains: q, mode: "insensitive" } })) }
+      : {}),
+  }
+  const [total, rows] = await prisma.$transaction([
+    prisma.adminAuditLog.count({ where }),
+    prisma.adminAuditLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * pageSize, take: pageSize }),
+  ])
+  res.json({ entries: rows.map(mapAuditRow), total, page, pageSize })
+}))
 
 module.exports = router

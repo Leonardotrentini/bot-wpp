@@ -476,6 +476,10 @@ async function mergeCrmContacts(tx, { source, target, toUserId }) {
     where: { contactId: source.id },
     data: { contactId: target.id, userId: toUserId },
   })
+  await tx.crmOrcamento.updateMany({
+    where: { contactId: source.id },
+    data: { contactId: target.id, userId: toUserId },
+  })
   await tx.metaAttributionLead
     .updateMany({
       where: { contactId: source.id },
@@ -488,6 +492,12 @@ async function mergeCrmContacts(tx, { source, target, toUserId }) {
       data: { contactId: target.id, userId: toUserId },
     })
     .catch(() => {})
+  // Listas importadas e disparos seguem o contato que ficou.
+  await tx.importBatchItem.updateMany({ where: { contactId: source.id }, data: { contactId: target.id } })
+  await tx.crmDisparoDestino.updateMany({
+    where: { contactId: source.id },
+    data: { contactId: target.id, ...(targetConvo ? { conversationId: targetConvo.id } : {}) },
+  })
 
   const sourceTags = source.tags || []
   const targetTagNames = new Set(
@@ -538,6 +548,7 @@ async function mergeCrmContacts(tx, { source, target, toUserId }) {
       patch.lastMessagePreview = sourceConvo.lastMessagePreview
       patch.lastMessageFromMe = sourceConvo.lastMessageFromMe
     }
+    if (sourceConvo.disparoEm && !targetConvo.disparoEm) patch.disparoEm = sourceConvo.disparoEm
     patch.unreadCount = (targetConvo.unreadCount || 0) + (sourceConvo.unreadCount || 0)
     if (Object.keys(patch).length) {
       await tx.crmConversation.update({ where: { id: targetConvo.id }, data: patch })

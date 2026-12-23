@@ -1,56 +1,34 @@
+import { Menu as MenuIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Menu, X } from 'lucide-react'
-import { useState } from 'react'
-import { BrandLogo } from '../common/BrandLogo.jsx'
+import { BrandMark } from '../common/BrandLogo.jsx'
+import { useAuth } from '../../contexts/AuthContext.jsx'
+import { homePathFor } from './navItems.js'
+import { Menu } from '../common/Menu.jsx'
 
-const links = [
-  { href: '#funcionalidades', label: 'Funcionalidades' },
-  { href: '#integracoes', label: 'Integrações' },
+const LINKS = [
+  { href: '#funcionalidades', label: 'O que faz' },
   { href: '#planos', label: 'Planos' },
+  { href: '#perguntas', label: 'Perguntas' },
 ]
+export const linkButton = (kind = 'primary', big = false) =>
+  `inline-flex items-center justify-center rounded-lg font-semibold transition-colors duration-[120ms] ${big ? 'h-12 px-5 text-[15px]' : 'h-9 px-3.5 text-sm max-lg:h-11'} ${kind === 'primary' ? 'bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-press' : 'border border-line bg-s1 text-ink hover:bg-s2'}`
 
-export function LandingHeader() {
-  const [open, setOpen] = useState(false)
+export function LandingHeader({ simple = false }) {
+  const { user } = useAuth()
   return (
-    <header className="sticky top-0 z-50 border-b border-brand-800/80 bg-brand-950/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 lg:px-6">
-        <Link to="/" className="flex items-center gap-2 min-w-0">
-          <BrandLogo />
-        </Link>
-        <nav className="hidden items-center gap-8 md:flex">
-          {links.map((l) => (
-            <a key={l.href} href={l.href} className="text-sm text-stone-300 hover:text-accent-400 transition">
-              {l.label}
-            </a>
-          ))}
-          <Link
-            to="/login"
-            className="rounded-xl border border-brand-700/80 px-4 py-2 text-sm font-medium text-stone-100 hover:border-accent-500/50 hover:text-accent-400 transition"
-          >
-            Login
-          </Link>
+    <header className="sticky top-0 z-40 border-b border-line bg-bg pt-[env(safe-area-inset-top)]">
+      <div className="mx-auto flex h-16 max-w-[1160px] items-center gap-7 px-5 lg:px-8">
+        <Link to="/" className="flex min-h-11 items-center gap-2" aria-label="Vesto, início do site"><BrandMark size={28} /><span className="v-title text-lg">Vesto</span></Link>
+        <nav aria-label="Site" className="ml-auto flex items-center gap-7">
+          {simple ? null : LINKS.map((l) => <a key={l.href} href={l.href} className="hidden py-2 text-[15px] font-medium text-ink2 hover:text-ink md:block">{l.label}</a>)}
+          <Link to={user ? homePathFor(user) : '/login'} className={linkButton('secondary')}>{user ? 'Abrir painel' : 'Entrar'}</Link>
+          {simple ? null : (
+            <span className="-ml-4 -mr-2.5 md:hidden">
+              <Menu icon={MenuIcon} label="Abrir menu do site" items={LINKS.map((l) => ({ label: l.label, onSelect: () => setTimeout(() => document.querySelector(l.href)?.scrollIntoView(), 60) }))} />
+            </span>
+          )}
         </nav>
-        <button
-          type="button"
-          className="rounded-lg p-2 text-stone-100 md:hidden"
-          onClick={() => setOpen(!open)}
-          aria-label="Menu"
-        >
-          {open ? <X /> : <Menu />}
-        </button>
       </div>
-      {open && (
-        <div className="border-t border-brand-800 bg-brand-950 px-4 py-4 md:hidden flex flex-col gap-3">
-          {links.map((l) => (
-            <a key={l.href} href={l.href} className="text-stone-200" onClick={() => setOpen(false)}>
-              {l.label}
-            </a>
-          ))}
-          <Link to="/login" className="text-accent-400 font-medium" onClick={() => setOpen(false)}>
-            Login
-          </Link>
-        </div>
-      )}
     </header>
   )
 }

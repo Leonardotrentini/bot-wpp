@@ -1,191 +1,247 @@
-// Seção 14 (Atividade) e seção 15 (Versões: histórico, diff, rollback em 1 clique, export).
-import { VersionMetrics } from '../AgentScenarios.jsx'
-import { agentScenarios } from '../../../services/scenariosApi.js'
+// Atividade (números, etapas e eventos) e Versões (histórico, comparação e voltar).
 import { useCallback, useEffect, useState } from 'react'
-import { RotateCcw, Download, RefreshCw } from 'lucide-react'
-import { Button } from '../../common/Button.jsx'
-import { Spinner } from '../../common/Spinner.jsx'
+import { Link } from 'react-router-dom'
+import { RefreshCw } from 'lucide-react'
+import { Button, IconButton } from '../../common/Button.jsx'
 import { ConfirmModal } from '../../common/Modal.jsx'
+import { ListSkeleton, Skeleton } from '../../common/Skeleton.jsx'
+import { EmptyState, ErrorState } from '../../common/States.jsx'
+import { SectionTitle } from '../../layout/Page.jsx'
 import { useToast } from '../../../contexts/ToastContext.jsx'
 import { agentsV2, apiError } from '../../../services/agentsV2Api.js'
-import { SectionCard, Callout, SelectInput, usd } from './ui.jsx'
+import { agentScenarios } from '../../../services/scenariosApi.js'
+import { dayTime } from '../../../lib/relativeTime.js'
+import { VersionMetrics } from '../AgentScenarios.jsx'
+import { ChangeList } from './Changes.jsx'
+import { eventText } from './events.js'
+import { Callout, SelectInput, plural, usd } from './ui.jsx'
 
-const EVENT_LABEL = {
-  resposta: 'Respondeu',
-  abertura: 'Abertura fixa',
-  follow_up: 'Follow-up',
-  marco: 'Follow-up combinado',
-  escalou: 'Passou para humano',
-  erro: 'Erro',
-  sem_chave: 'Sem chave',
-  ignorado: 'Ignorou',
-  pausa_humana: 'Pausou (humano respondeu)',
-  rascunho_aprovado: 'Sugestão aprovada',
-  controle_chat: 'Controle no Chat',
-  estagio_sincronizado: 'Estágio sincronizado',
-  simulacao: 'Simulação',
-  relatorio: 'Relatório diário',
-  teto_gasto: 'Limite de gasto',
-  anti_loop: 'Trava anti-loop',
-  ab_conversao: 'Conversão A/B',
-  audio_enviado: 'Enviou áudio',
-  audio_em_texto: 'Texto no lugar do áudio',
+const PAGE = 20
+const n = (v) => Number(v || 0).toLocaleString('pt-BR')
+const QUEM = { agente: 'o agente atende', humano: 'uma pessoa atende', encerrado: 'encerrada' }
+const dia = (d) => d?.split('-').reverse().slice(0, 2).join('/')
+
+export function Numbers({ items, cols = 'lg:grid-cols-4' }) {
+  return (
+    <dl className={`grid grid-cols-2 gap-x-4 gap-y-6 ${cols}`}>
+      {items.map(([k, v]) => (
+        <div key={k} className="min-w-0">
+          <dt className="text-sm text-ink2">{k}</dt>
+          <dd className="v-title v-num mt-0.5 truncate text-2xl leading-8 text-ink">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function Rows({ items }) {
+  return (
+    <ul className="divide-y divide-line border-y border-line">
+      {items.map(([k, note, v]) => (
+        <li key={k} className="flex min-h-11 items-center gap-3 py-2 text-sm">
+          <span className="min-w-0 flex-1 text-ink">
+            {k} {note ? <span className="text-xs text-ink3">{note}</span> : null}
+          </span>
+          <span className="v-num shrink-0 text-ink">{v}</span>
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 export function AgentV2Activity({ agent }) {
-  const toast = useToast()
   const [dias, setDias] = useState(14)
   const [data, setData] = useState(null)
   const [events, setEvents] = useState([])
+  const [cursor, setCursor] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const toast = useToast()
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [a, e] = await Promise.all([agentsV2.activity(agent.id, dias), agentsV2.events(agent.id, { take: 60 })])
+      const [a, e] = await Promise.all([agentsV2.activity(agent.id, dias), agentsV2.events(agent.id, { take: PAGE })])
       setData(a.data)
       setEvents(e.data.items || [])
+      setCursor((e.data.items?.length >= PAGE && e.data.nextCursor) || null)
+      setError('')
     } catch (err) {
-      toast.error(apiError(err, 'Falha ao carregar a atividade.'))
+      setError(apiError(err, 'Não deu para carregar a atividade.'))
     } finally {
       setLoading(false)
     }
-  }, [agent.id, dias, toast])
-
+  }, [agent.id, dias])
   useEffect(() => {
     load()
   }, [load])
 
-  if (!data) return <div className="flex justify-center py-12">{loading ? <Spinner /> : null}</div>
-  const t = data.totais
-  const maxCost = Math.max(0.0001, ...data.porDia.map((d) => d.custoUsd))
-  const mes = data.mes
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <SelectInput value={String(dias)} onChange={(v) => setDias(Number(v) || 14)} options={[7, 14, 30, 60, 90].map((n) => ({ value: String(n), label: `Últimos ${n} dias` }))} />
-        <Button variant="ghost" size="sm" onClick={load} disabled={loading}>
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-        </Button>
+  const more = async () => {
+    try {
+      const { data: d } = await agentsV2.events(agent.id, { take: PAGE, cursor })
+      setEvents((l) => [...l, ...(d.items || [])])
+      setCursor((d.items?.length >= PAGE && d.nextCursor) || null)
+    } catch (err) {
+      toast.error(apiError(err, 'Não deu para carregar mais.'))
+    }
+  }
+
+  if (!data) {
+    if (error) return <ErrorState onRetry={load}>{error}</ErrorState>
+    return (
+      <div className="space-y-8">
+        <Skeleton className="h-24 w-full" />
+        <ListSkeleton rows={6} avatar={false} />
       </div>
-      {mes.tetoUsd != null && (
+    )
+  }
+  const t = data.totais
+  const mes = data.mes
+  const maxCost = Math.max(0.0001, ...data.porDia.map((d) => d.custoUsd))
+  const ignorados = Object.entries(data.ignorados || {})
+  return (
+    <div className="space-y-10">
+      <div className="flex items-center gap-1">
+        <div className="w-48">
+          <SelectInput ariaLabel="Período" value={dias} onChange={(v) => setDias(Number(v) || 14)} options={[7, 14, 30, 60, 90].map((x) => ({ value: x, label: `Últimos ${x} dias` }))} />
+        </div>
+        <IconButton icon={RefreshCw} label="Atualizar" onClick={load} disabled={loading} />
+      </div>
+      {error && <Callout tone="error">{error} Os números podem estar antigos.</Callout>}
+      {mes?.tetoUsd != null && (
         <Callout tone={mes.pct >= 1 ? 'error' : mes.pct >= 0.8 ? 'warn' : 'info'}>
-          Gasto do mês da empresa: {usd(mes.gastoUsd)} de {usd(mes.tetoUsd)} ({Math.round((mes.pct || 0) * 100)}%). No limite: {mes.acaoNoTeto === 'so_responder' ? 'só responde, sem follow-up' : 'pausa os agentes'}.
+          A empresa gastou {usd(mes.gastoUsd)} de {usd(mes.tetoUsd)} neste mês ({Math.round((mes.pct || 0) * 100)}%). No limite, {mes.acaoNoTeto === 'so_responder' ? 'os agentes só respondem, sem retomar contato' : 'os agentes param'}.
         </Callout>
       )}
-      <div className="grid gap-2 sm:grid-cols-4">
-        {[
-          ['Custo', usd(t.custoUsd)],
-          ['Conversas', t.conversas],
-          ['Respostas', t.respostas],
-          ['Follow-ups', t.followUps],
-          ['Para humano', t.escalacoes],
-          ['Erros', t.erros],
-          ['Tokens (entrada/saída)', `${(t.tokensEntrada / 1000).toFixed(1)}k / ${(t.tokensSaida / 1000).toFixed(1)}k`],
-          ['Tokens do cache', `${(t.tokensCache / 1000).toFixed(1)}k`],
-        ].map(([k, v]) => (
-          <div key={k} className="rounded-xl border border-brand-700 bg-brand-900/50 p-3">
-            <p className="text-[11px] text-stone-500">{k}</p>
-            <p className="text-lg font-semibold text-stone-100">{v}</p>
-          </div>
-        ))}
-      </div>
-      <SectionCard title="Custo por dia">
-        <div className="flex h-32 items-end gap-1">
+      <Numbers
+        items={[
+          ['Conversas atendidas', n(t.conversas)],
+          ['Respostas enviadas', n(t.respostas)],
+          ['Contatos retomados', n(t.followUps)],
+          ['Passaram para uma pessoa', n(t.escalacoes)],
+          ['Gasto', usd(t.custoUsd)],
+          ['Erros', n(t.erros)],
+        ]}
+      />
+      <section>
+        <SectionTitle>Gasto por dia</SectionTitle>
+        <div className="flex h-28 items-end gap-[3px]" role="img" aria-label={`Gasto por dia, no total ${usd(t.custoUsd)}`}>
           {data.porDia.map((d) => (
-            <div key={d.dia} className="group relative flex-1" title={`${d.dia.split('-').reverse().join('/')}: ${usd(d.custoUsd)} · ${d.respostas} respostas · ${d.followUps} FUs`}>
-              <div className="rounded-t bg-accent-500/70" style={{ height: `${Math.max(2, (d.custoUsd / maxCost) * 120)}px` }} />
+            <div
+              key={d.dia}
+              className="flex h-full flex-1 items-end"
+              title={`${dia(d.dia)}: ${usd(d.custoUsd)}, ${plural(d.respostas, 'resposta', 'respostas')}, ${plural(d.followUps, 'retomada', 'retomadas')}`}
+            >
+              <div className={`w-full rounded-t-[3px] ${d.custoUsd ? 'bg-primary' : 'bg-track'}`} style={{ height: `${Math.max(2, (d.custoUsd / maxCost) * 100)}%` }} />
             </div>
           ))}
         </div>
-        <div className="flex justify-between text-[10px] text-stone-500">
-          <span>{data.porDia[0]?.dia.split('-').reverse().join('/')}</span>
-          <span>{data.porDia.at(-1)?.dia.split('-').reverse().join('/')}</span>
+        <div className="v-num mt-1.5 flex justify-between text-xs text-ink3">
+          <span>{dia(data.porDia[0]?.dia)}</span>
+          <span>{dia(data.porDia.at(-1)?.dia)}</span>
         </div>
-      </SectionCard>
-      <div className="grid gap-4 md:grid-cols-2">
-        <SectionCard title="Funil agora">
-          {data.funil.map((s) => (
-            <div key={s.key} className="flex justify-between text-sm text-stone-300">
-              <span>
-                {s.nome} <span className="text-[11px] text-stone-500">({s.quemAtua})</span>
-              </span>
-              <span>{s.conversas}</span>
-            </div>
-          ))}
-          <p className="text-xs text-stone-500">
-            Com humano: {data.comHumano} · Pausadas: {data.pausadas} · IA desligada no contato: {data.iaDesligada ?? 0}
-          </p>
-        </SectionCard>
-        <SectionCard title="Abertura A/B">
-          {data.ab.length === 0 && <p className="text-xs text-stone-500">Sem aberturas no período.</p>}
-          {data.ab.map((v) => (
-            <div key={v.variante} className="flex justify-between text-sm text-stone-300">
-              <span>Variante {v.variante}</span>
-              <span>
-                {v.conversoes}/{v.aberturas} · {Math.round(v.taxa * 100)}%
-              </span>
-            </div>
-          ))}
-          {data.porModelo.length > 0 && (
-            <>
-              <p className="pt-2 text-xs font-medium text-stone-300">Por modelo</p>
-              {data.porModelo.map((m) => (
-                <div key={m.modelo} className="flex justify-between text-xs text-stone-400">
-                  <span>{m.modelo}</span>
-                  <span>
-                    {m.chamadas} · {usd(m.custoUsd)}
-                  </span>
-                </div>
-              ))}
-            </>
-          )}
-        </SectionCard>
+      </section>
+      <div className="grid gap-x-8 gap-y-10 lg:grid-cols-2">
+        <section>
+          <SectionTitle>Conversas por etapa, agora</SectionTitle>
+          <Rows
+            items={[
+              ...data.funil.map((s) => [s.nome, QUEM[s.quemAtua] || '', n(s.conversas)]),
+              ['Com uma pessoa', '', n(data.comHumano)],
+              ['Em pausa', '', n(data.pausadas)],
+              ['IA desligada no contato', '', n(data.iaDesligada)],
+            ]}
+          />
+        </section>
+        <section className="space-y-10">
+          <div>
+            <SectionTitle>Primeira mensagem</SectionTitle>
+            {data.ab.length ? <Rows items={data.ab.map((v) => [`Versão ${v.variante}`, `${n(v.conversoes)} de ${n(v.aberturas)} funcionaram`, `${Math.round(v.taxa * 100)}%`])} /> : <p className="text-sm text-ink2">Nenhuma primeira mensagem pronta no período.</p>}
+          </div>
+          <div>
+            <SectionTitle>Uso da IA</SectionTitle>
+            <Rows
+              items={[
+                ...data.porModelo.map((m) => [m.modelo, plural(m.chamadas, 'uso', 'usos'), usd(m.custoUsd)]),
+                ['Texto lido', 'em milhares de unidades', n(Math.round(t.tokensEntrada / 1000))],
+                ['Texto lido com desconto', 'em milhares de unidades', n(Math.round(t.tokensCache / 1000))],
+                ['Texto escrito', 'em milhares de unidades', n(Math.round(t.tokensSaida / 1000))],
+              ]}
+            />
+          </div>
+        </section>
       </div>
-      {Object.keys(data.ignorados || {}).length > 0 && (
-        <p className="text-xs text-stone-500">
-          Mensagens ignoradas: {Object.entries(data.ignorados).map(([k, v]) => `${k.replace(/_/g, ' ')} (${v})`).join(' · ')}
-        </p>
+      {ignorados.length > 0 && (
+        <section>
+          <SectionTitle>Mensagens que ele não respondeu</SectionTitle>
+          <Rows items={ignorados.map(([k, v]) => [k.replace(/_/g, ' '), '', n(v)])} />
+        </section>
       )}
-      <SectionCard title="Últimos eventos">
-        <div className="max-h-80 space-y-1 overflow-y-auto">
-          {events.map((e) => (
-            <div key={e.id} className="flex items-start gap-2 border-b border-brand-800 py-1 text-xs">
-              <span className="w-28 shrink-0 text-stone-500">{new Date(e.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
-              <span className={`w-36 shrink-0 ${e.type === 'erro' ? 'text-red-400' : 'text-stone-300'}`}>{EVENT_LABEL[e.type] || e.type}</span>
-              <span className="min-w-0 flex-1 truncate text-stone-500">
-                {e.payload?.motivo || e.payload?.erro || (e.type === 'audio_enviado' && `${e.payload?.caracteres} caracteres${e.payload?.duracaoSeg ? ` · ${e.payload.duracaoSeg}s` : ''}`) || (e.payload?.acoes || []).map((a) => a.tool).join(', ') || ''}
-              </span>
-              {e.costUsd > 0 && <span className="text-stone-500">{usd(e.costUsd)}</span>}
-              {e.conversationId && (
-                <a className="text-accent-400 hover:underline" href={`/dashboard/chat?c=${e.conversationId}`}>
-                  abrir
-                </a>
-              )}
-            </div>
-          ))}
-        </div>
-      </SectionCard>
+      <section>
+        <SectionTitle>Últimos eventos</SectionTitle>
+        {events.length ? (
+          <ul className="divide-y divide-line border-y border-line">
+            {events.map((e) => (
+              <li key={e.id} className="flex min-h-11 items-center gap-3 py-2 text-sm">
+                <span className="v-num w-24 shrink-0 text-xs text-ink3">{dayTime(e.createdAt)}</span>
+                <span className="min-w-0 flex-1 break-words text-ink2">
+                  <EventText e={e} />
+                </span>
+                {e.costUsd > 0 && <span className="v-num shrink-0 text-xs text-ink3 max-lg:hidden">{usd(e.costUsd)}</span>}
+                <OpenChat id={e.conversationId} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-ink2">Nada aconteceu ainda.</p>
+        )}
+        {cursor && (
+          <Button size="sm" variant="secondary" className="mt-3" onClick={more}>
+            Mostrar mais
+          </Button>
+        )}
+      </section>
     </div>
   )
 }
 
-export function AgentV2Versions({ agent, onChanged }) {
+export function EventText({ e }) {
+  const [what, detail] = eventText(e)
+  return (
+    <>
+      <span className={e.type === 'erro' ? 'text-err' : ''}>{what}</span>
+      {detail ? `: ${detail}` : ''}
+    </>
+  )
+}
+
+export function OpenChat({ id }) {
+  if (!id) return null
+  return (
+    <Link to={`/dashboard/chat?c=${encodeURIComponent(id)}`} className="relative shrink-0 text-xs text-ink2 underline underline-offset-4 after:absolute after:-inset-3.5 hover:text-ink">
+      Abrir conversa
+    </Link>
+  )
+}
+
+export function AgentV2Versions({ agent, names, onChanged }) {
   const toast = useToast()
   const [rows, setRows] = useState(null)
+  const [error, setError] = useState('')
   const [open, setOpen] = useState(null)
   const [detail, setDetail] = useState(null)
   const [confirm, setConfirm] = useState(null)
+  const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
     try {
       const { data } = await agentsV2.versions(agent.id)
       setRows(data.versions || [])
+      setError('')
     } catch (err) {
-      toast.error(apiError(err))
+      setError(apiError(err, 'Não deu para carregar as versões.'))
     }
-  }, [agent.id, toast])
-
+  }, [agent.id])
   useEffect(() => {
     load()
   }, [load, agent.publishedVersion])
@@ -201,101 +257,89 @@ export function AgentV2Versions({ agent, onChanged }) {
       const { data } = await agentsV2.version(agent.id, v)
       setDetail(data)
     } catch (err) {
-      toast.error(apiError(err))
+      setOpen(null)
+      toast.error(apiError(err, 'Não deu para abrir a versão.'))
     }
   }
 
-  const restore = async (v) => {
+  const restore = async () => {
+    setBusy(true)
     try {
-      const { data } = await agentsV2.restore(agent.id, v)
-      toast.success(`Versão ${v} restaurada como versão ${data.publishedNow}. Já vale no atendimento.`)
+      const { data } = await agentsV2.restore(agent.id, confirm)
+      toast.success(`A versão ${confirm} voltou como versão ${data.publishedNow}. Já vale no atendimento.`)
       onChanged?.(data)
-      load()
+      setOpen(null)
     } catch (err) {
-      toast.error(apiError(err, 'Falha ao restaurar.'))
+      toast.error(apiError(err, 'Não deu para voltar a versão.'))
+    } finally {
+      setBusy(false)
+      setConfirm(null)
     }
   }
 
-  const exportJson = async (from) => {
-    try {
-      const { data } = await agentsV2.exportJson(agent.id, from)
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob)
-      a.download = `agente-${agent.name.replace(/\W+/g, '-').toLowerCase()}-${from === 'draft' ? 'rascunho' : 'publicado'}.json`
-      a.click()
-      URL.revokeObjectURL(a.href)
-    } catch (err) {
-      toast.error(apiError(err))
-    }
-  }
-
+  if (error && !rows) return <ErrorState onRetry={load}>{error}</ErrorState>
+  if (!rows) return <ListSkeleton rows={4} avatar={false} />
+  if (!rows.length) return <EmptyState title="Nenhuma versão ainda">Quando você publicar, cada versão fica guardada aqui e dá para voltar.</EmptyState>
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onClick={() => exportJson('published')} disabled={!agent.publishedVersion}>
-          <Download className="h-4 w-4" /> Exportar publicado (JSON)
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => exportJson('draft')}>
-          <Download className="h-4 w-4" /> Exportar rascunho
-        </Button>
-      </div>
-      {agent.publishedVersion > 0 && <VersionMetrics key={agent.publishedVersion} api={agentScenarios(agent.id)} />}
-      <Callout>O JSON exportado não leva contas, números do piloto, destinatários de alerta nem ids do Kanban: ao importar em outra empresa, o agente nasce desligado e você mapeia de novo.</Callout>
-      {!rows ? (
-        <Spinner />
-      ) : rows.length === 0 ? (
-        <p className="text-sm text-stone-500">Nenhuma versão publicada ainda.</p>
-      ) : (
-        rows.map((r) => (
-          <div key={r.version} className="rounded-xl border border-brand-700 p-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="text-sm font-medium text-stone-100 hover:underline" onClick={() => show(r.version)}>
-                Versão {r.version}
-              </button>
-              {agent.publishedVersion === r.version && <span className="rounded-full bg-emerald-500/15 px-2 text-[11px] text-emerald-300">no ar</span>}
-              <span className="text-xs text-stone-500">
-                {new Date(r.createdAt).toLocaleString('pt-BR')} · {r.authorName || r.authorId || '—'}
-                {r.restoredFrom ? ` · restaurou a v${r.restoredFrom}` : ''}
-              </span>
-              {r.note && <span className="text-xs text-stone-400">“{r.note}”</span>}
-              {agent.publishedVersion !== r.version && (
-                <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setConfirm(r.version)}>
-                  <RotateCcw className="h-4 w-4" /> Voltar para esta
-                </Button>
-              )}
-            </div>
-            {open === r.version && (
-              <div className="mt-2 max-h-72 overflow-y-auto rounded-lg bg-brand-950/60 p-2 text-[11px]">
-                {!detail ? (
-                  <Spinner />
-                ) : detail.diffFromCurrent.length === 0 ? (
-                  <p className="text-stone-500">Igual à versão no ar.</p>
-                ) : (
-                  detail.diffFromCurrent.slice(0, 200).map((d) => (
-                    <div key={d.path} className="border-b border-brand-800 py-1">
-                      <span className="text-stone-400">{d.path}</span>
-                      <div className="text-red-300">− {JSON.stringify(d.antes)}</div>
-                      <div className="text-emerald-300">+ {JSON.stringify(d.depois)}</div>
-                    </div>
-                  ))
+    <div className="space-y-10">
+      <ul className="divide-y divide-line rounded-xl border border-line bg-s1">
+        {rows.map((r) => {
+          const live = agent.publishedVersion === r.version
+          return (
+            <li key={r.version} className="px-4 py-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <div className="min-w-0 flex-1 basis-52">
+                  <p className="text-sm font-semibold text-ink">
+                    Versão {r.version}
+                    {live ? <span className="ml-2 text-xs font-medium text-go">No ar</span> : null}
+                  </p>
+                  <p className="text-xs text-ink3">
+                    {dayTime(r.createdAt)}
+                    {r.authorName ? `, por ${r.authorName}` : ''}
+                    {r.restoredFrom ? `, volta da versão ${r.restoredFrom}` : ''}
+                  </p>
+                  {r.note && <p className="mt-0.5 break-words text-sm text-ink2">{r.note}</p>}
+                </div>
+                {!live && (
+                  <div className="flex gap-1">
+                    <Button size="sm" variant="ghost" aria-expanded={open === r.version} onClick={() => show(r.version)}>
+                      {open === r.version ? 'Fechar' : 'Comparar'}
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => setConfirm(r.version)}>
+                      Voltar para esta
+                    </Button>
+                  </div>
                 )}
               </div>
-            )}
-          </div>
-        ))
-      )}
+              {open === r.version && (
+                <div className="pt-3">
+                  {!detail ? (
+                    <ListSkeleton rows={2} avatar={false} />
+                  ) : detail.diffFromCurrent.length ? (
+                    <>
+                      <p className="mb-2 text-sm text-ink2">Se voltar para a versão {r.version}, muda isto:</p>
+                      <ChangeList changes={detail.diffFromCurrent} names={names} />
+                    </>
+                  ) : (
+                    <p className="text-sm text-ink2">Igual à versão que está no ar.</p>
+                  )}
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {agent.publishedVersion > 0 && <VersionMetrics key={agent.publishedVersion} api={agentScenarios(agent.id)} />}
       <ConfirmModal
         isOpen={confirm != null}
         onClose={() => setConfirm(null)}
-        onConfirm={() => {
-          const v = confirm
-          setConfirm(null)
-          restore(v)
-        }}
-        title="Voltar versão"
-        message={`A versão ${confirm} volta a valer no atendimento agora (vira uma nova versão). O rascunho atual não é apagado.`}
-        confirmLabel="Voltar"
+        onConfirm={restore}
+        loading={busy}
+        loadingLabel="Voltando"
+        variant="primary"
+        title={`Voltar para a versão ${confirm}`}
+        message="Ela vale no atendimento agora, como uma versão nova, e o rascunho passa a ser igual a ela."
+        confirmLabel="Voltar versão"
       />
     </div>
   )

@@ -18,6 +18,8 @@ const bcrypt = require("bcryptjs")
 const { z } = require("zod")
 const { createServer } = require("http")
 const { Server } = require("socket.io")
+const { disparoLiberado } = require("./lib/disparoAcesso")
+const { checklistLiberado } = require("./lib/checklistAcesso")
 const { prisma } = require("./lib/prisma")
 const { isPlausibleWhatsAppGroup, cleanupGhostGroups } = require("./lib/groupDiscovery")
 const {
@@ -28,7 +30,8 @@ const {
 const { enqueueUserSend } = require("./lib/sendQueue")
 const { scheduleParticipantSync } = require("./lib/participantSyncQueue")
 const { ensureDefaultPlans } = require("./lib/ensureBillingDefaults")
-const { signToken, authMiddleware } = require("./lib/auth")
+const { signToken, authMiddleware, isSuspended, isUserSuspended } = require("./lib/auth")
+const { staffSessionFields } = require("./lib/adminPermissions")
 const {
   ensureUserOrganization,
   readUserFilter,
@@ -240,8 +243,9 @@ io.on("connection", (socket) => {
     try {
       const payload = jwt.verify(token, process.env.JWT_SECRET)
       if (!payload?.sub) return
-      socket.join(`user:${payload.sub}`)
       const scope = await resolveDataScope(payload.sub)
+      if (!payload.imp && isSuspended(scope)) return
+      socket.join(`user:${payload.sub}`)
       if (scope?.isOwner && scope.orgId) {
         socket.join(`org:${scope.orgId}`)
       }
@@ -290,7 +294,7 @@ function needsLargeJsonBody(req) {
   // com PayloadTooLarge gera 500 → retry storm na Evo e satura o pool Prisma dela.
   if (p.includes("/evolution/webhook") || p.includes("/webhook")) return true
   return (
-    /\/(send|quick-replies|flows|packs|templates|automations|agents)/.test(p) ||
+    /\/(send|quick-replies|flows|packs|templates|automations|agents|disparos)/.test(p) ||
     p.includes("/x1") ||
     p.includes("/message-templates")
   )
@@ -353,10 +357,12 @@ app.get("/api/crm/sdr/google/callback", async (req, res) => {
 
 app.use("/api/crm", createCrmRouter({ io }))
 app.use("/api/agents", require("./routes/crmAgentsV2").createAgentsV2Router({ io }))
+app.use("/api/roteiros", require("./routes/roteiros").createRoteirosRouter())
   app.use("/api/reports", createReportsRouter())
   app.use("/api/integrations", createIntegrationsRouter())
   app.use("/api/push", createPushRouter())
   app.use("/api/metas", require("./routes/metas").createMetasRouter({ io }))
+  app.use("/api/checklist", require("./routes/checklist").createChecklistRouter({ io }))
 
 const { createMcpRouter, mountMcpOAuth } = require("./routes/mcp")
 mountMcpOAuth(app)
@@ -442,10 +448,13 @@ app.post("/api/auth/register", authRateLimit, async (req, res) => {
       phone: user.phone || "",
       avatar: user.avatarUrl || null,
       role: user.role,
+      ...staffSessionFields(user),
       showReadReceipts: user.showReadReceipts !== false,
       orgId: orgMember?.organizationId || null,
       orgRole: orgMember?.role || null,
       orgName: orgMember?.organization?.name || null,
+      disparos: disparoLiberado(orgMember?.organizationId),
+      checklist: checklistLiberado(orgMember?.organizationId),
     },
     token,
   })
@@ -465,8 +474,13 @@ app.post("/api/auth/login", authRateLimit, async (req, res) => {
 
   const ok = await bcrypt.compare(password, user.passwordHash)
   if (!ok) return res.status(401).json({ error: "INVALID_CREDENTIALS", message: "E-mail ou senha inválidos." })
+  if (await isUserSuspended(user.id)) {
+    return res.status(403).json({ error: "ACCOUNT_SUSPENDED", message: "Seu acesso está suspenso. Fale com o suporte." })
+  }
 
   await ensureUserOrganization(user.id)
+  const loginAt = new Date()
+  await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: loginAt, lastSeenAt: loginAt } })
   const token = await signToken(user)
   const orgMember = await prisma.organizationMember.findUnique({
     where: { userId: user.id },
@@ -480,10 +494,13 @@ app.post("/api/auth/login", authRateLimit, async (req, res) => {
       phone: user.phone || "",
       avatar: user.avatarUrl || null,
       role: user.role,
+      ...staffSessionFields(user),
       showReadReceipts: user.showReadReceipts !== false,
       orgId: orgMember?.organizationId || null,
       orgRole: orgMember?.role || null,
       orgName: orgMember?.organization?.name || null,
+      disparos: disparoLiberado(orgMember?.organizationId),
+      checklist: checklistLiberado(orgMember?.organizationId),
     },
     token,
   })
@@ -520,10 +537,13 @@ app.get("/api/auth/me", authMiddleware, async (req, res) => {
       phone: user.phone || "",
       avatar: user.avatarUrl || null,
       role: user.role,
+      ...staffSessionFields(user),
       showReadReceipts: user.showReadReceipts !== false,
       orgId: orgMember?.organizationId || null,
       orgRole: orgMember?.role || null,
       orgName: orgMember?.organization?.name || null,
+      disparos: disparoLiberado(orgMember?.organizationId),
+      checklist: checklistLiberado(orgMember?.organizationId),
       plan: sub ? { id: sub.plan.id, name: sub.plan.name, slug: sub.plan.slug, maxGroups: sub.plan.maxGroups } : null,
     },
   })
@@ -4528,6 +4548,9 @@ async function handleCrmIncomingRecord(userId, record, instanceName = null, opti
     emitCrmEvent(io, userId, "crm:conversation", { conversation: formatCrmConversationRow(conversation) })
   }
 
+  // Pediu para sair dos disparos: não aciona fluxo, IA, alerta nem Meta.
+  if (result.saiuDoDisparo) return
+
   try {
     if (instanceName && contactNeedsProfile(conversation.contact)) {
       const profileDeps = { prisma, io, fetchProfile, fetchProfilePictureUrl }
@@ -5755,6 +5778,20 @@ httpServer.listen(port, () => {
     }, MESSAGE_SYNC_TICK_MS)
     console.log(`Agendador de automações e X1 ativo (tick 30s, max ${SCHEDULER_MAX_AUTOMATIONS_PER_TICK}/tick).`)
     console.log(`Importação gradual de mensagens de grupos a cada ${MESSAGE_SYNC_TICK_MS / 1000}s.`)
+
+    // Disparo em massa: tick próprio, fora da cadeia de 30 s (cada número tem a sua trava).
+    setInterval(() => {
+      void require("./lib/disparos")
+        .processarDisparos(getCrmDeps())
+        .catch((err) => console.error("[disparos] tick:", err?.message || err))
+    }, 5000)
+
+    // Checklist diário: monta as listas a partir das 7h e confere o que já foi respondido.
+    setInterval(() => {
+      void require("./lib/checklist")
+        .processarChecklists(io)
+        .catch((err) => console.error("[checklist] tick:", err?.message || err))
+    }, 60_000)
 
     let crmMaintenanceTicks = 0
     setInterval(() => {

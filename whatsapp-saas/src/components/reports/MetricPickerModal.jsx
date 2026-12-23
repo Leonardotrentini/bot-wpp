@@ -1,97 +1,38 @@
+import { Check, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Search, X } from 'lucide-react'
-import { Button } from '../common/Button.jsx'
-import { getMetricsByCategory, REPORT_CATEGORIES } from '../../lib/reportMetricCatalog.js'
+import { getMetricsByCategory } from '../../lib/reportMetricCatalog.js'
+import { Input } from '../common/Input.jsx'
+import { Modal } from '../common/Modal.jsx'
+
+const NAMES = { groups: 'Grupos', crm: 'Conversas e vendas', meta: 'Anúncios', attr: 'Origem e custo' }
 
 export function MetricPickerModal({ open, onClose, onSelect, existingMetricIds = [] }) {
   const [query, setQuery] = useState('')
-
   const grouped = useMemo(() => getMetricsByCategory(), [])
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return grouped
-    const result = {}
-    for (const [cat, metrics] of Object.entries(grouped)) {
-      const list = metrics.filter(
-        (m) =>
-          m.label.toLowerCase().includes(q) ||
-          m.description.toLowerCase().includes(q) ||
-          m.id.toLowerCase().includes(q),
-      )
-      if (list.length) result[cat] = list
-    }
-    return result
-  }, [grouped, query])
-
-  if (!open) return null
-
+  const q = query.trim().toLowerCase()
+  const list = Object.entries(grouped)
+    .map(([cat, metrics]) => [cat, metrics.filter((m) => !q || `${m.label} ${m.description}`.toLowerCase().includes(q))])
+    .filter(([, metrics]) => metrics.length)
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70">
-      <div className="w-full max-w-lg max-h-[80vh] flex flex-col rounded-2xl border border-brand-700 bg-brand-950 shadow-xl">
-        <div className="flex items-center justify-between gap-3 p-4 border-b border-brand-800">
-          <h3 className="text-lg font-semibold text-stone-100 font-heading">Adicionar métrica</h3>
-          <button type="button" onClick={onClose} className="text-stone-500 hover:text-stone-200">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="p-4 border-b border-brand-800">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-500" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar métrica…"
-              className="w-full rounded-lg border border-brand-700 bg-black/40 py-2 pl-9 pr-3 text-sm text-stone-200 placeholder:text-stone-600 focus:border-accent-500/50 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-4 space-y-5">
-          {Object.entries(filtered).map(([cat, metrics]) => (
-            <div key={cat}>
-              <p className="text-xs font-medium uppercase tracking-wide text-stone-500 mb-2">
-                {REPORT_CATEGORIES[cat] || cat}
-              </p>
-              <div className="space-y-1">
-                {metrics.map((m) => {
-                  const added = existingMetricIds.includes(m.id)
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      disabled={added}
-                      onClick={() => {
-                        onSelect(m.id)
-                        onClose()
-                      }}
-                      className={`w-full text-left rounded-lg border px-3 py-2.5 transition ${
-                        added
-                          ? 'border-brand-800/50 opacity-50 cursor-not-allowed'
-                          : 'border-brand-800 hover:border-accent-500/40 hover:bg-accent-500/5'
-                      }`}
-                    >
-                      <p className="text-sm font-medium text-stone-200">{m.label}</p>
-                      <p className="text-xs text-stone-500 mt-0.5">{m.description}</p>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-          {Object.keys(filtered).length === 0 && (
-            <p className="text-sm text-stone-500 text-center py-4">Nenhuma métrica encontrada.</p>
-          )}
-        </div>
-
-        <div className="p-4 border-t border-brand-800">
-          <Button type="button" variant="secondary" className="w-full" onClick={onClose}>
-            Fechar
-          </Button>
-        </div>
+    <Modal isOpen={open} onClose={onClose} title="Adicionar indicador">
+      <div className="sticky -top-2 z-10 -mt-2 bg-s3 pb-3 pt-2">
+        <Input icon={Search} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar indicador" aria-label="Buscar indicador" />
       </div>
-    </div>
+      {list.map(([cat, metrics]) => (
+        <section key={cat} className="mb-3">
+          <h3 className="pb-1 text-xs text-ink3">{NAMES[cat] || cat}</h3>
+          {metrics.map((m) => {
+            const added = existingMetricIds.includes(m.id)
+            return (
+              <button key={m.id} type="button" disabled={added} onClick={() => { onSelect(m.id); onClose() }} className="flex min-h-12 w-full items-center gap-3 border-t border-line py-2 text-left enabled:hover:bg-s2">
+                <span className="min-w-0 flex-1"><span className={`block font-semibold ${added ? 'text-ink3' : ''}`}>{m.label}</span><span className="block text-xs text-ink2">{m.description}</span></span>
+                {added ? <span className="flex items-center gap-1 text-xs text-ink3"><Check size={14} />Já está</span> : <Plus size={18} strokeWidth={1.6} className="text-go" aria-hidden />}
+              </button>
+            )
+          })}
+        </section>
+      ))}
+      {!list.length ? <p className="py-6 text-center text-ink2">Nenhum indicador com esse nome.</p> : null}
+    </Modal>
   )
 }

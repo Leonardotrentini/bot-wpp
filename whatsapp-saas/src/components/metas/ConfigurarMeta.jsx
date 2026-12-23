@@ -151,7 +151,7 @@ export function ConfigurarMeta({ mes, dados, aoSalvar }) {
       <div className="space-y-5">
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="font-semibold text-stone-50">Meta e premissas</h3>
+            <h3 className="font-semibold text-ink">Meta e premissas</h3>
             <Button size="sm" variant="secondary" onClick={usarHistorico} disabled={buscando}>
               {buscando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
               Usar meu histórico
@@ -173,30 +173,30 @@ export function ConfigurarMeta({ mes, dados, aoSalvar }) {
 
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="font-semibold text-stone-50">Meta de cada vendedor</h3>
+            <h3 className="font-semibold text-ink">Meta de cada vendedor</h3>
             <Button size="sm" variant="secondary" onClick={dividir} disabled={!corpo || !incluidos.length}>
               Dividir por igual
             </Button>
           </div>
           <ul className="space-y-2">
             {equipe.map((v) => (
-              <li key={v.userId} className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-800 bg-brand-950/40 px-3 py-2.5">
-                <label className="flex min-w-40 flex-1 items-center gap-2 text-sm text-stone-100">
+              <li key={v.userId} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-s1 px-3 py-2.5">
+                <label className="flex min-w-40 flex-1 items-center gap-2 text-sm text-ink">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 accent-accent-500"
+                    className="h-4 w-4 accent-[var(--v-primary)]"
                     checked={v.incluido}
                     onChange={(e) => mudarVendedor(v.userId, { incluido: e.target.checked })}
                   />
                   {v.nome}
-                  {v.dono && <span className="text-xs text-stone-500">dono</span>}
+                  {v.dono && <span className="text-xs text-ink3">dono</span>}
                 </label>
                 {v.incluido && (
                   <>
-                    <label className="flex items-center gap-2 text-xs text-stone-400">
+                    <label className="flex items-center gap-2 text-xs text-ink2">
                       <input
                         type="checkbox"
-                        className="h-4 w-4 accent-accent-500"
+                        className="h-4 w-4 accent-[var(--v-primary)]"
                         checked={v.participa}
                         onChange={(e) => mudarVendedor(v.userId, { participa: e.target.checked })}
                       />
@@ -217,10 +217,10 @@ export function ConfigurarMeta({ mes, dados, aoSalvar }) {
             ))}
           </ul>
           {semValores && incluidos.length > 0 && (
-            <p className="text-xs text-stone-500">Sem valores preenchidos, a meta é dividida por igual ao salvar.</p>
+            <p className="text-xs text-ink3">Sem valores preenchidos, a meta é dividida por igual ao salvar.</p>
           )}
           {diferenca !== 0 && (
-            <p className="text-xs text-amber-300">
+            <p className="text-xs text-warn">
               A soma da equipe está {reais(Math.abs(diferenca))} {diferenca > 0 ? 'abaixo' : 'acima'} da meta da empresa.
             </p>
           )}
@@ -228,7 +228,7 @@ export function ConfigurarMeta({ mes, dados, aoSalvar }) {
       </div>
 
       <Card className="h-fit space-y-3 xl:sticky xl:top-20">
-        <h3 className="font-semibold text-stone-50">O que precisa acontecer</h3>
+        <h3 className="font-semibold text-ink">O que precisa acontecer</h3>
         {plano ? (
           <dl className="space-y-2 text-sm">
             {[
@@ -245,22 +245,22 @@ export function ConfigurarMeta({ mes, dados, aoSalvar }) {
               .filter(Boolean)
               .map(([nome, valor]) => (
                 <div key={nome} className="flex justify-between gap-3">
-                  <dt className="text-stone-400">{nome}</dt>
-                  <dd className="font-medium tabular-nums text-stone-100">{valor}</dd>
+                  <dt className="text-ink2">{nome}</dt>
+                  <dd className="font-medium tabular-nums text-ink">{valor}</dd>
                 </div>
               ))}
-            <div className="mt-3 rounded-xl border border-accent-500/30 bg-accent-500/10 px-3 py-3">
-              <dt className="text-xs text-stone-400">Investimento sugerido</dt>
-              <dd className="text-2xl font-semibold tabular-nums text-accent-400">{reais(plano.investimento)}</dd>
+            <div className="mt-3 rounded-xl border border-go bg-sel px-3 py-3">
+              <dt className="text-xs text-ink2">Investimento sugerido</dt>
+              <dd className="text-2xl font-semibold tabular-nums text-go">{reais(plano.investimento)}</dd>
             </div>
             {plano.cenario?.falta > 0 && (
-              <p className="text-xs text-amber-300">
+              <p className="text-xs text-warn">
                 Com {reais(plano.cenario.investimento)} disponíveis, a conta chega a {porcento(plano.cenario.pctMeta)} da meta.
               </p>
             )}
           </dl>
         ) : (
-          <p className="text-sm text-stone-400">
+          <p className="text-sm text-ink2">
             Preencha faturamento, ticket, CPA e as taxas de qualificação e de compra para ver a conta.
           </p>
         )}

@@ -1,0 +1,318 @@
+[
+  {
+    "tipo": "oferta",
+    "destino": "anuncio",
+    "titulo": "A conta colada na camiseta",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Camiseta lisa aberta na mesa. A mão bate no centro dela um papel grande com um ponto de interrogação.",
+        "fala": "Vou colar o custo da sua marca nessa camiseta.",
+        "textoNaTela": "Conta aberta"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Uma peça piloto entra ao lado da camiseta, com um papel de valor colado nela.",
+        "fala": "Primeiro a piloto, pra você aprovar antes: [valor da piloto].",
+        "textoNaTela": "Conta um: a piloto"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "De volta à camiseta: a mão cola um papel de valor no corpo da peça.",
+        "fala": "Agora o lote. Peça costurada, [valor da peça].",
+        "textoNaTela": "Conta dois: cada peça"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Outro papel de valor, na altura do peito.",
+        "fala": "Estampa no peito, [valor da estampa].",
+        "textoNaTela": "Sua arte"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Um papel na gola, outro preso no cordão da tag.",
+        "fala": "Etiqueta na gola e tag, [valor do acabamento].",
+        "textoNaTela": "O que quase ninguém soma"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão arranca o papel do ponto de interrogação e cola no lugar o total por peça.",
+        "fala": "Cada uma fecha em [custo por peça], fazendo [seu mínimo].",
+        "textoNaTela": "Mínimo por modelo e cor"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Plano de cima da camiseta e da piloto com todos os papéis; o dedo passa por um a um.",
+        "fala": "Tá tudo aberto porque ninguém merece susto depois da arte pronta.",
+        "textoNaTela": "Some junto"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Você cola um papel em branco numa camiseta limpa e olha para a câmera.",
+        "fala": "Me conta no WhatsApp que peça você quer fazer.",
+        "textoNaTela": "A próxima é a sua"
+      }
+    ],
+    "legenda": "Peça, estampa, etiqueta, tag e piloto: tudo na conta antes de começar. Me conta no WhatsApp a peça que você quer fazer.",
+    "dica": "Escreva os valores à mão, com caneta grossa. Se algum custo ficar fora, como frete ou matriz, cole um papel para ele também.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "humor",
+    "destino": "grupo",
+    "titulo": "Reunião da marca na mesa da cozinha",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 3,
+        "imagem": "Mesa de cozinha com caderno e café. Alguém bate a colher na caneca, muito sério.",
+        "fala": "Tá aberta a reunião da diretoria da marca.",
+        "textoNaTela": "Sede provisória, ao lado do fogão"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Sócio vira o celular com o logo para a câmera.",
+        "fala": "Logo? Aprovado, versão final agora vai.",
+        "textoNaTela": "Décima versão final"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "O outro sócio risca um item no caderno.",
+        "fala": "Arroba? Criado. Já tem até bio.",
+        "textoNaTela": "Seguidores: a família"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Sócio se levanta, mão no peito, ensaiando.",
+        "fala": "Discurso de agradecimento? Treinei no banho.",
+        "textoNaTela": "Obrigado, obrigado"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "A mãe, ao fundo, lava um copo e fala sem se virar.",
+        "fala": "Mãe: e a roupa, já tem?",
+        "textoNaTela": "Pergunta fora da pauta"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Os sócios se olham. Um folheia o caderno devagar, procurando.",
+        "fala": "Anota aí. Ideia muito boa.",
+        "textoNaTela": "Promovida a diretora"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mãe seca a mão, tira uma camiseta piloto de uma sacola e larga no meio da mesa, em cima do caderno.",
+        "fala": "Mãe: pronto. Encomendei a piloto enquanto vocês escolhiam o logo.",
+        "textoNaTela": "Reunião encerrada"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Você segura a piloto e aponta para a câmera.",
+        "fala": "Se na sua marca só falta a roupa, responde FALTA.",
+        "textoNaTela": "Diretoria, é com vocês"
+      }
+    ],
+    "legenda": "Logo, arroba e discurso: ok. Se a sua marca também parou nessa parte, responde FALTA aqui no grupo.",
+    "dica": "Interprete como reunião de empresa grande. A fala da mãe tem de sair sem ironia; depois dela, segure um segundo de silêncio.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "diferenciais",
+    "destino": "anuncio",
+    "titulo": "A piloto que fica de fiscal",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "A mão pendura uma camiseta com a palavra PILOTO num papel preso, bem na frente da mesa de revisão.",
+        "fala": "Pendurei a piloto aqui pra vigiar o lote.",
+        "textoNaTela": "Fiscal da produção"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Pega uma peça do lote e coloca ao lado da piloto, na mesma posição.",
+        "fala": "O medo é aprovar uma e receber outra, né?",
+        "textoNaTela": "Aprovada e lote, lado a lado"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Fita no peito da piloto; corte; fita no peito da peça do lote.",
+        "fala": "Então eu meço o peito das duas.",
+        "textoNaTela": "Primeiro: medida"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Uma régua da gola até o topo da estampa, em uma peça e depois na outra.",
+        "fala": "Vejo se a estampa ficou na mesma altura.",
+        "textoNaTela": "Segundo: posição"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Vira a gola das duas e mostra a etiqueta costurada.",
+        "fala": "E viro a gola pra comparar a etiqueta.",
+        "textoNaTela": "Terceiro: acabamento"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Uma peça com defeito visível vai para uma caixa separada; outra segue para a embalagem.",
+        "fala": "Tem fio solto ou mancha? Vai pra essa caixa, não pra sua.",
+        "textoNaTela": "Separada antes de embalar"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 5,
+        "imagem": "Você segura a piloto com o papel preso, celular na outra mão.",
+        "fala": "Chama no WhatsApp e escreve PILOTO. Eu te explico como fazer a sua.",
+        "textoNaTela": "Escreva PILOTO"
+      }
+    ],
+    "legenda": "Piloto aprovada fica na mesa até a última peça do lote. Escreve PILOTO no WhatsApp e eu te explico como fazer a sua.",
+    "dica": "Grave numa revisão de verdade, com marca de cliente coberta ou autorizada. Só diga que o lote inteiro é conferido se for assim na sua produção.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "detalhes",
+    "destino": "produto",
+    "titulo": "O toco da etiqueta dos outros",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "A tesoura corta a etiqueta da gola de uma camiseta comum. Close no pedaço que sobrou na costura.",
+        "fala": "Cortar etiqueta dos outros deixa esse toco na gola.",
+        "textoNaTela": "E ele espeta"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Troca para a sua camiseta lisa: o dedo corre pela gola por dentro, vazia.",
+        "fala": "Essa daqui já vem com a gola vazia.",
+        "textoNaTela": "Nada pra arrancar"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "A mão pesa a camiseta dobrada, depois mostra a etiqueta ou a ficha da malha.",
+        "fala": "A malha é [composição], [gramatura]. É o que seu cliente sente primeiro na mão.",
+        "textoNaTela": "Antes de ler o seu nome"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Uma etiqueta de tecido é posicionada no centro da gola e entra na máquina de costura.",
+        "fala": "Aí entra seu nome. Costurado, fica com cara de loja.",
+        "textoNaTela": "Opção costurada"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Outra camiseta com o nome estampado por dentro da gola; o dedo passa por cima.",
+        "fala": "Estampado, você passa o dedo e não tem ponta.",
+        "textoNaTela": "Opção estampada"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Close na barra lateral com uma etiqueta pequena dobrada na costura, a camiseta no corpo.",
+        "fala": "Na gola só o dono vê. Na barra, quem tá perto também lê.",
+        "textoNaTela": "Sua marca do lado de fora"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Uma gola com etiqueta costurada em uma mão, a estampada na outra.",
+        "fala": "Na sua marca vai qual: costurada ou estampada?",
+        "textoNaTela": "Responde com uma palavra"
+      }
+    ],
+    "legenda": "Gola limpa pra receber o nome da sua marca. Me responde: costurada ou estampada?",
+    "dica": "Mostre só os acabamentos que você entrega. Para o exemplo, use a sua própria marca ou uma etiqueta sem nome.",
+    "nota": 9.2
+  },
+  {
+    "tipo": "prova",
+    "destino": "grupo",
+    "titulo": "Do rabisco até a caixa",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Folha de caderno com um desenho de camiseta. A mão baixa a folha e revela uma caixa cheia de peças iguais ao desenho.",
+        "fala": "Era um rabisco de caderno. Hoje fechei a caixa.",
+        "textoNaTela": "Marca de cliente, com autorização"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Close no desenho e nas anotações, nome coberto.",
+        "fala": "Chegou assim: o desenho, uma seta e [anotação da folha].",
+        "textoNaTela": "O briefing completo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "A primeira piloto aparece ao lado da folha.",
+        "fala": "Fizemos a primeira piloto.",
+        "textoNaTela": "Tentativa um"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O dedo aponta o lugar do ajuste na piloto.",
+        "fala": "Voltou com um pedido: [ajuste que o cliente pediu].",
+        "textoNaTela": "Ainda bem que era só uma"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A segunda piloto é colocada em cima da primeira para mostrar a diferença.",
+        "fala": "Essa é a segunda, já com o ajuste.",
+        "textoNaTela": "Aprovada"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Peças do lote empilhadas; você confere uma e coloca na caixa.",
+        "fala": "Só depois cortamos o lote: [quantidade do lote].",
+        "textoNaTela": "Na ordem certa"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "A folha de caderno vai por cima das peças, dentro da caixa.",
+        "fala": "O rabisco vai junto, que é história.",
+        "textoNaTela": "De volta pra quem desenhou"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Caixa fecha e você olha para a câmera.",
+        "fala": "Tem um rabisco parado aí? Manda foto no meu privado.",
+        "textoNaTela": "Vale desenho feio"
+      }
+    ],
+    "legenda": "Do caderno pra piloto, da piloto pro lote. Se tem um desenho parado na sua gaveta, manda a foto no meu privado.",
+    "dica": "Use um caso real, com autorização para mostrar desenho e peça. Leia na cena o que está mesmo escrito na folha. Guarde fotos das pilotos ao longo do processo.",
+    "nota": 9.2
+  }
+]

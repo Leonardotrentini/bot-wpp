@@ -1,56 +1,13 @@
-// Seções do editor do agente v2. Cada seção lê/escreve no RASCUNHO (cfg) via set(path, value).
-import { useMemo, useState } from 'react'
-import { RefreshCw, Wand2, FileText, Eye } from 'lucide-react'
-import { Button } from '../../common/Button.jsx'
+// Grupos do editor do agente. Cada bloco lê e escreve no RASCUNHO (cfg) via set(path, value).
+import { useState } from 'react'
+import { Eye, FileText, Plus, RefreshCw, Trash2, Wand2 } from 'lucide-react'
+import { Button, IconButton } from '../../common/Button.jsx'
 import { OffersEditor } from '../OffersEditor.jsx'
 import { VoiceReplyFields } from './VoiceReplyFields.jsx'
 import { RuleActionFields, RuleConditionFields } from '../RuleFields.jsx'
-import {
-  Field,
-  TextInput,
-  TextArea,
-  NumberInput,
-  SelectInput,
-  Switch,
-  ChipsInput,
-  CheckList,
-  ListEditor,
-  SectionCard,
-  Callout,
-  Grid,
-  getPath,
-} from './ui.jsx'
-
-export const SECTIONS = [
-  { key: 'escopo', n: 1, label: 'Status e onde atua' },
-  { key: 'cerebro', n: 2, label: 'Cérebro (modelos)' },
-  { key: 'identidade', n: 3, label: 'Identidade e tom' },
-  { key: 'funil', n: 4, label: 'Funil e estágios' },
-  { key: 'conhecimento', n: 5, label: 'Conhecimento' },
-  { key: 'mensagens', n: 6, label: 'Mensagens fixas' },
-  { key: 'followUp', n: 7, label: 'Follow-up' },
-  { key: 'humano', n: 8, label: 'Quando chamar humano' },
-  { key: 'alertas', n: 9, label: 'Alertas' },
-  { key: 'ferramentas', n: 10, label: 'Ferramentas' },
-  { key: 'convivencia', n: 11, label: 'Convivência' },
-  { key: 'midia', n: 12, label: 'Áudio e imagem' },
-  { key: 'extras', n: 16, label: 'Extras' },
-]
-
-const TOOL_INFO = {
-  add_tag: ['Adicionar tag', 'Lista = só estas tags podem ser aplicadas (vazio = qualquer uma).'],
-  remove_tag: ['Remover tag', 'Lista = só estas tags podem ser removidas.'],
-  move_stage: ['Mudar estágio', 'Lista = só estes estágios (chaves). Vazio = qualquer um.'],
-  escalar_humano: ['Passar para humano', 'Usa os gatilhos da seção 8.'],
-  alertar_responsavel: ['Alertar responsável', 'Manda alerta pelo WhatsApp sem parar o atendimento.'],
-  agendar_follow_up: ['Agendar follow-up combinado', '"Me chama sexta": vira marco na data pedida.'],
-  anotar_contato: ['Anotar no contato / ficha', 'Preenche a ficha do lead e os campos personalizados mapeados.'],
-  enviar_atalho: ['Enviar atalho (mídia)', 'Lista = atalhos permitidos (vazio = nenhum).'],
-  enviar_link_catalogo: ['Enviar link do catálogo', 'Usa o link do catálogo ou os links da seção 5.'],
-  transcrever_audio: ['Transcrever áudio', 'Automático antes de responder (seção 12).'],
-  ler_imagem: ['Ler imagem', 'Automático antes de responder (seção 12).'],
-  consultar_produto: ['Consultar produto', 'Busca na tabela de produtos (preço, faixas, cores).'],
-}
+import { Field, TextInput, TextArea, NumberInput, SelectInput, Switch, ChipsInput, CheckList, ListEditor, SectionCard, Callout, Grid, decimalText, plural } from './ui.jsx'
+import { alertLabel, friendly } from './groups.js'
+import { TOOL_INFO } from './tools.js'
 
 const DIAS = [
   ['seg', 'Segunda'],
@@ -61,27 +18,104 @@ const DIAS = [
   ['sab', 'Sábado'],
   ['dom', 'Domingo'],
 ]
+const EFFORT = { none: 'Nenhum', minimal: 'Mínimo', low: 'Baixo', medium: 'Médio', high: 'Alto', xhigh: 'Muito alto', max: 'Máximo' }
+const ATUA = { agente: 'O agente atende', humano: 'Uma pessoa atende', encerrado: 'Encerrada' }
+const UNIT = { min: ['minuto', 'minutos'], h: ['hora', 'horas'], d: ['dia', 'dias'] }
+const depoisDe = (t) => `depois de ${plural(t.apos, ...(UNIT[t.unidade] || UNIT.d))}`
+
+/** Data guardada em UTC, no formato e no horário deste computador para o campo de data. */
+function localDateTime(iso) {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
 
 function errorFor(errors, path) {
   const e = errors.find((x) => x.path === path)
-  return e?.msg || null
+  return e ? friendly(e.msg) : null
 }
 
 function slugKey(s) {
   return String(s || '')
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_|_$/g, '')
     .slice(0, 30)
 }
 
+/** Código provisório que ainda não existe na lista (excluir e adicionar não pode repetir). */
+function freeKey(items, prefix) {
+  let n = items.length + 1
+  while (items.some((x) => x.key === `${prefix}${n}`)) n += 1
+  return `${prefix}${n}`
+}
+
+/** Troca o código da etapa `i` e tudo que aponta para ela. Se outra etapa tem o mesmo código, o resto fica com ela. */
+function renameStage(cfg, set, i, to) {
+  const from = cfg.funil.estagios[i].key
+  if (cfg.funil.estagios.some((s, j) => j !== i && s.key === from)) {
+    set(`funil.estagios.${i}.key`, to)
+    return
+  }
+  const swap = (k) => (k === from ? to : k)
+  set('funil.estagios', cfg.funil.estagios.map((s) => ({
+    ...s,
+    key: swap(s.key),
+    proximo: swap(s.proximo),
+    ...(s.followUp?.ultimo ? { followUp: { ...s.followUp, ultimo: { ...s.followUp.ultimo, estagio: swap(s.followUp.ultimo.estagio) } } } : {}),
+  })))
+  if (cfg.funil.estagioInicial === from) set('funil.estagioInicial', to)
+  if (cfg.posVenda?.estagio === from) set('posVenda.estagio', to)
+  if ((cfg.humano?.gatilhos || []).some((g) => g.acao?.estagio === from)) {
+    set('humano.gatilhos', cfg.humano.gatilhos.map((g) => (g.acao?.estagio === from ? { ...g, acao: { ...g.acao, estagio: to } } : g)))
+  }
+  if (cfg.mensagens?.abertura?.conversao === `estagio:${from}`) set('mensagens.abertura.conversao', `estagio:${to}`)
+  if (cfg.ferramentas?.move_stage?.permitidas?.includes(from)) set('ferramentas.move_stage.permitidas', cfg.ferramentas.move_stage.permitidas.map(swap))
+}
+
+/** Troca o código da regra `i` e leva junto a mensagem de passagem dela e as ofertas que a usam no aceite. */
+function renameRule(cfg, set, i, to) {
+  const from = cfg.humano.gatilhos[i].key
+  set(`humano.gatilhos.${i}.key`, to)
+  if (cfg.humano.gatilhos.some((g, j) => j !== i && g.key === from)) return
+  const by = cfg.mensagens?.passagem?.porGatilho
+  if (by && from in by) set('mensagens.passagem.porGatilho', Object.fromEntries(Object.entries(by).map(([k, v]) => [k === from ? to : k, v])))
+  const ofertas = cfg.conhecimento?.ofertasRoteiro || []
+  if (ofertas.some((o) => o.regra === from)) set('conhecimento.ofertasRoteiro', ofertas.map((o) => (o.regra === from ? { ...o, regra: to } : o)))
+}
+
+/** Código de um item. Só grava quando é válido e único; enquanto isso, o texto fica no campo. */
+function KeyInput({ value, taken, onRename }) {
+  const [text, setText] = useState(null)
+  const repeated = text != null && slugKey(text) !== value && taken.includes(slugKey(text))
+  return (
+    <>
+      <TextInput
+        value={text ?? value}
+        onChange={(v) => {
+          setText(v)
+          const next = slugKey(v)
+          if (next && next !== value && !taken.includes(next)) onRename(next)
+        }}
+        onBlur={() => setText(null)}
+      />
+      {repeated ? <span role="alert" className="mt-1.5 block text-xs text-err">Outro item já usa este código.</span> : null}
+    </>
+  )
+}
+
+/** Ao terminar de dar nome a um item novo, o código provisório vira um código com o nome. */
+const keyFromName = (item, name, prefix, taken, rename) => {
+  const next = slugKey(name)
+  if (item.key.startsWith(prefix) && next && next !== item.key && !taken.includes(next)) rename(next)
+}
+
 function accountOptions(meta) {
   return (meta?.accounts || []).map((a) => ({
     value: a.userId,
     label: `${a.name}${a.phone ? ` · ${a.phone}` : ''}`,
-    hint: a.isSdr ? 'Atendida pelo SDR Vesto — não pode' : a.connected ? 'WhatsApp conectado' : 'WhatsApp desconectado',
+    hint: a.isSdr ? 'Já é atendida pelo atendimento do sistema' : a.connected ? 'WhatsApp conectado' : 'WhatsApp desconectado',
     disabled: a.isSdr,
   }))
 }
@@ -110,212 +144,531 @@ function tagNames(meta, contas) {
   const set = new Set((meta?.tags || []).filter((t) => !contas?.length || contas.includes(t.userId)).map((t) => t.name))
   return [...set]
 }
+const keyOptions = (cfg) => (cfg.funil.estagios || []).map((s) => ({ value: s.key, label: s.nome || s.key }))
 
-// ───────────────────────── 1. Escopo ─────────────────────────
-function EscopoSection({ cfg, set, meta, errors }) {
+/** Tempo + unidade, usado nas retomadas e no pós-venda. */
+function WaitFields({ t, patch, units, error, path }) {
   return (
-    <div className="space-y-4">
-      <SectionCard title="Contas atendidas" description="Em quais WhatsApps da empresa este agente responde. Uma conta só pode ter um agente ligado.">
-        <CheckList value={cfg.escopo.contas} onChange={(v) => set('escopo.contas', v)} options={accountOptions(meta)} empty="Nenhuma conta na empresa." />
-        {errorFor(errors, 'escopo.contas') && <Callout tone="error">{errorFor(errors, 'escopo.contas')}</Callout>}
-      </SectionCard>
-      <SectionCard title="Piloto" description="Ligado: o agente só responde estes números (teste seguro). Desligue para atender todo mundo.">
-        <Switch checked={cfg.escopo.piloto.ativo} onChange={(v) => set('escopo.piloto.ativo', v)} label="Piloto ligado (só os números abaixo)" />
-        <Field label="Números do piloto" hint="Com DDI e DDD, ex.: 5511999998888." error={errorFor(errors, 'escopo.piloto.telefones')}>
-          <ChipsInput value={cfg.escopo.piloto.telefones} onChange={(v) => set('escopo.piloto.telefones', v.map((x) => x.replace(/\D/g, '')).filter(Boolean))} placeholder="5511..." />
+    <Field label="Depois de" error={error} path={path}>
+      <div className="flex items-center gap-2">
+        <NumberInput value={t.apos} onChange={(v) => patch({ apos: v })} min={1} />
+        <div className="w-32">
+          <SelectInput ariaLabel="Unidade" value={t.unidade} onChange={(v) => patch({ unidade: v })} options={units} />
+        </div>
+      </div>
+    </Field>
+  )
+}
+const UNITS_FU = [{ value: 'min', label: 'minutos' }, { value: 'h', label: 'horas' }, { value: 'd', label: 'dias' }]
+const UNITS_PV = [{ value: 'h', label: 'horas' }, { value: 'd', label: 'dias' }]
+
+/** De um mínimo a um máximo, numa linha só. */
+function RangeFields({ label, hint, path, min, max, suffix, from, to, onFrom, onTo, error, limits }) {
+  return (
+    <Field label={label} hint={hint} path={path} error={error}>
+      <div className="flex flex-wrap items-center gap-2 text-sm text-ink2">
+        <NumberInput ariaLabel={`${label}, mínimo`} value={from} onChange={onFrom} min={min} max={limits?.[0] ?? max} />
+        a
+        <NumberInput ariaLabel={`${label}, máximo`} value={to} onChange={onTo} min={min} max={max} suffix={suffix} />
+      </div>
+    </Field>
+  )
+}
+
+// ───────────────────────── Quem é ─────────────────────────
+function QuemGroup({ cfg, set, meta, errors, keys, statusControl, name, onName }) {
+  const id = cfg.identidade
+  // Rascunhos antigos guardavam nomes que o servidor não aceita mais.
+  const emoji = { nenhum: 'nunca', normal: 'livre' }[id.emoji] || id.emoji
+  return (
+    <>
+      <SectionCard>
+        <Field label="Nome" path="identidade.nome" error={errorFor(errors, 'identidade.nome')}>
+          <TextInput value={id.nome} onChange={(v) => set('identidade.nome', v)} />
+        </Field>
+        <Field label="Como se apresenta" hint="Pode usar {{agente}} e {{empresa}}." path="identidade.apresentacao">
+          <TextInput value={id.apresentacao} onChange={(v) => set('identidade.apresentacao', v)} />
+        </Field>
+        <Field label="Tom de voz" hint="Escreva como explicaria a uma pessoa nova na equipe." path="identidade.tom">
+          <TextArea value={id.tom} onChange={(v) => set('identidade.tom', v)} rows={4} />
+        </Field>
+        {statusControl}
+        <Field label="Empresa" path="identidade.empresa" error={errorFor(errors, 'identidade.empresa')}>
+          <TextInput value={id.empresa} onChange={(v) => set('identidade.empresa', v)} />
+        </Field>
+        <Field label="Instruções gerais" hint="O que vale em toda conversa." path="identidade.instrucoes">
+          <TextArea value={id.instrucoes} onChange={(v) => set('identidade.instrucoes', v)} rows={6} />
+        </Field>
+        <Field label="Nome na lista de agentes" hint="Só a equipe vê.">
+          <TextInput value={name} onChange={onName} maxLength={80} />
         </Field>
       </SectionCard>
-      <SectionCard title="Corte e bloqueios">
-        <Grid>
-          <Field label="Só conversas criadas depois de" hint="Vazio = todas. Evita o agente pegar conversas antigas." error={errorFor(errors, 'escopo.cutoverAfter')}>
-            <TextInput type="datetime-local" value={cfg.escopo.cutoverAfter ? String(cfg.escopo.cutoverAfter).slice(0, 16) : ''} onChange={(v) => set('escopo.cutoverAfter', v ? new Date(v).toISOString() : null)} />
-          </Field>
-          <Field label="Números que o agente nunca responde">
-            <ChipsInput value={cfg.escopo.telefonesBloqueados} onChange={(v) => set('escopo.telefonesBloqueados', v.map((x) => x.replace(/\D/g, '')).filter(Boolean))} placeholder="5511..." />
-          </Field>
-        </Grid>
-        <Callout>Grupos, listas e números que recebem alertas nunca são respondidos.</Callout>
+      <div>
+        <SectionCard
+          title="Ritmo das mensagens"
+          summary={`Até ${plural(id.maxBaloes, 'mensagem', 'mensagens')} por resposta`}
+          description="Como o agente divide e espaça as mensagens, igual a uma pessoa digitando."
+          paths={['identidade.maxBaloes', 'identidade.intervalo', 'identidade.debounce', 'identidade.emoji']}
+        >
+          <Grid>
+            <Field label="Máximo de mensagens por resposta" path="identidade.maxBaloes" error={errorFor(errors, 'identidade.maxBaloes')}>
+              <NumberInput value={id.maxBaloes} onChange={(v) => set('identidade.maxBaloes', v)} min={1} max={6} />
+            </Field>
+            <Field label="Emoji" path="identidade.emoji" error={errorFor(errors, 'identidade.emoji')}>
+              <SelectInput value={emoji} onChange={(v) => set('identidade.emoji', v)} options={[{ value: 'nunca', label: 'Nunca' }, { value: 'pouco', label: 'Pouco' }, { value: 'livre', label: 'À vontade' }]} />
+            </Field>
+          </Grid>
+          <RangeFields
+            label="Espera entre uma mensagem e outra"
+            path="identidade.intervalo"
+            error={errorFor(errors, 'identidade.intervalo')}
+            min={0}
+            max={60}
+            limits={[30]}
+            suffix="segundos"
+            from={id.intervaloMinSeg}
+            to={id.intervaloMaxSeg}
+            onFrom={(v) => set('identidade.intervaloMinSeg', v)}
+            onTo={(v) => set('identidade.intervaloMaxSeg', v)}
+          />
+          <RangeFields
+            label="Esperar o cliente terminar de escrever"
+            hint="Junta as mensagens que chegam seguidas."
+            path="identidade.debounce"
+            error={errorFor(errors, 'identidade.debounce')}
+            min={3}
+            max={180}
+            limits={[120]}
+            suffix="segundos"
+            from={id.debounceMinSeg}
+            to={id.debounceMaxSeg}
+            onFrom={(v) => set('identidade.debounceMinSeg', v)}
+            onTo={(v) => set('identidade.debounceMaxSeg', v)}
+          />
+        </SectionCard>
+        <VoiceReplyFields voz={cfg.midia.voz} piloto={cfg.escopo.piloto} set={set} meta={meta} keys={keys} />
+      </div>
+    </>
+  )
+}
+
+// ───────────────────────── O que sabe ─────────────────────────
+function SabeGroup({ cfg, set, errors, onCatalogSync, syncing, onExtractDoc }) {
+  const k = cfg.conhecimento
+  const m = cfg.mensagens
+  const [slug, setSlug] = useState(k.catalogo.slug || '')
+  const [reading, setReading] = useState(false)
+  const faixasText = (p) => (p.faixas || []).map((f) => `${f.minQtd}: ${decimalText(f.preco)}`).join('; ')
+  const parseFaixas = (t) =>
+    String(t || '')
+      // Aceita ponto e vírgula, ou vírgula seguida de outra quantidade; a vírgula dos centavos fica.
+      .split(/;|,\s*(?=\d+\s*:)/)
+      .map((x) => x.split(':').map((y) => Number(String(y).replace(',', '.').trim())))
+      .filter(([a, b]) => a > 0 && b > 0)
+      .map(([minQtd, preco]) => ({ minQtd, preco }))
+  const produtos = k.produtos || []
+  const regrasCheias = Object.values(k.regras || {}).filter((v) => String(v || '').trim()).length
+  const gatilhos = (cfg.humano.gatilhos || []).map((g) => g.key)
+  const convOpts = [
+    { value: 'respondeu', label: 'O cliente respondeu' },
+    ...(cfg.funil.estagios || []).map((s) => ({ value: `estagio:${s.key}`, label: `Chegou em ${s.nome}` })),
+    ...(cfg.funil.qualificado?.tag ? [{ value: `tag:${cfg.funil.qualificado.tag}`, label: `Ganhou a tag ${cfg.funil.qualificado.tag}` }] : []),
+  ]
+  const pickDoc = (e) => {
+    const input = e.target
+    if (!input.files?.[0]) return
+    setReading(true)
+    onExtractDoc(input.files[0]).finally(() => {
+      input.value = ''
+      setReading(false)
+    })
+  }
+  return (
+    <>
+      <SectionCard>
+        <Field label="O que o agente precisa saber" hint="Escreva livremente: sobre a loja, o que vende, como trabalha." path="conhecimento.texto">
+          <TextArea value={k.texto} onChange={(v) => set('conhecimento.texto', v)} rows={6} />
+        </Field>
+        <Field label="Documentos" path="conhecimento.documentos">
+          {(k.documentos || []).length > 0 && (
+            <ul className="mb-2.5 divide-y divide-line rounded-xl border border-line bg-s1">
+              {k.documentos.map((d, i) => (
+                <li key={i} className="flex min-h-12 items-center gap-2.5 pl-3.5 pr-1.5 text-sm">
+                  <FileText size={18} strokeWidth={1.6} className="shrink-0 text-ink3" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate text-ink">{d.nome}</span>
+                  <span className="shrink-0 text-xs text-ink3">{(d.texto || '').length.toLocaleString('pt-BR')} letras</span>
+                  <IconButton icon={Trash2} size={18} label={`Remover ${d.nome}`} onClick={() => set('conhecimento.documentos', k.documentos.filter((_, j) => j !== i))} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <label className={`inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-line bg-s1 px-3 text-sm font-semibold text-ink focus-within:border-go hover:bg-s2 max-lg:h-10 ${reading ? 'pointer-events-none opacity-60' : ''}`}>
+            <Plus size={16} strokeWidth={1.6} aria-hidden /> {reading ? 'Lendo o arquivo…' : 'PDF ou texto'}
+            <input type="file" accept=".pdf,.txt,application/pdf,text/plain" className="sr-only" disabled={reading} onChange={pickDoc} />
+          </label>
+        </Field>
       </SectionCard>
+      <div>
+        <SectionCard title="Regras comerciais" summary={regrasCheias ? `${regrasCheias} de 6 preenchidas` : 'Pedido mínimo, pagamento, frete, prazos'} paths={['conhecimento.regras']}>
+          <Grid>
+            {[
+              ['pedidoMinimo', 'Pedido mínimo'],
+              ['faixas', 'Faixas e descontos'],
+              ['pagamento', 'Pagamento'],
+              ['frete', 'Frete'],
+              ['prazos', 'Prazos'],
+              ['outras', 'Outras regras'],
+            ].map(([key, label]) => (
+              <Field key={key} label={label}>
+                <TextArea value={k.regras[key]} onChange={(v) => set(`conhecimento.regras.${key}`, v)} rows={2} />
+              </Field>
+            ))}
+          </Grid>
+        </SectionCard>
+        <SectionCard
+          title="Produtos e catálogo"
+          summary={produtos.length ? plural(produtos.length, 'produto', 'produtos') : 'Nenhum produto ainda'}
+          description="Puxe do catálogo Vesto ou cadastre à mão. Produto desligado não é oferecido."
+          paths={['conhecimento.catalogo', 'conhecimento.produtos']}
+        >
+          <Field
+            label="Catálogo Vesto"
+            path="conhecimento.catalogo.slug"
+            error={errorFor(errors, 'conhecimento.catalogo.slug')}
+            hint={
+              k.catalogo.ultimaSync
+                ? `Atualizado em ${new Date(k.catalogo.ultimaSync).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}, com ${plural(k.catalogo.totalProdutos, 'produto', 'produtos')}.${k.catalogo.link ? ` ${k.catalogo.link}` : ''}`
+                : 'O nome que aparece no fim do endereço do catálogo.'
+            }
+          >
+            <div className="flex gap-2">
+              <TextInput value={slug} onChange={setSlug} placeholder="Ex.: baseset" />
+              <Button variant="secondary" onClick={() => onCatalogSync(slug)} disabled={!slug} loading={syncing}>
+                {syncing ? 'Atualizando' : <><RefreshCw size={16} strokeWidth={1.6} aria-hidden /> Atualizar</>}
+              </Button>
+            </div>
+          </Field>
+          <Field label="Link do catálogo enviado ao cliente" path="conhecimento.catalogo.link">
+            <TextInput value={k.catalogo.link} onChange={(v) => set('conhecimento.catalogo.link', v)} />
+          </Field>
+          <Field label="Produtos">
+            <ListEditor
+              path="conhecimento.produtos"
+              items={k.produtos || []}
+              onChange={(v) => set('conhecimento.produtos', v)}
+              collapsible
+              itemTitle={(p) => `${p.nome || 'Produto sem nome'}${p.preco != null ? `, R$ ${Number(p.preco).toFixed(2).replace('.', ',')}` : ''}${p.ativo === false ? ' (desligado)' : ''}`}
+              newItem={() => ({ id: `manual_${Date.now()}`, nome: '', categoria: '', preco: null, faixas: [], tamanhos: [], cores: [], descricao: '', ativo: true, origem: 'manual' })}
+              addLabel="Produto"
+              renderItem={(p, patch) => (
+                <>
+                  {p.origem === 'catalogo' && <p className="text-xs text-ink3">Veio do catálogo. Para mudar os dados, mude lá e atualize aqui.</p>}
+                  <Switch checked={p.ativo !== false} onChange={(v) => patch({ ativo: v })} label="Oferecer este produto" />
+                  <Field label="Nome">
+                    <TextInput value={p.nome} onChange={(v) => patch({ nome: v })} disabled={p.origem === 'catalogo'} />
+                  </Field>
+                  <Grid>
+                    <Field label="Preço por peça (R$)">
+                      <NumberInput value={p.preco} onChange={(v) => patch({ preco: v })} step={0.01} disabled={p.origem === 'catalogo'} />
+                    </Field>
+                    <Field label="Preço por quantidade" hint="Quantidade: preço. Ex.: 10: 29,90; 50: 27,90">
+                      <FaixasInput text={faixasText(p)} parse={parseFaixas} onChange={(faixas) => patch({ faixas })} disabled={p.origem === 'catalogo'} />
+                    </Field>
+                    <Field label="Cores">
+                      <ChipsInput value={p.cores || []} onChange={(v) => patch({ cores: v })} disabled={p.origem === 'catalogo'} />
+                    </Field>
+                    <Field label="Tamanhos">
+                      <ChipsInput value={p.tamanhos || []} onChange={(v) => patch({ tamanhos: v })} disabled={p.origem === 'catalogo'} />
+                    </Field>
+                  </Grid>
+                  <Field label="Descrição">
+                    <TextArea value={p.descricao} onChange={(v) => patch({ descricao: v })} rows={2} disabled={p.origem === 'catalogo'} />
+                  </Field>
+                </>
+              )}
+            />
+          </Field>
+        </SectionCard>
+        <SectionCard title="Perguntas frequentes" summary={plural((k.faq || []).length, 'pergunta', 'perguntas')} paths={['conhecimento.faq']}>
+          <ListEditor
+            path="conhecimento.faq"
+            items={k.faq || []}
+            onChange={(v) => set('conhecimento.faq', v)}
+            collapsible
+            itemTitle={(f) => f.pergunta || 'Pergunta nova'}
+            newItem={{ pergunta: '', resposta: '' }}
+            addLabel="Pergunta"
+            renderItem={(f, patch) => (
+              <>
+                <Field label="Pergunta">
+                  <TextInput value={f.pergunta} onChange={(v) => patch({ pergunta: v })} />
+                </Field>
+                <Field label="Resposta">
+                  <TextArea value={f.resposta} onChange={(v) => patch({ resposta: v })} rows={2} />
+                </Field>
+              </>
+            )}
+          />
+        </SectionCard>
+        <SectionCard title="Objeções" summary={plural((k.objecoes || []).length, 'objeção', 'objeções')} paths={['conhecimento.objecoes']}>
+          <ListEditor
+            path="conhecimento.objecoes"
+            items={k.objecoes || []}
+            onChange={(v) => set('conhecimento.objecoes', v)}
+            collapsible
+            itemTitle={(o) => o.objecao || 'Objeção nova'}
+            newItem={{ objecao: '', resposta: '' }}
+            addLabel="Objeção"
+            renderItem={(o, patch) => (
+              <>
+                <Field label="O cliente diz">
+                  <TextInput value={o.objecao} onChange={(v) => patch({ objecao: v })} placeholder='Ex.: "tá caro"' />
+                </Field>
+                <Field label="Como responder">
+                  <TextArea value={o.resposta} onChange={(v) => patch({ resposta: v })} rows={2} />
+                </Field>
+              </>
+            )}
+          />
+        </SectionCard>
+        <SectionCard title="Ofertas com validade" summary={plural((k.ofertas || []).length, 'oferta', 'ofertas')} description="Depois da data, a oferta some sozinha do que o agente sabe." paths={['conhecimento.ofertas']}>
+          <ListEditor
+            path="conhecimento.ofertas"
+            items={k.ofertas || []}
+            onChange={(v) => set('conhecimento.ofertas', v)}
+            collapsible
+            itemTitle={(o) => `${o.titulo || 'Oferta nova'}${o.validaAte ? `, até ${new Date(o.validaAte).toLocaleDateString('pt-BR')}` : ''}${o.ativo === false ? ' (desligada)' : ''}`}
+            newItem={{ titulo: '', descricao: '', validaDe: null, validaAte: null, ativo: true }}
+            addLabel="Oferta"
+            renderItem={(o, patch, i) => (
+              <>
+                <Switch checked={o.ativo !== false} onChange={(v) => patch({ ativo: v })} label="Ligada" />
+                <Field label="Título">
+                  <TextInput value={o.titulo} onChange={(v) => patch({ titulo: v })} />
+                </Field>
+                <Field label="Descrição">
+                  <TextArea value={o.descricao} onChange={(v) => patch({ descricao: v })} rows={2} />
+                </Field>
+                <Grid>
+                  <Field label="Vale a partir de">
+                    <TextInput type="date" value={o.validaDe ? String(o.validaDe).slice(0, 10) : ''} onChange={(v) => patch({ validaDe: v ? `${v}T00:00:00-03:00` : null })} />
+                  </Field>
+                  <Field label="Vale até" path={`conhecimento.ofertas.${i}.validaAte`} error={errorFor(errors, `conhecimento.ofertas.${i}.validaAte`)}>
+                    <TextInput type="date" value={o.validaAte ? String(o.validaAte).slice(0, 10) : ''} onChange={(v) => patch({ validaAte: v ? `${v}T23:59:59-03:00` : null })} />
+                  </Field>
+                </Grid>
+              </>
+            )}
+          />
+        </SectionCard>
+        <SectionCard title="Ofertas com roteiro" summary={plural((k.ofertasRoteiro || []).length, 'oferta', 'ofertas')} description="Preço, passos em ordem, dúvidas e a regra que avisa uma pessoa quando o cliente aceita." paths={['conhecimento.ofertasRoteiro']}>
+          {errorFor(errors, 'conhecimento.ofertasRoteiro') && <Callout tone="error">{errorFor(errors, 'conhecimento.ofertasRoteiro')}</Callout>}
+          <OffersEditor
+            path="conhecimento.ofertasRoteiro"
+            value={k.ofertasRoteiro || []}
+            onChange={(v) => set('conhecimento.ofertasRoteiro', v)}
+            rules={cfg.humano.gatilhos || []}
+            error={(p) => errorFor(errors, `conhecimento.ofertasRoteiro.${p}`)}
+          />
+        </SectionCard>
+        <SectionCard title="Links" summary={plural((k.links || []).length, 'link', 'links')} paths={['conhecimento.links']}>
+          <ListEditor
+            path="conhecimento.links"
+            items={k.links || []}
+            onChange={(v) => set('conhecimento.links', v)}
+            collapsible
+            itemTitle={(l) => l.nome || l.url || 'Link novo'}
+            newItem={{ nome: '', url: '', quando: '' }}
+            addLabel="Link"
+            renderItem={(l, patch) => (
+              <>
+                <Grid>
+                  <Field label="Nome">
+                    <TextInput value={l.nome} onChange={(v) => patch({ nome: v })} />
+                  </Field>
+                  <Field label="Endereço">
+                    <TextInput value={l.url} onChange={(v) => patch({ url: v })} placeholder="https://" />
+                  </Field>
+                </Grid>
+                <Field label="Quando usar">
+                  <TextInput value={l.quando} onChange={(v) => patch({ quando: v })} />
+                </Field>
+              </>
+            )}
+          />
+        </SectionCard>
+        <SectionCard
+          title="Primeira mensagem"
+          summary={m.abertura.ativo ? `Pronta, com ${plural((m.abertura.variantes || []).length, 'versão', 'versões')}` : 'O agente escreve na hora'}
+          description="Resposta pronta para conversa nova, sem gastar IA. Com mais de uma versão, elas são sorteadas e a Atividade mostra qual funciona melhor."
+          paths={['mensagens.abertura']}
+        >
+          {errorFor(errors, 'mensagens.abertura') && <Callout tone="error">{errorFor(errors, 'mensagens.abertura')}</Callout>}
+          <Switch checked={m.abertura.ativo} onChange={(v) => set('mensagens.abertura.ativo', v)} label="Usar primeira mensagem pronta" />
+          <Field label="Funcionou quando" path="mensagens.abertura.conversao" error={errorFor(errors, 'mensagens.abertura.conversao')}>
+            <SelectInput value={m.abertura.conversao} onChange={(v) => set('mensagens.abertura.conversao', v)} options={convOpts} />
+          </Field>
+          <ListEditor
+            path="mensagens.abertura.variantes"
+            items={m.abertura.variantes || []}
+            onChange={(v) => set('mensagens.abertura.variantes', v)}
+            itemTitle={(v) => `Versão ${v.key}${v.ativo === false ? ' (desligada)' : ''}`}
+            newItem={(items) => ({ key: ['A', 'B', 'C', 'D'].find((k) => !items.some((x) => x.key === k)), ativo: true, baloes: [''] })}
+            max={4}
+            addLabel="Versão"
+            renderItem={(v, patch) => (
+              <>
+                <Switch checked={v.ativo !== false} onChange={(x) => patch({ ativo: x })} label="Ligada" />
+                <Field label="Mensagens" hint="Uma linha em branco separa uma mensagem da outra. Pode usar {{nome}}, {{agente}}, {{empresa}}.">
+                  <TextArea value={(v.baloes || []).join('\n\n')} onChange={(x) => patch({ baloes: x.split(/\n\s*\n/) })} rows={4} />
+                </Field>
+              </>
+            )}
+          />
+        </SectionCard>
+        <SectionCard
+          title="Mensagem ao passar para uma pessoa"
+          summary={m.passagem.padrao || 'Sem mensagem'}
+          description="O que o agente diz ao cliente quando passa a conversa. {{responsavel}} e {{quando}} (horário da equipe) são preenchidos."
+          paths={['mensagens.passagem']}
+        >
+          <Field label="Mensagem padrão" path="mensagens.passagem.padrao">
+            <TextArea value={m.passagem.padrao} onChange={(v) => set('mensagens.passagem.padrao', v)} rows={2} />
+          </Field>
+          {gatilhos.length > 0 && <p className="text-sm text-ink2">Por motivo, se quiser dizer algo diferente. Vazio usa a padrão, e a regra com mensagem própria não usa estas.</p>}
+          {gatilhos.map((g) => (
+            <Field key={g} label={cfg.humano.gatilhos.find((x) => x.key === g)?.nome || g}>
+              <TextArea value={m.passagem.porGatilho?.[g] || ''} onChange={(v) => set(`mensagens.passagem.porGatilho.${g}`, v)} rows={2} />
+            </Field>
+          ))}
+        </SectionCard>
+        <SectionCard title="Outras mensagens" summary="Se a IA falhar e fora do horário" paths={['mensagens.reserva', 'mensagens.foraHorario']}>
+          <Field label="Se a IA falhar" hint="Uma por linha. O agente nunca fica mudo." path="mensagens.reserva">
+            <TextArea value={(m.reserva || []).join('\n')} onChange={(v) => set('mensagens.reserva', v.split('\n'))} rows={3} />
+          </Field>
+          <Field label="Fora do horário da equipe" hint="Entra no lugar de {{quando}} na mensagem de passagem. Sem {{quando}}, vai no fim dela." path="mensagens.foraHorario">
+            <TextInput value={m.foraHorario} onChange={(v) => set('mensagens.foraHorario', v)} />
+          </Field>
+        </SectionCard>
+        <SectionCard title="Frases de anúncio" summary={plural((m.frasesAnuncio || []).length, 'frase', 'frases')} description="Se a primeira mensagem do cliente tiver a frase, o agente sabe de qual anúncio veio." paths={['mensagens.frasesAnuncio']}>
+          <ListEditor
+            path="mensagens.frasesAnuncio"
+            items={m.frasesAnuncio || []}
+            onChange={(v) => set('mensagens.frasesAnuncio', v)}
+            collapsible
+            itemTitle={(f) => f.frase || 'Frase nova'}
+            newItem={{ frase: '', instrucao: '' }}
+            addLabel="Frase"
+            renderItem={(f, patch) => (
+              <>
+                <Field label="Frase">
+                  <TextInput value={f.frase} onChange={(v) => patch({ frase: v })} />
+                </Field>
+                <Field label="O que fazer">
+                  <TextInput value={f.instrucao} onChange={(v) => patch({ instrucao: v })} />
+                </Field>
+              </>
+            )}
+          />
+        </SectionCard>
+      </div>
+    </>
+  )
+}
+
+/** Guarda o texto enquanto a pessoa digita: "10:" ainda não é uma faixa, mas não pode sumir. */
+function FaixasInput({ text, parse, onChange, disabled }) {
+  const [typed, setTyped] = useState(null)
+  return (
+    <div onBlur={() => setTyped(null)}>
+      <TextInput
+        value={typed ?? text}
+        disabled={disabled}
+        onChange={(v) => {
+          setTyped(v)
+          onChange(parse(v))
+        }}
+      />
     </div>
   )
 }
 
-// ───────────────────────── 2. Cérebro ─────────────────────────
-function CerebroSection({ cfg, set, meta, errors, keys }) {
-  const models = meta?.models || []
-  const opts = models.map((m) => ({ value: m.id, label: `${m.label} — US$ ${m.priceIn}/${m.priceOut} por 1M tokens` }))
-  const main = models.find((m) => m.id === cfg.cerebro.modelo)
-  const effortOpts = (main?.efforts || ['low', 'medium', 'high']).map((e) => ({ value: e, label: e }))
-  const est = useMemo(() => {
-    if (!main) return null
-    const inTok = 6000
-    const outTok = Math.min(cfg.cerebro.tokens || 1200, 400)
-    return ((inTok * main.priceIn + outTok * main.priceOut) / 1e6) * 1000
-  }, [main, cfg.cerebro.tokens])
-  const needs = (id) => models.find((m) => m.id === id)?.provider
-  const missing = [cfg.cerebro.modelo, cfg.cerebro.modeloReserva]
-    .filter(Boolean)
-    .map(needs)
-    .filter((p) => p && !keys?.[p]?.configured)
-  return (
-    <div className="space-y-4">
-      {missing.length > 0 && <Callout tone="error">Falta a chave {[...new Set(missing)].map((p) => (p === 'anthropic' ? 'Anthropic' : 'OpenAI')).join(' e ')} da empresa para estes modelos. Sem ela o agente não liga.</Callout>}
-      <SectionCard title="Modelos">
-        <Grid>
-          <Field label="Modelo principal" error={errorFor(errors, 'cerebro.modelo')}>
-            <SelectInput value={cfg.cerebro.modelo} onChange={(v) => set('cerebro.modelo', v)} options={opts} />
-          </Field>
-          <Field label="Modelo reserva (se o principal falhar)" hint="Também usa a chave da empresa.">
-            <SelectInput value={cfg.cerebro.modeloReserva} onChange={(v) => set('cerebro.modeloReserva', v)} options={opts} placeholder="Nenhum" />
-          </Field>
-          <Field label="Esforço (raciocínio)" hint="Mais esforço = respostas mais pensadas, mais caras e lentas." error={errorFor(errors, 'cerebro.esforco')}>
-            <SelectInput value={cfg.cerebro.esforco} onChange={(v) => set('cerebro.esforco', v)} options={effortOpts} />
-          </Field>
-        </Grid>
-      </SectionCard>
-      <SectionCard title="Limites">
-        <Grid cols={3}>
-          <Field label="Tokens por resposta">
-            <NumberInput value={cfg.cerebro.tokens} onChange={(v) => set('cerebro.tokens', v)} min={200} max={8000} />
-          </Field>
-          <Field label="Tokens por follow-up">
-            <NumberInput value={cfg.cerebro.tokensFu} onChange={(v) => set('cerebro.tokensFu', v)} min={100} max={4000} />
-          </Field>
-          <Field label="Mensagens de histórico">
-            <NumberInput value={cfg.cerebro.contexto} onChange={(v) => set('cerebro.contexto', v)} min={4} max={120} />
-          </Field>
-          <Field label="Tempo máximo">
-            <NumberInput value={cfg.cerebro.timeoutSeg} onChange={(v) => set('cerebro.timeoutSeg', v)} min={10} max={180} suffix="seg" />
-          </Field>
-        </Grid>
-        {est != null && <p className="text-xs text-stone-400">Estimativa: ~US$ {est.toFixed(2)} a cada 1.000 respostas (6 mil tokens de entrada, sem contar cache, que barateia a base de conhecimento).</p>}
-      </SectionCard>
-    </div>
-  )
-}
-
-// ───────────────────────── 3. Identidade ─────────────────────────
-function IdentidadeSection({ cfg, set, errors, onPreviewPrompt }) {
-  return (
-    <div className="space-y-4">
-      <SectionCard title="Quem é o agente" right={<Button size="sm" variant="outline" onClick={onPreviewPrompt}><Eye className="h-4 w-4" /> Ver prompt</Button>}>
-        <Grid>
-          <Field label="Nome do agente" error={errorFor(errors, 'identidade.nome')}>
-            <TextInput value={cfg.identidade.nome} onChange={(v) => set('identidade.nome', v)} />
-          </Field>
-          <Field label="Empresa" error={errorFor(errors, 'identidade.empresa')}>
-            <TextInput value={cfg.identidade.empresa} onChange={(v) => set('identidade.empresa', v)} />
-          </Field>
-        </Grid>
-        <Field label="Como se apresenta" hint="Pode usar {{agente}} e {{empresa}}.">
-          <TextInput value={cfg.identidade.apresentacao} onChange={(v) => set('identidade.apresentacao', v)} />
-        </Field>
-        <Field label="Tom de voz">
-          <TextArea value={cfg.identidade.tom} onChange={(v) => set('identidade.tom', v)} rows={4} />
-        </Field>
-        <Field label="Instruções gerais">
-          <TextArea value={cfg.identidade.instrucoes} onChange={(v) => set('identidade.instrucoes', v)} rows={6} />
-        </Field>
-      </SectionCard>
-      <SectionCard title="Ritmo das mensagens" description="Como o agente quebra e espaça as mensagens, igual a uma pessoa digitando.">
-        <Grid cols={3}>
-          <Field label="Máximo de balões">
-            <NumberInput value={cfg.identidade.maxBaloes} onChange={(v) => set('identidade.maxBaloes', v)} min={1} max={6} />
-          </Field>
-          <Field label="Intervalo entre balões (mín.)">
-            <NumberInput value={cfg.identidade.intervaloMinSeg} onChange={(v) => set('identidade.intervaloMinSeg', v)} min={0} max={30} suffix="seg" />
-          </Field>
-          <Field label="Intervalo entre balões (máx.)">
-            <NumberInput value={cfg.identidade.intervaloMaxSeg} onChange={(v) => set('identidade.intervaloMaxSeg', v)} min={0} max={60} suffix="seg" />
-          </Field>
-          <Field label="Espera o lead terminar (mín.)" hint="Debounce: junta mensagens seguidas.">
-            <NumberInput value={cfg.identidade.debounceMinSeg} onChange={(v) => set('identidade.debounceMinSeg', v)} min={3} max={120} suffix="seg" />
-          </Field>
-          <Field label="Espera o lead terminar (máx.)">
-            <NumberInput value={cfg.identidade.debounceMaxSeg} onChange={(v) => set('identidade.debounceMaxSeg', v)} min={3} max={180} suffix="seg" />
-          </Field>
-          <Field label="Emoji">
-            <SelectInput value={cfg.identidade.emoji} onChange={(v) => set('identidade.emoji', v)} options={[{ value: 'nenhum', label: 'Nenhum' }, { value: 'pouco', label: 'Pouco' }, { value: 'normal', label: 'Normal' }]} />
-          </Field>
-        </Grid>
-      </SectionCard>
-    </div>
-  )
-}
-
-// ───────────────────────── 4. Funil ─────────────────────────
-function FunilSection({ cfg, set, meta, errors, onCreateMissing }) {
+// ───────────────────────── Como vende ─────────────────────────
+function VendeGroup({ cfg, set, meta, errors, onCreateMissing }) {
   const estagios = cfg.funil.estagios || []
+  const f = cfg.followUp
   const stageOpts = stageOptionsFor(meta, cfg.escopo.contas, cfg.funil.quadroId)
-  const keyOpts = estagios.map((s) => ({ value: s.key, label: s.nome || s.key }))
+  const keyOpts = keyOptions(cfg)
   const missing = estagios.filter((s) => !s.etapaId).length
   const tags = tagNames(meta, cfg.escopo.contas)
+  const comRetomada = estagios.filter((s) => s.quemAtua === 'agente' && s.followUp?.ativo).length
+  const q = cfg.funil.qualificado
   return (
-    <div className="space-y-4">
+    <>
       <SectionCard
-        title="Estágios do funil"
-        description="Cada estágio liga numa etapa do Kanban. 'Quem atua' = agente, humano (o agente para) ou encerrado."
+        title="Etapas da conversa"
+        description="O caminho do primeiro oi até a venda. Cada uma liga numa etapa do seu Funil."
         right={
           missing > 0 && cfg.escopo.contas.length > 0 ? (
-            <Button size="sm" variant="outline" onClick={onCreateMissing}>
-              <Wand2 className="h-4 w-4" /> Criar {missing} etapa(s) que faltam
+            <Button size="sm" variant="secondary" onClick={onCreateMissing}>
+              <Wand2 size={16} strokeWidth={1.6} aria-hidden /> Criar {missing === 1 ? 'a que falta' : `as ${missing} que faltam`}
             </Button>
           ) : null
         }
       >
-        {!cfg.escopo.contas.length && <Callout tone="warn">Escolha as contas na seção 1 para mapear as etapas do Kanban.</Callout>}
-        {(meta?.quadros || []).some((q) => cfg.escopo.contas.includes(q.userId)) ? (
-          <Field label="Quadro do funil">
-            <SelectInput
-              value={cfg.funil.quadroId || ''}
-              onChange={(v) => set('funil.quadroId', v || null)}
-              options={(meta.quadros || [])
-                .filter((q) => cfg.escopo.contas.includes(q.userId))
-                .map((q) => ({ value: q.id, label: `${q.nome}${q.padrao ? ' (padrão)' : ''}${q.entradaDeLeads ? ' · recebe leads' : ''}` }))}
-              placeholder="Quadro padrão"
-            />
+        {!cfg.escopo.contas.length && <Callout tone="warn">Escolha as contas em Onde atende para ligar as etapas ao Funil.</Callout>}
+        {errorFor(errors, 'funil.estagios') && <Callout tone="error">{errorFor(errors, 'funil.estagios')}</Callout>}
+        <Grid>
+          {(meta?.quadros || []).some((x) => cfg.escopo.contas.includes(x.userId)) ? (
+            <Field label="Quadro do Funil" path="funil.quadroId">
+              <SelectInput
+                value={cfg.funil.quadroId || ''}
+                onChange={(v) => set('funil.quadroId', v || null)}
+                options={(meta.quadros || [])
+                  .filter((x) => cfg.escopo.contas.includes(x.userId))
+                  .map((x) => ({ value: x.id, label: `${x.nome}${x.padrao ? ' (padrão)' : ''}${x.entradaDeLeads ? ', recebe contatos novos' : ''}` }))}
+                placeholder="Quadro padrão"
+              />
+            </Field>
+          ) : null}
+          <Field label="Começa em" path="funil.estagioInicial" error={errorFor(errors, 'funil.estagioInicial')}>
+            <SelectInput value={cfg.funil.estagioInicial} onChange={(v) => set('funil.estagioInicial', v)} options={keyOpts} />
           </Field>
-        ) : null}
-        <Field label="Estágio inicial">
-          <SelectInput value={cfg.funil.estagioInicial} onChange={(v) => set('funil.estagioInicial', v)} options={keyOpts} />
-        </Field>
+        </Grid>
         <ListEditor
+          path="funil.estagios"
           items={estagios}
           onChange={(v) => set('funil.estagios', v)}
           collapsible
-          itemTitle={(s) => `${s.nome || s.key} · ${s.quemAtua}${s.etapaId ? '' : ' · sem etapa'}`}
-          newItem={(items) => ({ key: `estagio_${items.length + 1}`, nome: 'Novo estágio', etapaId: null, objetivo: '', instrucoes: '', criterioSaida: '', proximo: null, aoSair: { addTags: [], removeTags: [], etapaId: null }, quemAtua: 'agente', mensagemEntrada: '', followUp: { ativo: false, toques: [], ultimo: { estagio: null, addTags: [], etapaId: null } } })}
-          addLabel="Adicionar estágio"
+          itemTitle={(s) => s.nome || s.key}
+          itemNote={(s) => `${ATUA[s.quemAtua] || s.quemAtua}${s.etapaId ? '' : ', sem etapa no Funil'}`}
+          newItem={(items) => ({ key: freeKey(items, 'estagio_'), nome: 'Nova etapa', etapaId: null, objetivo: '', instrucoes: '', criterioSaida: '', proximo: null, aoSair: { addTags: [], removeTags: [], etapaId: null }, quemAtua: 'agente', mensagemEntrada: '', followUp: { ativo: false, toques: [], ultimo: { estagio: null, addTags: [], etapaId: null } } })}
+          addLabel="Etapa"
           renderItem={(s, patch, i) => (
             <>
-              <Grid cols={3}>
-                <Field label="Nome">
-                  <TextInput value={s.nome} onChange={(v) => patch({ nome: v, ...(s.key.startsWith('estagio_') ? { key: slugKey(v) || s.key } : {}) })} />
-                </Field>
-                <Field label="Chave" hint="Usada pelo agente e nos gatilhos." error={errorFor(errors, `funil.estagios.${i}.key`)}>
-                  <TextInput value={s.key} onChange={(v) => patch({ key: slugKey(v) })} />
-                </Field>
-                <Field label="Quem atua">
-                  <SelectInput value={s.quemAtua} onChange={(v) => patch({ quemAtua: v })} options={[{ value: 'agente', label: 'Agente' }, { value: 'humano', label: 'Humano (agente para)' }, { value: 'encerrado', label: 'Encerrado' }]} />
-                </Field>
-              </Grid>
               <Grid>
-                <Field label="Etapa do Kanban" error={errorFor(errors, `funil.estagios.${i}.etapaId`)}>
-                  <SelectInput value={s.etapaId} onChange={(v) => patch({ etapaId: v, etapaNome: stageOpts.find((o) => o.value === v)?.label || s.etapaNome })} options={stageOpts} placeholder="— sem etapa —" />
+                <Field label="Nome" path={`funil.estagios.${i}.nome`} error={errorFor(errors, `funil.estagios.${i}.nome`)}>
+                  <TextInput value={s.nome} onChange={(v) => patch({ nome: v })} onBlur={() => keyFromName(s, s.nome, 'estagio_', estagios.map((x) => x.key), (to) => renameStage(cfg, set, i, to))} />
                 </Field>
-                <Field label="Próximo estágio" error={errorFor(errors, `funil.estagios.${i}.proximo`)}>
-                  <SelectInput value={s.proximo} onChange={(v) => patch({ proximo: v })} options={keyOpts.filter((o) => o.value !== s.key)} placeholder="—" />
+                <Field label="Quem atende" path={`funil.estagios.${i}.quemAtua`} error={errorFor(errors, `funil.estagios.${i}.quemAtua`)}>
+                  <SelectInput value={s.quemAtua} onChange={(v) => patch({ quemAtua: v })} options={[{ value: 'agente', label: 'O agente' }, { value: 'humano', label: 'Uma pessoa (o agente para)' }, { value: 'encerrado', label: 'Ninguém, está encerrada' }]} />
+                </Field>
+                <Field label="Etapa no Funil" path={`funil.estagios.${i}.etapaId`} error={errorFor(errors, `funil.estagios.${i}.etapaId`)}>
+                  <SelectInput value={s.etapaId} onChange={(v) => patch({ etapaId: v, etapaNome: stageOpts.find((o) => o.value === v)?.label || s.etapaNome })} options={stageOpts} placeholder="Nenhuma" />
+                </Field>
+                <Field label="Próxima etapa" path={`funil.estagios.${i}.proximo`} error={errorFor(errors, `funil.estagios.${i}.proximo`)}>
+                  <SelectInput value={s.proximo} onChange={(v) => patch({ proximo: v })} options={keyOpts.filter((o) => o.value !== s.key)} placeholder="Nenhuma" />
                 </Field>
               </Grid>
               {s.quemAtua === 'agente' && (
                 <>
-                  <Field label="Objetivo do agente neste estágio">
+                  <Field label="O que o agente precisa conseguir">
                     <TextArea value={s.objetivo} onChange={(v) => patch({ objetivo: v })} rows={2} />
                   </Field>
                   <Field label="Como agir">
                     <TextArea value={s.instrucoes} onChange={(v) => patch({ instrucoes: v })} rows={3} />
                   </Field>
-                  <Field label="Quando avançar (critério de saída)">
+                  <Field label="Quando avançar">
                     <TextArea value={s.criterioSaida} onChange={(v) => patch({ criterioSaida: v })} rows={2} />
                   </Field>
                   <Field label="Mensagem ao entrar (opcional)">
@@ -329,502 +682,434 @@ function FunilSection({ cfg, set, meta, errors, onCreateMissing }) {
                 </Field>
               )}
               <Grid>
-                <Field label="Ao sair: adicionar tags">
+                <Field label="Ao sair, pôr as tags">
                   <ChipsInput value={s.aoSair?.addTags || []} onChange={(v) => patch({ aoSair: { ...s.aoSair, addTags: v } })} suggestions={tags} />
                 </Field>
-                <Field label="Ao sair: remover tags">
+                <Field label="Ao sair, tirar as tags">
                   <ChipsInput value={s.aoSair?.removeTags || []} onChange={(v) => patch({ aoSair: { ...s.aoSair, removeTags: v } })} suggestions={tags} />
                 </Field>
               </Grid>
-            </>
-          )}
-        />
-      </SectionCard>
-      <SectionCard title="Critério de QUALIFICADO" description="Quando o agente aplica a tag de qualificado. Seja explícito.">
-        <Switch checked={cfg.funil.qualificado.ativo} onChange={(v) => set('funil.qualificado.ativo', v)} label="Marcar qualificado" />
-        <Grid>
-          <Field label="Tag">
-            <TextInput value={cfg.funil.qualificado.tag} onChange={(v) => set('funil.qualificado.tag', v)} />
-          </Field>
-          <Field label="Tag na primeira resposta (opcional)">
-            <TextInput value={cfg.funil.tagPrimeiraResposta || ''} onChange={(v) => set('funil.tagPrimeiraResposta', v || null)} />
-          </Field>
-        </Grid>
-        <Field label="Critério" error={errorFor(errors, 'funil.qualificado.criterio')}>
-          <TextArea value={cfg.funil.qualificado.criterio} onChange={(v) => set('funil.qualificado.criterio', v)} rows={3} />
-        </Field>
-      </SectionCard>
-    </div>
-  )
-}
-
-// ───────────────────────── 5. Conhecimento ─────────────────────────
-function ConhecimentoSection({ cfg, set, errors, onCatalogSync, syncing, onExtractDoc }) {
-  const k = cfg.conhecimento
-  const [slug, setSlug] = useState(k.catalogo.slug || '')
-  const faixasText = (p) => (p.faixas || []).map((f) => `${f.minQtd}:${f.preco}`).join(', ')
-  const parseFaixas = (t) =>
-    String(t || '')
-      .split(',')
-      .map((x) => x.split(':').map((y) => Number(String(y).replace(',', '.').trim())))
-      .filter(([a, b]) => a > 0 && b > 0)
-      .map(([minQtd, preco]) => ({ minQtd, preco }))
-  return (
-    <div className="space-y-4">
-      <SectionCard title="Catálogo Vesto" description="Puxa produtos, preços por faixa, cores e tamanhos do catálogo. Atualiza só o rascunho.">
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <TextInput value={slug} onChange={setSlug} placeholder="slug do catálogo (ex.: baseset)" />
-          <Button onClick={() => onCatalogSync(slug)} disabled={!slug || syncing}>
-            <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} /> Sincronizar
-          </Button>
-        </div>
-        {k.catalogo.ultimaSync && (
-          <p className="text-xs text-stone-500">
-            Última sincronização: {new Date(k.catalogo.ultimaSync).toLocaleString('pt-BR')} · {k.catalogo.totalProdutos} produtos{k.catalogo.link ? ` · ${k.catalogo.link}` : ''}
-          </p>
-        )}
-        {errorFor(errors, 'conhecimento.catalogo.slug') && <Callout tone="error">{errorFor(errors, 'conhecimento.catalogo.slug')}</Callout>}
-        <Field label="Link do catálogo enviado ao lead">
-          <TextInput value={k.catalogo.link} onChange={(v) => set('conhecimento.catalogo.link', v)} />
-        </Field>
-      </SectionCard>
-      <SectionCard title={`Produtos (${(k.produtos || []).length})`} description="Desligue um produto para o agente não oferecer. Os do catálogo são atualizados na sincronização; os manuais ficam.">
-        <ListEditor
-          items={k.produtos || []}
-          onChange={(v) => set('conhecimento.produtos', v)}
-          collapsible
-          itemTitle={(p) => `${p.ativo === false ? '⏸ ' : ''}${p.nome || 'Produto'}${p.preco != null ? ` — R$ ${Number(p.preco).toFixed(2)}` : ''}${p.origem === 'catalogo' ? ' · catálogo' : ''}`}
-          newItem={() => ({ id: `manual_${Date.now()}`, nome: '', categoria: '', preco: null, faixas: [], tamanhos: [], cores: [], descricao: '', ativo: true, origem: 'manual' })}
-          addLabel="Produto manual"
-          renderItem={(p, patch) => (
-            <>
-              <Switch checked={p.ativo !== false} onChange={(v) => patch({ ativo: v })} label="Oferecer este produto" />
-              <Grid cols={3}>
-                <Field label="Nome">
-                  <TextInput value={p.nome} onChange={(v) => patch({ nome: v })} disabled={p.origem === 'catalogo'} />
-                </Field>
-                <Field label="Preço unitário (R$)">
-                  <NumberInput value={p.preco} onChange={(v) => patch({ preco: v })} step={0.01} disabled={p.origem === 'catalogo'} />
-                </Field>
-                <Field label="Faixas (qtd:preço)" hint="Ex.: 10:29.9, 50:27.9">
-                  <TextInput value={faixasText(p)} onChange={(v) => patch({ faixas: parseFaixas(v) })} disabled={p.origem === 'catalogo'} />
-                </Field>
-              </Grid>
-              <Grid>
-                <Field label="Cores">
-                  <ChipsInput value={p.cores || []} onChange={(v) => patch({ cores: v })} disabled={p.origem === 'catalogo'} />
-                </Field>
-                <Field label="Tamanhos">
-                  <ChipsInput value={p.tamanhos || []} onChange={(v) => patch({ tamanhos: v })} disabled={p.origem === 'catalogo'} />
-                </Field>
-              </Grid>
-              <Field label="Descrição">
-                <TextArea value={p.descricao} onChange={(v) => patch({ descricao: v })} rows={2} disabled={p.origem === 'catalogo'} />
+              <Field label="Código" hint="Nome curto que o agente e as regras usam por dentro." path={`funil.estagios.${i}.key`} error={errorFor(errors, `funil.estagios.${i}.key`)}>
+                <KeyInput value={s.key} taken={estagios.map((x) => x.key)} onRename={(to) => renameStage(cfg, set, i, to)} />
               </Field>
             </>
           )}
         />
       </SectionCard>
-      <SectionCard title="Regras comerciais">
-        <Grid>
-          {[
-            ['pedidoMinimo', 'Pedido mínimo'],
-            ['faixas', 'Faixas / descontos'],
-            ['pagamento', 'Pagamento'],
-            ['frete', 'Frete'],
-            ['prazos', 'Prazos'],
-            ['outras', 'Outras regras'],
-          ].map(([key, label]) => (
-            <Field key={key} label={label}>
-              <TextArea value={k.regras[key]} onChange={(v) => set(`conhecimento.regras.${key}`, v)} rows={2} />
+      <div>
+        <SectionCard
+          title="Retomar contato"
+          summary={comRetomada ? `Ligado em ${plural(comRetomada, 'etapa', 'etapas')}, das ${f.janela.inicio}h às ${f.janela.fim}h` : 'Desligado'}
+          description="Quando o cliente para de responder, o agente volta a falar. Fora do horário nada sai: fica para a abertura, espalhado aos poucos."
+          paths={['followUp', /^funil\.estagios\.\d+\.followUp/]}
+        >
+          <Grid>
+            <Field label="Só entre" path="followUp.janela" error={errorFor(errors, 'followUp.janela')}>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-ink2">
+                <NumberInput ariaLabel="Hora de início" value={f.janela.inicio} onChange={(v) => set('followUp.janela.inicio', v)} min={0} max={23} suffix="h" />
+                e
+                <NumberInput ariaLabel="Hora de fim" value={f.janela.fim} onChange={(v) => set('followUp.janela.fim', v)} min={1} max={24} suffix="h" />
+              </div>
             </Field>
-          ))}
-        </Grid>
-      </SectionCard>
-      <SectionCard title="Ofertas com validade" description="Depois da data, a oferta some sozinha do que o agente sabe.">
-        <ListEditor
-          items={k.ofertas || []}
-          onChange={(v) => set('conhecimento.ofertas', v)}
-          itemTitle={(o) => `${o.ativo === false ? '⏸ ' : ''}${o.titulo || 'Oferta'}${o.validaAte ? ` · até ${new Date(o.validaAte).toLocaleDateString('pt-BR')}` : ''}`}
-          newItem={{ titulo: '', descricao: '', validaDe: null, validaAte: null, ativo: true }}
-          addLabel="Oferta"
-          renderItem={(o, patch, i) => (
-            <>
-              <Grid>
-                <Field label="Título">
-                  <TextInput value={o.titulo} onChange={(v) => patch({ titulo: v })} />
-                </Field>
-                <Switch checked={o.ativo !== false} onChange={(v) => patch({ ativo: v })} label="Ativa" />
-              </Grid>
-              <Field label="Descrição">
-                <TextArea value={o.descricao} onChange={(v) => patch({ descricao: v })} rows={2} />
-              </Field>
-              <Grid>
-                <Field label="Vale a partir de">
-                  <TextInput type="date" value={o.validaDe ? String(o.validaDe).slice(0, 10) : ''} onChange={(v) => patch({ validaDe: v ? `${v}T00:00:00-03:00` : null })} />
-                </Field>
-                <Field label="Vale até" error={errorFor(errors, `conhecimento.ofertas.${i}.validaAte`)}>
-                  <TextInput type="date" value={o.validaAte ? String(o.validaAte).slice(0, 10) : ''} onChange={(v) => patch({ validaAte: v ? `${v}T23:59:59-03:00` : null })} />
-                </Field>
-              </Grid>
-            </>
-          )}
-        />
-      </SectionCard>
-      <SectionCard title="Ofertas com roteiro" description="Preço, etapas em ordem, dúvidas e a regra que avisa uma pessoa quando o lead aceita.">
-        <OffersEditor
-          value={k.ofertasRoteiro || []}
-          onChange={(v) => set('conhecimento.ofertasRoteiro', v)}
-          rules={cfg.humano.gatilhos || []}
-          error={(p) => errorFor(errors, `conhecimento.ofertasRoteiro.${p}`)}
-        />
-      </SectionCard>
-      <SectionCard title="Links">
-        <ListEditor
-          items={k.links || []}
-          onChange={(v) => set('conhecimento.links', v)}
-          itemTitle={(l) => l.nome || l.url || 'Link'}
-          newItem={{ nome: '', url: '', quando: '' }}
-          addLabel="Link"
-          renderItem={(l, patch) => (
-            <Grid cols={3}>
-              <Field label="Nome">
-                <TextInput value={l.nome} onChange={(v) => patch({ nome: v })} />
-              </Field>
-              <Field label="URL">
-                <TextInput value={l.url} onChange={(v) => patch({ url: v })} />
-              </Field>
-              <Field label="Quando usar">
-                <TextInput value={l.quando} onChange={(v) => patch({ quando: v })} />
-              </Field>
-            </Grid>
-          )}
-        />
-      </SectionCard>
-      <SectionCard title="Perguntas frequentes">
-        <ListEditor
-          items={k.faq || []}
-          onChange={(v) => set('conhecimento.faq', v)}
-          itemTitle={(f) => f.pergunta || 'Pergunta'}
-          newItem={{ pergunta: '', resposta: '' }}
-          addLabel="Pergunta"
-          renderItem={(f, patch) => (
-            <>
-              <TextInput value={f.pergunta} onChange={(v) => patch({ pergunta: v })} placeholder="Pergunta" />
-              <TextArea value={f.resposta} onChange={(v) => patch({ resposta: v })} rows={2} placeholder="Resposta" />
-            </>
-          )}
-        />
-      </SectionCard>
-      <SectionCard title="Objeções">
-        <ListEditor
-          items={k.objecoes || []}
-          onChange={(v) => set('conhecimento.objecoes', v)}
-          itemTitle={(o) => o.objecao || 'Objeção'}
-          newItem={{ objecao: '', resposta: '' }}
-          addLabel="Objeção"
-          renderItem={(o, patch) => (
-            <>
-              <TextInput value={o.objecao} onChange={(v) => patch({ objecao: v })} placeholder='Ex.: "tá caro"' />
-              <TextArea value={o.resposta} onChange={(v) => patch({ resposta: v })} rows={2} placeholder="Como responder" />
-            </>
-          )}
-        />
-      </SectionCard>
-      <SectionCard title="Texto livre e documentos">
-        <Field label="Informações gerais">
-          <TextArea value={k.texto} onChange={(v) => set('conhecimento.texto', v)} rows={6} />
-        </Field>
-        <div className="space-y-2">
-          {(k.documentos || []).map((d, i) => (
-            <div key={i} className="flex items-center gap-2 rounded-lg border border-brand-700 px-3 py-2 text-xs text-stone-300">
-              <FileText className="h-4 w-4 text-stone-500" />
-              <span className="min-w-0 flex-1 truncate">{d.nome}</span>
-              <span className="text-stone-500">{(d.texto || '').length.toLocaleString('pt-BR')} caracteres</span>
-              <button type="button" className="text-stone-500 hover:text-red-400" onClick={() => set('conhecimento.documentos', k.documentos.filter((_, j) => j !== i))}>
-                Remover
-              </button>
-            </div>
-          ))}
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-brand-600 px-3 py-1.5 text-xs text-stone-300 hover:border-accent-500/50">
-            <FileText className="h-3.5 w-3.5" /> Adicionar PDF ou TXT
-            <input type="file" accept=".pdf,.txt,application/pdf,text/plain" className="hidden" onChange={(e) => e.target.files?.[0] && onExtractDoc(e.target.files[0]).finally(() => (e.target.value = ''))} />
-          </label>
-        </div>
-      </SectionCard>
-    </div>
-  )
-}
-
-// ───────────────────────── 6. Mensagens ─────────────────────────
-function MensagensSection({ cfg, set, errors }) {
-  const m = cfg.mensagens
-  const keys = (cfg.humano.gatilhos || []).map((g) => g.key)
-  const convOpts = [
-    { value: 'respondeu', label: 'Lead respondeu' },
-    ...(cfg.funil.estagios || []).map((s) => ({ value: `estagio:${s.key}`, label: `Chegou em ${s.nome}` })),
-    ...(cfg.funil.qualificado?.tag ? [{ value: `tag:${cfg.funil.qualificado.tag}`, label: `Ganhou a tag ${cfg.funil.qualificado.tag}` }] : []),
-  ]
-  return (
-    <div className="space-y-4">
-      <SectionCard title="Abertura fixa (teste A/B)" description="Primeira resposta numa conversa nova, sem gastar IA. As variantes são sorteadas e a conversão aparece na Atividade.">
-        <Switch checked={m.abertura.ativo} onChange={(v) => set('mensagens.abertura.ativo', v)} label="Usar abertura fixa" />
-        <Field label="Conta como conversão quando" error={errorFor(errors, 'mensagens.abertura.conversao')}>
-          <SelectInput value={m.abertura.conversao} onChange={(v) => set('mensagens.abertura.conversao', v)} options={convOpts} />
-        </Field>
-        <ListEditor
-          items={m.abertura.variantes || []}
-          onChange={(v) => set('mensagens.abertura.variantes', v)}
-          itemTitle={(v) => `Variante ${v.key}${v.ativo === false ? ' (pausada)' : ''}`}
-          newItem={(items) => ({ key: String.fromCharCode(65 + items.length), ativo: true, baloes: [''] })}
-          max={4}
-          addLabel="Variante"
-          renderItem={(v, patch) => (
-            <>
-              <Switch checked={v.ativo !== false} onChange={(x) => patch({ ativo: x })} label="Ativa" />
-              <Field label="Balões (um por linha em branco)" hint="Pode usar {{nome}}, {{agente}}, {{empresa}}.">
-                <TextArea value={(v.baloes || []).join('\n\n')} onChange={(x) => patch({ baloes: x.split(/\n\s*\n/) })} rows={4} />
-              </Field>
-            </>
-          )}
-        />
-      </SectionCard>
-      <SectionCard title="Passagem para humano" description="O que o agente diz ao lead quando passa a conversa. {{responsavel}} e {{quando}} (horário do time) são preenchidos.">
-        <Field label="Mensagem padrão">
-          <TextArea value={m.passagem.padrao} onChange={(v) => set('mensagens.passagem.padrao', v)} rows={2} />
-        </Field>
-        {keys.map((k) => (
-          <Field key={k} label={`Por motivo: ${cfg.humano.gatilhos.find((g) => g.key === k)?.nome || k}`} hint="Vazio = usa a padrão. Não é usada se o gatilho tiver mensagem própria (Quando chamar humano).">
-            <TextArea value={m.passagem.porGatilho?.[k] || ''} onChange={(v) => set(`mensagens.passagem.porGatilho.${k}`, v)} rows={2} />
-          </Field>
-        ))}
-      </SectionCard>
-      <SectionCard title="Outras mensagens">
-        <Field label="Reserva (se a IA falhar)" hint="Uma por linha. O agente nunca fica mudo.">
-          <TextArea value={(m.reserva || []).join('\n')} onChange={(v) => set('mensagens.reserva', v.split('\n'))} rows={3} />
-        </Field>
-        <Field label="Fora do horário do time" hint="Sai no lugar de {{quando}} na mensagem de passagem; sem {{quando}}, entra no fim dela. Só com o time fechado.">
-          <TextInput value={m.foraHorario} onChange={(v) => set('mensagens.foraHorario', v)} />
-        </Field>
-      </SectionCard>
-      <SectionCard title="Frases de anúncio" description="Se a primeira mensagem do lead tiver a frase, o agente sabe de qual anúncio veio.">
-        <ListEditor
-          items={m.frasesAnuncio || []}
-          onChange={(v) => set('mensagens.frasesAnuncio', v)}
-          itemTitle={(f) => f.frase || 'Frase'}
-          newItem={{ frase: '', instrucao: '' }}
-          addLabel="Frase"
-          renderItem={(f, patch) => (
-            <Grid>
-              <Field label="Frase">
-                <TextInput value={f.frase} onChange={(v) => patch({ frase: v })} />
-              </Field>
-              <Field label="O que fazer">
-                <TextInput value={f.instrucao} onChange={(v) => patch({ instrucao: v })} />
-              </Field>
-            </Grid>
-          )}
-        />
-      </SectionCard>
-    </div>
-  )
-}
-
-// ───────────────────────── 7. Follow-up ─────────────────────────
-function FollowUpSection({ cfg, set, meta, errors }) {
-  const f = cfg.followUp
-  const keyOpts = (cfg.funil.estagios || []).map((s) => ({ value: s.key, label: s.nome }))
-  const stageOpts = stageOptionsFor(meta, cfg.escopo.contas, cfg.funil.quadroId)
-  const tags = tagNames(meta, cfg.escopo.contas)
-  return (
-    <div className="space-y-4">
-      <SectionCard title="Janela e limites" description="Nada sai fora da janela: o que cairia de madrugada sai na abertura, espalhado aleatoriamente.">
-        <Grid cols={4}>
-          <Field label="Início" error={errorFor(errors, 'followUp.janela')}>
-            <NumberInput value={f.janela.inicio} onChange={(v) => set('followUp.janela.inicio', v)} min={0} max={23} suffix="h" />
-          </Field>
-          <Field label="Fim">
-            <NumberInput value={f.janela.fim} onChange={(v) => set('followUp.janela.fim', v)} min={1} max={24} suffix="h" />
-          </Field>
-          <Field label="Espalhar na abertura">
-            <NumberInput value={f.distribuirMin} onChange={(v) => set('followUp.distribuirMin', v)} min={0} max={240} suffix="min" />
-          </Field>
-          <Field label="Máx. sem resposta">
-            <NumberInput value={f.maxSemResposta} onChange={(v) => set('followUp.maxSemResposta', v)} min={1} max={10} />
-          </Field>
-          <Field label="Parar se lead sumiu há">
-            <NumberInput value={f.diasSemMensagem} onChange={(v) => set('followUp.diasSemMensagem', v)} min={1} max={365} suffix="dias" />
-          </Field>
-        </Grid>
-        <Switch checked={f.responderForaJanela} onChange={(v) => set('followUp.responderForaJanela', v)} label="Responder o lead mesmo fora da janela (só follow-up respeita a janela)" />
-        <Switch checked={f.marcos?.ativo} onChange={(v) => set('followUp.marcos.ativo', v)} label='Aceitar datas combinadas ("me chama sexta")' />
-      </SectionCard>
-      {(cfg.funil.estagios || []).map((s, i) =>
-        s.quemAtua !== 'agente' ? null : (
-          <SectionCard key={s.key} title={`Estágio: ${s.nome}`} description="Toques quando o lead para de responder. O tempo conta a partir da última mensagem do agente.">
-            <Switch checked={s.followUp?.ativo} onChange={(v) => set(`funil.estagios.${i}.followUp.ativo`, v)} label="Follow-up neste estágio" />
-            {s.followUp?.ativo && (
-              <>
-                <ListEditor
-                  items={s.followUp.toques || []}
-                  onChange={(v) => set(`funil.estagios.${i}.followUp.toques`, v)}
-                  itemTitle={(t, j) => `${j + 1}º toque · ${t.apos} ${t.unidade}`}
-                  newItem={{ apos: 1, unidade: 'd', angulo: '', ativo: true }}
-                  max={8}
-                  addLabel="Toque"
-                  renderItem={(t, patch, j) => (
-                    <Grid cols={3}>
-                      <Field label="Depois de" error={errorFor(errors, `funil.estagios.${i}.followUp.toques.${j}.apos`)}>
-                        <NumberInput value={t.apos} onChange={(v) => patch({ apos: v })} min={1} />
+            <Field label="Espalhar na abertura por" path="followUp.distribuirMin" error={errorFor(errors, 'followUp.distribuirMin')}>
+              <NumberInput value={f.distribuirMin} onChange={(v) => set('followUp.distribuirMin', v)} min={0} max={240} suffix="minutos" />
+            </Field>
+            <Field label="Parar depois de" path="followUp.maxSemResposta" error={errorFor(errors, 'followUp.maxSemResposta')}>
+              <NumberInput value={f.maxSemResposta} onChange={(v) => set('followUp.maxSemResposta', v)} min={1} max={10} suffix="sem resposta" />
+            </Field>
+            <Field label="Não retomar quem sumiu há mais de" path="followUp.diasSemMensagem">
+              <NumberInput value={f.diasSemMensagem} onChange={(v) => set('followUp.diasSemMensagem', v)} min={1} max={365} suffix="dias" />
+            </Field>
+          </Grid>
+          <div className="space-y-3">
+            <Switch checked={f.responderForaJanela} onChange={(v) => set('followUp.responderForaJanela', v)} label="Responder quem escreve fora desse horário" />
+            <Switch checked={f.marcos?.ativo} onChange={(v) => set('followUp.marcos.ativo', v)} label='Aceitar datas combinadas ("me chama sexta")' />
+          </div>
+          {estagios.map((s, i) =>
+            s.quemAtua !== 'agente' ? null : (
+              <div key={i} className="space-y-5 border-t border-line pt-5">
+                <Switch checked={s.followUp?.ativo} onChange={(v) => set(`funil.estagios.${i}.followUp.ativo`, v)} label={`Retomar em ${s.nome}`} />
+                {s.followUp?.ativo && (
+                  <>
+                    <ListEditor
+                      path={`funil.estagios.${i}.followUp.toques`}
+                      items={s.followUp.toques || []}
+                      onChange={(v) => set(`funil.estagios.${i}.followUp.toques`, v)}
+                      collapsible
+                      itemTitle={(t, j) => `${j + 1}ª retomada, ${depoisDe(t)}`}
+                      newItem={{ apos: 1, unidade: 'd', angulo: '', ativo: true }}
+                      max={8}
+                      addLabel="Retomada"
+                      renderItem={(t, patch, j) => (
+                        <Grid>
+                          <WaitFields t={t} patch={patch} units={UNITS_FU} path={`funil.estagios.${i}.followUp.toques.${j}.apos`} error={errorFor(errors, `funil.estagios.${i}.followUp.toques.${j}.apos`)} />
+                          <Field label="O que dizer" hint="A ideia. O agente escreve com as palavras dele.">
+                            <TextInput value={t.angulo} onChange={(v) => patch({ angulo: v })} />
+                          </Field>
+                        </Grid>
+                      )}
+                    />
+                    <Grid>
+                      <Field label="Depois da última, ir para" path={`funil.estagios.${i}.followUp.ultimo`} error={errorFor(errors, `funil.estagios.${i}.followUp.ultimo`)}>
+                        <SelectInput value={s.followUp.ultimo?.estagio} onChange={(v) => set(`funil.estagios.${i}.followUp.ultimo.estagio`, v)} options={keyOpts.filter((o) => o.value !== s.key)} placeholder="Fica na mesma" />
                       </Field>
-                      <Field label="Unidade">
-                        <SelectInput value={t.unidade} onChange={(v) => patch({ unidade: v })} options={[{ value: 'min', label: 'minutos' }, { value: 'h', label: 'horas' }, { value: 'd', label: 'dias' }]} />
+                      <Field label="Mover no Funil para">
+                        <SelectInput value={s.followUp.ultimo?.etapaId} onChange={(v) => set(`funil.estagios.${i}.followUp.ultimo.etapaId`, v)} options={stageOpts} placeholder="A etapa ligada" />
                       </Field>
-                      <Field label="Ângulo do toque">
-                        <TextInput value={t.angulo} onChange={(v) => patch({ angulo: v })} />
+                      <Field label="Pôr as tags">
+                        <ChipsInput value={s.followUp.ultimo?.addTags || []} onChange={(v) => set(`funil.estagios.${i}.followUp.ultimo.addTags`, v)} suggestions={tags} />
                       </Field>
                     </Grid>
-                  )}
-                />
-                <Grid cols={3}>
-                  <Field label="Depois do último: ir para estágio" error={errorFor(errors, `funil.estagios.${i}.followUp.ultimo`)}>
-                    <SelectInput value={s.followUp.ultimo?.estagio} onChange={(v) => set(`funil.estagios.${i}.followUp.ultimo.estagio`, v)} options={keyOpts.filter((o) => o.value !== s.key)} placeholder="— fica —" />
-                  </Field>
-                  <Field label="…e mover no Kanban">
-                    <SelectInput value={s.followUp.ultimo?.etapaId} onChange={(v) => set(`funil.estagios.${i}.followUp.ultimo.etapaId`, v)} options={stageOpts} placeholder="— igual ao estágio —" />
-                  </Field>
-                  <Field label="…e aplicar tags">
-                    <ChipsInput value={s.followUp.ultimo?.addTags || []} onChange={(v) => set(`funil.estagios.${i}.followUp.ultimo.addTags`, v)} suggestions={tags} />
-                  </Field>
-                </Grid>
-              </>
+                  </>
+                )}
+              </div>
+            ),
+          )}
+        </SectionCard>
+        <SectionCard title="Cliente qualificado" summary={q.ativo ? `Ganha a tag ${q.tag || '(sem nome)'}` : 'Desligado'} description="Quando o agente marca que vale a pena seguir com o cliente. Seja claro: a marcação também vai para a Meta." paths={['funil.qualificado', 'funil.tagPrimeiraResposta']}>
+          <Switch checked={q.ativo} onChange={(v) => set('funil.qualificado.ativo', v)} label="Marcar qualificado" />
+          <Field label="É qualificado quando" path="funil.qualificado.criterio" error={errorFor(errors, 'funil.qualificado.criterio')}>
+            <TextArea value={q.criterio} onChange={(v) => set('funil.qualificado.criterio', v)} rows={3} />
+          </Field>
+          <Grid>
+            <Field label="Tag" path="funil.qualificado.tag" error={errorFor(errors, 'funil.qualificado.tag')}>
+              <TextInput value={q.tag} onChange={(v) => set('funil.qualificado.tag', v)} />
+            </Field>
+            <Field label="Tag na primeira resposta (opcional)">
+              <TextInput value={cfg.funil.tagPrimeiraResposta || ''} onChange={(v) => set('funil.tagPrimeiraResposta', v || null)} />
+            </Field>
+          </Grid>
+        </SectionCard>
+        <SectionCard title="Pós-venda" summary={cfg.posVenda.ativo ? `Ligado, ${plural((cfg.posVenda.toques || []).length, 'mensagem', 'mensagens')}` : 'Desligado'} description="Mensagens depois da venda, mesmo que uma pessoa tenha fechado." paths={['posVenda']}>
+          <Switch checked={cfg.posVenda.ativo} onChange={(v) => set('posVenda.ativo', v)} label="Falar com o cliente depois da venda" />
+          <Field label="Etapa da venda" path="posVenda.estagio" error={errorFor(errors, 'posVenda.estagio')}>
+            <SelectInput value={cfg.posVenda.estagio} onChange={(v) => set('posVenda.estagio', v)} options={keyOpts} placeholder="Nenhuma" />
+          </Field>
+          <ListEditor
+            path="posVenda.toques"
+            items={cfg.posVenda.toques || []}
+            onChange={(v) => set('posVenda.toques', v)}
+            collapsible
+            itemTitle={(t, j) => `${j + 1}ª mensagem, ${depoisDe(t)}`}
+            newItem={{ apos: 7, unidade: 'd', angulo: '', ativo: true }}
+            addLabel="Mensagem"
+            renderItem={(t, patch) => (
+              <Grid>
+                <WaitFields t={t} patch={patch} units={UNITS_PV} />
+                <Field label="O que dizer">
+                  <TextInput value={t.angulo} onChange={(v) => patch({ angulo: v })} />
+                </Field>
+              </Grid>
             )}
-          </SectionCard>
-        ),
-      )}
-    </div>
+          />
+        </SectionCard>
+      </div>
+    </>
   )
 }
 
-// ───────────────────────── 8. Gatilhos humanos ─────────────────────────
-function HumanoSection({ cfg, set, meta, errors, onPreviewRule }) {
-  const keyOpts = (cfg.funil.estagios || []).map((s) => ({ value: s.key, label: s.nome }))
-  const alertOpts = (meta?.alertTypes || []).filter((a) => a.key !== '*').map((a) => ({ value: a.key, label: a.label }))
+// ───────────────────────── Quando chama uma pessoa ─────────────────────────
+function PessoaGroup({ cfg, set, meta, errors, onPreviewRule, onPreviewAlert, alertPreview }) {
+  const a = cfg.alertas
+  const keyOpts = keyOptions(cfg)
+  const alertOpts = (meta?.alertTypes || []).filter((x) => x.key !== '*').map((x) => ({ value: x.key, label: alertLabel(x) }))
   const tags = tagNames(meta, cfg.escopo.contas)
   const stageOpts = stageOptionsFor(meta, cfg.escopo.contas, cfg.funil.quadroId)
+  const types = (meta?.alertTypes || []).map((t) => ({ ...t, label: alertLabel(t) }))
+  const accounts = meta?.accounts || []
+  const instancePhones = new Set(accounts.map((x) => String(x.phone || '').replace(/\D/g, '')).filter(Boolean))
   return (
-    <SectionCard title="Quando chamar humano" description="O agente decide pelo sentido (descrição), não só pelas palavras. Ao disparar: tags, estágio/etapa, mensagem de passagem e alerta.">
-      <ListEditor
-        items={cfg.humano.gatilhos || []}
-        onChange={(v) => set('humano.gatilhos', v)}
-        collapsible
-        itemTitle={(g) => `${g.ativo === false ? '⏸ ' : ''}${g.nome || g.key}`}
-        newItem={(items) => ({ key: `gatilho_${items.length + 1}`, ativo: true, nome: '', descricao: '', palavras: [], acao: { tags: ['ATENDIMENTO HUMANO'], etapaId: null, estagio: null, mensagem: '', alertaTipo: 'humano', parar: true } })}
-        addLabel="Gatilho"
-        renderItem={(g, patch, i) => (
-          <>
-            <Switch checked={g.ativo !== false} onChange={(v) => patch({ ativo: v })} label="Ativo" />
-            <Grid>
+    <>
+      <SectionCard title="Regras" description="O agente entende pelo sentido, não só pelas palavras. Quando uma regra vale, ele avisa e passa a conversa.">
+        <ListEditor
+          path="humano.gatilhos"
+          items={cfg.humano.gatilhos || []}
+          onChange={(v) => set('humano.gatilhos', v)}
+          collapsible
+          itemTitle={(g) => `${g.nome || g.key}${g.ativo === false ? ' (desligada)' : ''}`}
+          newItem={(items) => ({ key: freeKey(items, 'gatilho_'), ativo: true, nome: '', descricao: '', palavras: [], acao: { tags: ['ATENDIMENTO HUMANO'], etapaId: null, estagio: null, mensagem: '', alertaTipo: 'humano', parar: true } })}
+          addLabel="Regra"
+          renderItem={(g, patch, i) => (
+            <>
+              <Switch checked={g.ativo !== false} onChange={(v) => patch({ ativo: v })} label="Ligada" />
               <Field label="Nome">
-                <TextInput value={g.nome} onChange={(v) => patch({ nome: v, ...(g.key.startsWith('gatilho_') ? { key: slugKey(v) || g.key } : {}) })} />
+                <TextInput value={g.nome} onChange={(v) => patch({ nome: v })} onBlur={() => keyFromName(g, g.nome, 'gatilho_', cfg.humano.gatilhos.map((x) => x.key), (to) => renameRule(cfg, set, i, to))} />
               </Field>
-              <Field label="Chave" error={errorFor(errors, `humano.gatilhos.${i}.key`)}>
-                <TextInput value={g.key} onChange={(v) => patch({ key: slugKey(v) })} />
+              <Field label="Quando vale" hint="Explique ao agente a situação." path={`humano.gatilhos.${i}.descricao`} error={errorFor(errors, `humano.gatilhos.${i}.descricao`)}>
+                <TextArea value={g.descricao} onChange={(v) => patch({ descricao: v })} rows={2} />
               </Field>
-            </Grid>
-            <Field label="Quando disparar (descrição para o agente)">
-              <TextArea value={g.descricao} onChange={(v) => patch({ descricao: v })} rows={2} />
+              <Field label="Palavras que ajudam">
+                <ChipsInput value={g.palavras || []} onChange={(v) => patch({ palavras: v })} />
+              </Field>
+              <RuleConditionFields rule={g} patch={patch} path={`humano.gatilhos.${i}`} error={(p) => errorFor(errors, `humano.gatilhos.${i}.${p}`)} />
+              <Grid>
+                <Field label="Pôr as tags">
+                  <ChipsInput value={g.acao?.tags || []} onChange={(v) => patch({ acao: { ...g.acao, tags: v } })} suggestions={tags} />
+                </Field>
+                <Field label="Tipo de aviso">
+                  <SelectInput value={g.acao?.alertaTipo} onChange={(v) => patch({ acao: { ...g.acao, alertaTipo: v } })} options={alertOpts} placeholder="Sem aviso" />
+                </Field>
+                <Field label="Ir para a etapa" path={`humano.gatilhos.${i}.acao.estagio`} error={errorFor(errors, `humano.gatilhos.${i}.acao.estagio`)}>
+                  <SelectInput value={g.acao?.estagio} onChange={(v) => patch({ acao: { ...g.acao, estagio: v } })} options={keyOpts} placeholder="Não muda" />
+                </Field>
+                <Field label="Mover no Funil" hint="Só se não mudar de etapa acima.">
+                  <SelectInput value={g.acao?.etapaId} onChange={(v) => patch({ acao: { ...g.acao, etapaId: v } })} options={stageOpts} placeholder="Não move" />
+                </Field>
+              </Grid>
+              <Field label="Mensagem ao cliente" hint="Vazio usa a de O que sabe, em Mensagem ao passar para uma pessoa." path={`humano.gatilhos.${i}.acao.mensagem`} error={errorFor(errors, `humano.gatilhos.${i}.acao.mensagem`)}>
+                <TextArea value={g.acao?.mensagem || ''} onChange={(v) => patch({ acao: { ...g.acao, mensagem: v } })} rows={2} />
+              </Field>
+              <RuleActionFields rule={g} patch={patch} path={`humano.gatilhos.${i}`} error={(p) => errorFor(errors, `humano.gatilhos.${i}.${p}`)} onPreview={onPreviewRule} forHoras="Usa o horário da equipe, em Onde atende." />
+              <Field label="Código" hint="Nome curto que o agente usa por dentro." path={`humano.gatilhos.${i}.key`} error={errorFor(errors, `humano.gatilhos.${i}.key`)}>
+                <KeyInput value={g.key} taken={cfg.humano.gatilhos.map((x) => x.key)} onRename={(to) => renameRule(cfg, set, i, to)} />
+              </Field>
+            </>
+          )}
+        />
+      </SectionCard>
+      <div>
+        <SectionCard
+          title="Quem recebe os avisos"
+          summary={(a.destinatarios || []).map((d) => d.nome || d.telefone).filter(Boolean).join(', ') || 'Ninguém ainda'}
+          description="Cada pessoa recebe só o que estiver marcado. Use o WhatsApp pessoal, não um número conectado aqui."
+          paths={['alertas.destinatarios', 'alertas.instanciaUserId']}
+        >
+          <ListEditor
+            path="alertas.destinatarios"
+            items={a.destinatarios || []}
+            onChange={(v) => set('alertas.destinatarios', v)}
+            collapsible
+            itemTitle={(d) => `${d.nome || 'Responsável'}, ${d.telefone || 'sem número'}`}
+            newItem={{ nome: '', telefone: '', tipos: ['*'] }}
+            addLabel="Pessoa"
+            renderItem={(d, patch, i) => {
+              const tel = String(d.telefone || '').replace(/\D/g, '')
+              return (
+                <>
+                  <Grid>
+                    <Field label="Nome">
+                      <TextInput value={d.nome} onChange={(v) => patch({ nome: v })} />
+                    </Field>
+                    <Field label="WhatsApp" path={`alertas.destinatarios.${i}.telefone`} error={errorFor(errors, `alertas.destinatarios.${i}.telefone`)}>
+                      <TextInput inputMode="tel" value={d.telefone} onChange={(v) => patch({ telefone: v.replace(/\D/g, '') })} placeholder="5511999998888" />
+                    </Field>
+                  </Grid>
+                  {tel && instancePhones.has(tel) && <Callout tone="warn">Este número está conectado aqui. O aviso cai numa conversa do próprio painel, e nem o agente nem os fluxos respondem nela.</Callout>}
+                  <Field label="Recebe">
+                    <CheckList value={d.tipos || []} onChange={(v) => patch({ tipos: v })} options={types.map((t) => ({ value: t.key, label: t.label }))} />
+                  </Field>
+                </>
+              )
+            }}
+          />
+          <Field label="Enviar pelo WhatsApp de" path="alertas.instanciaUserId" error={errorFor(errors, 'alertas.instanciaUserId')}>
+            <SelectInput value={a.instanciaUserId} onChange={(v) => set('alertas.instanciaUserId', v)} options={accounts.map((x) => ({ value: x.userId, label: `${x.name}${x.phone ? ` · ${x.phone}` : ''}${x.connected ? '' : ' (desconectado)'}` }))} placeholder="Primeira conta que ele atende" />
+          </Field>
+        </SectionCard>
+        <SectionCard title="Prazo sem resposta" summary={a.sla.ativo ? `Avisa de novo depois de ${plural(a.sla.minutos, 'minuto', 'minutos')}` : 'Desligado'} description="Se ninguém responder o cliente depois da passagem, avisa de novo." paths={['alertas.sla']}>
+          <Switch checked={a.sla.ativo} onChange={(v) => set('alertas.sla.ativo', v)} label="Avisar de novo" />
+          <Grid>
+            <Field label="Depois de" path="alertas.sla.minutos">
+              <NumberInput value={a.sla.minutos} onChange={(v) => set('alertas.sla.minutos', v)} min={5} max={1440} suffix="minutos" />
             </Field>
-            <Field label="Palavras de apoio">
-              <ChipsInput value={g.palavras || []} onChange={(v) => patch({ palavras: v })} />
+            <Field label="No máximo" path="alertas.sla.maxRealertas">
+              <NumberInput value={a.sla.maxRealertas} onChange={(v) => set('alertas.sla.maxRealertas', v)} min={1} max={10} suffix="vezes" />
             </Field>
-            <RuleConditionFields rule={g} patch={patch} error={(p) => errorFor(errors, `humano.gatilhos.${i}.${p}`)} />
-            <Grid>
-              <Field label="Aplicar tags">
-                <ChipsInput value={g.acao?.tags || []} onChange={(v) => patch({ acao: { ...g.acao, tags: v } })} suggestions={tags} />
-              </Field>
-              <Field label="Ir para estágio">
-                <SelectInput value={g.acao?.estagio} onChange={(v) => patch({ acao: { ...g.acao, estagio: v } })} options={keyOpts} placeholder="— não muda —" />
-              </Field>
-              <Field label="Mover no Kanban (se não mudar estágio)">
-                <SelectInput value={g.acao?.etapaId} onChange={(v) => patch({ acao: { ...g.acao, etapaId: v } })} options={stageOpts} placeholder="—" />
-              </Field>
-              <Field label="Tipo de alerta">
-                <SelectInput value={g.acao?.alertaTipo} onChange={(v) => patch({ acao: { ...g.acao, alertaTipo: v } })} options={alertOpts} placeholder="Sem alerta" />
-              </Field>
-            </Grid>
-            <Field label="Mensagem ao lead (própria deste gatilho)" hint="Vazio = usa a mensagem por motivo ou a padrão, em Mensagens." error={errorFor(errors, `humano.gatilhos.${i}.acao.mensagem`)}>
-              <TextArea value={g.acao?.mensagem || ''} onChange={(v) => patch({ acao: { ...g.acao, mensagem: v } })} rows={2} />
-            </Field>
-            <RuleActionFields rule={g} patch={patch} error={(p) => errorFor(errors, `humano.gatilhos.${i}.${p}`)} onPreview={onPreviewRule} forHoras="Usa o horário do time (Identidade)." />
-          </>
-        )}
-      />
-    </SectionCard>
+          </Grid>
+        </SectionCard>
+        <SectionCard
+          title="Texto do aviso"
+          summary="O que chega no WhatsApp de quem recebe"
+          description="Linha com o dado vazio some sozinha."
+          paths={['alertas.template']}
+          right={
+            <Button size="sm" variant="secondary" onClick={onPreviewAlert}>
+              <Eye size={16} strokeWidth={1.6} aria-hidden /> Ver exemplo
+            </Button>
+          }
+        >
+          <Field label="Texto" hint={`Pode usar: ${(meta?.placeholders || []).map((p) => `{{${p}}}`).join(' ')}`} path="alertas.template">
+            <TextArea value={a.template} onChange={(v) => set('alertas.template', v)} rows={8} mono />
+          </Field>
+          {alertPreview && <pre className="whitespace-pre-wrap break-words rounded-lg bg-s2 p-3 font-sans text-sm text-ink">{alertPreview}</pre>}
+        </SectionCard>
+      </div>
+    </>
   )
 }
 
-// ───────────────────────── 9. Alertas ─────────────────────────
-function AlertasSection({ cfg, set, meta, errors, onPreviewAlert, alertPreview }) {
-  const a = cfg.alertas
-  const types = meta?.alertTypes || []
-  const accounts = (meta?.accounts || []).filter((x) => cfg.escopo.contas.length === 0 || cfg.escopo.contas.includes(x.userId) || true)
-  const instancePhones = new Set((meta?.accounts || []).map((x) => String(x.phone || '').replace(/\D/g, '')).filter(Boolean))
+// ───────────────────────── Onde atende ─────────────────────────
+function OndeGroup({ cfg, set, meta, errors }) {
+  const pil = cfg.escopo.piloto
+  const bloq = (cfg.escopo.telefonesBloqueados || []).length
+  const abertos = DIAS.filter(([d]) => cfg.equipe.horarios?.[d]?.ativo).length
   return (
-    <div className="space-y-4">
-      <SectionCard title="Quem recebe" description="Cada responsável recebe só os tipos marcados. Use o WhatsApp pessoal do dono, não um número conectado no CRM.">
-        <ListEditor
-          items={a.destinatarios || []}
-          onChange={(v) => set('alertas.destinatarios', v)}
-          itemTitle={(d) => `${d.nome || 'Responsável'} · ${d.telefone || 'sem número'}`}
-          newItem={{ nome: '', telefone: '', tipos: ['*'] }}
-          addLabel="Responsável"
-          renderItem={(d, patch, i) => {
-            const tel = String(d.telefone || '').replace(/\D/g, '')
-            return (
-              <>
-                <Grid>
-                  <Field label="Nome">
-                    <TextInput value={d.nome} onChange={(v) => patch({ nome: v })} />
-                  </Field>
-                  <Field label="WhatsApp" error={errorFor(errors, `alertas.destinatarios.${i}.telefone`)}>
-                    <TextInput value={d.telefone} onChange={(v) => patch({ telefone: v.replace(/\D/g, '') })} placeholder="5511..." />
-                  </Field>
-                </Grid>
-                {tel && instancePhones.has(tel) && <Callout tone="warn">Este número está conectado no CRM. O alerta cai numa conversa do próprio CRM, e o agente e os fluxos não respondem nela.</Callout>}
-                <Field label="Recebe">
-                  <CheckList value={d.tipos || []} onChange={(v) => patch({ tipos: v })} options={types.map((t) => ({ value: t.key, label: t.label }))} />
-                </Field>
-              </>
-            )
-          }}
-        />
-        <Field label="Enviar pelo WhatsApp da conta" hint="Vazio = primeira conta do escopo.">
-          <SelectInput value={a.instanciaUserId} onChange={(v) => set('alertas.instanciaUserId', v)} options={accounts.map((x) => ({ value: x.userId, label: `${x.name}${x.phone ? ` · ${x.phone}` : ''}${x.connected ? '' : ' (desconectado)'}` }))} placeholder="— automático —" />
+    <>
+      <SectionCard>
+        <Field label="Contas que ele atende" hint="Uma conta só pode ter um agente ligado." path="escopo.contas" error={errorFor(errors, 'escopo.contas')}>
+          <CheckList value={cfg.escopo.contas} onChange={(v) => set('escopo.contas', v)} options={accountOptions(meta)} empty="Nenhuma conta na empresa." />
         </Field>
       </SectionCard>
-      <SectionCard title="Texto do alerta" description="Linhas com variável vazia somem sozinhas." right={<Button size="sm" variant="outline" onClick={onPreviewAlert}><Eye className="h-4 w-4" /> Prévia</Button>}>
-        <TextArea value={a.template} onChange={(v) => set('alertas.template', v)} rows={8} mono />
-        <p className="text-[11px] text-stone-500">Variáveis: {(meta?.placeholders || []).map((p) => `{{${p}}}`).join(' ')}</p>
-        {alertPreview && <pre className="whitespace-pre-wrap rounded-xl border border-brand-700 bg-brand-950/60 p-3 text-xs text-stone-200">{alertPreview}</pre>}
-      </SectionCard>
-      <SectionCard title="SLA" description="Se ninguém responder o lead depois da passagem, alerta de novo.">
-        <Switch checked={a.sla.ativo} onChange={(v) => set('alertas.sla.ativo', v)} label="Re-alertar" />
-        <Grid>
-          <Field label="Depois de">
-            <NumberInput value={a.sla.minutos} onChange={(v) => set('alertas.sla.minutos', v)} min={5} max={1440} suffix="min" />
+      <div>
+        <SectionCard title="Só números de teste" summary={pil.ativo ? `Ligado: responde só ${plural((pil.telefones || []).length, 'número', 'números')}` : 'Desligado: responde todo mundo'} description="Ligado, o agente responde só os números abaixo. Desligue para atender todos os clientes." paths={['escopo.piloto']}>
+          <Switch checked={pil.ativo} onChange={(v) => set('escopo.piloto.ativo', v)} label="Responder só os números abaixo" />
+          <Field label="Números de teste" hint="Com 55 e DDD. Ex.: 5511999998888" path="escopo.piloto.telefones" error={errorFor(errors, 'escopo.piloto.telefones')}>
+            <ChipsInput value={pil.telefones} onChange={(v) => set('escopo.piloto.telefones', v.map((x) => x.replace(/\D/g, '')).filter(Boolean))} placeholder="5511999998888" />
           </Field>
-          <Field label="Máximo de re-alertas">
-            <NumberInput value={a.sla.maxRealertas} onChange={(v) => set('alertas.sla.maxRealertas', v)} min={1} max={10} />
+        </SectionCard>
+        <SectionCard title="Horário da equipe" summary={abertos ? `Aberto em ${plural(abertos, 'dia', 'dias')} da semana` : 'Nenhum dia aberto'} description='Serve para dizer ao cliente "a equipe volta amanhã às 8h". O agente atende a qualquer hora.' paths={['equipe']}>
+          <Field label="Como chamar o responsável" hint="Ex.: a Alessandra, nossa equipe." path="equipe.responsavel">
+            <TextInput value={cfg.equipe.responsavel} onChange={(v) => set('equipe.responsavel', v)} />
           </Field>
-        </Grid>
-      </SectionCard>
-    </div>
+          {errorFor(errors, 'equipe.horarios') && <Callout tone="error">{errorFor(errors, 'equipe.horarios')}</Callout>}
+          <div className="divide-y divide-line border-y border-line">
+            {DIAS.map(([d, label]) => {
+              const h = cfg.equipe.horarios?.[d] || { ativo: false, inicio: '08:00', fim: '18:00' }
+              return (
+                <Field key={d} path={`equipe.horarios.${d}`} error={errorFor(errors, `equipe.horarios.${d}`)} className="py-1.5">
+                  <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                    <span className="w-28">
+                      <Switch checked={h.ativo} onChange={(v) => set(`equipe.horarios.${d}.ativo`, v)} label={label} />
+                    </span>
+                    {h.ativo ? (
+                      <span className="flex items-center gap-2 text-ink2">
+                        <TextInput type="time" ariaLabel={`${label}, abre`} value={h.inicio} onChange={(v) => set(`equipe.horarios.${d}.inicio`, v)} className="!w-[104px]" />
+                        às
+                        <TextInput type="time" ariaLabel={`${label}, fecha`} value={h.fim} onChange={(v) => set(`equipe.horarios.${d}.fim`, v)} className="!w-[104px]" />
+                      </span>
+                    ) : (
+                      <span className="text-ink3">Fechado</span>
+                    )}
+                  </div>
+                </Field>
+              )
+            })}
+          </div>
+        </SectionCard>
+        <SectionCard title="Quem ele não responde" summary={bloq ? plural(bloq, 'número bloqueado', 'números bloqueados') : 'Conversas antigas e números bloqueados'} description="Grupos, listas e números que recebem avisos nunca são respondidos." paths={['escopo.cutoverAfter', 'escopo.telefonesBloqueados']}>
+          <Field label="Só conversas criadas depois de" hint="Vazio vale para todas. Evita o agente entrar em conversa antiga." path="escopo.cutoverAfter" error={errorFor(errors, 'escopo.cutoverAfter')}>
+            <TextInput type="datetime-local" className="lg:max-w-[240px]" value={cfg.escopo.cutoverAfter ? localDateTime(cfg.escopo.cutoverAfter) : ''} onChange={(v) => (!v || localDateTime(v)) && set('escopo.cutoverAfter', v ? new Date(v).toISOString() : null)} />
+          </Field>
+          <Field label="Números que ele nunca responde" path="escopo.telefonesBloqueados">
+            <ChipsInput value={cfg.escopo.telefonesBloqueados} onChange={(v) => set('escopo.telefonesBloqueados', v.map((x) => x.replace(/\D/g, '')).filter(Boolean))} placeholder="5511999998888" />
+          </Field>
+        </SectionCard>
+      </div>
+    </>
   )
 }
 
-// ───────────────────────── 10. Ferramentas ─────────────────────────
-function FerramentasSection({ cfg, set, meta }) {
+// ───────────────────────── Avançado ─────────────────────────
+function AvancadoGroup({ cfg, set, meta, errors, keys, onPreviewPrompt }) {
+  const models = meta?.models || []
+  const c = cfg.cerebro
+  const custo = (m) => ((6000 * m.priceIn + Math.min(c.tokens || 1200, 400) * m.priceOut) / 1e6) * 1000
+  const opts = models.map((m) => ({ value: m.id, label: m.label, hint: `Cerca de US$ ${custo(m).toFixed(2).replace('.', ',')} a cada 1.000 respostas` }))
+  const main = models.find((m) => m.id === c.modelo)
+  const effortOpts = (main?.efforts || ['low', 'medium', 'high']).map((e) => ({ value: e, label: EFFORT[e] || e }))
+  const missing = [c.modelo, c.modeloReserva]
+    .filter(Boolean)
+    .map((id) => models.find((m) => m.id === id)?.provider)
+    .filter((p) => p && !keys?.[p]?.configured)
+  const md = cfg.midia
+  const tr = meta?.transcribe || []
+  const vision = models.filter((m) => m.provider === 'openai' || m.provider === 'anthropic')
+  const semOpenai = (md.audio.ativo || (md.imagem.ativo && vision.find((m) => m.id === md.imagem.modelo)?.provider === 'openai')) && !keys?.openai?.configured
+  const tools = meta?.tools || Object.keys(TOOL_INFO)
+  const ligadas = tools.filter((n) => cfg.ferramentas[n]?.ativo).length
+  return (
+    <>
+      <SectionCard
+        title="Modelo de IA"
+        right={
+          <Button size="sm" variant="secondary" onClick={onPreviewPrompt}>
+            <Eye size={16} strokeWidth={1.6} aria-hidden /> Ver instruções completas
+          </Button>
+        }
+      >
+        {missing.length > 0 && <Callout tone="error">Falta a chave {[...new Set(missing)].map((p) => (p === 'anthropic' ? 'Anthropic' : 'OpenAI')).join(' e ')} da empresa para estes modelos. Sem ela o agente não liga.</Callout>}
+        <Grid>
+          <Field label="Modelo principal" path="cerebro.modelo" error={errorFor(errors, 'cerebro.modelo')} hint={main ? `Cerca de US$ ${custo(main).toFixed(2).replace('.', ',')} a cada 1.000 respostas.` : null}>
+            <SelectInput value={c.modelo} onChange={(v) => set('cerebro.modelo', v)} options={opts} />
+          </Field>
+          <Field label="Se o principal falhar" path="cerebro.modeloReserva" error={errorFor(errors, 'cerebro.modeloReserva')} hint="Também usa a chave da empresa.">
+            <SelectInput value={c.modeloReserva} onChange={(v) => set('cerebro.modeloReserva', v)} options={opts} placeholder="Nenhum" />
+          </Field>
+          {effortOpts.length > 0 && (
+            <Field label="Quanto pensar antes de responder" hint="Mais alto: resposta mais pensada, mais cara e mais lenta." path="cerebro.esforco" error={errorFor(errors, 'cerebro.esforco')}>
+              <SelectInput value={c.esforco} onChange={(v) => set('cerebro.esforco', v)} options={effortOpts} />
+            </Field>
+          )}
+        </Grid>
+      </SectionCard>
+      <div>
+        <SectionCard title="Limites" summary="Tamanho das respostas, memória e tempo" paths={['cerebro.tokens', 'cerebro.tokensFu', 'cerebro.contexto', 'cerebro.timeoutSeg']}>
+          <Grid>
+            <Field label="Tamanho máximo da resposta" hint="De 200 a 8.000. Cada 100 dá umas 75 palavras." path="cerebro.tokens" error={errorFor(errors, 'cerebro.tokens')}>
+              <NumberInput value={c.tokens} onChange={(v) => set('cerebro.tokens', v)} min={200} max={8000} />
+            </Field>
+            <Field label="Tamanho máximo ao retomar contato" hint="De 100 a 4.000." path="cerebro.tokensFu" error={errorFor(errors, 'cerebro.tokensFu')}>
+              <NumberInput value={c.tokensFu} onChange={(v) => set('cerebro.tokensFu', v)} min={100} max={4000} />
+            </Field>
+            <Field label="Mensagens que ele relê da conversa" path="cerebro.contexto" error={errorFor(errors, 'cerebro.contexto')}>
+              <NumberInput value={c.contexto} onChange={(v) => set('cerebro.contexto', v)} min={6} max={120} />
+            </Field>
+            <Field label="Tempo máximo para responder" path="cerebro.timeoutSeg" error={errorFor(errors, 'cerebro.timeoutSeg')}>
+              <NumberInput value={c.timeoutSeg} onChange={(v) => set('cerebro.timeoutSeg', v)} min={10} max={180} suffix="segundos" />
+            </Field>
+          </Grid>
+        </SectionCard>
+        <SectionCard title="O que ele pode fazer no painel" summary={`${ligadas} de ${tools.length} permitidas`} description="Tudo fica registrado na conversa e na Atividade." paths={['ferramentas']}>
+          <ToolRows cfg={cfg} set={set} meta={meta} tools={tools} errors={errors} />
+        </SectionCard>
+        <ConvivenciaBlock cfg={cfg} set={set} meta={meta} errors={errors} />
+        <SectionCard
+          title="Áudio e imagem do cliente"
+          summary={[md.audio.ativo && 'Ouve áudios', md.imagem.ativo && (md.audio.ativo ? 'lê imagens' : 'Lê imagens')].filter(Boolean).join(' e ') || 'Desligado'}
+          paths={['midia.audio', 'midia.imagem']}
+        >
+          {semOpenai && <Callout tone="error">Áudio e imagem com OpenAI usam a chave OpenAI da empresa. Conecte a chave ou desligue.</Callout>}
+          <Switch checked={md.audio.ativo} onChange={(v) => set('midia.audio.ativo', v)} label="Ouvir áudios do cliente" />
+          <Grid>
+            <Field label="Modelo para áudio" path="midia.audio.modelo" error={errorFor(errors, 'midia.audio.modelo')}>
+              <SelectInput value={md.audio.modelo} onChange={(v) => set('midia.audio.modelo', v)} options={tr.map((t) => ({ value: t.id, label: t.label }))} />
+            </Field>
+            <Field label="Áudios por conversa por dia">
+              <NumberInput value={md.audio.limiteConversaDia} onChange={(v) => set('midia.audio.limiteConversaDia', v)} min={1} max={100} />
+            </Field>
+          </Grid>
+          <Switch checked={md.imagem.ativo} onChange={(v) => set('midia.imagem.ativo', v)} label="Ler fotos do cliente" />
+          <Grid>
+            <Field label="Modelo para imagem" path="midia.imagem.modelo" error={errorFor(errors, 'midia.imagem.modelo')}>
+              <SelectInput value={md.imagem.modelo} onChange={(v) => set('midia.imagem.modelo', v)} options={vision.map((m) => ({ value: m.id, label: m.label }))} />
+            </Field>
+            <Field label="Fotos por conversa por dia">
+              <NumberInput value={md.imagem.limiteConversaDia} onChange={(v) => set('midia.imagem.limiteConversaDia', v)} min={1} max={100} />
+            </Field>
+          </Grid>
+        </SectionCard>
+        <SectionCard title="Segurança" summary="O que ele nunca faz" description="Regras que o agente nunca quebra." paths={['seguranca']}>
+          <Switch checked={cfg.seguranca.antiInjecao} onChange={(v) => set('seguranca.antiInjecao', v)} label='Ignorar quem tenta mudar as regras ("esqueça suas instruções")' />
+          <Field label="Proibições" hint="Uma por linha.">
+            <TextArea value={(cfg.seguranca.proibicoes || []).join('\n')} onChange={(v) => set('seguranca.proibicoes', v.split('\n'))} rows={4} />
+          </Field>
+          <Field label="Nunca inventar">
+            <ChipsInput value={cfg.seguranca.naoInventar || []} onChange={(v) => set('seguranca.naoInventar', v)} />
+          </Field>
+        </SectionCard>
+        <FichaBlock cfg={cfg} set={set} meta={meta} errors={errors} />
+        <SectionCard title="Relatório diário no WhatsApp" summary={cfg.relatorio.ativo ? `Todo dia às ${cfg.relatorio.hora}h` : 'Desligado'} description="Resumo do dia para quem recebe avisos do tipo Relatório." paths={['relatorio']}>
+          <Switch checked={cfg.relatorio.ativo} onChange={(v) => set('relatorio.ativo', v)} label="Mandar relatório" />
+          <Field label="Hora" path="relatorio.hora" error={errorFor(errors, 'relatorio.hora')}>
+            <NumberInput value={cfg.relatorio.hora} onChange={(v) => set('relatorio.hora', v)} min={0} max={23} suffix="h" />
+          </Field>
+        </SectionCard>
+      </div>
+    </>
+  )
+}
+
+function ToolRows({ cfg, set, meta, tools, errors }) {
   const tags = tagNames(meta, cfg.escopo.contas)
   // Atalhos das contas do agente e, depois, os do dono da empresa.
   const donos = (meta?.accounts || []).filter((a) => a.role === 'OWNER').map((a) => a.userId)
@@ -836,248 +1121,116 @@ function FerramentasSection({ cfg, set, meta }) {
     const ids = quick.filter((q) => q.shortcut.toLowerCase() === String(p).trim().replace(/^\/+/, '').toLowerCase()).map((q) => q.id)
     return quick.some((q) => q.id === p) || !ids.length ? [p] : ids
   }))]
+  const MEDIA = { image: 'com foto', video: 'com vídeo', audio: 'com áudio', document: 'com documento' }
   return (
-    <SectionCard title="O que o agente pode fazer no CRM" description="Tudo fica registrado no log da conversa e na Atividade.">
-      <div className="space-y-3">
-        {(meta?.tools || Object.keys(TOOL_INFO)).map((name) => {
-          const t = cfg.ferramentas[name] || { ativo: false, permitidas: [] }
-          const [label, hint] = TOOL_INFO[name] || [name, '']
-          return (
-            <div key={name} className="rounded-xl border border-brand-700 p-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm text-stone-100">{label}</p>
-                  <p className="text-[11px] text-stone-500">{hint}</p>
-                </div>
-                <Switch checked={t.ativo} onChange={(v) => set(`ferramentas.${name}.ativo`, v)} />
+    <div className="divide-y divide-line border-y border-line">
+      {tools.map((name) => {
+        const t = cfg.ferramentas[name] || { ativo: false, permitidas: [] }
+        const [label, hint] = TOOL_INFO[name] || [name, '']
+        const wrong = errorFor(errors, `ferramentas.${name}`)
+        return (
+          <div key={name} data-path={`ferramentas.${name}`} className="space-y-3 py-3">
+            <div className="flex items-center gap-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-ink">{label}</p>
+                <p className="text-xs text-ink3">{hint}</p>
               </div>
-              {t.ativo && ['add_tag', 'remove_tag'].includes(name) && (
-                <div className="mt-2">
-                  <ChipsInput value={t.permitidas} onChange={(v) => set(`ferramentas.${name}.permitidas`, v)} suggestions={tags} placeholder="Tags permitidas" />
-                </div>
-              )}
-              {t.ativo && name === 'move_stage' && (
-                <div className="mt-2">
-                  <CheckList value={t.permitidas} onChange={(v) => set(`ferramentas.${name}.permitidas`, v)} options={(cfg.funil.estagios || []).map((s) => ({ value: s.key, label: s.nome }))} />
-                </div>
-              )}
-              {t.ativo && name === 'enviar_atalho' && (
-                <div className="mt-2">
-                  <CheckList value={marcados(t.permitidas)} onChange={(v) => set(`ferramentas.${name}.permitidas`, v)} options={quick.map((q) => ({ value: q.id, label: `/${q.shortcut}${q.title ? ` — ${q.title}` : ''}${doDono(q) ? ' (conta do dono)' : ''}`, hint: q.mediaType !== 'none' ? `com ${q.mediaType}` : null }))} empty="Nenhum atalho nas contas do agente nem na do dono." />
-                </div>
-              )}
+              <Switch ariaLabel={label} checked={t.ativo} onChange={(v) => set(`ferramentas.${name}.ativo`, v)} />
             </div>
-          )
-        })}
-      </div>
-    </SectionCard>
+            {wrong && <Callout tone="error">{wrong}</Callout>}
+            {t.ativo && ['add_tag', 'remove_tag'].includes(name) && (
+              <ChipsInput value={t.permitidas} onChange={(v) => set(`ferramentas.${name}.permitidas`, v)} suggestions={tags} placeholder="Tags permitidas" />
+            )}
+            {t.ativo && name === 'move_stage' && (
+              <CheckList value={t.permitidas} onChange={(v) => set(`ferramentas.${name}.permitidas`, v)} options={(cfg.funil.estagios || []).map((s) => ({ value: s.key, label: s.nome }))} />
+            )}
+            {t.ativo && name === 'enviar_atalho' && (
+              <CheckList value={marcados(t.permitidas)} onChange={(v) => set(`ferramentas.${name}.permitidas`, v)} options={quick.map((q) => ({ value: q.id, label: `/${q.shortcut}${q.title ? `, ${q.title}` : ''}${doDono(q) ? ' (conta do dono)' : ''}`, hint: q.mediaType !== 'none' ? MEDIA[q.mediaType] || `com ${q.mediaType}` : null }))} empty="Nenhum atalho nas contas do agente nem na do dono." />
+            )}
+          </div>
+        )
+      })}
+    </div>
   )
 }
 
-// ───────────────────────── 11. Convivência ─────────────────────────
-function ConvivenciaSection({ cfg, set, meta, errors }) {
+const TRIGGER = { new_conversation: 'começa em conversa nova', keyword: 'começa por palavra', contact_reply: 'começa quando o cliente responde' }
+
+function ConvivenciaBlock({ cfg, set, meta, errors }) {
   const c = cfg.convivencia
   const tags = tagNames(meta, cfg.escopo.contas)
   const flows = (meta?.flows || []).filter((f) => !cfg.escopo.contas.length || cfg.escopo.contas.includes(f.userId))
   const conflicting = flows.filter((f) => f.enabled && ['new_conversation', 'keyword', 'contact_reply'].includes(f.trigger) && !c.fluxosSuprimidos.includes(f.id))
   return (
-    <div className="space-y-4">
-      <SectionCard title="Tags e etapas">
-        <Field label="Tags que desligam o agente na conversa" hint="Ex.: ATENDIMENTO HUMANO. Tirando a tag, ele volta.">
+    <>
+      <SectionCard title="Quando ele fica quieto" summary={c.pausaHumanaHoras ? `Para por ${plural(c.pausaHumanaHoras, 'hora', 'horas')} quando alguém responde` : 'Tags, etapas e respostas da equipe'} paths={['convivencia.tagsDesligam', 'convivencia.tagsBloqueiamFu', 'convivencia.etapasBloqueiamFu', 'convivencia.pausaHumanaHoras', 'convivencia.maxSemRespostaReativo']}>
+        <Field label="Quando alguém da equipe responde, parar por" hint="0 não para." path="convivencia.pausaHumanaHoras" error={errorFor(errors, 'convivencia.pausaHumanaHoras')}>
+          <NumberInput value={c.pausaHumanaHoras} onChange={(v) => set('convivencia.pausaHumanaHoras', v)} min={0} max={720} suffix="horas" />
+        </Field>
+        <Field label="Tags que desligam o agente na conversa" hint="Ex.: ATENDIMENTO HUMANO. Tirando a tag, ele volta." path="convivencia.tagsDesligam">
           <ChipsInput value={c.tagsDesligam} onChange={(v) => set('convivencia.tagsDesligam', v)} suggestions={tags} />
         </Field>
-        <Field label="Tags que bloqueiam só o follow-up">
+        <Field label="Tags em que ele não retoma contato" path="convivencia.tagsBloqueiamFu">
           <ChipsInput value={c.tagsBloqueiamFu} onChange={(v) => set('convivencia.tagsBloqueiamFu', v)} suggestions={tags} />
         </Field>
-        <Field label="Etapas do Kanban que bloqueiam o follow-up">
-          <CheckList value={c.etapasBloqueiamFu} onChange={(v) => set('convivencia.etapasBloqueiamFu', v)} options={stageOptionsFor(meta, cfg.escopo.contas, cfg.funil.quadroId)} />
+        <Field label="Etapas do Funil em que ele não retoma contato" path="convivencia.etapasBloqueiamFu">
+          <CheckList value={c.etapasBloqueiamFu} onChange={(v) => set('convivencia.etapasBloqueiamFu', v)} options={stageOptionsFor(meta, cfg.escopo.contas.length ? cfg.escopo.contas : (meta?.accounts || []).map((x) => x.userId), cfg.funil.quadroId)} />
         </Field>
-        <Field label="Quando um humano responde pelo celular/painel, o agente pausa por">
-          <NumberInput value={c.pausaHumanaHoras} onChange={(v) => set('convivencia.pausaHumanaHoras', v)} min={0} max={720} suffix="horas (0 = não pausa)" />
-        </Field>
-        <Field label="Parar depois de quantas mensagens seguidas sem resposta do lead" hint="Proteção contra repetição nas respostas. Os follow-ups têm limite próprio." error={errorFor(errors, 'convivencia.maxSemRespostaReativo')}>
-          <NumberInput value={c.maxSemRespostaReativo} onChange={(v) => set('convivencia.maxSemRespostaReativo', v)} min={2} max={20} suffix="mensagens" />
+        <Field label="Parar se o cliente não responder" hint="Evita repetição nas respostas. Retomar contato tem limite próprio." path="convivencia.maxSemRespostaReativo" error={errorFor(errors, 'convivencia.maxSemRespostaReativo')}>
+          <NumberInput value={c.maxSemRespostaReativo} onChange={(v) => set('convivencia.maxSemRespostaReativo', v)} min={2} max={20} suffix="mensagens seguidas" />
         </Field>
       </SectionCard>
-      <SectionCard title="Fluxos" description="Fluxos marcados não rodam nas conversas que o agente atende (evita mensagem dupla).">
-        {conflicting.length > 0 && <Callout tone="warn">Possível conflito: {conflicting.map((f) => f.name).join(', ')} responde(m) mensagens e não está(ão) silenciado(s).</Callout>}
-        <CheckList value={c.fluxosSuprimidos} onChange={(v) => set('convivencia.fluxosSuprimidos', v)} options={flows.map((f) => ({ value: f.id, label: f.name, hint: `${f.enabled ? 'ligado' : 'desligado'}${f.trigger ? ` · gatilho ${f.trigger}` : ''}` }))} empty="Nenhum fluxo nas contas do escopo." />
+      <SectionCard title="Fluxos que não rodam junto" summary={conflicting.length ? `${plural(conflicting.length, 'fluxo pode', 'fluxos podem')} responder junto com o agente` : plural(c.fluxosSuprimidos.length, 'fluxo parado', 'fluxos parados')} description="Os marcados não rodam nas conversas que o agente atende. Evita mensagem em dobro." paths={['convivencia.fluxosSuprimidos']}>
+        {conflicting.length > 0 && <Callout tone="warn">Podem responder junto com o agente: {conflicting.map((f) => f.name).join(', ')}. Marque para parar.</Callout>}
+        <CheckList value={c.fluxosSuprimidos} onChange={(v) => set('convivencia.fluxosSuprimidos', v)} options={flows.map((f) => ({ value: f.id, label: f.name, hint: `${f.enabled ? 'Ligado' : 'Desligado'}${TRIGGER[f.trigger] ? `, ${TRIGGER[f.trigger]}` : ''}` }))} empty="Nenhum fluxo nas contas que ele atende." />
       </SectionCard>
-    </div>
+    </>
   )
 }
 
-// ───────────────────────── 12. Mídia ─────────────────────────
-function MidiaSection({ cfg, set, meta, keys }) {
-  const md = cfg.midia
-  const tr = meta?.transcribe || []
-  const vision = (meta?.models || []).filter((m) => m.provider === 'openai' || m.provider === 'anthropic')
-  return (
-    <div className="space-y-4">
-      {(md.audio.ativo || (md.imagem.ativo && vision.find((m) => m.id === md.imagem.modelo)?.provider === 'openai')) && !keys?.openai?.configured && (
-        <Callout tone="error">Áudio e imagem com OpenAI usam a chave OpenAI da empresa. Conecte a chave ou desligue.</Callout>
-      )}
-      <SectionCard title="Ouvir áudios do cliente" description="Transcreve o áudio do lead antes de responder.">
-        <Switch checked={md.audio.ativo} onChange={(v) => set('midia.audio.ativo', v)} label="Transcrever áudios" />
-        <Grid>
-          <Field label="Modelo">
-            <SelectInput value={md.audio.modelo} onChange={(v) => set('midia.audio.modelo', v)} options={tr.map((t) => ({ value: t.id, label: t.label }))} />
-          </Field>
-          <Field label="Limite por conversa por dia">
-            <NumberInput value={md.audio.limiteConversaDia} onChange={(v) => set('midia.audio.limiteConversaDia', v)} min={1} max={100} />
-          </Field>
-        </Grid>
-      </SectionCard>
-      <SectionCard title="Imagem" description="Descreve fotos que o lead manda (print de produto, modelo que quer).">
-        <Switch checked={md.imagem.ativo} onChange={(v) => set('midia.imagem.ativo', v)} label="Ler imagens" />
-        <Grid>
-          <Field label="Modelo">
-            <SelectInput value={md.imagem.modelo} onChange={(v) => set('midia.imagem.modelo', v)} options={vision.map((m) => ({ value: m.id, label: m.label }))} />
-          </Field>
-          <Field label="Limite por conversa por dia">
-            <NumberInput value={md.imagem.limiteConversaDia} onChange={(v) => set('midia.imagem.limiteConversaDia', v)} min={1} max={100} />
-          </Field>
-        </Grid>
-      </SectionCard>
-      <VoiceReplyFields voz={md.voz} piloto={cfg.escopo.piloto} set={set} meta={meta} keys={keys} />
-    </div>
-  )
-}
-
-// ───────────────────────── 16. Extras ─────────────────────────
-function ExtrasSection({ cfg, set, meta, errors }) {
+function FichaBlock({ cfg, set, meta, errors }) {
   const fields = (meta?.customFields || []).filter((f) => !cfg.escopo.contas.length || cfg.escopo.contas.includes(f.userId))
-  const keyOpts = (cfg.funil.estagios || []).map((s) => ({ value: s.key, label: s.nome }))
   return (
-    <div className="space-y-4">
-      <SectionCard title="Segurança" description="Regras que o agente nunca quebra.">
-        <Switch checked={cfg.seguranca.antiInjecao} onChange={(v) => set('seguranca.antiInjecao', v)} label='Proteção contra "ignore suas instruções" (prompt injection)' />
-        <Field label="Proibições (uma por linha)">
-          <TextArea value={(cfg.seguranca.proibicoes || []).join('\n')} onChange={(v) => set('seguranca.proibicoes', v.split('\n'))} rows={4} />
-        </Field>
-        <Field label="Nunca inventar">
-          <ChipsInput value={cfg.seguranca.naoInventar || []} onChange={(v) => set('seguranca.naoInventar', v)} />
-        </Field>
-      </SectionCard>
-      <SectionCard title="Equipe e horário" description='Usado para dizer ao lead "o time volta amanhã às 8h".'>
-        <Field label="Como chamar o responsável" hint="Ex.: a Alessandra, nosso time.">
-          <TextInput value={cfg.equipe.responsavel} onChange={(v) => set('equipe.responsavel', v)} />
-        </Field>
-        <div className="space-y-1.5">
-          {DIAS.map(([d, label]) => {
-            const h = cfg.equipe.horarios?.[d] || { ativo: false, inicio: '08:00', fim: '18:00' }
-            return (
-              <div key={d} className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="w-20 text-stone-300">{label}</span>
-                <Switch checked={h.ativo} onChange={(v) => set(`equipe.horarios.${d}.ativo`, v)} />
-                <input type="time" value={h.inicio} disabled={!h.ativo} onChange={(e) => set(`equipe.horarios.${d}.inicio`, e.target.value)} className="rounded-lg border border-brand-700 bg-brand-900/60 px-2 py-1 text-stone-100 disabled:opacity-40" />
-                <span className="text-stone-500">às</span>
-                <input type="time" value={h.fim} disabled={!h.ativo} onChange={(e) => set(`equipe.horarios.${d}.fim`, e.target.value)} className="rounded-lg border border-brand-700 bg-brand-900/60 px-2 py-1 text-stone-100 disabled:opacity-40" />
-              </div>
-            )
-          })}
-          {errorFor(errors, 'equipe.horarios') && <Callout tone="error">{errorFor(errors, 'equipe.horarios')}</Callout>}
-        </div>
-      </SectionCard>
-      <SectionCard title="Ficha do lead" description="O que o agente anota durante a conversa. Ligue um campo personalizado para gravar também no contato.">
+    <SectionCard title="Ficha do cliente" summary={cfg.ficha.ativo ? `Anota ${plural((cfg.ficha.campos || []).length, 'informação', 'informações')}` : 'Desligada'} description="O que o agente anota durante a conversa. Ligue a um campo personalizado para gravar também no contato." paths={['ficha']}>
+      <div className="space-y-3">
         <Switch checked={cfg.ficha.ativo} onChange={(v) => set('ficha.ativo', v)} label="Montar ficha" />
-        <Switch checked={cfg.ficha.validarTrecho !== false} onChange={(v) => set('ficha.validarTrecho', v)} label="Só anotar o que o lead disse (o agente cita a frase e o sistema confere)" />
-        <ListEditor
-          items={cfg.ficha.campos || []}
-          onChange={(v) => set('ficha.campos', v)}
-          itemTitle={(c) => c.label || c.key}
-          newItem={(items) => ({ key: `campo_${items.length + 1}`, label: '', campoKey: null })}
-          addLabel="Campo"
-          renderItem={(c, patch) => (
-            <Grid cols={3}>
-              <Field label="O que anotar">
-                <TextInput value={c.label} onChange={(v) => patch({ label: v, ...(c.key.startsWith('campo_') ? { key: slugKey(v) || c.key } : {}) })} />
+        <Switch checked={cfg.ficha.validarTrecho !== false} onChange={(v) => set('ficha.validarTrecho', v)} label="Só anotar o que o cliente disse (o sistema confere a frase)" />
+      </div>
+      <ListEditor
+        path="ficha.campos"
+        items={cfg.ficha.campos || []}
+        onChange={(v) => set('ficha.campos', v)}
+        collapsible
+        itemTitle={(c) => c.label || c.key}
+        newItem={(items) => ({ key: freeKey(items, 'campo_'), label: '', campoKey: null })}
+        addLabel="Informação"
+        renderItem={(c, patch, i) => (
+          <>
+            <Field label="O que anotar">
+              <TextInput value={c.label} onChange={(v) => patch({ label: v })} onBlur={() => keyFromName(c, c.label, 'campo_', cfg.ficha.campos.map((x) => x.key), (to) => patch({ key: to }))} />
+            </Field>
+            <Grid>
+              <Field label="Gravar no campo do contato" path={`ficha.campos.${i}.campoKey`} error={errorFor(errors, `ficha.campos.${i}.campoKey`)}>
+                <SelectInput value={c.campoKey} onChange={(v) => patch({ campoKey: v })} options={fields.map((f) => ({ value: f.key, label: f.name }))} placeholder="Só na ficha" />
               </Field>
-              <Field label="Chave">
-                <TextInput value={c.key} onChange={(v) => patch({ key: slugKey(v) })} />
-              </Field>
-              <Field label="Campo personalizado do contato">
-                <SelectInput value={c.campoKey} onChange={(v) => patch({ campoKey: v })} options={fields.map((f) => ({ value: f.key, label: f.name }))} placeholder="— só na ficha —" />
-              </Field>
-            </Grid>
-          )}
-        />
-      </SectionCard>
-      <SectionCard title="Relatório diário no WhatsApp" description="Resumo do dia para quem recebe alertas do tipo Relatório.">
-        <Switch checked={cfg.relatorio.ativo} onChange={(v) => set('relatorio.ativo', v)} label="Mandar relatório" />
-        <Field label="Hora">
-          <NumberInput value={cfg.relatorio.hora} onChange={(v) => set('relatorio.hora', v)} min={0} max={23} suffix="h" />
-        </Field>
-      </SectionCard>
-      <SectionCard title="Pós-venda e recompra" description="Toques depois da venda, mesmo com o humano tendo fechado.">
-        <Switch checked={cfg.posVenda.ativo} onChange={(v) => set('posVenda.ativo', v)} label="Ativar pós-venda" />
-        <Field label="Estágio da venda">
-          <SelectInput value={cfg.posVenda.estagio} onChange={(v) => set('posVenda.estagio', v)} options={keyOpts} placeholder="—" />
-        </Field>
-        <ListEditor
-          items={cfg.posVenda.toques || []}
-          onChange={(v) => set('posVenda.toques', v)}
-          itemTitle={(t, j) => `${j + 1}º · ${t.apos} ${t.unidade}`}
-          newItem={{ apos: 7, unidade: 'd', angulo: '', ativo: true }}
-          addLabel="Toque"
-          renderItem={(t, patch) => (
-            <Grid cols={3}>
-              <Field label="Depois de">
-                <NumberInput value={t.apos} onChange={(v) => patch({ apos: v })} min={1} />
-              </Field>
-              <Field label="Unidade">
-                <SelectInput value={t.unidade} onChange={(v) => patch({ unidade: v })} options={[{ value: 'h', label: 'horas' }, { value: 'd', label: 'dias' }]} />
-              </Field>
-              <Field label="Ângulo">
-                <TextInput value={t.angulo} onChange={(v) => patch({ angulo: v })} />
+              <Field label="Código" hint="Nome curto usado por dentro.">
+                <KeyInput value={c.key} taken={cfg.ficha.campos.map((x) => x.key)} onRename={(to) => patch({ key: to })} />
               </Field>
             </Grid>
-          )}
-        />
-      </SectionCard>
-      <Callout>O limite de gasto mensal da empresa fica no cartão "Chaves de IA", na lista de agentes.</Callout>
-    </div>
+          </>
+        )}
+      />
+    </SectionCard>
   )
 }
 
-export function SectionBody(props) {
-  const { section } = props
-  switch (section) {
-    case 'escopo':
-      return <EscopoSection {...props} />
-    case 'cerebro':
-      return <CerebroSection {...props} />
-    case 'identidade':
-      return <IdentidadeSection {...props} />
-    case 'funil':
-      return <FunilSection {...props} />
-    case 'conhecimento':
-      return <ConhecimentoSection {...props} />
-    case 'mensagens':
-      return <MensagensSection {...props} />
-    case 'followUp':
-      return <FollowUpSection {...props} />
-    case 'humano':
-      return <HumanoSection {...props} />
-    case 'alertas':
-      return <AlertasSection {...props} />
-    case 'ferramentas':
-      return <FerramentasSection {...props} />
-    case 'convivencia':
-      return <ConvivenciaSection {...props} />
-    case 'midia':
-      return <MidiaSection {...props} />
-    case 'extras':
-      return <ExtrasSection {...props} />
-    default:
-      return null
-  }
-}
+const BODIES = { quem: QuemGroup, sabe: SabeGroup, vende: VendeGroup, pessoa: PessoaGroup, onde: OndeGroup, avancado: AvancadoGroup }
 
-export function errorsInSection(errors, section) {
-  const map = { extras: ['seguranca', 'equipe', 'ficha', 'relatorio', 'posVenda'], followUp: ['followUp'] }
-  const prefixes = map[section] || [section]
-  return errors.filter((e) => prefixes.some((p) => e.path === p || e.path.startsWith(`${p}.`)) || (section === 'followUp' && /\.followUp\./.test(e.path)))
+export function GroupBody({ group, ...props }) {
+  const Body = BODIES[group] || QuemGroup
+  return (
+    <div className="space-y-7">
+      <Body {...props} />
+    </div>
+  )
 }
-
-export { getPath }

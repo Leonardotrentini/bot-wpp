@@ -602,6 +602,12 @@ function createCrmRouter({ io }) {
         base64: stored.base64,
       })
     }
+    // Foto ou vídeo de disparo: o arquivo fica guardado uma vez só, no disparo.
+    if (msg.sentBySource === "campanha") {
+      const destino = await prisma.crmDisparoDestino.findFirst({ where: { userId: msg.userId, conversationId: msg.conversationId, providerMessageId: msg.messageId }, select: { disparoId: true } })
+      const midia = destino && (await prisma.crmDisparoMidia.findUnique({ where: { disparoId: destino.disparoId } }))
+      if (midia) return res.json({ kind: mediaKind, mimetype: midia.mime, base64: Buffer.from(midia.dados).toString("base64") })
+    }
 
     const conn = await ensureWhatsAppConnected(prisma, msg.userId)
     if (!conn) {
@@ -645,6 +651,7 @@ function createCrmRouter({ io }) {
       mediaMime: z.string().max(120).optional().nullable(),
       mediaName: z.string().max(255).optional().nullable(),
       quotedMessageId: z.string().max(120).optional().nullable(),
+      orcamentoId: z.string().max(60).optional().nullable(),
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: "VALIDATION_ERROR", message: "Dados inválidos." })
@@ -666,6 +673,17 @@ function createCrmRouter({ io }) {
     const conn = await ensureWhatsAppConnected(prisma, userId)
     if (!conn) {
       return res.status(409).json({ error: "WHATSAPP_DISCONNECTED", message: "WhatsApp não está conectado." })
+    }
+
+    // Orçamento só vai para o contato dele: confere antes de mandar qualquer coisa.
+    let orcamento = null
+    if (content.orcamentoId) {
+      orcamento = await prisma.crmOrcamento.findFirst({
+        where: { id: content.orcamentoId, userId, contactId: convo.contactId },
+      })
+      if (!orcamento) {
+        return res.status(404).json({ error: "NOT_FOUND", message: "Este orçamento não é deste contato." })
+      }
     }
 
     let quotedRow = null
@@ -838,7 +856,22 @@ function createCrmRouter({ io }) {
         })
       }
 
-      return res.json({ message: formatMessageRow(message), conversation: formatConversationRow(updated) })
+      // A mensagem já saiu: falha aqui não pode virar erro de envio, senão a pessoa reenvia.
+      let orcamentoEnviado = null
+      if (orcamento) {
+        try {
+          const { registrarEnvio } = require("./crmOrcamentos")
+          orcamentoEnviado = await registrarEnvio({ prisma, io, orcamento, actor: await resolveActorProfile(req) })
+        } catch (err) {
+          console.error("[orcamentos] registrar envio:", err?.message || err)
+        }
+      }
+
+      return res.json({
+        message: formatMessageRow(message),
+        conversation: formatConversationRow(updated),
+        ...(orcamento ? { orcamentoEnviado } : {}),
+      })
     } catch (err) {
       console.error("[crm] envio manual falhou:", err?.message || err)
       return res.status(502).json({ error: "SEND_FAILED", message: "Falha ao enviar. Tente novamente." })
@@ -3511,8 +3544,21 @@ function createCrmRouter({ io }) {
     return res.json({ configured: false, last4: null, baseUrl: "https://api.openai.com/v1" })
   })
 
+  // ——— Disparo em massa ———
+  require("./crmDisparos").mountDisparoRoutes(router, { prisma, io, scopeWhere, canMutate: canMutateAsActor })
+
   // ——— Esperando a gente (todos os agentes) ———
   require("./crmWaiting").mountWaitingRoutes(router, { prisma, scopeWhere, canMutate: canMutateAsActor })
+
+  // ——— Orçamentos em PDF ———
+  require("./crmOrcamentos").mountOrcamentoRoutes(router, {
+    prisma,
+    io,
+    scopeWhere,
+    canMutate: canMutateAsActor,
+    findScopedContact,
+    resolveActorProfile,
+  })
 
   // ——— Agente SDR Vesto (rascunhos / kill switch por conversa) ———
   router.get("/sdr/status", async (req, res) => {

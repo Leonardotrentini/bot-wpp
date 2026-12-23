@@ -14,6 +14,7 @@ const { montarRanking } = require("./metasCalculo")
 const { intervaloDoMes, vendasPorDia, limparCache } = require("./metasRealizado")
 
 const URL_METAS = "/dashboard/metas"
+const URL_CHECKLIST = "/dashboard/checklist"
 const MAX_INCENTIVOS_DIA = 2
 const CORRIDA_DAS = 8
 const CORRIDA_ATE = 20
@@ -85,11 +86,11 @@ function brl(centavos) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(centavos / 100)
 }
 
-const PREF_PADRAO = { venda: true, incentivo: true, corrida: true }
+const PREF_PADRAO = { venda: true, incentivo: true, corrida: true, checklist: true }
 
 async function lerPrefs(userId) {
   const p = await prisma.crmGamificacaoPref.findUnique({ where: { userId } })
-  return p ? { venda: p.venda, incentivo: p.incentivo, corrida: p.corrida } : { ...PREF_PADRAO }
+  return p ? { venda: p.venda, incentivo: p.incentivo, corrida: p.corrida, checklist: p.checklist } : { ...PREF_PADRAO }
 }
 
 /** Reserva a chave antes de enviar: dois processos ao mesmo tempo não repetem o aviso. */
@@ -103,9 +104,18 @@ async function reservar(userId, tipo, chave, dia) {
   }
 }
 
-async function entregar(io, userId, { tipo, titulo, corpo, tag }) {
+async function entregar(io, userId, { tipo, titulo, corpo, tag, url = URL_METAS }) {
   if (io) io.to(`user:${userId}`).emit("gamificacao:aviso", { tipo, titulo, corpo })
-  await sendPushToUser(userId, { title: titulo, body: corpo, tag, data: { url: URL_METAS, type: `gamificacao_${tipo}` } })
+  await sendPushToUser(userId, { title: titulo, body: corpo, tag, data: { url, type: `gamificacao_${tipo}` } })
+}
+
+/** Aviso do checklist: respeita a chave da empresa, a escolha da pessoa e sai uma vez por dia. */
+async function avisarChecklist(io, { orgId, userId, dia, chave, titulo, corpo }) {
+  const config = await prisma.crmGamificacaoConfig.findUnique({ where: { organizationId: orgId } })
+  if (!config?.ativo || !(await lerPrefs(userId)).checklist) return false
+  if (!(await reservar(userId, "checklist", `checklist:${chave}:${dia}`, dia))) return false
+  await entregar(io, userId, { tipo: "checklist", titulo, corpo, tag: `checklist-${dia}`, url: URL_CHECKLIST })
+  return true
 }
 
 /** Um marco por venda, do mais importante para o menos. */
@@ -265,4 +275,15 @@ async function enviarTeste(io, userId, tipo) {
   await entregar(io, userId, { tipo, ...exemplos[tipo], tag: `gamificacao-teste-${tipo}` })
 }
 
-module.exports = { FRASES, CORPOS, preencher, aoRegistrarVenda, processarVenda, enviarTeste, lerPrefs, escolherMarco, PREF_PADRAO }
+module.exports = {
+  FRASES,
+  CORPOS,
+  preencher,
+  aoRegistrarVenda,
+  processarVenda,
+  enviarTeste,
+  lerPrefs,
+  avisarChecklist,
+  escolherMarco,
+  PREF_PADRAO,
+}

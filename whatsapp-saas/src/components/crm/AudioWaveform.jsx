@@ -35,7 +35,7 @@ export function AudioWaveform({ stream, active, barCount = 16, className = '' })
           for (let i = 0; i < bars.length; i += 1) {
             const idx = Math.min(data.length - 1, i * step)
             const norm = data[idx] / 255
-            const h = Math.max(4, Math.round(norm * 28))
+            const h = Math.max(4, Math.round(norm * 24))
             bars[i].style.height = `${h}px`
             bars[i].style.opacity = norm > 0.04 ? '1' : '0.35'
           }
@@ -58,13 +58,13 @@ export function AudioWaveform({ stream, active, barCount = 16, className = '' })
   return (
     <div
       ref={barsRef}
-      className={`flex h-8 flex-1 items-center justify-center gap-0.5 ${className}`}
+      className={`flex h-8 flex-1 items-center justify-center gap-[3px] overflow-hidden ${className}`}
       aria-hidden
     >
       {Array.from({ length: barCount }, (_, i) => (
         <span
           key={i}
-          className="w-1 rounded-full bg-red-400/90 transition-[height,opacity] duration-75"
+          className="w-[2.5px] rounded-full bg-go transition-[height,opacity] duration-75"
           style={{ height: 4 }}
         />
       ))}

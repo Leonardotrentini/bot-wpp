@@ -4,7 +4,7 @@ import { useAuth } from './AuthContext.jsx'
 import { getSdrDrafts, sendSdrDraft } from '../services/api'
 import { onSocketEvent, onSocketReconnect } from '../services/socket'
 import { resolveUseRealApi } from '../lib/runtimeEnv.js'
-import { ensureNotificationPermission, showBrowserReminderNotification } from '../lib/browserNotifications.js'
+import { notificationPermission, showBrowserReminderNotification } from '../lib/browserNotifications.js'
 
 const SdrDraftAlertsContext = createContext(null)
 
@@ -36,22 +36,27 @@ export function SdrDraftAlertsProvider({ children }) {
   const demoMode = !resolveUseRealApi()
   const [pendingCount, setPendingCount] = useState(0)
   const [latest, setLatest] = useState(null)
+  const [drafts, setDrafts] = useState([])
+  const [failed, setFailed] = useState(false)
   const seenRef = useRef(new Set())
 
   const refresh = useCallback(async () => {
     if (!user?.id || demoMode) {
       setPendingCount(0)
       setLatest(null)
+      setDrafts([])
       return
     }
     try {
       const { data } = await getSdrDrafts()
-      const drafts = Array.isArray(data?.drafts) ? data.drafts.filter((d) => d.status === 'pending') : []
-      setPendingCount(typeof data?.pendingCount === 'number' ? data.pendingCount : drafts.length)
-      if (drafts[0]) setLatest(drafts[0])
-      else setLatest(null)
-    } catch {
-      /* ignore */
+      const pending = Array.isArray(data?.drafts) ? data.drafts.filter((d) => d.status === 'pending') : []
+      setPendingCount(typeof data?.pendingCount === 'number' ? data.pendingCount : pending.length)
+      setDrafts(pending)
+      setLatest(pending[0] || null)
+      setFailed(false)
+    } catch (err) {
+      // 403/404: a conta não usa o atendimento por IA; não é falha.
+      setFailed(![403, 404].includes(err?.response?.status))
     }
   }, [user?.id, demoMode])
 
@@ -76,10 +81,9 @@ export function SdrDraftAlertsProvider({ children }) {
         if (id && !seenRef.current.has(id)) {
           seenRef.current.add(id)
           playSdrChime()
-          void ensureNotificationPermission().then((perm) => {
-            if (perm !== 'granted') return
+          if (notificationPermission() === 'granted') {
             showBrowserReminderNotification({
-              title: `Rascunho SDR · ${draft.leadName || 'Lead'}`,
+              title: `Sugestão da IA · ${draft.leadName || 'Contato'}`,
               body: [draft.leadPreview, draft.text]
                 .filter(Boolean)
                 .map((s) => String(s).slice(0, 80))
@@ -91,7 +95,7 @@ export function SdrDraftAlertsProvider({ children }) {
                 )
               },
             })
-          })
+          }
         }
         setLatest({ ...draft, conversationId: payload.conversationId })
         refresh()
@@ -163,6 +167,8 @@ export function SdrDraftAlertsProvider({ children }) {
   const value = useMemo(
     () => ({
       pendingCount,
+      drafts,
+      failed,
       latest,
       refresh,
       goToLatest: () => {
@@ -178,7 +184,7 @@ export function SdrDraftAlertsProvider({ children }) {
         )
       },
     }),
-    [pendingCount, latest, refresh, navigate],
+    [pendingCount, drafts, failed, latest, refresh, navigate],
   )
 
   return <SdrDraftAlertsContext.Provider value={value}>{children}</SdrDraftAlertsContext.Provider>
@@ -187,7 +193,7 @@ export function SdrDraftAlertsProvider({ children }) {
 export function useSdrDraftAlerts() {
   const ctx = useContext(SdrDraftAlertsContext)
   if (!ctx) {
-    return { pendingCount: 0, latest: null, refresh: () => {}, goToLatest: () => {} }
+    return { pendingCount: 0, drafts: [], failed: false, latest: null, refresh: () => {}, goToLatest: () => {} }
   }
   return ctx
 }

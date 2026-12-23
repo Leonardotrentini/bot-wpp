@@ -12,7 +12,7 @@ const {
   usesLegacyAnalysisCriteria,
   defaultAnalysisProfileFields,
 } = require("../lib/crmAnalysisDefaults")
-const { requireAdminOrImpersonation } = require("../lib/adminAuth")
+const { requirePermissionOrImpersonation } = require("../lib/adminAuth")
 const {
   aiConfigured,
   scheduleAnalysisRun,
@@ -43,7 +43,7 @@ const profileSchema = z.object({
 })
 
 function registerCrmAnalysisRoutes(router) {
-  router.use("/analysis", requireAdminOrImpersonation)
+  router.use("/analysis", requirePermissionOrImpersonation("analysis.view"))
 
   function resolveScopeUserIds(req, sellerUserIds) {
     const scope = req.dataScope
@@ -331,7 +331,7 @@ function registerCrmAnalysisRoutes(router) {
     })
   })
 
-  router.get("/conversations/:id/analysis", requireAdminOrImpersonation, async (req, res) => {
+  router.get("/conversations/:id/analysis", requirePermissionOrImpersonation("analysis.view"), async (req, res) => {
     const uf = readUserFilter(req.dataScope)
     const convo = await prisma.crmConversation.findFirst({
       where: { id: req.params.id, ...uf },

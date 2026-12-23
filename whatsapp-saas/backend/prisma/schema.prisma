@@ -39,6 +39,14 @@ model User {
   scannerEnabledAt   DateTime?
   /** Feature flag: vários quadros (Kanbans) nesta conta. Desligada = um Kanban só, igual a antes. */
   quadrosHabilitado  Boolean             @default(false)
+  /// Nível da equipe da plataforma (só com role=ADMIN): ver src/lib/adminPermissions.js. null + ADMIN = dono (legado).
+  staffLevel         String?
+  /// Acesso ao painel suspenso pelo admin (reversível; dados e automações continuam).
+  suspendedAt        DateTime?
+  suspendedReason    String?
+  lastLoginAt        DateTime?
+  /// Última atividade no painel (gravada no máximo a cada 10 min).
+  lastSeenAt         DateTime?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   subscriptions      Subscription[]
@@ -50,6 +58,29 @@ model User {
   mcpOAuthAuthCodes  McpOAuthAuthCode[]
   mcpOAuthTokens     McpOAuthToken[]
   scannerAccessLogs  ScannerAccessLog[]  @relation("ScannerActor")
+}
+
+/// Trilha de auditoria do painel admin. Sem FK: o registro sobrevive à exclusão do alvo e do autor.
+model AdminAuditLog {
+  id             String   @id @default(cuid())
+  actorId        String
+  actorName      String
+  actorEmail     String
+  actorLevel     String?
+  /// ex.: empresa.suspender, usuario.editar, equipe.nivel, conta.entrar
+  action         String
+  targetType     String?
+  targetId       String?
+  targetLabel    String?
+  organizationId String?
+  detail         Json?
+  ip             String?
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([action, createdAt])
 }
 
 /** Auditoria de uso do MCP scanner (somente leitura, multi-conta). */
@@ -236,6 +267,9 @@ model PushSubscription {
 model Organization {
   id              String                      @id @default(cuid())
   name            String
+  /// Empresa suspensa: ninguém dela entra no painel (reversível).
+  suspendedAt     DateTime?
+  suspendedReason String?
   createdAt       DateTime                    @default(now())
   updatedAt       DateTime                    @updatedAt
   members         OrganizationMember[]
@@ -660,9 +694,11 @@ model CrmContact {
   updatedAt    DateTime         @updatedAt
   tags         CrmContactTag[]
   activities   CrmContactActivity[]
+  disparos     CrmDisparoDestino[]
   reminders    CrmContactReminder[]
   conversation CrmConversation?
   importItems  ImportBatchItem[]
+  orcamentos   CrmOrcamento[]
 
   @@unique([userId, remoteJid])
   @@index([userId])
@@ -785,6 +821,8 @@ model CrmConversation {
   /// Âncora do gatilho no_reply: última mensagem fromMe humana (manual/WhatsApp).
   /// Mensagens de fluxo/IA NÃO atualizam este campo — o timer só reinicia com resposta do lead + novo envio humano.
   noReplySinceAt     DateTime?
+  /// Último disparo em massa sem resposta: tira a conversa dos fluxos "sem resposta". O lead responder limpa.
+  disparoEm          DateTime?
   assignedTo         String          @default("human") // human | ai
   aiAgentId          String?
   aiEnabled          Boolean         @default(false)
@@ -1933,6 +1971,94 @@ model CrmAgentScenario {
   @@index([organizationId, agentRef])
 }
 
+/// Disparo em massa: um público, um número (userId) e um ritmo.
+model CrmDisparo {
+  id              String              @id @default(cuid())
+  organizationId  String
+  /// Conta cujo WhatsApp envia; o público são só os contatos dela.
+  userId          String
+  criadoPorId     String
+  nome            String
+  status          String              @default("agendado") // agendado | rodando | pausado | concluido | cancelado
+  /// = userId enquanto roda. O índice único garante um disparo por número.
+  travaUserId     String?             @unique
+  motivoPausa     String?
+  publico         Json
+  mensagens       Json
+  ritmo           Json
+  midiaTipo       String? // image | video
+  agendadoPara    DateTime            @default(now())
+  proximoEnvioEm  DateTime?
+  enviadosNoBloco Int                 @default(0)
+  falhasSeguidas  Int                 @default(0)
+  iniciadoEm      DateTime?
+  retomadoEm      DateTime?
+  concluidoEm     DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  destinos        CrmDisparoDestino[]
+  midia           CrmDisparoMidia?
+
+  @@index([status, proximoEnvioEm])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+/// Foto ou vídeo do disparo, em tabela própria para não pesar na lista.
+model CrmDisparoMidia {
+  disparoId String     @id
+  disparo   CrmDisparo @relation(fields: [disparoId], references: [id], onDelete: Cascade)
+  tipo      String // image | video
+  mime      String
+  nome      String
+  dados     Bytes
+}
+
+model CrmDisparoDestino {
+  id                String      @id @default(cuid())
+  disparoId         String
+  disparo           CrmDisparo  @relation(fields: [disparoId], references: [id], onDelete: Cascade)
+  organizationId    String
+  userId            String
+  contactId         String?
+  contact           CrmContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  conversationId    String?
+  /// Telefone canônico (com 9º dígito) ou JID @lid: a mesma pessoa não entra duas vezes.
+  chave             String
+  nome              String?
+  telefone          String?
+  ordem             Int
+  variante          Int
+  corpo             String?
+  status            String      @default("pendente") // pendente | enviando | enviado | falhou | pulado
+  motivo            String?
+  providerMessageId String?
+  enviadoEm         DateTime?
+  respondidoEm      DateTime?
+  saiuEm            DateTime?
+  updatedAt         DateTime    @updatedAt
+
+  @@unique([disparoId, chave])
+  @@index([disparoId, status, ordem])
+  @@index([organizationId, chave, enviadoEm])
+  @@index([userId, enviadoEm])
+  @@index([contactId])
+}
+
+/// Quem pediu para não receber disparos. Vale para a empresa toda e sobrevive à exclusão do contato.
+model CrmDisparoDescadastro {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  chave          String
+  lidJid         String?
+  nome           String?
+  origem         String   @default("resposta") // resposta | manual
+  createdAt      DateTime @default(now())
+
+  @@unique([organizationId, chave])
+  @@index([organizationId, lidJid])
+}
+
 /// Inbox persistente de webhooks Evolution — ACK HTTP só depois de gravar.
 /// Worker processa com retry/backoff; sobrevive a deploy (SIGTERM drena in-flight).
 model WebhookInbox {
@@ -2009,6 +2135,8 @@ model CrmGamificacaoConfig {
   avisarDono      Boolean  @default(true)
   frasesIncentivo String[] @default([])
   frasesCorrida   String[] @default([])
+  /// Pontos por tarefa e por resultado { regra: n }. null = padrão do sistema.
+  pontos          Json?
   updatedAt       DateTime @updatedAt
 }
 
@@ -2018,6 +2146,7 @@ model CrmGamificacaoPref {
   venda     Boolean  @default(true)
   incentivo Boolean  @default(true)
   corrida   Boolean  @default(true)
+  checklist Boolean  @default(true)
   updatedAt DateTime @updatedAt
 }
 
@@ -2025,11 +2154,130 @@ model CrmGamificacaoPref {
 model CrmGamificacaoEnvio {
   id        String   @id @default(cuid())
   userId    String
-  tipo      String // venda | incentivo | corrida
+  tipo      String // venda | incentivo | corrida | checklist
   chave     String
   dia       String
   createdAt DateTime @default(now())
 
   @@unique([userId, chave])
   @@index([userId, tipo, dia])
+}
+
+/// Lista do dia de cada vendedor, montada às 7h (America/Sao_Paulo). Uma por pessoa por dia.
+model CrmChecklistDia {
+  id             String             @id @default(cuid())
+  organizationId String
+  userId         String
+  /// YYYY-MM-DD (America/Sao_Paulo)
+  dia            String
+  geradoEm       DateTime           @default(now())
+  /// Tarefas que não couberam na lista de hoje.
+  sobraram       Int                @default(0)
+  /// Pontos extras por fechar a lista; bonusEm preenchido = lista fechada.
+  bonus          Int                @default(0)
+  bonusEm        DateTime?
+  itens          CrmChecklistItem[]
+
+  @@unique([userId, dia])
+  @@index([dia])
+}
+
+model CrmChecklistItem {
+  id             String          @id @default(cuid())
+  diaId          String
+  lista          CrmChecklistDia @relation(fields: [diaId], references: [id], onDelete: Cascade)
+  userId         String
+  regra          String
+  /// 1 = urgente, 2 = importante, 3 = se der tempo
+  prioridade     Int
+  ordem          Int
+  contactId      String
+  conversationId String
+  detalhe        String
+  /// Quanto vale, congelado quando a lista foi montada.
+  pontos         Int
+  status         String          @default("aberto") // aberto | feito | dispensado
+  /// auto = o CRM viu a resposta; manual = a pessoa marcou.
+  origem         String?
+  pontosGanhos   Int             @default(0)
+  fechadoEm      DateTime?
+
+  @@unique([diaId, conversationId])
+  @@index([userId, fechadoEm])
+}
+
+/// Dados da empresa impressos no orçamento em PDF (um por empresa).
+model CrmOrcamentoConfig {
+  organizationId   String   @id
+  empresaNome      String?
+  documento        String?
+  telefone         String?
+  email            String?
+  endereco         String?
+  /// Logo já reprocessada (data URL PNG/JPEG).
+  logo             String?  @db.Text
+  cor              String   @default("#1d4836")
+  validadeDias     Int      @default(7)
+  pagamentoPadrao  String?
+  observacaoPadrao String?
+  /// Último número usado; incrementado de forma atômica ao criar.
+  ultimoNumero     Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+/// Orçamento com itens, enviado ao cliente em PDF. Valores em centavos.
+model CrmOrcamento {
+  id               String      @id @default(cuid())
+  organizationId   String
+  numero           Int
+  /// Conta dona do lead (mesmo escopo do CrmContact).
+  userId           String
+  criadoPorId      String
+  vendedorNome     String?
+  contactId        String?
+  contact          CrmContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  clienteNome      String
+  clienteTelefone  String?
+  clienteDocumento String?
+  clienteEndereco  String?
+  /// [{ descricao, detalhe, quantidade, valorUnitario }]
+  itens            Json
+  descontoTipo     String      @default("valor") // valor | percentual
+  /// Centavos (valor) ou centésimos de % (percentual).
+  descontoEntrada  Int         @default(0)
+  subtotal         Int
+  desconto         Int         @default(0)
+  frete            Int         @default(0)
+  total            Int
+  pagamento        String?
+  prazoEntrega     String?
+  observacao       String?
+  status           String      @default("rascunho") // rascunho | enviado | aprovado | recusado
+  emitidoEm        DateTime    @default(now())
+  validoAte        DateTime
+  enviadoEm        DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  @@unique([organizationId, numero])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([contactId])
+}
+
+/// Gerador de Roteiro: um pedido e os roteiros aprovados (ou não) pelo juiz.
+model RoteiroGeracao {
+  id        String   @id @default(cuid())
+  userId    String
+  orgId     String?
+  status    String   @default("rodando") // rodando | pronto | erro
+  pedido    Json
+  roteiros  Json?
+  erro      String?
+  custoUsd  Float    @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([orgId, createdAt])
 }

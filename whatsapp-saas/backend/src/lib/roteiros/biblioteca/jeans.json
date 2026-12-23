@@ -1,0 +1,318 @@
+[
+  {
+    "tipo": "oferta",
+    "destino": "anuncio",
+    "titulo": "O azul que ficou",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Na porta da loja, luz do dia: a mão ergue duas calças do mesmo modelo, em tons diferentes. A do lote anterior fica à esquerda na tela.",
+        "fala": "Mesma calça, dois azuis. O da esquerda baixou de preço.",
+        "textoNaTela": "Tem motivo, e é bobo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A pilha do lote novo ao lado da pilha menor do lote anterior.",
+        "fala": "O lote novo veio noutro tom. Acontece com lavagem.",
+        "textoNaTela": "Novo x anterior"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "As duas calças penduradas juntas na arara. Depois, uma delas sozinha, vestida no manequim.",
+        "fala": "Junto na arara, parece erro. No seu corpo, é só jeans.",
+        "textoNaTela": "Ninguém vai comparar"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Aproxime as duas calças da câmera, uma do lado da outra: primeiro o cós, depois o zíper, depois o bolso de trás.",
+        "fala": "Compara: mesmo cós, mesmo zíper, mesmo bolso.",
+        "textoNaTela": "Procura a diferença"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "A mão bate de leve na pilha do lote anterior, com as numerações viradas para a câmera.",
+        "fala": "Então este azul sai por [preço], do [menor número] ao [maior número].",
+        "textoNaTela": "Só este tom"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Fita métrica esticada no cós da calça fechada, na mesa.",
+        "fala": "Seu número muda de loja pra loja? Eu passo a fita no cós.",
+        "textoNaTela": "Medida vale mais que etiqueta"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Você dobra a calça do lote anterior no braço e pega o celular.",
+        "fala": "Chama no WhatsApp e me diz quanto mede sua cintura.",
+        "textoNaTela": "Mande a medida"
+      }
+    ],
+    "legenda": "Mudou o tom da lavagem no lote novo, e o azul anterior ficou por [preço]. Me manda a medida da sua cintura.",
+    "dica": "Use só se isso aconteceu mesmo no seu estoque. Grave na luz do dia, sem filtro, porque o tom é o assunto do vídeo.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "humor",
+    "destino": "grupo",
+    "titulo": "O provador com cama",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "A cortina do provador abre de uma vez: lá dentro tem colchonete, travesseiro e cobertor.",
+        "fala": "Inaugurei um provador pra quem só fecha jeans deitada.",
+        "textoNaTela": "Sim, tem travesseiro"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Você aponta o colchonete com os dois braços, feito comissária de bordo.",
+        "fala": "A cliente deita aqui e solta o ar.",
+        "textoNaTela": "Instruções de segurança"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "De perto, só a mão da colega entra no quadro, abrindo e fechando um alicate.",
+        "fala": "A colega vem com o alicate pro zíper.",
+        "textoNaTela": "Equipe treinada"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Uma cadeira com um papel escrito RESERVADA. Você balança o dedo dizendo que não.",
+        "fala": "Levantou? Agora é proibido sentar até o fim da festa.",
+        "textoNaTela": "Cadeira só de enfeite"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A colega, em pé fora do provador, fecha o botão do jeans da loja sem deitar.",
+        "fala": "Só que a primeira experimentou este aqui. Em pé.",
+        "textoNaTela": "Ué"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Ela agacha, senta na cadeira reservada e cruza a perna.",
+        "fala": "Fechou, agachou, sentou. Nem olhou pra cama.",
+        "textoNaTela": "Olha o cós atrás"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Você deitada no colchonete, coberta até o queixo, encarando a câmera.",
+        "fala": "Fiquei com um provador encalhado. Bom que dá pra cochilar.",
+        "textoNaTela": "Volto depois do almoço"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Só a sua mão sai do cobertor, segurando uma etiqueta de numeração.",
+        "fala": "Qual número eu separo? Responde aqui, mas fala baixo.",
+        "textoNaTela": "Seu número?"
+      }
+    ],
+    "legenda": "O provador com cama não teve procura. O jeans que fecha em pé, sim. Qual é o seu número?",
+    "dica": "Separe colchonete, travesseiro, cobertor, alicate e cadeira. Apoie o celular numa prateleira: é uma pessoa por quadro. Fale como numa inauguração importante. A colega veste o número dela, para o botão fechar sem truque.",
+    "nota": 9.3
+  },
+  {
+    "tipo": "diferenciais",
+    "destino": "anuncio",
+    "titulo": "O pano que dedura",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 3,
+        "imagem": "A mão torce um pano branco molhado e encosta na perna de um jeans escuro.",
+        "fala": "Esse pano branco vai entregar o meu jeans.",
+        "textoNaTela": "Jeans escuro x pano molhado"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Sem cortar, esfregue o pano na coxa da calça, bem de perto.",
+        "fala": "Esfrego na coxa, que é onde encosta bolsa clara e sofá.",
+        "textoNaTela": "Gravado sem corte"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Vire o lado usado do pano para a câmera, ao lado de uma ponta que não encostou no jeans.",
+        "fala": "Virei o pano: o lado que esfregou continua branco.",
+        "textoNaTela": "Compare as duas pontas"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Uma colega de costas, com a blusa por dentro, agacha devagar. Foque no cós encostado na blusa.",
+        "fala": "E o cós, abre atrás? Ela agachou, e ele ficou encostado.",
+        "textoNaTela": "Sem puxar pra cima"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A calça embaixo da lâmpada da loja. Depois, a mesma calça na calçada, no sol.",
+        "fala": "Azul de lâmpada engana. Este é ele na rua.",
+        "textoNaTela": "A cor que chega aí"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "A mão tira outra calça da pilha, mostra a numeração e encosta o pano nela.",
+        "fala": "Pego a do seu número e faço igual, antes de você pagar.",
+        "textoNaTela": "Na calça que vai pra você"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 5,
+        "imagem": "Três calças abertas na mesa, uma clara, uma média e uma escura. A mão passa por elas.",
+        "fala": "Clara, média ou escura? Me chama no WhatsApp com a que você quer.",
+        "textoNaTela": "Sua lavagem?"
+      }
+    ],
+    "legenda": "Tinta, cós e cor na luz do dia, na calça do seu número. Clara, média ou escura: qual você quer?",
+    "dica": "Teste antes. Se o pano manchar, mostre e diga: soltou um pouco, lava separado. Se o cós abrir, use outro modelo. Só prometa repetir na calça da cliente se for cumprir.",
+    "nota": 9.2
+  },
+  {
+    "tipo": "detalhes",
+    "destino": "produto",
+    "titulo": "Onde a barra cai",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 3,
+        "imagem": "Câmera no chão. Um pé de tênis entra no quadro e a barra da wide leg balança por cima dele.",
+        "fala": "Wide leg com tênis: arrasta ou não arrasta?",
+        "textoNaTela": "Câmera no chão, sem truque"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Dê dois passos e pare de lado. A mão aponta a barra terminando antes do chão.",
+        "fala": "Não arrasta: no tênis, para aqui. Quem veste tem [altura].",
+        "textoNaTela": "Compare com a sua altura"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O mesmo enquadramento, agora com sapato de salto.",
+        "fala": "De salto, fica este espaço entre a barra e o chão.",
+        "textoNaTela": "Mesma calça"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Calça na mesa. A fita vai da costura do meio até a barra.",
+        "fala": "Na fita, da costura do meio até a barra: [medida].",
+        "textoNaTela": "Meça uma sua e compare"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "A mão dobra a perna um pouco acima da barra e mostra que o acabamento original continua na ponta.",
+        "fala": "Vai encurtar? Pede barra original: a costureira tira daqui e mantém este acabamento.",
+        "textoNaTela": "Mostre isto pra costureira"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Quem veste senta num banco, de costas, com blusa por dentro. Foque no cós.",
+        "fala": "Sentou, e o cós atrás não desceu.",
+        "textoNaTela": "Sem puxar pra cima"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "De perto, a mão junta o tecido solto na altura da coxa.",
+        "fala": "Na coxa sobra pano, não fica colado.",
+        "textoNaTela": "Perna solta mesmo"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 5,
+        "imagem": "De volta ao chão: a barra balança e para em cima do tênis.",
+        "fala": "Me manda sua altura que eu te falo onde essa barra cai.",
+        "textoNaTela": "Qual a sua altura?"
+      }
+    ],
+    "legenda": "Com tênis, com salto e na fita. Me manda sua altura que eu te digo onde essa barra cai.",
+    "dica": "Marque o chão com fita adesiva para repetir o enquadramento com os dois sapatos. A altura é a de quem veste. Se a barra arrastar ou o cós descer, diga isso ou use outra calça.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "prova",
+    "destino": "grupo",
+    "titulo": "O pedido cheio de buraco",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 3,
+        "imagem": "Um papel de pedido com quase todas as numerações em branco. O dedo bate nos espaços vazios.",
+        "fala": "Esse pedido veio cheio de buraco. Adorei.",
+        "textoNaTela": "Pedido de lojista, nome coberto"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Ponha ao lado o primeiro pedido dela, com todos os números preenchidos.",
+        "fala": "O primeiro dela foi assim: a grade inteira.",
+        "textoNaTela": "Antes"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O dedo volta ao pedido novo e para em cada número marcado.",
+        "fala": "No de agora, ela só marcou [números que ela repôs].",
+        "textoNaTela": "Depois"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "As duas folhas juntas. O dedo aponta a linha do modelo em uma e na outra.",
+        "fala": "Mesmo modelo, mesma lavagem. Só o número que faltou na arara.",
+        "textoNaTela": "Compare as linhas"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Puxe da prateleira uma calça e mostre a numeração no cós junto da folha.",
+        "fala": "Número na folha, número no cós. Confere comigo.",
+        "textoNaTela": "Separando"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "As calças do pedido empilhadas. A mão ajeita a pilha.",
+        "fala": "Ninguém repõe número de calça que ficou parada.",
+        "textoNaTela": "Isso é reposição"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O pacote fecha, com o endereço coberto pela mão.",
+        "fala": "Fechou. Esse vai pra [cidade da lojista].",
+        "textoNaTela": "Mais uma saindo"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Uma arara com um espaço vazio entre dois jeans. A mão aponta o vão.",
+        "fala": "E na sua arara, qual número furou? Escreve aqui.",
+        "textoNaTela": "Só o número já serve"
+      }
+    ],
+    "legenda": "Pedido de reposição é assim: só os números que faltaram. Qual furou aí na sua arara?",
+    "dica": "Mostre dois pedidos reais da mesma lojista, com autorização. Se ela trocou a lavagem, corrija a fala. Cubra nome, telefone e valores.",
+    "nota": 9.1
+  }
+]

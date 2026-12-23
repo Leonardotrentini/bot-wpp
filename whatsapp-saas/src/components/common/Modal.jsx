@@ -1,53 +1,64 @@
 import { X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Button } from './Button.jsx'
+import { Button, IconButton } from './Button.jsx'
+import { fieldClass } from './Field.jsx'
+import { useOverlay } from '../../hooks/useOverlay.js'
 
-export function Modal({ isOpen, onClose, title, children, footer, size = 'md', dismissible = true }) {
-  useEffect(() => {
-    if (!isOpen || !dismissible) return
-    const onKey = (e) => e.key === 'Escape' && onClose?.()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [isOpen, onClose, dismissible])
+const widths = { sm: 'lg:max-w-[420px]', md: 'lg:max-w-[520px]', lg: 'lg:max-w-[680px]', xl: 'lg:max-w-[920px]' }
 
-  if (!isOpen) return null
-  if (typeof document === 'undefined') return null
+/** Janela no computador, folha que sobe do rodapé no celular. */
+export function Modal({ isOpen, onClose, title, children, footer, size = 'md', dismissible = true, bodyClassName = '' }) {
+  const ref = useOverlay(isOpen, onClose, { dismissible })
+  const titleId = useId()
+  if (!isOpen || typeof document === 'undefined') return null
 
-  const widths = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }
-
-  // Portal no body: evita ficar atrás do chat fixed (z-45) / drawers
   return createPortal(
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
-      {dismissible ? (
-        <button
-          type="button"
-          aria-label="Fechar"
-          className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-          onClick={onClose}
-        />
-      ) : (
-        <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" aria-hidden />
-      )}
+    <div className="fixed inset-0 z-[200] flex items-end justify-center lg:items-center lg:p-6">
+      <div className="v-fade absolute inset-0 bg-[var(--v-scrim)]" onClick={dismissible ? onClose : undefined} aria-hidden />
       <div
-        className={`relative z-10 w-full ${widths[size]} rounded-2xl border border-brand-700 bg-brand-900 shadow-2xl`}
+        ref={ref}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        className={`relative z-10 flex max-h-[min(92dvh,860px)] w-full flex-col border border-line bg-s3 text-ink shadow-2xl outline-none max-lg:v-sheet max-lg:rounded-t-[18px] max-lg:border-x-0 max-lg:border-b-0 lg:v-in lg:rounded-xl ${widths[size] || widths.md}`}
       >
-        <div className="flex items-center justify-between border-b border-brand-800 px-5 py-4">
-          <h2 className="text-lg font-semibold text-stone-100 font-heading">{title}</h2>
-          {dismissible && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg p-2 text-stone-400 hover:bg-white/5 hover:text-stone-100 transition"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          )}
+        <span className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-field lg:hidden" aria-hidden />
+        <div className="flex shrink-0 items-center gap-3 pb-1 pl-5 pr-3 pt-4 max-lg:pl-[18px] max-lg:pt-1.5">
+          <h2 id={titleId} className="min-w-0 flex-1 text-lg font-semibold leading-6 text-ink">{title}</h2>
+          {dismissible ? <IconButton icon={X} label="Fechar" onClick={onClose} /> : <span className="h-9" />}
         </div>
-        <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-brand-800 px-5 py-4">{footer}</div>}
+        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-2 vg-scrollbar max-lg:px-[18px] ${footer ? '' : 'max-lg:pb-[max(20px,env(safe-area-inset-bottom))]'} ${bodyClassName}`}>{children}</div>
+        {footer && (
+          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line px-5 py-3.5 max-lg:px-[18px] max-lg:pb-[max(14px,env(safe-area-inset-bottom))] max-lg:[&>button]:flex-1">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/** Folha simples: menus e escolhas no celular. */
+export function Sheet({ isOpen, onClose, title, children, className = '' }) {
+  const ref = useOverlay(isOpen, onClose)
+  if (!isOpen) return null
+  return createPortal(
+    <div className="fixed inset-0 z-[200] flex items-end justify-center">
+      <div className="v-fade absolute inset-0 bg-[var(--v-scrim)]" onClick={onClose} aria-hidden />
+      <div
+        ref={ref}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title || 'Opções'}
+        className={`v-sheet relative z-10 max-h-[88dvh] w-full max-w-[640px] overflow-y-auto overscroll-contain rounded-t-[18px] border-t border-line bg-s3 px-[18px] pb-[max(18px,env(safe-area-inset-bottom))] pt-2.5 text-ink shadow-2xl outline-none ${className}`}
+      >
+        <span className="mx-auto mb-3 block h-1 w-9 rounded-full bg-field" aria-hidden />
+        {title ? <h2 className="mb-2 text-lg font-semibold">{title}</h2> : null}
+        {children}
       </div>
     </div>,
     document.body,
@@ -61,9 +72,14 @@ export function ConfirmModal({
   title,
   message,
   loading,
-  /** Se definido, exige digitar exatamente esta frase para habilitar Confirmar (ex.: EXCLUIR). */
+  /** Se definido, exige digitar exatamente esta palavra para liberar o botão (ex.: EXCLUIR). */
   requireTypedPhrase,
   confirmLabel,
+  loadingLabel,
+  variant = 'danger',
+  extraAction = null,
+  children,
+  cancelLabel = 'Cancelar',
 }) {
   const [typed, setTyped] = useState('')
   useEffect(() => {
@@ -71,40 +87,39 @@ export function ConfirmModal({
   }, [isOpen])
 
   const needsPhrase = Boolean(requireTypedPhrase)
-  const phraseOk =
-    !needsPhrase || String(typed || '').trim().toUpperCase() === String(requireTypedPhrase).trim().toUpperCase()
+  const phraseOk = !needsPhrase || typed.trim().toUpperCase() === String(requireTypedPhrase).trim().toUpperCase()
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       title={title || 'Confirmar'}
+      size="sm"
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={loading}>
-            Cancelar
+            {cancelLabel}
           </Button>
-          <Button variant="danger" onClick={onConfirm} disabled={loading || !phraseOk}>
-            {loading ? '...' : confirmLabel || 'Confirmar'}
+          {extraAction}
+          <Button variant={variant} onClick={onConfirm} disabled={!phraseOk} loading={loading}>
+            {loading ? loadingLabel || 'Aguarde…' : confirmLabel || 'Confirmar'}
           </Button>
         </>
       }
     >
-      <p className="text-stone-300 text-sm leading-relaxed">{message}</p>
+      <div className="text-sm leading-[21px] text-ink2 max-lg:text-base max-lg:leading-6">{message}</div>
+      {children}
       {needsPhrase ? (
-        <div className="mt-4 space-y-1.5">
-          <label className="block text-xs text-stone-400">
-            Digite <span className="font-semibold text-rose-300">{requireTypedPhrase}</span> para confirmar
-          </label>
+        <label className="mt-4 block text-sm text-ink2">
+          Digite <b className="font-semibold text-ink">{requireTypedPhrase}</b> para confirmar
           <input
             type="text"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             autoComplete="off"
-            className="w-full rounded-lg border border-brand-700 bg-brand-950 px-3 py-2 text-sm text-stone-100 outline-none focus:border-rose-500/60"
-            placeholder={String(requireTypedPhrase)}
+            className={`${fieldClass} mt-1.5 h-9 border-field px-3 max-lg:h-11`}
           />
-        </div>
+        </label>
       ) : null}
     </Modal>
   )

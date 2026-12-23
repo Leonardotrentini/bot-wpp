@@ -1,0 +1,325 @@
+[
+  {
+    "tipo": "oferta",
+    "destino": "anuncio",
+    "titulo": "A pilha que você ainda não compra",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 3,
+        "imagem": "Pilha alta de camiseta preta no balcão. A mão entra no quadro e empurra a pilha para longe da câmera.",
+        "fala": "Essa pilha aqui você ainda não compra.",
+        "textoNaTela": "Vai estampar ou revender?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mesma mão puxa de volta só algumas camisetas do topo e bate com elas no balcão.",
+        "fala": "Primeiro você leva [pedido mínimo], a [seu preço] cada.",
+        "textoNaTela": "Pedido de teste"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Close dos dedos esfregando a malha, bem perto da lente.",
+        "fala": "Porque malha ninguém aprova por foto.",
+        "textoNaTela": "Sinta antes do lote"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Você veste uma delas por cima da roupa e gira o ombro.",
+        "fala": "Uma você veste e passa o dia.",
+        "textoNaTela": "Teste um: corpo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Outra camiseta vai para dentro de um balde ou da máquina de lavar.",
+        "fala": "Outra você lava do seu jeito.",
+        "textoNaTela": "Teste dois: água"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Uma terceira aberta na mesa, com uma folha impressa em cima do peito, no lugar da estampa.",
+        "fala": "E numa você põe a sua estampa e vê se gosta.",
+        "textoNaTela": "Teste três: sua arte"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "A mão puxa a pilha grande de volta para o centro do quadro.",
+        "fala": "Aprovou? Aí sim a gente conversa sobre a pilha.",
+        "textoNaTela": "Lote só depois"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Celular na mão com a conversa do WhatsApp aberta, camisetas de teste ao lado.",
+        "fala": "Me chama no WhatsApp e escreve TESTE.",
+        "textoNaTela": "Escreva TESTE"
+      }
+    ],
+    "legenda": "Antes do lote, o teste: veste, lava e estampa. Escreve TESTE no WhatsApp e eu te passo as cores e os tamanhos que tenho.",
+    "dica": "Use a mesma camiseta do lote no teste. O preço falado tem de valer para essa quantidade pequena, sem letra miúda.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "humor",
+    "destino": "grupo",
+    "titulo": "A cinza que nasceu preta",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 3,
+        "imagem": "Cliente no balcão puxa a própria camiseta, preta e bem desbotada, para mostrar ao vendedor.",
+        "fala": "Cliente: me vê outra cinza igual a essa.",
+        "textoNaTela": "Ele jura que é cinza"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 2,
+        "imagem": "Vendedor olha a camiseta, olha para a câmera, volta a olhar a camiseta.",
+        "fala": "Vendedor: cinza?",
+        "textoNaTela": "Como eu conto?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Vendedor pega uma preta nova na prateleira e encosta no peito do cliente. Close das duas juntas.",
+        "fala": "Vendedor: amigo, ela já foi preta. Tem quantos anos isso?",
+        "textoNaTela": "Muito churrasco depois"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Cliente olha para baixo, passa a mão na camiseta velha, em choque.",
+        "fala": "Cliente: uns quinze. Eu fui de preto num casamento.",
+        "textoNaTela": "Repassando as fotos"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 2,
+        "imagem": "Vendedor põe a mão no ombro dele, sério.",
+        "fala": "Vendedor: não foi, não.",
+        "textoNaTela": "Todo mundo viu"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Vendedor aponta para a camiseta velha e depois para o cesto de lixo.",
+        "fala": "Vendedor: e essa velha, jogo fora?",
+        "textoNaTela": "Pergunta perigosa"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Cliente abraça o próprio peito, protegendo a camiseta.",
+        "fala": "Cliente: tá doido? Eu amo essa!",
+        "textoNaTela": "Por isso ela tá assim"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Cliente olha a camiseta velha, olha a preta nova, faz a conta nos dedos e pega a nova da mão do vendedor.",
+        "fala": "Cliente: então, se essa é cinza, eu tô sem preta. Me vê essa!",
+        "textoNaTela": "A lógica dele fechou a venda"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Vendedor sozinho, segurando uma preta nova ao lado do rosto.",
+        "fala": "Manda aqui no grupo a foto da sua preta mais velha.",
+        "textoNaTela": "Preta ou cinza? A gente julga"
+      }
+    ],
+    "legenda": "Põe a sua preta do lado de uma preta nova e manda a foto aqui. O grupo decide que cor ela é hoje.",
+    "dica": "Use uma camiseta de muitos anos de uso, com a idade verdadeira na fala. O riso está no silêncio do vendedor: segure a cara séria antes de cada resposta.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "diferenciais",
+    "destino": "anuncio",
+    "titulo": "Adivinha qual é a do lote novo",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 3,
+        "imagem": "Duas camisetas pretas idênticas penduradas lado a lado, cada uma com um papel virado para trás. Você aponta para uma, depois para a outra.",
+        "fala": "Uma dessas é do lote novo. Qual?",
+        "textoNaTela": "Teste para quem revende"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Fita métrica de axila a axila em uma, corta e repete na outra, mesmo enquadramento.",
+        "fala": "Fita no peito de uma. Fita no peito da outra.",
+        "textoNaTela": "Confira as duas medidas"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Uma gola colocada exatamente em cima da outra, vista de cima.",
+        "fala": "Gola em cima de gola.",
+        "textoNaTela": "Alguma sobrou?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "As duas mangas encostadas na mesa; a câmera desce até a emenda entre elas.",
+        "fala": "Manga com manga. Procura a diferença no preto.",
+        "textoNaTela": "Já escolheu a sua?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Você desvira os dois papéis ao mesmo tempo: em cada um está escrito quando o lote entrou.",
+        "fala": "Essa entrou em [mês do lote antigo]. A nova é essa outra.",
+        "textoNaTela": "Acertou?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Mão passa por uma prateleira com a mesma camiseta em vários tamanhos.",
+        "fala": "Se você não achou a diferença, seu cliente também não acha quando você repõe.",
+        "textoNaTela": "Repor sem explicar nada"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Você em frente à prateleira de cores, celular na mão.",
+        "fala": "Me chama no WhatsApp com a cor que você mais repõe.",
+        "textoNaTela": "Qual cor não pode faltar?"
+      }
+    ],
+    "legenda": "Quem revende básico vive de repetir a mesma peça. Me chama no WhatsApp com a cor que você mais repõe.",
+    "dica": "Grave só com dois lotes de verdade e guarde a resposta até os papéis virarem. Se medida ou tom não bater, não use esse modelo no vídeo.",
+    "nota": 9
+  },
+  {
+    "tipo": "detalhes",
+    "destino": "produto",
+    "titulo": "O bilhete dentro da camiseta branca",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Camiseta branca dobrada no balcão, com o papel já preso por dentro. A mão bate duas vezes em cima dela.",
+        "fala": "Tem um bilhete dentro dessa camiseta branca. Consegue ler?",
+        "textoNaTela": "É uma palavra só"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Camiseta esticada de leve sobre o papel, em cima do balcão. Aproxime a câmera devagar.",
+        "fala": "Se o bilhete aparece aqui, a roupa de baixo aparece também.",
+        "textoNaTela": "Uma camada, luz da loja"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Mesma camiseta com o papel dentro, agora erguida contra a janela.",
+        "fala": "Agora na janela, que é onde a branca se entrega.",
+        "textoNaTela": "Contra a luz"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Tira o papel e mostra a palavra para a câmera.",
+        "fala": "Era esta palavra. No balcão não deu pra ler, nem na janela.",
+        "textoNaTela": "E aí, você leu?"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Agora vestida, de frente. As mãos puxam a gola para baixo e soltam, e a pessoa vira de lado.",
+        "fala": "Vesti, puxei a gola e ela voltou. De lado, não cola em mim.",
+        "textoNaTela": "Gola e caimento no corpo"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Avesso do ombro bem de perto, o dedo corre devagar pela costura inteira, da gola até a manga.",
+        "fala": "A costura do ombro tá lisa, sem calombo pra incomodar o dia todo.",
+        "textoNaTela": "Do avesso, da gola até a manga"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Fita métrica de axila a axila com a camiseta esticada na mesa.",
+        "fala": "No tamanho [tamanho], ela mede [largura]. Mede uma que você já usa.",
+        "textoNaTela": "De axila a axila"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 5,
+        "imagem": "Você segura a fita sobre uma camiseta dobrada e olha para a câmera.",
+        "fala": "Me manda a largura da sua que eu te digo o tamanho.",
+        "textoNaTela": "Qual foi a sua medida?"
+      }
+    ],
+    "legenda": "Teste do bilhete na branca, dentro da loja e na janela. Mede a camiseta que você mais usa e me manda a largura.",
+    "dica": "Apoie o celular num copo ou tripé: na janela e no corpo as mãos ficam ocupadas. Antes de gravar, escreva uma palavra curta com caneta preta grossa e prenda o papel com fita por dentro da frente, com a palavra virada para fora. Não edite brilho nem contraste. Se der para ler, diga: \"deu pra ler, então vai com cor da pele por baixo\". Teste antes: se a gola não voltar, houver linha solta ou a peça colar no corpo, use outra.",
+    "nota": 9.1
+  },
+  {
+    "tipo": "prova",
+    "destino": "grupo",
+    "titulo": "O nome tampado que voltou",
+    "cenas": [
+      {
+        "bloco": "HOOK",
+        "segundos": 4,
+        "imagem": "Dois pedidos impressos no balcão, com fita cobrindo o nome. Você bate o dedo em um, depois no outro.",
+        "fala": "Dois pedidos. Embaixo da fita, o nome é o mesmo.",
+        "textoNaTela": "Um cliente, duas compras"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "Close na quantidade do pedido mais antigo, o resto coberto.",
+        "fala": "No primeiro, [quantidade do primeiro pedido]. Era pra sentir a malha.",
+        "textoNaTela": "Pedido de teste"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O dedo vai da data de um papel até a data do outro.",
+        "fala": "Olha as datas: voltou depois de [tempo entre os pedidos].",
+        "textoNaTela": "Deu tempo de usar e lavar"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 5,
+        "imagem": "Conversa na tela com nome, foto e número cobertos; só a mensagem autorizada aparece.",
+        "fala": "Voltou com essa mensagem: [trecho autorizado].",
+        "textoNaTela": "Mostrado com autorização"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 4,
+        "imagem": "O papel do pedido novo em cima da pilha de camisetas já separada.",
+        "fala": "E agora o pedido é esse: [quantidade do novo pedido].",
+        "textoNaTela": "Já separado"
+      },
+      {
+        "bloco": "BODY",
+        "segundos": 3,
+        "imagem": "Close na linha do modelo nos dois papéis, um embaixo do outro.",
+        "fala": "A camiseta é a mesma do teste: [modelo e cor].",
+        "textoNaTela": "Compare as duas linhas"
+      },
+      {
+        "bloco": "CTA",
+        "segundos": 4,
+        "imagem": "Você encosta na pilha separada e olha para a câmera.",
+        "fala": "Quem também tá pra repor, responde aqui com a cor.",
+        "textoNaTela": "Sua cor é qual?"
+      }
+    ],
+    "legenda": "Primeiro veio o teste, depois veio a reposição. Quem também precisa repor, responde com a cor.",
+    "dica": "Só grave com dois pedidos reais da mesma pessoa e com a mensagem autorizada. Cubra nome, telefone, endereço e valor. Se o intervalo foi curto ou o primeiro pedido não era teste, mude a fala e o texto da tela.",
+    "nota": 9.1
+  }
+]

@@ -1,113 +1,160 @@
-import { useState } from 'react'
-import { ExternalLink, Loader2, Play } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ChevronRight, Play, Search } from 'lucide-react'
 import { Button } from '../common/Button.jsx'
-import { Select } from '../common/Select.jsx'
-import { useToast } from '../../contexts/ToastContext.jsx'
-import { contactTitle } from '../../lib/contactDisplay.js'
-import { buildFlowApiPayload, flowMessageHasContent } from '../../lib/flowMedia.js'
-import { testCrmFlow, testCrmFlowDraft } from '../../services/api.js'
+import { Input } from '../common/Input.jsx'
+import { Modal } from '../common/Modal.jsx'
+import { ErrorState } from '../common/States.jsx'
+import { ListSkeleton } from '../common/Skeleton.jsx'
+import { UserAvatar } from '../common/UserAvatar.jsx'
+import { serverMessage } from './funnel/funnelHelpers.js'
+import { contactSubtitle, contactTitle } from '../../lib/contactDisplay.js'
+import { buildFlowApiPayload } from '../../lib/flowMedia.js'
+import { getCrmConversations, testCrmFlow, testCrmFlowDraft } from '../../services/api.js'
 
-function flowIsTestable(flow) {
-  if (!flow?.actions?.length) return false
-  return flow.actions.every((a) => {
-    if (a.type === 'send_message') return flowMessageHasContent(a)
-    if (a.type === 'add_tag' || a.type === 'remove_tag') return Boolean(a.tagId)
-    if (a.type === 'move_stage') return Boolean(a.stageId)
-    if (a.type === 'set_status') return Boolean(a.value)
-    return true
+const DONE = { send_message: 'mensagem enviada', add_tag: 'tag posta', remove_tag: 'tag tirada', move_stage: 'conversa movida', assign_ai: 'atendimento por IA ligado', set_status: 'situação mudada', stop_flows: 'fluxos parados' }
+const doneText = (detail) => {
+  const seen = (detail || []).map((d) => {
+    const [type, extra] = String(d).split(':')
+    return DONE[type] ? (extra === 'queued' ? `${DONE[type]} (na fila)` : DONE[type]) : ''
   })
+  const text = seen.filter(Boolean).join(', ')
+  return text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}.` : ''
 }
 
-/**
- * @param {boolean} [testDraft] — true: testa o formulário atual (modal); false: testa fluxo salvo no servidor
- */
-export function FlowTester({ flow, flowId, conversations = [], waConnected = true, onTested, testDraft = false }) {
-  const toast = useToast()
-  const [conversationId, setConversationId] = useState('')
-  const [testing, setTesting] = useState(false)
-  const [lastResult, setLastResult] = useState(null)
+/** Escolher a conversa, confirmar para quem vai e enviar o teste de verdade. */
+export function FlowTestModal({ isOpen, onClose, ...rest }) {
+  return isOpen ? <TestDialog onClose={onClose} {...rest} /> : null
+}
 
-  const testable = flowIsTestable(flow)
-  const sorted = [...conversations].sort((a, b) => {
-    const ta = a.lastMessageAt ? new Date(a.lastMessageAt).getTime() : 0
-    const tb = b.lastMessageAt ? new Date(b.lastMessageAt).getTime() : 0
-    return tb - ta
-  })
+function TestDialog({ onClose, flow, flowId, payload, waConnected = true }) {
+  const [query, setQuery] = useState('')
+  const [list, setList] = useState({ state: 'loading', rows: [] })
+  const [round, setRound] = useState(0)
+  const [target, setTarget] = useState(null)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const [result, setResult] = useState(null)
 
-  const runTest = async () => {
-    if (!conversationId || !testable) return
-    setTesting(true)
-    setLastResult(null)
+  useEffect(() => {
+    if (!waConnected) return undefined
+    let live = true
+    const q = query.trim()
+    const timer = setTimeout(
+      () => {
+        getCrmConversations({ limit: 30, includeTotal: 0, ...(q ? { q } : null) })
+          .then(({ data }) => live && setList({ state: 'ready', rows: data?.conversations || [] }))
+          .catch(() => live && setList((l) => ({ ...l, state: 'error' })))
+      },
+      q ? 300 : 0,
+    )
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [query, round, waConnected])
+
+  const name = target ? contactTitle(target.contact) : ''
+  const send = async () => {
+    setSending(true)
+    setError('')
     try {
-      const payload = buildFlowApiPayload(flow)
-      const useSaved = Boolean(flowId) && !testDraft
-      const { data } = useSaved
-        ? await testCrmFlow(flowId, conversationId)
-        : await testCrmFlowDraft(payload, conversationId)
-      setLastResult(data)
-      onTested?.(data)
-      toast.success(data.message || 'Teste executado.')
+      const { data } = payload || !flowId ? await testCrmFlowDraft(payload || buildFlowApiPayload(flow), target.id) : await testCrmFlow(flowId, target.id)
+      setResult(data || {})
     } catch (err) {
-      const msg = err?.response?.data?.message
-      toast.error(msg || 'Falha ao testar o fluxo.')
+      setError(serverMessage(err, 'Não deu para enviar o teste.'))
     } finally {
-      setTesting(false)
+      setSending(false)
     }
   }
 
+  if (!waConnected) {
+    return (
+      <Modal isOpen onClose={onClose} title="Testar fluxo" size="sm" footer={<Link to="/dashboard/connect" className="inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-sm font-semibold text-on-primary hover:bg-primary-hover max-lg:h-11">Conectar WhatsApp</Link>}>
+        <p className="text-sm text-ink2 max-lg:text-base">Conecte o WhatsApp para testar.</p>
+      </Modal>
+    )
+  }
+  if (result) {
+    return (
+      <Modal
+        isOpen
+        onClose={onClose}
+        title="Teste enviado"
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={onClose}>Fechar</Button>
+            <Link to={`/dashboard/chat?c=${encodeURIComponent(result.conversationId || target.id)}`} className="inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-sm font-semibold text-on-primary hover:bg-primary-hover max-lg:h-11 max-lg:text-[15px]">
+              Abrir conversa
+            </Link>
+          </>
+        }
+      >
+        <p role="status" className="text-sm text-ink2 max-lg:text-base">Confira na conversa com {name}. {doneText(result.detail)}</p>
+      </Modal>
+    )
+  }
+  if (target) {
+    return (
+      <Modal
+        isOpen
+        onClose={sending ? () => {} : onClose}
+        dismissible={!sending}
+        title={`Enviar teste para ${name}?`}
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" disabled={sending} onClick={() => { setTarget(null); setError('') }}>Voltar</Button>
+            <Button loading={sending} onClick={send}>{sending ? 'Enviando' : 'Enviar teste'}</Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink2 max-lg:text-base">Envia mensagens de verdade para <b className="font-semibold text-ink">{name}</b> agora.</p>
+        {error ? <p role="alert" className="mt-3 text-sm text-err">{error}</p> : null}
+      </Modal>
+    )
+  }
   return (
-    <div className="rounded-xl border border-accent-500/25 bg-accent-500/5 p-4">
-      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-accent-300">Testar fluxo</p>
-      <p className="mb-3 text-[11px] leading-relaxed text-stone-500">
-        Envia as ações agora para uma conversa real. Ignora gatilho e cooldown — útil para validar antes de ativar.
-      </p>
-      {!waConnected ? (
-        <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-          Conecte o WhatsApp antes de testar.
-        </p>
-      ) : (
-        <div className="space-y-2">
-          <Select value={conversationId} onChange={(e) => setConversationId(e.target.value)}>
-            <option value="">Escolha a conversa de teste…</option>
-            {sorted.slice(0, 100).map((c) => (
-              <option key={c.id} value={c.id}>
-                {contactTitle(c.contact)} — {c.lastMessagePreview || 'sem mensagens'}
-              </option>
+    <Modal isOpen onClose={onClose} title="Testar em qual conversa?" size="md">
+      <Input icon={Search} aria-label="Buscar conversa" placeholder="Buscar por nome ou telefone" data-autofocus="" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <div className="mt-3 min-h-[280px]">
+        {list.state === 'error' ? (
+          <ErrorState title="Não deu para carregar as conversas" onRetry={() => { setList({ state: 'loading', rows: [] }); setRound((n) => n + 1) }} />
+        ) : list.state === 'loading' ? (
+          <ListSkeleton rows={5} avatar />
+        ) : list.rows.length ? (
+          <ul>
+            {list.rows.map((c) => (
+              <li key={c.id} className="border-t border-line first:border-t-0">
+                <button type="button" onClick={() => setTarget(c)} className="flex min-h-14 w-full items-center gap-3 rounded-lg px-1 py-2 text-left hover:bg-s2 focus-visible:-outline-offset-2">
+                  <UserAvatar name={contactTitle(c.contact)} src={c.contact?.avatarUrl} size="sm" autoFetch={false} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold max-lg:text-base">{contactTitle(c.contact)}</span>
+                    <span className="block truncate text-sm text-ink2">{contactSubtitle(c.contact) || c.lastMessagePreview || 'Sem mensagens'}</span>
+                  </span>
+                  <ChevronRight size={18} strokeWidth={1.6} className="shrink-0 text-ink3" aria-hidden />
+                </button>
+              </li>
             ))}
-          </Select>
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            className="w-full"
-            onClick={runTest}
-            disabled={testing || !conversationId || !testable || !waConnected}
-          >
-            {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-            Executar teste agora
-          </Button>
-          {!testable ? (
-            <p className="text-[11px] text-stone-500">Preencha todas as ações antes de testar.</p>
-          ) : null}
-        </div>
-      )}
-      {lastResult?.conversationId ? (
-        <div className="mt-3 rounded-lg bg-brand-900/60 px-3 py-2 text-xs text-stone-300">
-          <p>
-            {lastResult.detail?.length
-              ? `Executado: ${lastResult.detail.join(' → ')}`
-              : 'Nenhuma ação foi executada.'}
-          </p>
-          <Link
-            to={`/dashboard/chat?c=${encodeURIComponent(lastResult.conversationId)}`}
-            className="mt-1 inline-flex items-center gap-1 text-accent-300 hover:text-accent-200"
-          >
-            Abrir conversa no chat
-            <ExternalLink className="h-3 w-3" />
-          </Link>
-        </div>
-      ) : null}
-    </div>
+          </ul>
+        ) : (
+          <p className="py-12 text-center text-sm text-ink2">{query.trim() ? 'Nenhuma conversa com esse nome.' : 'Nenhuma conversa ainda.'}</p>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+/** Botão que abre o teste. `testDraft` usa o que está no formulário, mesmo sem salvar. */
+export function FlowTester({ flow, flowId, waConnected = true, testDraft = false }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        <Play size={18} strokeWidth={1.6} aria-hidden /> Testar
+      </Button>
+      <FlowTestModal isOpen={open} onClose={() => setOpen(false)} flow={flow} flowId={testDraft ? null : flowId} waConnected={waConnected} />
+    </>
   )
 }

@@ -197,11 +197,32 @@ export function removeWidgetFromLayout(layout, widgetId) {
   }
 }
 
+/** Bloco da tela em que o indicador aparece. */
+function widgetSection(widget) {
+  return getMetricDef(widget.metricId)?.chartType === 'kpi' ? inferWidgetGroup(widget) : 'charts'
+}
+
+/** Soltar um indicador sobre outro (`overId`) ou no fim de um bloco (`group`). */
+export function placeWidgetInLayout(layout, widgetId, { overId, group } = {}) {
+  const from = layout.widgets.findIndex((w) => w.id === widgetId)
+  if (from < 0 || overId === widgetId) return layout
+  const over = overId ? layout.widgets.findIndex((w) => w.id === overId) : -1
+  const item = { ...layout.widgets[from], ...(group ? { group } : {}) }
+  const widgets = layout.widgets.filter((w) => w.id !== widgetId)
+  // Sem o item na lista, o índice antigo do alvo já cai no lugar certo nos dois sentidos.
+  widgets.splice(over < 0 ? widgets.length : over, 0, item)
+  return { ...layout, widgets }
+}
+
 export function moveWidgetInLayout(layout, widgetId, direction) {
   const idx = layout.widgets.findIndex((w) => w.id === widgetId)
   if (idx < 0) return layout
-  const next = direction === 'up' ? idx - 1 : idx + 1
-  if (next < 0 || next >= layout.widgets.length) return layout
+  // Troca com o vizinho do mesmo bloco da tela, não com o da lista guardada.
+  const step = direction === 'up' ? -1 : 1
+  const section = widgetSection(layout.widgets[idx])
+  let next = idx + step
+  while (layout.widgets[next] && widgetSection(layout.widgets[next]) !== section) next += step
+  if (!layout.widgets[next]) return layout
   const widgets = [...layout.widgets]
   const [item] = widgets.splice(idx, 1)
   widgets.splice(next, 0, item)

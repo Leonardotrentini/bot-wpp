@@ -63,9 +63,14 @@ export const agentsV2 = {
 
 export function apiError(err, fallback = 'Algo deu errado.') {
   const d = err?.response?.data
-  if (d?.errors?.length) return `${d.message || fallback} ${d.errors.slice(0, 3).map((e) => e.msg || e.message || e).join(' · ')}`
-  if (d?.reasons?.length) return `${d.message || fallback} ${d.reasons.slice(0, 3).join(' · ')}`
-  return d?.message || err?.message || fallback
+  if (d?.errors?.length) return `${d.message || fallback} ${d.errors.slice(0, 3).map((e) => e.msg || e.message || e).join(' ')}`
+  if (d?.reasons?.length) return `${d.message || fallback} ${d.reasons.slice(0, 3).join(' ')}`
+  // Sem resposta do servidor: o texto do navegador vem em inglês e não ajuda.
+  if (err?.isAxiosError && !err.response) return 'Sem conexão com o Vesto. Tente de novo.'
+  // Falha do servidor (5xx) vem com texto interno; as de regra (4xx) explicam o que corrigir.
+  if (err?.response?.status >= 500) return fallback
+  if (err?.response || err?.isAxiosError) return d?.message || fallback
+  return err?.message || fallback
 }
 
 export const STATUS_LABEL = { desligado: 'Desligado', rascunho: 'Sugere (rascunho)', auto: 'Automático' }

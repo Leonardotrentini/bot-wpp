@@ -1,4 +1,4 @@
-// Prévia das vozes da MiniMax com a chave da empresa. Só toca aqui no painel; nada vai para o WhatsApp.
+// "Minhas vozes": ouvir, renomear, apagar e gravar vozes da conta MiniMax da empresa. Só toca aqui; nada vai para o WhatsApp.
 import { useState } from 'react'
 import { Mic, Pencil, Trash2, Volume2 } from 'lucide-react'
 import { Button } from '../../common/Button.jsx'
@@ -10,7 +10,7 @@ import { VoiceRecorder } from './VoiceRecorder.jsx'
 
 const FRASE = 'Oi, Carla, tudo bem? Aqui é da loja! Então, o vestido midi tá saindo por R$ 189,90, e no Pix ainda tem um descontinho. Quer que eu veja se tem o M pra você?'
 
-export function VoicePreview() {
+export function VoicePreview({ onChanged }) {
   const toast = useToast()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -22,6 +22,7 @@ export function VoicePreview() {
   const [recorderOpen, setRecorderOpen] = useState(false)
   const [confirmFee, setConfirmFee] = useState(false)
   const [rename, setRename] = useState(null)
+  const [saving, setSaving] = useState(false)
   const [toDelete, setToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -44,17 +45,23 @@ export function VoicePreview() {
   const created = (d) => {
     setData((cur) => ({ ...cur, voices: [d.voice, ...cur.voices] }))
     setVoiceId(d.voice.id)
-    if (d.demoUrl) addSample({ title: `${d.voice.name} · amostra`, voiceId: d.voice.id, chars: d.chars, src: d.demoUrl })
+    if (d.demoUrl) addSample({ title: `${d.voice.name}, amostra`, voiceId: d.voice.id, chars: d.chars, src: d.demoUrl })
     setRecorderOpen(false)
+    onChanged?.()
   }
 
   const saveName = async () => {
+    setSaving(true)
     try {
       const { data: d } = await agentsV2.renameVoice(voiceId, rename)
       patchVoice(voiceId, { name: d.name })
       setRename(null)
+      toast.success('Nome da voz salvo.')
+      onChanged?.()
     } catch (err) {
       toast.error(apiError(err, 'Não deu para renomear.'))
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -69,6 +76,7 @@ export function VoicePreview() {
       setSamples((list) => list.filter((s) => s.voiceId !== id))
       setRename(null)
       toast.success(d.apagadaNaMinimax ? `Voz "${name}" apagada.` : `Voz "${name}" saiu da lista. Como nunca foi usada, a MiniMax descarta sozinha em até 7 dias, sem cobrar.`)
+      onChanged?.()
     } catch (err) {
       toast.error(apiError(err, 'Não deu para apagar a voz.'))
     } finally {
@@ -84,10 +92,13 @@ export function VoicePreview() {
       const { data: d } = await agentsV2.previewVoice({ voiceId, model, text, aceitaTaxa })
       const voice = data.voices.find((v) => v.id === voiceId)
       const quality = data.models.find((m) => m.id === model)
-      addSample({ title: `${voice?.name || voiceId} · ${quality?.label || model}`, voiceId, chars: d.chars, src: `data:${d.mime};base64,${d.base64}` })
-      if (voice?.pending) patchVoice(voiceId, { pending: false })
+      addSample({ title: `${voice?.name || voiceId}, ${quality?.label || model}`, voiceId, chars: d.chars, src: `data:${d.mime};base64,${d.base64}` })
+      if (voice?.pending) {
+        patchVoice(voiceId, { pending: false })
+        onChanged?.()
+      }
     } catch (err) {
-      toast.error(apiError(err, 'Não deu para gerar a prévia.'))
+      toast.error(apiError(err, 'Não deu para gerar o áudio.'))
     } finally {
       setPlaying(false)
     }
@@ -95,20 +106,36 @@ export function VoicePreview() {
 
   if (!data) {
     return (
-      <Button size="sm" variant="outline" disabled={loading} onClick={open}>
-        <Volume2 className="h-4 w-4" /> {loading ? 'Carregando vozes…' : 'Ouvir vozes'}
-      </Button>
+      <div className="flex items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-ink">Minhas vozes</p>
+          <p className="text-xs text-ink3">Ouvir, renomear, apagar ou gravar a sua.</p>
+        </div>
+        <Button size="sm" variant="secondary" loading={loading} onClick={open}>
+          {loading ? 'Carregando' : 'Abrir'}
+        </Button>
+      </div>
     )
   }
 
   const max = data.maxChars
   const selected = data.voices.find((v) => v.id === voiceId)
   return (
-    <div className="space-y-3 rounded-xl border border-brand-800 p-3">
-      <p className="text-xs text-stone-500">A prévia toca só aqui e gasta caracteres da sua conta MiniMax.</p>
+    <div className="space-y-5">
+      <div>
+        <p className="text-sm font-semibold text-ink">Minhas vozes</p>
+        <p className="text-xs text-ink3">Toca só aqui e gasta letras da sua conta MiniMax.</p>
+      </div>
       <Grid>
-        <Field label={`Voz (${data.voices.length})`} hint={selected?.description}>
-          <SelectInput value={voiceId} onChange={(v) => { setVoiceId(v || ''); setRename(null) }} options={data.voices.map((v) => ({ value: v.id, label: v.own ? `${v.name} (sua voz${v.pending ? ', ainda não usada' : ''})` : v.name }))} />
+        <Field label={`Ouvir a voz (${data.voices.length})`} hint={selected?.description}>
+          <SelectInput
+            value={voiceId}
+            onChange={(v) => {
+              setVoiceId(v || '')
+              setRename(null)
+            }}
+            options={data.voices.map((v) => ({ value: v.id, label: v.own ? `${v.name} (sua voz${v.pending ? ', ainda não usada' : ''})` : v.name }))}
+          />
         </Field>
         <Field label="Qualidade">
           <SelectInput value={model} onChange={(v) => setModel(v || 'speech-2.8-turbo')} options={data.models.map((m) => ({ value: m.id, label: m.label }))} />
@@ -117,42 +144,57 @@ export function VoicePreview() {
       {selected?.own &&
         (rename == null ? (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setRename(selected.name === selected.id ? '' : selected.name)}>
-              <Pencil className="h-4 w-4" /> Renomear esta voz
+            <Button size="sm" variant="secondary" onClick={() => setRename(selected.name === selected.id ? '' : selected.name)}>
+              <Pencil size={16} strokeWidth={1.6} aria-hidden /> Renomear
             </Button>
-            <Button size="sm" variant="ghost" disabled={playing} onClick={() => setToDelete(selected)}>
-              <Trash2 className="h-4 w-4" /> Apagar esta voz
+            <Button size="sm" variant="secondary" disabled={playing} onClick={() => setToDelete(selected)}>
+              <Trash2 size={16} strokeWidth={1.6} aria-hidden /> Apagar
             </Button>
           </div>
         ) : (
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <TextInput value={rename} onChange={setRename} placeholder="Nome da voz" />
-            <Button size="sm" disabled={!rename.trim() || rename.trim().length > 40} onClick={saveName}>
-              Salvar nome
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setRename(null)}>
-              Cancelar
-            </Button>
-          </div>
+          <Field label="Nome da voz">
+            <div className="flex flex-wrap gap-2">
+              <div className="min-w-[10rem] flex-1">
+                <TextInput value={rename} onChange={setRename} />
+              </div>
+              <Button disabled={!rename.trim() || rename.trim().length > 40} loading={saving} onClick={saveName}>
+                Salvar
+              </Button>
+              <Button variant="ghost" onClick={() => setRename(null)}>
+                Cancelar
+              </Button>
+            </div>
+          </Field>
         ))}
-      <Field label="Frase" hint={`${text.length}/${max} caracteres`} error={text.length > max ? `Use até ${max} caracteres (agora ${text.length}).` : null}>
+      <Field label="Frase" hint={`${text.length} de ${max} letras`} error={text.length > max ? `Use até ${max} letras (agora ${text.length}).` : null}>
         <TextArea value={text} onChange={setText} rows={3} />
       </Field>
-      <Button size="sm" disabled={playing || !voiceId || !text.trim() || text.length > max} onClick={() => (selected?.pending ? setConfirmFee(true) : listen())}>
-        <Volume2 className="h-4 w-4" /> {playing ? 'Gerando…' : 'Gerar e ouvir'}
-      </Button>
-      {!recorderOpen && (
-        <Button size="sm" variant="outline" className="ml-2" onClick={() => setRecorderOpen(true)}>
-          <Mic className="h-4 w-4" /> Gravar minha voz
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" disabled={!voiceId || !text.trim() || text.length > max} loading={playing} onClick={() => (selected?.pending ? setConfirmFee(true) : listen())}>
+          {playing ? 'Gerando' : <><Volume2 size={16} strokeWidth={1.6} aria-hidden /> Ouvir a frase</>}
         </Button>
-      )}
+        {!recorderOpen && (
+          <Button size="sm" variant="secondary" onClick={() => setRecorderOpen(true)}>
+            <Mic size={16} strokeWidth={1.6} aria-hidden /> Gravar minha voz
+          </Button>
+        )}
+      </div>
+      {samples.map((s, i) => (
+        <div key={s.id} className="space-y-1.5">
+          <p className="text-sm text-ink">
+            {s.title} <span className="text-xs text-ink3">{s.chars} letras</span>
+          </p>
+          <audio controls autoPlay={i === 0} src={s.src} className="h-10 w-full" />
+        </div>
+      ))}
       {recorderOpen && <VoiceRecorder text={text.trim().slice(0, max) || FRASE} model={model} feeUsd={data.cloneFeeUsd} onCreated={created} onClose={() => setRecorderOpen(false)} />}
       <ConfirmModal
         isOpen={confirmFee}
         onClose={() => setConfirmFee(false)}
         onConfirm={() => listen(true)}
-        title="Primeiro uso desta voz"
-        message={`A MiniMax cobra US$ ${data.cloneFeeUsd.toFixed(2)} da sua conta agora, uma única vez, para ativar "${selected?.name}". Continuar?`}
+        variant="primary"
+        title="Ativar esta voz"
+        message={`A MiniMax cobra US$ ${data.cloneFeeUsd.toFixed(2).replace('.', ',')} da sua conta agora, uma única vez, para ativar "${selected?.name}".`}
         confirmLabel="Ativar e ouvir"
       />
       <ConfirmModal
@@ -160,18 +202,11 @@ export function VoicePreview() {
         onClose={() => !deleting && setToDelete(null)}
         onConfirm={removeVoice}
         loading={deleting}
+        loadingLabel="Apagando"
         title="Apagar voz"
-        message={`Apagar "${toDelete?.name}" (${toDelete?.id}) da sua conta MiniMax? Não dá para desfazer.${toDelete?.pending ? '' : ' Se ela for usada em outro lugar, vai parar de funcionar lá também.'}`}
-        confirmLabel="Apagar"
+        message={`"${toDelete?.name}" sai da sua conta MiniMax e não volta.${toDelete?.pending ? '' : ' Se ela for usada em outro lugar, para de funcionar lá também.'}`}
+        confirmLabel="Apagar voz"
       />
-      {samples.map((s, i) => (
-        <div key={s.id} className="space-y-1">
-          <p className="text-xs text-stone-300">
-            {s.title} <span className="text-stone-500">· {s.voiceId} · {s.chars} caracteres</span>
-          </p>
-          <audio controls autoPlay={i === 0} src={s.src} className="h-9 w-full" />
-        </div>
-      ))}
     </div>
   )
 }

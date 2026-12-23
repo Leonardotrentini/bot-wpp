@@ -700,6 +700,11 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
   const mapped = mapEvolutionMessage(record)
   if (!mapped.messageId || !mapped.timestamp || Number.isNaN(mapped.timestamp.getTime())) return null
 
+  // Eco de disparo em massa que chegou antes da gravação: é automático, não uma pessoa digitando.
+  const ecoDeDisparo =
+    mapped.fromMe && source === "webhook" && require("./disparoEco").ehEcoDeDisparo(userId, mapped.body)
+  if (ecoDeDisparo) source = "flow"
+
   const pushName = !mapped.fromMe
     ? cleanIncomingPushName(record?.pushName, remoteJid)
     : source === "import"
@@ -778,6 +783,8 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
   // Autoria: inbound = lead; outbound webhook novo = celular (eco CRM já tem sentBySource).
   const authorshipCreate = !mapped.fromMe
     ? { sentBySource: "lead", sentByUserId: null, flowId: null }
+    : ecoDeDisparo
+      ? { sentBySource: "campanha", sentByUserId: null, flowId: null }
     : existing?.sentBySource
       ? {}
       : source === "webhook" || source === "import"
@@ -841,7 +848,10 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
     // resposta do contato reabre conversa resolvida ou arquivada
     if (!mapped.fromMe && ["resolved", "archived"].includes(conversation.status)) convData.status = "open"
     // Lead respondeu → zera âncora do no_reply (só volta a contar após envio humano).
-    if (!mapped.fromMe) convData.noReplySinceAt = null
+    if (!mapped.fromMe) {
+      convData.noReplySinceAt = null
+      convData.disparoEm = null
+    }
     // Outbound humano (WhatsApp/app): reinicia timer. flow/ai/import não passam aqui.
     if (mapped.fromMe && !["flow", "ai"].includes(String(source))) {
       convData.noReplySinceAt = mapped.timestamp
@@ -962,9 +972,22 @@ async function ingestCrmMessage(deps, { userId, record, source = "webhook", upda
     dispatchNewConversation = isNewConversation || priorInbound === 0
   }
 
+  // Resposta a disparo em massa (também na sincronização, para não perder um "SAIR" recebido com o CRM fora do ar).
+  let saiuDoDisparo = false
+  if (wasNewInbound || upgradedFromImport) {
+    saiuDoDisparo = await require("./disparos")
+      .aoResponderDisparo(prisma, { conversation: updatedConversation, message })
+      .catch((err) => {
+        console.error("[disparos] resposta:", err?.message || err)
+        return false
+      })
+    if (saiuDoDisparo) shouldDispatchFlows = false
+  }
+
   return {
     message,
     conversation: updatedConversation,
+    saiuDoDisparo,
     created,
     isNewConversation,
     shouldDispatchFlows,

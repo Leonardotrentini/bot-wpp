@@ -1,39 +1,21 @@
 import { Link } from 'react-router-dom'
-import { BrandLogo } from '../common/BrandLogo.jsx'
+import { BrandMark } from '../common/BrandLogo.jsx'
+
+const link = 'inline-flex items-center text-ink2 hover:text-ink max-lg:min-h-11'
 
 export function LandingFooter() {
   return (
-    <footer className="border-t border-brand-800 bg-brand-950">
-      <div className="mx-auto max-w-6xl px-4 py-12 lg:px-6">
-        <div className="grid gap-10 md:grid-cols-4">
-          <div className="md:col-span-2">
-            <div className="mb-4">
-              <BrandLogo />
-            </div>
-            <p className="text-sm text-stone-400 max-w-md leading-relaxed">
-              Automação, analytics e gestão de comunidades no WhatsApp — solução Vesto Group para infoprodutores, agências e operações que vendem em escala.
-            </p>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-stone-100 mb-3 font-heading">Produto</p>
-            <ul className="space-y-2 text-sm text-stone-400">
-              <li><a href="#funcionalidades" className="hover:text-accent-400 transition">Funcionalidades</a></li>
-              <li><a href="#planos" className="hover:text-accent-400 transition">Preços</a></li>
-              <li><Link to="/login" className="hover:text-accent-400 transition">Entrar</Link></li>
-            </ul>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-stone-100 mb-3 font-heading">Legal</p>
-            <ul className="space-y-2 text-sm text-stone-400">
-              <li><Link to="/termos" className="hover:text-accent-400 transition">Termos de uso</Link></li>
-              <li><Link to="/privacidade" className="hover:text-accent-400 transition">Privacidade</Link></li>
-              <li><span className="cursor-default">LGPD</span></li>
-            </ul>
-          </div>
-        </div>
-        <p className="mt-10 border-t border-brand-800 pt-8 text-center text-xs text-stone-500">
-          © {new Date().getFullYear()} Vesto Group. Todos os direitos reservados.
-        </p>
+    <footer className="border-t border-line">
+      <div className="mx-auto flex max-w-[1160px] flex-wrap items-center gap-x-8 gap-y-3 px-5 py-8 text-[15px] lg:px-8">
+        <span className="flex items-center gap-2"><BrandMark size={22} /><span className="v-title">Vesto</span></span>
+        <nav aria-label="Rodapé" className="flex flex-wrap gap-x-6 lg:ml-auto">
+          <a href="/#funcionalidades" className={link}>O que faz</a>
+          <a href="/#planos" className={link}>Planos</a>
+          <Link to="/login" className={link}>Entrar</Link>
+          <Link to="/termos" className={link}>Termos de uso</Link>
+          <Link to="/privacidade" className={link}>Privacidade</Link>
+        </nav>
+        <p className="w-full text-sm text-ink3">© {new Date().getFullYear()} Vesto Group. Todos os direitos reservados.</p>
       </div>
     </footer>
   )

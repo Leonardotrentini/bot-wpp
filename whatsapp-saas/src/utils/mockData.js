@@ -211,20 +211,19 @@ export const mockTestimonials = [
 ]
 
 export const mockFaq = [
-  { q: 'Preciso ter WhatsApp Business API?', a: 'Não obrigatoriamente. Você pode conectar via sessão segura (QR Code) para grupos e comunidades, conforme as políticas da Meta aplicáveis ao seu caso.' },
-  { q: 'Os dados ficam seguros?', a: 'Sim. Utilizamos criptografia em trânsito, logs auditáveis e opções de permissão por equipe.' },
-  { q: 'Consigo agendar mensagens para vários grupos?', a: 'Sim. Selecione múltiplos grupos, personalize o texto e defina data e hora com fuso horário de Brasília.' },
-  { q: 'Há limite de membros?', a: 'Os limites dependem do plano. O Enterprise oferece capacidade ampliada e suporte dedicado.' },
-  { q: 'Funciona com Hotmart e Kiwify?', a: 'Sim, temos integrações nativas e webhooks para automatizar entradas e saídas de membros.' },
+  { q: 'Preciso da API oficial do WhatsApp?', a: 'Não. Você conecta o WhatsApp da loja lendo um QR code, como no WhatsApp Web.' },
+  { q: 'Os dados ficam seguros?', a: 'Sim. A conexão é criptografada e cada vendedor vê só o que é dele.' },
+  { q: 'Consigo agendar mensagens para vários grupos?', a: 'Sim. Escolha os grupos, escreva o texto e marque dia e hora, no horário de Brasília.' },
+  { q: 'Há limite de participantes?', a: 'O limite depende do plano. No Enterprise não há limite.' },
   { q: 'Posso cancelar quando quiser?', a: 'Planos mensais podem ser cancelados antes da renovação. Sem multa nos planos padrão.' },
-  { q: 'Oferecem suporte em português?', a: 'Suporte em PT-BR em horário comercial; planos superiores incluem canal prioritário.' },
-  { q: 'Há período de teste?', a: 'Sim, oferecemos trial para você validar automações e métricas com seus próprios grupos.' },
+  { q: 'Oferecem suporte em português?', a: 'Sim, em horário comercial. Os planos maiores têm atendimento prioritário.' },
+  { q: 'Há período de teste?', a: 'Sim, há um período de teste para você experimentar com os seus próprios contatos.' },
 ]
 
 export const mockPlans = [
-  { name: 'Básico', price: 'R$ 97', period: '/mês', desc: 'Para quem está começando', features: ['Até 3 grupos', '1.000 membros', 'Automações básicas', 'Suporte por e-mail'], highlighted: false },
-  { name: 'Pro', price: 'R$ 297', period: '/mês', desc: 'Mais vendas com escala', features: ['Até 15 grupos', '10.000 membros', 'IA e analytics', 'Integrações', 'Suporte prioritário'], highlighted: true },
-  { name: 'Enterprise', price: 'Sob consulta', period: '', desc: 'Grandes operações', features: ['Grupos ilimitados', 'Membros ilimitados', 'API dedicada', 'SLA', 'Customer success'], highlighted: false },
+  { name: 'Básico', price: 'R$ 97', period: '/mês', desc: 'Para quem está começando', features: ['Até 3 grupos', '1.000 participantes', 'Automações básicas', 'Suporte por e-mail'], highlighted: false },
+  { name: 'Pro', price: 'R$ 297', period: '/mês', desc: 'Mais vendas com escala', features: ['Até 15 grupos', '10.000 participantes', 'Agentes de IA e relatórios', 'Integrações', 'Suporte prioritário'], highlighted: true },
+  { name: 'Enterprise', price: 'Sob consulta', period: '', desc: 'Grandes operações', features: ['Grupos ilimitados', 'Participantes ilimitados', 'API dedicada', 'SLA', 'Acompanhamento dedicado'], highlighted: false },
 ]
 
 export const featureCards = [

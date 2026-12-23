@@ -464,7 +464,7 @@ test("noReplyCandidateWhere prioriza noReplySinceAt e ignora lastMessageAt recen
   assert.strictEqual(where.lastMessageFromMe, true)
   assert.ok(Array.isArray(where.OR))
   assert.deepStrictEqual(where.OR[0], { noReplySinceAt: { lt: threshold } })
-  assert.deepStrictEqual(where.OR[1], { noReplySinceAt: null, lastMessageAt: { lt: threshold } })
+  assert.deepStrictEqual(where.OR[1], { noReplySinceAt: null, disparoEm: null, lastMessageAt: { lt: threshold } })
   // Cenário: humano enviou às 10h (âncora), flow às 15h atualizou lastMessageAt —
   // conversa com noReplySinceAt=10h ainda é candidata se threshold=12h.
   const humanAnchor = new Date("2026-07-14T10:00:00Z")

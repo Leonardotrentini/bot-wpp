@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, memo } from 'react'
-import { Loader2, Mic, Film, ImageIcon, FileText } from 'lucide-react'
+import { FileText, Film, ImageIcon, Mic, RotateCcw } from 'lucide-react'
 import { getCrmMessageMedia, getGroupMessageMedia } from '../../services/api.js'
 import { DocumentMediaPreview, ImageMediaPreview, VideoMediaPreview } from '../common/MediaPreview.jsx'
 import { ChatAudioBubble } from './ChatAudioBubble.jsx'
@@ -63,19 +63,20 @@ function mediaDataUrl(mimetype, base64) {
   return mediaDataUrlFromParts(mimetype, base64)
 }
 
-function MediaFallback({ kind, error, compact }) {
-  const labels = {
-    audio: { icon: Mic, text: '🎤 Áudio' },
-    video: { icon: Film, text: '🎬 Vídeo' },
-    image: { icon: ImageIcon, text: '📷 Imagem' },
-    document: { icon: FileText, text: '📄 Documento' },
-  }
-  const meta = labels[kind] || { icon: FileText, text: '📎 Mídia' }
-  const Icon = meta.icon
+const KIND = {
+  audio: [Mic, 'Áudio'],
+  video: [Film, 'Vídeo'],
+  image: [ImageIcon, 'Foto'],
+  document: [FileText, 'Documento'],
+}
+
+function MediaPlaceholder({ kind, loading }) {
+  const [Icon, text] = KIND[kind] || KIND.document
+  const box = kind === 'image' || kind === 'video' ? 'h-40 w-56 max-w-full justify-center rounded-lg bg-s3' : 'min-w-[180px] py-1.5'
   return (
-    <div className={`flex items-center gap-2 text-sm italic text-stone-400 ${compact ? 'py-0.5' : ''}`}>
-      <Icon className="h-4 w-4 shrink-0" />
-      <span>{error ? 'Não foi possível carregar' : meta.text}</span>
+    <div className={`flex items-center gap-2 text-sm text-ink2 ${box} ${loading ? 'animate-pulse' : ''}`} role={loading ? 'status' : undefined} aria-label={loading ? `Carregando ${text.toLowerCase()}` : undefined}>
+      <Icon size={20} strokeWidth={1.6} className="shrink-0" aria-hidden />
+      <span>{text}</span>
     </div>
   )
 }
@@ -142,7 +143,7 @@ function useCrmMessageMedia(message, loadEnabled) {
       .then(({ data }) => {
         if (cancelled) return
         if (!data?.base64) {
-          setState({ loading: false, error: 'Mídia vazia', src: null, mimetype: null })
+          setState({ loading: false, error: 'O arquivo veio vazio.', src: null, mimetype: null })
           return
         }
         const src = mediaDataUrl(data.mimetype, data.base64)
@@ -154,12 +155,12 @@ function useCrmMessageMedia(message, loadEnabled) {
         if (cancelled) return
         const status = err?.response?.status
         const code = err?.response?.data?.error
-        let msg = err?.response?.data?.message || err?.message || 'Falha ao carregar mídia'
-        if (status === 404) {
-          msg = 'Mídia não encontrada — sincronize a conversa e tente de novo.'
-        } else if (code === 'WHATSAPP_DISCONNECTED') {
-          msg = 'WhatsApp desconectado — reconecte em Conectar WhatsApp para baixar mídia.'
-        }
+        const msg =
+          status === 404
+            ? 'O WhatsApp não tem mais este arquivo.'
+            : code === 'WHATSAPP_DISCONNECTED'
+              ? 'Conecte o WhatsApp para baixar.'
+              : 'Não deu para carregar o arquivo.'
         setState({ loading: false, error: msg, src: null, mimetype: null })
       })
 
@@ -184,38 +185,26 @@ export const ChatMessageContent = memo(function ChatMessageContent({ message }) 
   }
 
   return (
-    <div ref={ref} className="space-y-2">
-      {!shouldLoad ? (
-        <MediaFallback kind={kind} compact />
-      ) : loading ? (
-        <div className="flex items-center gap-2 py-1 text-xs text-stone-400">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Carregando mídia…
-        </div>
+    <div ref={ref}>
+      {!shouldLoad || loading ? (
+        <MediaPlaceholder kind={kind} loading={loading} />
       ) : error || !src ? (
-        <div className="space-y-1">
-          <MediaFallback kind={kind} error={Boolean(error || !src)} />
-          {error ? <p className="text-[11px] text-stone-500">{error}</p> : null}
-          <button
-            type="button"
-            onClick={retry}
-            className="text-[11px] text-brand-300 underline hover:text-brand-200"
-          >
-            Tentar novamente
+        <div className="py-1">
+          <p className="text-sm text-ink2">{error || 'Não deu para carregar o arquivo.'}</p>
+          <button type="button" onClick={retry} className="mt-1 inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-go underline underline-offset-2 max-lg:min-h-11">
+            <RotateCcw size={16} strokeWidth={1.6} aria-hidden /> Tentar de novo
           </button>
         </div>
       ) : kind === 'audio' ? (
         <ChatAudioBubble src={src} fromMe={fromMe} durationHint={durationHint} />
       ) : kind === 'video' ? (
-        <VideoMediaPreview src={src} className="max-h-56 w-full rounded-lg border border-brand-700/80 object-contain" compact />
+        <VideoMediaPreview src={src} className="max-h-72 w-full rounded-lg object-contain" compact />
       ) : kind === 'image' ? (
-        <ImageMediaPreview src={src} alt="" className="max-h-56 w-full rounded-lg border border-brand-700/80 object-contain" />
-      ) : kind === 'document' ? (
-        <DocumentMediaPreview src={src} mediaName={fileName} mimetype={mimetype || message.mediaMime} />
+        <ImageMediaPreview src={src} alt="Foto da conversa" className="max-h-72 w-full rounded-lg object-contain" />
       ) : (
-        <MediaFallback kind={kind} />
+        <DocumentMediaPreview src={src} mediaName={fileName} mimetype={mimetype || message.mediaMime} compact />
       )}
-      {body ? <p className="whitespace-pre-wrap break-words text-stone-200">{message.body}</p> : null}
+      {body ? <p className={`whitespace-pre-wrap break-words ${kind === 'image' || kind === 'video' ? 'px-[7px] pt-1.5' : 'pt-1'}`}>{message.body}</p> : null}
     </div>
   )
 })

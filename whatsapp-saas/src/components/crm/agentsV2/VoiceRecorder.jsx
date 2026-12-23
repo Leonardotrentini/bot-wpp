@@ -6,7 +6,7 @@ import { useToast } from '../../../contexts/ToastContext.jsx'
 import { blobToAudioAttachment, revokeAudioPreview } from '../../../lib/audioRecorder.js'
 import { agentsV2, apiError } from '../../../services/agentsV2Api.js'
 import { AudioRecorderButton } from '../AudioRecorderButton.jsx'
-import { Field, Switch, TextInput } from './ui.jsx'
+import { CheckRow, Field, Switch, TextInput } from './ui.jsx'
 
 const ROTEIRO =
   'Oi, tudo bem? Aqui é da loja! Vi que você gostou do vestido, ele é lindo mesmo. Tenho em três cores, e o tecido é bem fresquinho. Me conta: você prefere mais soltinho ou mais justo? Se quiser, eu separo uns modelos e te mando as fotos agora. Qualquer dúvida, pode me chamar, viu?'
@@ -43,7 +43,7 @@ export function VoiceRecorder({ text, model, feeUsd, onCreated, onClose }) {
     setSaving(true)
     try {
       const { data } = await agentsV2.cloneVoice({ nome: name, audioBase64: audio.base64, text, model, reduzirRuido: noise, autorizado: allowed })
-      toast.success('Voz criada. Ouça a amostra abaixo.')
+      toast.success('Voz criada. A amostra está na lista.')
       onCreated(data)
     } catch (err) {
       toast.error(apiError(err, 'Não deu para criar a voz.'))
@@ -53,42 +53,45 @@ export function VoiceRecorder({ text, model, feeUsd, onCreated, onClose }) {
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-brand-700 bg-brand-900/40 p-3">
+    <div className="space-y-5 border-t border-line pt-5">
       <div>
-        <p className="text-sm font-medium text-stone-100">Gravar minha voz</p>
-        <p className="text-xs text-stone-500">Grave de 20 a 60 segundos (mínimo {MIN_SECONDS}), em lugar silencioso e falando como num áudio de WhatsApp. Pode ler o texto abaixo.</p>
+        <p className="text-sm font-semibold text-ink">Gravar minha voz</p>
+        <p className="max-w-[68ch] text-sm text-ink2">Grave de 20 a 60 segundos (mínimo {MIN_SECONDS}), em lugar silencioso, falando como num áudio de WhatsApp. Pode ler este texto:</p>
       </div>
-      <p className="rounded-lg border border-brand-800 px-3 py-2 text-sm text-stone-300">{ROTEIRO}</p>
-      <div className="flex min-h-[44px] flex-wrap items-center gap-2">
+      <p className="max-w-[68ch] border-l-2 border-line pl-3.5 text-sm text-ink">{ROTEIRO}</p>
+      <div className="flex min-h-[44px] flex-wrap items-center gap-2.5">
         <AudioRecorderButton disabled={saving} onRecorded={setAudio} onError={(m) => toast.error(m)} onRecordingChange={setRecording} />
         {!recording && (
           <>
-            <span className="text-xs text-stone-500">Clique no microfone para {audio ? 'gravar de novo' : 'gravar'} ou</span>
-            <Button size="sm" variant="ghost" disabled={saving} onClick={() => fileRef.current?.click()}>
-              <Upload className="h-4 w-4" /> Enviar arquivo
+            <span className="text-sm text-ink2">Toque no microfone para {audio ? 'gravar de novo' : 'gravar'} ou</span>
+            <Button size="sm" variant="secondary" disabled={saving} onClick={() => fileRef.current?.click()}>
+              <Upload size={16} strokeWidth={1.6} aria-hidden /> Enviar arquivo
             </Button>
           </>
         )}
-        <input ref={fileRef} type="file" accept="audio/*,.mp3,.m4a,.wav" className="hidden" onChange={(e) => e.target.files?.[0] && pickFile(e.target.files[0]).finally(() => (e.target.value = ''))} />
+        <input ref={fileRef} type="file" aria-label="Arquivo de áudio" accept="audio/*,.mp3,.m4a,.wav" className="hidden" onChange={(e) => e.target.files?.[0] && pickFile(e.target.files[0]).finally(() => (e.target.value = ''))} />
       </div>
-      {audio && !recording && <audio controls src={audio.previewUrl} className="h-9 w-full" />}
-      {short && <p className="text-xs text-red-400">Ficou com {audio.durationSeconds} segundos. Grave pelo menos {MIN_SECONDS}.</p>}
+      {audio && !recording && <audio controls src={audio.previewUrl} className="h-10 w-full" />}
+      {short && <p role="alert" className="text-sm text-err">Ficou com {audio.durationSeconds} segundos. Grave pelo menos {MIN_SECONDS}.</p>}
       <Field label="Nome da voz">
-        <TextInput value={name} onChange={setName} placeholder="Ex.: Leonardo" />
+        <TextInput value={name} onChange={setName} placeholder="Ex.: Marina" maxLength={40} />
       </Field>
-      <Switch checked={noise} onChange={setNoise} label="Reduzir ruído de fundo (use só se a gravação tiver barulho)" />
-      <label className="flex items-start gap-2 text-xs text-stone-300">
-        <input type="checkbox" checked={allowed} onChange={(e) => setAllowed(e.target.checked)} className="mt-0.5" />
-        <span>Esta voz é minha, ou a pessoa me autorizou a criar uma cópia dela com IA. O áudio será enviado à MiniMax; o CRM não guarda a gravação.</span>
-      </label>
-      <p className="text-xs text-stone-500">
-        Criar e ouvir a amostra gasta só os caracteres da frase. A taxa de US$ {feeUsd.toFixed(2)} da MiniMax é cobrada no primeiro uso da voz. Sem uso em 7 dias, a MiniMax apaga a voz.
+      <Switch checked={noise} onChange={setNoise} label="Reduzir ruído de fundo (só se a gravação tiver barulho)" />
+      <CheckRow
+        className="px-0"
+        checked={allowed}
+        onChange={setAllowed}
+        label="Esta voz é minha, ou a pessoa me autorizou a criar uma cópia dela com IA."
+        hint="O áudio será enviado à MiniMax. O painel não guarda a gravação."
+      />
+      <p className="max-w-[68ch] text-xs text-ink3">
+        Criar e ouvir a amostra gasta só as letras da frase. A taxa de US$ {feeUsd.toFixed(2).replace('.', ',')} da MiniMax é cobrada no primeiro uso da voz. Sem uso em 7 dias, a MiniMax apaga a voz.
       </p>
       <div className="flex gap-2">
-        <Button size="sm" disabled={saving || recording || !audio || short || !name.trim() || name.trim().length > 40 || !allowed} onClick={create}>
-          {saving ? 'Criando voz…' : 'Criar voz'}
+        <Button disabled={recording || !audio || short || !name.trim() || name.trim().length > 40 || !allowed} loading={saving} onClick={create}>
+          {saving ? 'Criando voz' : 'Criar voz'}
         </Button>
-        <Button size="sm" variant="ghost" disabled={saving || recording} onClick={onClose}>
+        <Button variant="ghost" disabled={saving || recording} onClick={onClose}>
           Fechar
         </Button>
       </div>

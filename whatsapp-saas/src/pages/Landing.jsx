@@ -1,181 +1,87 @@
+import { ChartNoAxesColumn, Check, Columns3, MessageCircle, UsersRound, Workflow, Bot } from 'lucide-react'
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  Zap,
-  LayoutGrid,
-  Shield,
-  Sparkles,
-  BarChart3,
-  Users,
-  Plug,
-  GitBranch,
-  Play,
-  Check,
-} from 'lucide-react'
-import { LandingHeader } from '../components/layout/LandingHeader.jsx'
-import { LandingFooter } from '../components/layout/LandingFooter.jsx'
-import { Button } from '../components/common/Button.jsx'
-import { Card } from '../components/common/Card.jsx'
 import { Accordion } from '../components/common/Accordion.jsx'
-import { featureCards, mockTestimonials, mockFaq, mockPlans, avatar } from '../utils/mockData.js'
+import { LandingFooter } from '../components/layout/LandingFooter.jsx'
+import { LandingHeader, linkButton } from '../components/layout/LandingHeader.jsx'
+import { homePathFor } from '../components/layout/navItems.js'
+import { useAuth } from '../contexts/AuthContext.jsx'
+import { useIsLight } from '../hooks/useTheme.js'
+import { mockFaq, mockPlans } from '../utils/mockData.js'
 
-const iconMap = { Zap, LayoutGrid, Shield, Sparkles, BarChart3, Users, Plug, GitBranch }
+const FEATURES = [
+  { icon: MessageCircle, title: 'Conversas da equipe', text: 'O WhatsApp de cada vendedor em um lugar só. Quem está esperando aparece primeiro.' },
+  { icon: Columns3, title: 'Funil', text: 'Cada contato na etapa certa, do primeiro oi à venda.' },
+  { icon: Bot, title: 'Agentes de IA', text: 'Respondem, qualificam e chamam uma pessoa quando precisa. Você testa antes de ligar.' },
+  { icon: Workflow, title: 'Fluxos', text: 'Mensagens que saem sozinhas quando alguém escreve, ganha uma tag ou muda de etapa.' },
+  { icon: UsersRound, title: 'Grupos', text: 'Envios e agendamentos para vários grupos, com a lista de quem participa.' },
+  { icon: ChartNoAxesColumn, title: 'Vendas e anúncios', text: 'Quanto vendeu, quem vendeu e qual anúncio trouxe o cliente.' },
+]
 
 export function Landing() {
+  const { user } = useAuth()
+  const light = useIsLight()
+  useEffect(() => {
+    document.title = 'Vesto · Do primeiro oi à venda'
+  }, [])
+  const cta = user ? { to: homePathFor(user), label: 'Abrir painel' } : { to: '/register', label: 'Criar conta' }
+  const theme = light ? 'claro' : 'escuro'
   return (
-    <div className="min-h-screen bg-brand-950">
+    <div className="min-h-dvh bg-bg text-ink max-md:pb-[calc(76px+env(safe-area-inset-bottom))]">
       <LandingHeader />
+      <main>
+        <section className="mx-auto max-w-[1160px] px-5 pt-12 lg:px-8 lg:pt-20">
+          <h1 className="v-title max-w-[14ch] text-[40px] leading-[44px] lg:text-[72px] lg:leading-[76px]">Do primeiro oi à venda.</h1>
+          <p className="mt-5 max-w-[54ch] text-lg leading-7 text-ink2 lg:text-xl lg:leading-8">O WhatsApp da sua equipe em um só lugar. Você vê quem está esperando, responde com ajuda da IA e sabe quanto cada conversa vendeu.</p>
+          <div className="mt-8 flex gap-3">
+            <Link to={cta.to} className={`${linkButton('primary', true)} max-md:hidden`}>{cta.label}</Link>
+            <a href="#funcionalidades" className={linkButton('secondary', true)}>Ver o que faz</a>
+          </div>
+          <picture>
+            <source media="(max-width: 767px)" srcSet={`/site/celular-${theme}.webp`} width="780" height="1688" />
+            <img src={`/site/painel-${theme}.webp`} width="2880" height="1800" alt="Tela de Conversas do Vesto: lista de contatos, a conversa aberta e a ficha com etapa e vendas" className="mt-12 h-auto w-full rounded-xl border border-line max-md:mx-auto max-md:max-w-[330px] lg:mt-16" />
+          </picture>
+        </section>
 
-      <section className="relative overflow-hidden border-b border-brand-800">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-accent-500/10 via-brand-900/50 to-brand-950" />
-        <div className="relative mx-auto max-w-6xl px-4 py-16 lg:px-6 lg:py-24">
-          <div className="flex flex-wrap gap-2 mb-6">
-            {['Automação', 'Dashboards', 'Segurança'].map((b) => (
-              <span
-                key={b}
-                className="rounded-full border border-accent-500/30 bg-accent-500/10 px-3 py-1 text-xs font-medium text-accent-300"
-              >
-                {b}
-              </span>
+        <section id="funcionalidades" className="mx-auto max-w-[1160px] scroll-mt-16 px-5 pt-20 lg:px-8 lg:pt-28">
+          <h2 className="v-title text-[28px] leading-9 lg:text-4xl lg:leading-[44px]">O que faz</h2>
+          <ul className="mt-8 grid gap-x-10 md:grid-cols-2 lg:mt-10 lg:grid-cols-3">
+            {FEATURES.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="border-t border-line py-6">
+                <Icon size={24} strokeWidth={1.6} className="text-go" aria-hidden />
+                <h3 className="mt-3.5 text-lg font-semibold">{title}</h3>
+                <p className="mt-1.5 max-w-[42ch] text-[15px] leading-6 text-ink2">{text}</p>
+              </li>
             ))}
-          </div>
-          <h1 className="max-w-4xl text-3xl font-bold leading-tight text-stone-50 sm:text-4xl lg:text-5xl">
-            Automatize seus grupos e comunidades do WhatsApp para gerar vendas no piloto automático
-          </h1>
-          <p className="mt-6 max-w-2xl text-lg text-stone-400 leading-relaxed">
-            Disparos automáticos, IA para acelerar respostas, dashboards em tempo real e suporte que entende comunidade —
-            na experiência premium <span className="text-accent-400 font-medium">Vesto Group</span>.
-          </p>
-          <div className="mt-10 flex flex-wrap gap-4">
-            <Link to="/register">
-              <Button size="lg" className="uppercase tracking-wide">
-                Começar agora!
-              </Button>
-            </Link>
-            <a href="#funcionalidades">
-              <Button variant="outline" size="lg">
-                Ver funcionalidades
-              </Button>
-            </a>
-          </div>
-          <div className="mt-16 aspect-video max-w-3xl overflow-hidden rounded-2xl border border-brand-800 bg-brand-900/60 shadow-2xl shadow-black/40 ring-1 ring-accent-500/10">
-            <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-4 p-8 text-center sm:min-h-[320px]">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent-500/20 text-accent-400">
-                <Play className="h-8 w-8" fill="currentColor" />
-              </div>
-              <p className="text-sm text-stone-500">Vídeo demonstrativo — placeholder</p>
-            </div>
-          </div>
-        </div>
-      </section>
+          </ul>
+        </section>
 
-      <section id="funcionalidades" className="scroll-mt-20 border-b border-brand-800 py-20">
-        <div className="mx-auto max-w-6xl px-4 lg:px-6">
-          <h2 className="text-center text-2xl font-bold text-stone-50 sm:text-3xl">Funcionalidades</h2>
-          <p className="mx-auto mt-3 max-w-2xl text-center text-stone-400">
-            Da captura ao pós-venda: ferramentas para escalar sem perder o toque humano.
-          </p>
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {featureCards.map((f) => {
-              const Icon = iconMap[f.icon] || Sparkles
-              return (
-                <Card key={f.title} className="group hover:border-accent-500/20">
-                  <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-accent-500/15 text-accent-400 transition group-hover:bg-accent-500/25">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <h3 className="font-semibold text-stone-100 font-heading">{f.title}</h3>
-                  <p className="mt-2 text-sm text-stone-400 leading-relaxed">{f.desc}</p>
-                </Card>
-              )
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section id="integracoes" className="scroll-mt-20 border-b border-brand-800 py-20">
-        <div className="mx-auto max-w-6xl px-4 lg:px-6">
-          <h2 className="text-2xl font-bold text-stone-50 sm:text-3xl">Integrações nativas</h2>
-          <p className="mt-3 max-w-2xl text-stone-400">
-            Hotmart, Kiwify, Eduzz, Google Sheets, Zapier e API própria — conecte sua stack de vendas.
-          </p>
-          <div className="mt-10 flex flex-wrap gap-3">
-            {['Hotmart', 'Kiwify', 'Eduzz', 'Google Sheets', 'Zapier', 'API REST'].map((x) => (
-              <span key={x} className="rounded-xl border border-brand-700 bg-brand-900/50 px-4 py-2 text-sm text-stone-300">
-                {x}
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="border-b border-brand-800 py-20">
-        <div className="mx-auto max-w-6xl px-4 lg:px-6">
-          <h2 className="text-center text-2xl font-bold text-stone-50 sm:text-3xl">Quem usa, recomenda</h2>
-          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-            {mockTestimonials.map((t) => (
-              <Card key={t.name}>
-                <div className="flex items-center gap-3">
-                  <img src={avatar(t.seed)} alt="" className="h-12 w-12 rounded-full border border-brand-700" />
-                  <div>
-                    <p className="font-medium text-stone-100">{t.name}</p>
-                    <p className="text-xs text-stone-500">{t.role}</p>
-                  </div>
-                </div>
-                <p className="mt-4 text-sm text-stone-400 leading-relaxed">&ldquo;{t.text}&rdquo;</p>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="planos" className="scroll-mt-20 border-b border-brand-800 py-20">
-        <div className="mx-auto max-w-6xl px-4 lg:px-6">
-          <h2 className="text-center text-2xl font-bold text-stone-50 sm:text-3xl">Planos e preços</h2>
-          <p className="mx-auto mt-3 max-w-xl text-center text-stone-400">Escolha o plano ideal para o tamanho da sua operação.</p>
-          <div className="mt-12 grid gap-6 lg:grid-cols-3">
+        <section id="planos" className="mx-auto max-w-[1160px] scroll-mt-16 px-5 pt-16 lg:px-8 lg:pt-24">
+          <h2 className="v-title text-[28px] leading-9 lg:text-4xl lg:leading-[44px]">Planos</h2>
+          <div className="mt-8 grid rounded-xl border border-line lg:mt-10 lg:grid-cols-3">
             {mockPlans.map((p) => (
-              <Card
-                key={p.name}
-                className={`relative flex flex-col ${p.highlighted ? 'border-accent-500/40 ring-1 ring-accent-500/30' : ''}`}
-              >
-                {p.highlighted && (
-                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-accent-500 px-3 py-0.5 text-xs font-semibold text-brand-950">
-                    Mais popular
-                  </span>
-                )}
-                <h3 className="text-xl font-bold text-stone-50 font-heading">{p.name}</h3>
-                <p className="text-sm text-stone-500">{p.desc}</p>
-                <p className="mt-4 text-3xl font-bold text-accent-400">
-                  {p.price}
-                  <span className="text-base font-normal text-stone-500">{p.period}</span>
-                </p>
-                <ul className="mt-6 flex-1 space-y-2">
-                  {p.features.map((f) => (
-                    <li key={f} className="flex items-center gap-2 text-sm text-stone-300">
-                      <Check className="h-4 w-4 shrink-0 text-accent-500" /> {f}
-                    </li>
-                  ))}
+              <div key={p.name} className={`relative flex flex-col p-6 max-lg:border-t max-lg:border-line max-lg:first:border-t-0 lg:border-l lg:border-line lg:p-8 lg:first:border-l-0 ${p.highlighted ? 'bg-s1' : ''}`}>
+                <h3 className="text-lg font-semibold">{p.name}</h3>
+                <p className="text-[15px] text-ink2">{p.desc}</p>
+                <p className="mt-5 flex items-baseline gap-1"><span className="v-title text-[32px] leading-10">{p.price}</span><span className="text-ink2">{p.period.replace('/', 'por ')}</span></p>
+                <ul className="mb-8 mt-5 flex-1 space-y-2 text-[15px]">
+                  {p.features.map((f) => <li key={f} className="flex gap-2.5"><Check size={18} strokeWidth={1.8} className="mt-[3px] shrink-0 text-go" aria-hidden />{f}</li>)}
                 </ul>
-                <Link to="/register" className="mt-8 block">
-                  <Button variant={p.highlighted ? 'primary' : 'secondary'} className="w-full">
-                    Assinar
-                  </Button>
-                </Link>
-              </Card>
+                <Link to={cta.to} aria-label={`${cta.label}, plano ${p.name}`} className={linkButton(p.highlighted ? 'primary' : 'secondary', true)}>{cta.label}</Link>
+              </div>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="py-20">
-        <div className="mx-auto max-w-3xl px-4 lg:px-6">
-          <h2 className="text-center text-2xl font-bold text-stone-50 sm:text-3xl">Perguntas frequentes</h2>
-          <div className="mt-10">
-            <Accordion items={mockFaq} />
-          </div>
-        </div>
-      </section>
-
+        <section id="perguntas" className="mx-auto max-w-[1160px] scroll-mt-16 gap-16 px-5 py-20 lg:flex lg:px-8 lg:py-28">
+          <h2 className="v-title mb-8 text-[28px] leading-9 lg:w-[320px] lg:shrink-0 lg:text-4xl lg:leading-[44px]">Perguntas</h2>
+          <div className="min-w-0 flex-1"><Accordion items={mockFaq} /></div>
+        </section>
+      </main>
       <LandingFooter />
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg px-5 pb-[max(14px,env(safe-area-inset-bottom))] pt-3.5 md:hidden">
+        <Link to={cta.to} className={`${linkButton('primary', true)} w-full`}>{cta.label}</Link>
+      </div>
     </div>
   )
 }

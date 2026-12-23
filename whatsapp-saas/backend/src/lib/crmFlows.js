@@ -1720,7 +1720,7 @@ function noReplyCandidateWhere(userId, threshold) {
     lastMessageFromMe: true,
     OR: [
       { noReplySinceAt: { lt: threshold } },
-      { noReplySinceAt: null, lastMessageAt: { lt: threshold } },
+      { noReplySinceAt: null, disparoEm: null, lastMessageAt: { lt: threshold } },
     ],
   }
 }

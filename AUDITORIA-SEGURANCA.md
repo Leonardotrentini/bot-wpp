@@ -132,7 +132,7 @@ Marque antes de onboardar clientes:
 - [ ] `FRONTEND_URL` — URL **exata** do front (HTTPS)
 - [ ] `EVOLUTION_WEBHOOK_SECRET` — secret forte; igual na Evolution
 - [ ] `EVOLUTION_API_KEY` — só no backend, rotacionar se vazou
-- [ ] `ADMIN_SEED_PASSWORD` — senha forte; **trocar** se ainda usa `Admin@ChangeMe!2026`
+- [ ] `ADMIN_SEED_PASSWORD` — senha forte; **trocar** se ainda usa uma senha que já esteve no código
 - [ ] `NODE_ENV=production` (Railway costuma definir)
 - [ ] **Não** definir `ALLOW_PUBLIC_REGISTER=true` no piloto
 - [ ] Confirmar que **nenhum** `.env` está no GitHub
@@ -165,8 +165,8 @@ Smoke completo:
 ```powershell
 cd whatsapp-saas/backend
 $env:SMOKE_BASE_URL="https://SEU-BACKEND"
-$env:SMOKE_EMAIL="admin@vesto.group"
-$env:SMOKE_PASSWORD="sua_senha_forte"
+$env:SMOKE_EMAIL="admin@exemplo.com"
+$env:SMOKE_PASSWORD="SUA_SENHA"
 npm run smoke
 ```
 

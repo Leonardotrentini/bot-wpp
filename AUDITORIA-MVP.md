@@ -144,7 +144,7 @@ ENABLE_SCHEDULER=true
 # Backend — smoke pós-deploy
 cd whatsapp-saas/backend
 SMOKE_BASE_URL=https://seu-backend.up.railway.app \
-SMOKE_EMAIL=admin@vesto.group \
+SMOKE_EMAIL=admin@exemplo.com \
 SMOKE_PASSWORD=... \
 npm run smoke
 

@@ -1,78 +1,46 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { Loader2, Pencil, Plus, Search, Trash2, Zap } from 'lucide-react'
-import { Button } from '../common/Button.jsx'
+import { useMemo, useState } from 'react'
+import { Paperclip, Pencil, Plus, Search, Trash2, Zap } from 'lucide-react'
+import { Button, IconButton } from '../common/Button.jsx'
+import { Input } from '../common/Input.jsx'
+import { Popover } from '../common/Menu.jsx'
+import { ConfirmModal, Modal } from '../common/Modal.jsx'
+import { Tip } from '../chat/Tip.jsx'
+import { RowMenu } from './funnel/RowMenu.jsx'
 import { QuickReplyFormModal } from './QuickReplyFormModal.jsx'
-import { ConfirmModal } from '../common/Modal.jsx'
 import { buildQuickReplyPayload, QUICK_REPLY_MEDIA_LABELS } from '../../lib/quickReplyMedia.js'
 import { createCrmQuickReply, deleteCrmQuickReply, updateCrmQuickReply } from '../../services/api.js'
 import { useToast } from '../../contexts/ToastContext.jsx'
+import { useMobileLayout } from '../../hooks/useMediaQuery.js'
 
-export function ChatQuickRepliesMenu({ quickReplies, onQuickRepliesChange, onApply, draft = '' }) {
+const byShortcut = (a, b) => a.shortcut.localeCompare(b.shortcut)
+
+/** Mensagens prontas: buscar, usar, criar, editar e excluir. No celular abre pelo "+". */
+export function ChatQuickRepliesMenu({ quickReplies, onQuickRepliesChange, onApply, draft = '', open, onOpenChange }) {
   const toast = useToast()
-  const [open, setOpen] = useState(false)
+  const phone = useMobileLayout()
+  const [anchor, setAnchor] = useState(null)
   const [query, setQuery] = useState('')
-  const [menuStyle, setMenuStyle] = useState({})
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(null)
-  const triggerRef = useRef(null)
-  const menuRef = useRef(null)
+  const [deleting, setDeleting] = useState(false)
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = query.trim().toLowerCase().replace(/^\//, '')
     if (!q) return quickReplies
-    return quickReplies.filter(
-      (item) =>
-        item.shortcut.includes(q) ||
-        (item.title || '').toLowerCase().includes(q) ||
-        (item.body || '').toLowerCase().includes(q),
-    )
+    return quickReplies.filter((i) => [i.shortcut, i.title, i.body].some((v) => String(v || '').toLowerCase().includes(q)))
   }, [quickReplies, query])
 
-  useEffect(() => {
-    if (!open) return undefined
-    const reposition = () => {
-      const rect = triggerRef.current?.getBoundingClientRect()
-      if (!rect) return
-      const menuWidth = 320
-      const left = Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8))
-      setMenuStyle({
-        position: 'fixed',
-        bottom: `${window.innerHeight - rect.top + 8}px`,
-        left: `${left}px`,
-        width: `${menuWidth}px`,
-        zIndex: 10050,
-      })
-    }
-    reposition()
-    const onDoc = (e) => {
-      if (triggerRef.current?.contains(e.target)) return
-      if (menuRef.current?.contains(e.target)) return
-      setOpen(false)
-    }
-    document.addEventListener('mousedown', onDoc)
-    window.addEventListener('resize', reposition)
-    window.addEventListener('scroll', reposition, true)
-    return () => {
-      document.removeEventListener('mousedown', onDoc)
-      window.removeEventListener('resize', reposition)
-      window.removeEventListener('scroll', reposition, true)
-    }
-  }, [open])
-
-  function openCreate() {
-    setEditing(null)
-    setModalOpen(true)
-    setOpen(false)
+  const close = () => onOpenChange(false)
+  // O menu "Editar / Excluir" abre fora do painel: tocar nele não é clicar fora.
+  const closeFromOutside = () => {
+    if (!document.querySelector('[role="menu"]')) close()
   }
-
-  function openEdit(item, e) {
-    e.stopPropagation()
+  const openForm = (item) => {
     setEditing(item)
+    close()
     setModalOpen(true)
-    setOpen(false)
   }
 
   async function handleSave(form) {
@@ -81,18 +49,15 @@ export function ChatQuickRepliesMenu({ quickReplies, onQuickRepliesChange, onApp
     try {
       if (editing) {
         const { data } = await updateCrmQuickReply(editing.id, payload)
-        onQuickRepliesChange?.((prev) =>
-          prev.map((q) => (q.id === editing.id ? data.quickReply : q)).sort((a, b) => a.shortcut.localeCompare(b.shortcut)),
-        )
-        toast.success('Mensagem rápida atualizada.')
+        onQuickRepliesChange?.((prev) => prev.map((q) => (q.id === editing.id ? data.quickReply : q)).sort(byShortcut))
       } else {
         const { data } = await createCrmQuickReply(payload)
-        onQuickRepliesChange?.((prev) => [...prev, data.quickReply].sort((a, b) => a.shortcut.localeCompare(b.shortcut)))
-        toast.success('Mensagem rápida salva.')
+        onQuickRepliesChange?.((prev) => [...prev, data.quickReply].sort(byShortcut))
       }
+      toast.success('Mensagem pronta salva.')
       setModalOpen(false)
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Falha ao salvar mensagem rápida.')
+      toast.error(err?.response?.data?.message || 'Não deu para salvar a mensagem pronta.')
     } finally {
       setSaving(false)
     }
@@ -100,119 +65,106 @@ export function ChatQuickRepliesMenu({ quickReplies, onQuickRepliesChange, onApp
 
   async function handleDelete() {
     if (!confirmDelete) return
+    setDeleting(true)
     try {
       await deleteCrmQuickReply(confirmDelete.id)
       onQuickRepliesChange?.((prev) => prev.filter((q) => q.id !== confirmDelete.id))
-      toast.success('Mensagem rápida removida.')
-    } catch (err) {
-      toast.error(err?.response?.data?.message || 'Falha ao remover.')
-    } finally {
+      toast.success('Mensagem pronta excluída.')
       setConfirmDelete(null)
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Não deu para excluir.')
+    } finally {
+      setDeleting(false)
     }
   }
 
-  const menu =
-    open &&
-    createPortal(
-      <div
-        ref={menuRef}
-        style={menuStyle}
-        className="overflow-hidden rounded-xl border border-brand-700 bg-brand-900 shadow-2xl"
-      >
-        <div className="border-b border-brand-800 px-3 py-2.5">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-stone-100">Mensagens rápidas</p>
-            <Button size="sm" variant="ghost" onClick={openCreate}>
-              <Plus className="h-3.5 w-3.5" />
-              Nova
-            </Button>
-          </div>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-500" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar atalho…"
-              className="w-full rounded-lg border border-brand-700 bg-black py-1.5 pl-8 pr-2 text-xs text-stone-100 placeholder:text-stone-500 outline-none focus:border-accent-500/50"
+  const body = (
+    <>
+      <div className="flex items-center gap-2 lg:p-3 lg:pb-2">
+        <div className="min-w-0 flex-1">
+          <Input icon={Search} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar" aria-label="Buscar mensagem pronta" data-autofocus />
+        </div>
+        <Button variant="secondary" onClick={() => openForm(null)}>
+          <Plus size={18} strokeWidth={1.6} aria-hidden /> Nova
+        </Button>
+      </div>
+      <Tip id="barra" className="lg:px-3">Digite / para usar uma mensagem pronta.</Tip>
+      <ul className="vg-scrollbar max-h-[min(50dvh,320px)] overflow-y-auto max-lg:-mx-2 lg:px-1.5 lg:pb-1.5">
+        {filtered.map((qr) => (
+          <li key={qr.id} className="flex items-center rounded-lg hover:bg-s2">
+            <button
+              type="button"
+              onClick={() => {
+                close()
+                onApply?.(qr)
+              }}
+              className="min-w-0 flex-1 rounded-lg px-2 py-2 text-left max-lg:min-h-12"
+            >
+              <span className="flex items-center gap-2 text-sm">
+                <span className="truncate font-semibold text-ink">{qr.title || `/${qr.shortcut}`}</span>
+                {qr.title ? <span className="shrink-0 text-xs text-ink3">/{qr.shortcut}</span> : null}
+              </span>
+              <span className="flex items-center gap-1.5 text-sm text-ink2">
+                {qr.hasMedia ? <Paperclip size={14} strokeWidth={1.6} className="shrink-0" aria-hidden /> : null}
+                <span className="truncate">{qr.body || QUICK_REPLY_MEDIA_LABELS[qr.mediaType] || 'Arquivo'}</span>
+              </span>
+            </button>
+            <RowMenu
+              label={`Opções de ${qr.title || qr.shortcut}`}
+              items={[
+                { label: 'Editar', icon: Pencil, onSelect: () => openForm(qr) },
+                {
+                  label: 'Excluir',
+                  icon: Trash2,
+                  danger: true,
+                  onSelect: () => {
+                    close()
+                    setConfirmDelete(qr)
+                  },
+                },
+              ]}
             />
-          </div>
-        </div>
-        <ul className="max-h-64 overflow-y-auto py-1">
-          {filtered.length === 0 ? (
-            <li className="px-4 py-6 text-center text-xs text-stone-500">
-              {quickReplies.length === 0
-                ? 'Nenhuma mensagem salva. Crie a primeira para agilizar o atendimento.'
-                : 'Nenhum resultado para esta busca.'}
-            </li>
-          ) : (
-            filtered.map((qr) => (
-              <li key={qr.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onApply?.(qr)
-                    setOpen(false)
-                  }}
-                  className="group flex w-full items-start gap-2 border-b border-brand-800/60 px-3 py-2.5 text-left transition hover:bg-white/5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-accent-400">/{qr.shortcut}</p>
-                      {qr.title ? <p className="truncate text-xs font-medium text-stone-300">{qr.title}</p> : null}
-                      <p className="line-clamp-2 text-[11px] text-stone-500">{qr.body || (qr.hasMedia ? `Anexo: ${QUICK_REPLY_MEDIA_LABELS[qr.mediaType] || qr.mediaType}` : '')}</p>
-                  </div>
-                  <div className="flex shrink-0 gap-0.5 opacity-0 transition group-hover:opacity-100">
-                    <button
-                      type="button"
-                      onClick={(e) => openEdit(qr, e)}
-                      className="rounded p-1 text-stone-500 hover:bg-white/10 hover:text-stone-200"
-                      title="Editar"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setConfirmDelete(qr)
-                      }}
-                      className="rounded p-1 text-stone-500 hover:bg-red-500/10 hover:text-red-300"
-                      title="Excluir"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </button>
-              </li>
-            ))
-          )}
-        </ul>
-        <div className="border-t border-brand-800 px-3 py-2 text-[10px] text-stone-500">
-          Dica: digite <span className="font-mono text-accent-400">/</span> no campo de mensagem para filtrar atalhos.
-        </div>
-      </div>,
-      document.body,
-    )
+          </li>
+        ))}
+        {filtered.length ? null : (
+          <li className="px-3 py-8 text-center text-sm text-ink2">
+            {quickReplies.length ? `Nenhuma mensagem com "${query.trim()}".` : 'Salve aqui o que você repete todo dia: tabela, frete, forma de pagamento.'}
+          </li>
+        )}
+      </ul>
+    </>
+  )
 
   return (
     <>
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={`mb-0.5 flex h-11 w-10 shrink-0 items-center justify-center rounded-full transition hover:bg-white/5 hover:text-stone-100 max-lg:w-9 ${
-          open ? 'bg-accent-500/15 text-accent-300' : 'text-stone-400 max-lg:text-stone-500'
-        }`}
-        title="Mensagens rápidas"
-        aria-label="Mensagens rápidas"
-      >
-        <Zap className="h-5 w-5 max-lg:h-[18px] max-lg:w-[18px]" />
-      </button>
-      {menu}
+      {phone ? (
+        <Modal isOpen={open} onClose={close} title="Mensagens prontas" size="sm">
+          {body}
+        </Modal>
+      ) : (
+        <>
+          <IconButton
+            icon={Zap}
+            label="Mensagens prontas"
+            active={open}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={(e) => {
+              setAnchor(e.currentTarget)
+              setQuery('')
+              onOpenChange(!open)
+            }}
+          />
+          <Popover anchor={anchor} open={open} onClose={closeFromOutside} align="start" role="dialog" label="Mensagens prontas" className="w-[380px]">
+            {body}
+          </Popover>
+        </>
+      )}
       <QuickReplyFormModal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
         initial={editing}
-        defaultBody={draft.trim()}
+        defaultBody={draft.replace(/(?:^|\s)\/[a-z0-9_-]*$/i, '').trim()}
         onSave={handleSave}
         saving={saving}
         onError={(msg) => toast.error(msg)}
@@ -221,8 +173,11 @@ export function ChatQuickRepliesMenu({ quickReplies, onQuickRepliesChange, onApp
         isOpen={Boolean(confirmDelete)}
         onClose={() => setConfirmDelete(null)}
         onConfirm={handleDelete}
-        title="Excluir mensagem rápida"
-        message={`Remover o atalho "/${confirmDelete?.shortcut}"?`}
+        loading={deleting}
+        loadingLabel="Excluindo"
+        title="Excluir mensagem pronta"
+        message={`"${confirmDelete?.title || `/${confirmDelete?.shortcut}`}" deixa de aparecer para você. As mensagens já enviadas não mudam.`}
+        confirmLabel="Excluir"
       />
     </>
   )

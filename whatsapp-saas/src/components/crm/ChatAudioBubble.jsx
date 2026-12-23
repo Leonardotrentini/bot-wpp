@@ -10,22 +10,18 @@ function formatAudioTime(sec) {
   return `${m}:${String(r).padStart(2, '0')}`
 }
 
-/** Barras estáticas estilo WhatsApp (progresso preenche da esquerda). */
-function StaticWave({ progress, fromMe }) {
-  const bars = useMemo(() => {
-    const pattern = [4, 10, 16, 8, 20, 12, 18, 6, 14, 22, 9, 17, 11, 19, 7, 15, 21, 10, 13, 8, 16, 12, 5, 18, 14, 9, 20, 11]
-    return pattern
-  }, [])
-  const filled = Math.round(progress * bars.length)
+const BARS = [4, 10, 16, 8, 20, 12, 18, 6, 14, 22, 9, 17, 11, 19, 7, 15, 21, 10, 13, 8, 16, 12, 5, 18, 14, 9, 20, 11]
+
+/** Barras fixas: o que já tocou acende da esquerda para a direita. */
+function StaticWave({ progress }) {
+  const filled = Math.round(progress * BARS.length)
 
   return (
-    <div className="flex h-7 flex-1 items-center gap-[2px]" aria-hidden>
-      {bars.map((h, i) => (
+    <div className="flex h-7 flex-1 items-center justify-between" aria-hidden>
+      {BARS.map((h, i) => (
         <span
           key={i}
-          className={`w-[2.5px] rounded-full ${
-            i < filled ? (fromMe ? 'bg-emerald-200/90' : 'bg-sky-300/90') : fromMe ? 'bg-white/25' : 'bg-white/20'
-          }`}
+          className={`w-[2.5px] rounded-full ${i < filled ? 'bg-go' : 'bg-ink3/60'}`}
           style={{ height: `${h}px` }}
         />
       ))}
@@ -34,10 +30,10 @@ function StaticWave({ progress, fromMe }) {
 }
 
 /**
- * Player de áudio estilo WhatsApp (bolha do chat).
- * @param {{ src: string, fromMe?: boolean, durationHint?: number }} props
+ * Tocador de áudio do balão.
+ * @param {{ src: string, durationHint?: number }} props
  */
-export function ChatAudioBubble({ src, fromMe = false, durationHint }) {
+export function ChatAudioBubble({ src, durationHint }) {
   const audioRef = useRef(null)
   const [playing, setPlaying] = useState(false)
   const [current, setCurrent] = useState(0)
@@ -111,37 +107,26 @@ export function ChatAudioBubble({ src, fromMe = false, durationHint }) {
     setCurrent(el.currentTime)
   }
 
-  if (!src) {
+  if (!src || failed) {
     return (
-      <div className="flex min-w-[200px] items-center gap-2 py-1 text-sm text-stone-400">
-        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/25">
-          <Play className="h-4 w-4" />
+      <div className="flex min-w-[200px] items-center gap-2.5 py-1 text-sm text-ink2">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-s3 text-ink3">
+          <Play size={16} strokeWidth={1.8} aria-hidden />
         </span>
-        <span className="italic">Áudio indisponível</span>
-      </div>
-    )
-  }
-
-  if (failed) {
-    return (
-      <div className="flex min-w-[200px] items-center gap-2 py-1 text-sm text-stone-400">
-        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/25">
-          <Play className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <p className="italic">Áudio indisponível</p>
+        <span>Não deu para tocar.</span>
+        {src ? (
           <button
             type="button"
-            className="text-[11px] text-brand-300 underline"
+            className="min-h-9 font-semibold text-go underline underline-offset-2 max-lg:min-h-11"
             onClick={(e) => {
               e.stopPropagation()
               setFailed(false)
               setUseRawSrc((v) => !v)
             }}
           >
-            Tentar novamente
+            Tentar de novo
           </button>
-        </div>
+        ) : null}
       </div>
     )
   }
@@ -150,7 +135,7 @@ export function ChatAudioBubble({ src, fromMe = false, durationHint }) {
   const timeLabel = playing || current > 0 ? formatAudioTime(current) : formatAudioTime(duration)
 
   return (
-    <div className="flex min-w-[220px] max-w-[280px] items-center gap-2.5 py-0.5">
+    <div className="flex w-[238px] max-w-full items-center gap-2.5 py-0.5">
       <audio
         key={playbackSrc || src}
         ref={audioRef}
@@ -173,21 +158,15 @@ export function ChatAudioBubble({ src, fromMe = false, durationHint }) {
       <button
         type="button"
         onClick={togglePlay}
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
-          fromMe ? 'bg-white/15 text-stone-50' : 'bg-white/10 text-stone-100'
-        }`}
-        aria-label={playing ? 'Pausar áudio' : 'Reproduzir áudio'}
+        className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-on-primary transition-colors after:absolute after:-inset-1.5 hover:bg-primary-hover"
+        aria-label={playing ? 'Pausar áudio' : 'Ouvir áudio'}
       >
-        {playing ? <Pause className="h-5 w-5 fill-current" /> : <Play className="ml-0.5 h-5 w-5 fill-current" />}
+        {playing ? <Pause size={16} strokeWidth={1.8} aria-hidden /> : <Play size={16} strokeWidth={1.8} className="ml-0.5" aria-hidden />}
       </button>
-      <div className="min-w-0 flex-1">
-        <button type="button" className="flex w-full items-center" onClick={onSeek} aria-label="Posição do áudio">
-          <StaticWave progress={progress} fromMe={fromMe} />
-        </button>
-        <div className="mt-0.5 flex items-center justify-between gap-2">
-          <span className="text-[11px] tabular-nums text-stone-400">{timeLabel}</span>
-        </div>
-      </div>
+      <button type="button" className="flex min-w-0 flex-1 items-center" onClick={onSeek} aria-label="Ir para um ponto do áudio">
+        <StaticWave progress={progress} />
+      </button>
+      <span className="v-num shrink-0 text-xs text-ink2">{timeLabel}</span>
     </div>
   )
 }

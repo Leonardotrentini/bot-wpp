@@ -51,6 +51,10 @@ async function moveSideTables(tx, { contactId, conversationId, toUserId }) {
     where: { contactId },
     data: { userId: toUserId },
   })
+  await tx.crmOrcamento.updateMany({
+    where: { contactId },
+    data: { userId: toUserId },
+  })
   await tx.metaEventDelivery
     .updateMany({
       where: { contactId },

@@ -1,39 +1,38 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
+import { fieldClass, FieldError, FieldLabel } from './Field.jsx'
 
-export function Input({ label, error, className = '', id, type = 'text', revealable = false, ...props }) {
-  const inputId = id || props.name
+export function Input({ label, error, className = '', id, type = 'text', revealable = false, icon: Icon = null, ...props }) {
+  const autoId = useId()
+  const inputId = id || props.name || autoId
   const canReveal = type === 'password' && revealable
   const [visible, setVisible] = useState(false)
-  const inputType = canReveal && visible ? 'text' : type
 
   return (
-    <label className="block w-full">
-      {label && (
-        <span className="mb-1.5 block text-sm font-medium text-stone-300">{label}</span>
-      )}
-      <div className="relative">
+    <div className="block w-full">
+      {label ? <label htmlFor={inputId}><FieldLabel>{label}</FieldLabel></label> : null}
+      <span className="relative block">
+        {Icon ? <Icon size={18} strokeWidth={1.6} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink3" aria-hidden /> : null}
         <input
           id={inputId}
-          type={inputType}
-          className={`w-full rounded-xl border bg-brand-900/50 px-4 py-2.5 text-sm text-stone-100 placeholder:text-stone-500 outline-none transition focus:border-accent-500/60 focus:ring-2 focus:ring-accent-500/20 max-lg:min-h-11 max-lg:text-base ${
-            canReveal ? 'pr-11' : ''
-          } ${error ? 'border-red-500/60' : 'border-brand-700'} ${className}`}
+          type={canReveal && visible ? 'text' : type}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${inputId}-erro` : undefined}
+          className={`${fieldClass} h-9 px-3 max-lg:h-11 ${Icon ? 'pl-9' : ''} ${canReveal ? 'pr-11' : ''} ${error ? 'border-err' : 'border-field'} ${className}`}
           {...props}
         />
         {canReveal && (
           <button
             type="button"
             onClick={() => setVisible((v) => !v)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-stone-400 transition hover:text-stone-200"
+            className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-lg text-ink3 hover:text-ink"
             aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'}
-            tabIndex={-1}
           >
-            {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            {visible ? <EyeOff size={18} strokeWidth={1.6} /> : <Eye size={18} strokeWidth={1.6} />}
           </button>
         )}
-      </div>
-      {error && <p className="mt-1 text-xs text-red-400">{error}</p>}
-    </label>
+      </span>
+      <FieldError id={`${inputId}-erro`}>{error}</FieldError>
+    </div>
   )
 }
