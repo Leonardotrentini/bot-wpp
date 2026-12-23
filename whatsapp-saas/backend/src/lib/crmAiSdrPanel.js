@@ -187,6 +187,14 @@ function fieldItem(key, extra = {}) {
       value: list.length ? list.map((o) => `${o.nome} (${estado[o.estado]}): ${o.etapas.length} etapa(s)${o.preco ? `, ${require("./offers").dinheiro(o.preco)}` : ""}`) : ["Nenhuma oferta com roteiro: vale o texto de consultoria de sempre."],
     }
   }
+  if (def.type === "campaigns") {
+    const list = Array.isArray(current) ? current : []
+    return {
+      ...base,
+      kind: "list",
+      value: list.length ? list.map((c) => `${c.nome} (${c.ativo ? "ligada" : "desligada"}): “${c.frases.join("” ou “")}”${c.video ? ", com vídeo" : ", sem vídeo"}`) : ["Nenhuma campanha: todo lead recebe a abertura de sempre."],
+    }
+  }
   if (def.type === "long") return { kind: "long", copy: true, ...base, value: String(current ?? "") }
   return { ...base, value: fmtFieldValue(def, current) }
 }
@@ -632,6 +640,14 @@ function buildOffersSection() {
   item.edit.rules = (settingsMod.get()["regras.passagem"] || []).map((r) => ({ key: r.key, nome: r.nome, ativo: r.ativo }))
   item.edit.modelo = settingsMod.offerFromDownsell()
   return { id: "ofertas", title: "Ofertas com roteiro", items: [item] }
+}
+
+function buildCampaignsSection(stages) {
+  const item = fieldItem("campanhas.lista", {
+    note: "Só pega lead novo, cuja primeira mensagem é a frase do anúncio (ou começa com ela). Os outros seguem como sempre. Desligar a campanha não tira do roteiro quem já entrou.",
+  })
+  item.edit.stages = stages
+  return { id: "campanhas", title: "Campanhas", items: [item] }
 }
 
 /** stages = etapas do funil, para o editor avisar quando o nome não existe. */
@@ -1222,6 +1238,7 @@ async function buildSdrPanel(prisma, { userId = cfg.VESTO_USER_ID, organizationI
     buildFollowUpSection(),
     buildQualificationSection(),
     buildOffersSection(),
+    buildCampaignsSection(stages),
     buildRulesSection(stages),
     buildRaulSection(),
     buildAgendaSection(google),

@@ -223,7 +223,12 @@ async function runOpeningFallback(deps, row) {
     data: { status: "cancelled", error: "substituida_pela_abertura_fixa" },
   })
 
+  // Lead do anúncio de uma campanha: a reserva é a abertura dela, com a mesma tag, etapa e roteiro.
+  const campanhas = require("./crmAiSdrCampanhas")
+  const daCampanha = await campanhas.daConversa(prisma, conversation)
+  if (daCampanha?.abrir) await campanhas.iniciar(deps, conversation, daCampanha)
   const s = require("./crmAiSdrSettings").get()
+  const abertura = daCampanha?.abrir ? daCampanha.campanha.abertura : [s["mensagens.msg01"], s["mensagens.msg02"]]
   const now = Date.now()
   const base = {
     userId: conversation.userId,
@@ -232,13 +237,14 @@ async function runOpeningFallback(deps, row) {
     kind: "sdr",
     sourceId: FALLBACK_SOURCE_ID,
   }
-  await prisma.crmDelivery.create({ data: { ...base, body: s["mensagens.msg01"], scheduledAt: new Date(now) } })
-  await prisma.crmDelivery.create({ data: { ...base, body: s["mensagens.msg02"], scheduledAt: new Date(now + 2500) } })
+  for (const [i, body] of abertura.entries()) {
+    await prisma.crmDelivery.create({ data: { ...base, body, scheduledAt: new Date(now + i * 2500) } })
+  }
 
   const name = conversation.contact?.name || "Lead"
   const phone = digits(conversation.contact?.phone || conversation.remoteJid)
   const alertText = [
-    "⚠️ SDR não respondeu em 3 min — mandei a abertura fixa (msg 01 + 02)",
+    "⚠️ SDR não respondeu em 3 min — mandei a abertura fixa " + (daCampanha?.abrir ? `(campanha ${daCampanha.campanha.nome})` : "(msg 01 + 02)"),
     `👤 ${name}`,
     `📱 ${phone ? `+${phone}` : "—"}`,
     `Motivo: ${reason}`,

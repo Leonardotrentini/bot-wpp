@@ -2093,6 +2093,14 @@ export async function handleCrmFailedAlert(id, acao) {
   return { data: { ok: true } }
 }
 
+/** Vídeo "como funciona" de uma campanha: o servidor converte e guarda, por isso o prazo maior. */
+export const uploadSdrCampaignVideo = (payload) =>
+  resolveUseRealApi() ? apiClient.post('/crm/sdr/campanhas/video', payload, { timeout: 300000 }) : Promise.reject(new Error('Indisponível no modo demonstração.'))
+export const getSdrCampaignVideo = (id) =>
+  resolveUseRealApi()
+    ? apiClient.get(`/crm/sdr/campanhas/video/${encodeURIComponent(id)}`, { responseType: 'blob', timeout: 60000 })
+    : Promise.reject(new Error('Indisponível no modo demonstração.'))
+
 /** Pausa de emergência do SDR. */
 export async function setSdrPaused(paused, reason) {
   if (resolveUseRealApi()) return apiClient.post('/crm/sdr/pause', { paused, reason })

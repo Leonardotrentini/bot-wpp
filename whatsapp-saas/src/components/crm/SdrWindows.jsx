@@ -112,7 +112,7 @@ export function PublishModal({ onClose, fields, onPublished }) {
               <Callout tone="warn">
                 <p>Sem efeito agora, mesmo publicado: {[...new Set(inactive.map((f) => plain(f.label)))].join(', ')}.</p>
                 {inactive
-                  .filter((f) => ['ofertas.lista', 'regras.passagem'].includes(f.key))
+                  .filter((f) => ['ofertas.lista', 'regras.passagem', 'campanhas.lista'].includes(f.key))
                   .map((f) => (
                     <p key={f.reason}>{plain(f.reason)}</p>
                   ))}

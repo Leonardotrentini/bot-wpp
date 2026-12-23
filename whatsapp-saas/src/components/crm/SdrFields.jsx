@@ -5,6 +5,7 @@ import { Badge } from '../common/Badge.jsx'
 import { Button, IconButton } from '../common/Button.jsx'
 import { dayTime } from '../../lib/relativeTime.js'
 import { OffersEditor } from './OffersEditor.jsx'
+import { SdrCampaignsEditor } from './SdrCampaignsEditor.jsx'
 import { SdrRulesEditor } from './SdrRulesEditor.jsx'
 import { Callout, Field, Grid, ListEditor, SelectInput, Switch, TextArea, TextInput } from './agentsV2/ui.jsx'
 import { displayValue, hasKey, originText, plain, plainValue, sameDraftValue, sameValue, STRUCTURED } from './sdrText.js'
@@ -174,6 +175,7 @@ function FieldEditor({ item, value, onChange, rules }) {
   if (edit.type === 'bool') control = <Switch checked={Boolean(value)} onChange={onChange} label={value ? 'Ligado' : 'Desligado'} />
   else if (edit.type === 'enum') control = <SelectInput value={value} onChange={(v) => onChange(v ?? '')} options={(edit.options || []).map((o) => ({ value: o.value, label: plain(o.label) }))} />
   else if (edit.type === 'rules') control = <SdrRulesEditor value={value} onChange={onChange} stages={edit.stages || []} />
+  else if (edit.type === 'campaigns') control = <SdrCampaignsEditor value={value} onChange={onChange} stages={edit.stages || []} />
   else if (edit.type === 'offers') control = <OffersEditor value={value} onChange={onChange} rules={rules || edit.rules || []} modelo={edit.modelo || null} />
   else if (edit.type === 'list' || edit.type === 'phones') control = <TextList value={value} onChange={onChange} phones={edit.type === 'phones'} />
   else if (edit.type === 'touches') control = <Touches value={value} onChange={onChange} />

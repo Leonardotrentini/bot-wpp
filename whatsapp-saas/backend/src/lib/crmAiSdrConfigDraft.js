@@ -82,6 +82,7 @@ async function conflictsSince(prisma, baseVersion, diff) {
 async function saveDraft(prisma, { changes = {}, remove = [], actorId = null, actorName = null, channel = "painel" }) {
   const table = tableOf(prisma)
   const userId = cfg().VESTO_USER_ID
+  await require("./crmAiSdrCampanhas").conferirVideos(prisma, changes["campanhas.lista"])
   for (let attempt = 0; attempt < 4; attempt += 1) {
     await settings.refresh(prisma)
     const prev = await getDraft(prisma)

@@ -117,12 +117,13 @@ function openingKind(text) {
 /**
  * Checagem final, antes do envio. Remove da lista os balões de abertura que não podem sair.
  *  - msg 01/02: nunca, se a conversa já tem QUALQUER mensagem nossa, ou se é @lid com gêmeo provável;
- *  - reforço do @: no máximo 1 vez por conversa.
+ *  - reforço do @: no máximo 1 vez por conversa;
+ *  - campanha = os balões são a abertura de uma campanha: mesma regra das msgs 01/02.
  * @returns {Promise<{ parts:string[], dropped:{kind:string,reason:string}[] }>}
  */
-async function openingGuard(prisma, conversation, parts) {
+async function openingGuard(prisma, conversation, parts, { campanha = false } = {}) {
   const list = Array.isArray(parts) ? parts : [parts]
-  const kinds = list.map(openingKind)
+  const kinds = campanha ? list.map(() => "campanha") : list.map(openingKind)
   if (!kinds.some(Boolean)) return { parts: list, dropped: [] }
   const ours = await prisma.crmMessage.findMany({
     where: { conversationId: conversation.id, fromMe: true },
@@ -138,7 +139,7 @@ async function openingGuard(prisma, conversation, parts) {
   const dropped = []
   list.forEach((p, i) => {
     const k = kinds[i]
-    if ((k === "msg01" || k === "msg02") && (hasOurs || twin)) {
+    if (["msg01", "msg02", "campanha"].includes(k) && (hasOurs || twin)) {
       dropped.push({ kind: k, reason: hasOurs ? "conversa_com_historico" : "lid_gemeo" })
       return
     }

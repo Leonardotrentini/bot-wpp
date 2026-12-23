@@ -209,6 +209,11 @@ function createToolSimulator(state) {
         if (!leadAcceptedCall(lastLead?.body, args)) return { ...RAUL_NOT_CONFIRMED }
         return rec(`Enviaria o pacote ao Raul (${maskPhone(s()["raul.telefone"])}), aplicaria PASSADO PRO RAUL e moveria para Agendando`, {}, { avisa: true, tags: ["PASSADO PRO RAUL"], etapa: "Agendando" })
       }
+      case "enviar_video_campanha": {
+        const out = await require("./crmAiSdrCampanhas").planejarVideo(createFakePrisma(state), state.conversation, args, { simulado: true })
+        if (out.ok) rec(`Enviaria o vídeo da campanha antes do texto. Se o vídeo falhasse, sairia: ${out.video.explicacao}`)
+        return { ...out, simulated: true }
+      }
       default:
         return { ok: false, simulated: true, error: `Ferramenta ${name} indisponível na simulação.` }
     }

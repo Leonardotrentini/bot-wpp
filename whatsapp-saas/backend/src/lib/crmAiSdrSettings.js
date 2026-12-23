@@ -13,6 +13,7 @@
 const { AsyncLocalStorage } = require("async_hooks")
 
 const offersLib = require("./offers")
+const campanhasLib = require("./crmAiSdrCampanhas")
 const als = new AsyncLocalStorage()
 const TTL_MS = 20_000
 
@@ -259,6 +260,9 @@ const FIELD_DEFS = [
 
   // ── Ofertas com roteiro (Fase 4). Vazio = vale o texto de downsell de sempre. ──
   { key: "ofertas.lista", section: "ofertas", label: "Ofertas com roteiro", type: "offers" },
+
+  // ── Campanhas por frase do anúncio (crmAiSdrCampanhas.js). Desligada = o lead segue o atendimento de sempre. ──
+  { key: "campanhas.lista", section: "campanhas", label: "Campanhas", type: "campaigns" },
 
   // ── Mensagens (textos fixos) ──
   { key: "mensagens.pedidoLigacao", section: "mensagens", label: "Pedido de ligação (fecha toda resposta com proposta)", type: "long", max: 600 },
@@ -540,6 +544,7 @@ function buildDefaults() {
     "pendencia.janelaInicio": 8,
     "pendencia.janelaFim": 23,
     "ofertas.lista": [],
+    "campanhas.lista": campanhasLib.padrao(),
 
     "mensagens.pedidoLigacao": PEDIDO_LIGACAO,
     "mensagens.confirmacaoLigacao": "Perfeito! O Raul, do nosso time, já vai entrar em contato com você 📞",
@@ -721,6 +726,10 @@ function normalizeValue(def, raw) {
   }
   if (def.type === "rules") {
     const out = require("./crmAiSdrRules").normalizeRules(raw)
+    return out.error ? fail(out.error) : out
+  }
+  if (def.type === "campaigns") {
+    const out = campanhasLib.normalizar(raw)
     return out.error ? fail(out.error) : out
   }
   if (def.type === "offers") {
@@ -1159,6 +1168,7 @@ function warnings(s = get()) {
     out.push(`Regra "${r.nome}": ela tira a passagem fixa da consultoria, mas só vale depois de enviar "${r.condicao.valores.join('" ou "')}", e no modo Manual o SDR não fala preço. Um lead interessado ficaria sem ninguém avisado. Ligue a regra a uma oferta no lugar da consultoria.`)
   }
   out.push(...require("./crmAiSdrAudio").avisos(s))
+  out.push(...campanhasLib.avisos(s))
   if (!s["pendencia.lembrar"]) {
     const { temLembretes, prometeRetorno } = require("./handoffRules")
     const semLembrete = regras.filter((r) => r.ativo && r.acao.parar && !temLembretes(r)).map((r) => `"${r.nome}"`)
@@ -1381,6 +1391,11 @@ function inactiveFields(s = get()) {
   for (const o of s["ofertas.lista"] || []) {
     if (o.estado !== "ligada") add("ofertas.lista", `A oferta "${o.nome}" está ${o.estado === "teste" ? "só em testes: aparece no Testar, não para os leads" : "desligada"}.`)
   }
+  // O modelo que vem pronto nasce desligado de propósito: só avisa depois que alguém mexeu na lista.
+  const mexeu = !sameValue(s["campanhas.lista"], buildDefaults()["campanhas.lista"])
+  for (const c of s["campanhas.lista"] || []) {
+    if (mexeu && !c.ativo) add("campanhas.lista", `A campanha "${c.nome}" está desligada: quem manda a frase dela segue o atendimento de sempre.`)
+  }
   for (const r of (s["regras.passagem"] || []).filter((x) => x.ativo)) {
     const minhas = (s["ofertas.lista"] || []).filter((o) => o.regra === r.key)
     if (minhas.length && !offersLib.ativas(minhas).length) add("regras.passagem", `A regra "${r.nome}" só passa a valer para os leads quando a oferta "${minhas[0].nome}" for ligada.`)
@@ -1413,17 +1428,11 @@ function fuScheduleNew(s = get()) {
 }
 
 /** Frase pronta de anúncio (ex.: "Quero aumentar as vendas da minha empresa!") — não é fala do lead. */
-const normPhrase = (t) =>
-  String(t || "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()
-    .toLowerCase()
+const normPhrase = campanhasLib.normFrase
 function isAdPhrase(text, s = get()) {
   const n = normPhrase(text)
   if (!n) return false
-  return (s["cadencia.frasesAnuncio"] || []).some((p) => normPhrase(p) === n)
+  return (s["cadencia.frasesAnuncio"] || []).some((p) => normPhrase(p) === n) || campanhasLib.ehFraseDeCampanhaLigada(text, s)
 }
 
 function tagMatches(listKey, name, s = get()) {

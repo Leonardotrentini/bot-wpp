@@ -21,6 +21,7 @@ const SECTION_TITLES = {
   follow_up: "Follow-up",
   qualificacao_preco: "Qualificação e preço",
   ofertas: "Ofertas com roteiro",
+  campanhas: "Campanhas",
   regras: "Quando chamar uma pessoa",
   raul: "Passagem pro Raul",
   agenda: "Agenda",

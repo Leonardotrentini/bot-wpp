@@ -18,6 +18,7 @@ const { bumpScheduledAtPastQuietHours, isWithinQuietHours } = require("./flowQui
 
 const CRM_DELIVERY_BATCH = Number(process.env.CRM_DELIVERY_BATCH || 5)
 const CRM_DELIVERY_GAP_MS = Number(process.env.CRM_DELIVERY_GAP_MS || 2000)
+const { SOURCE_VIDEO } = require("./crmAiSdrCampanhas")
 const CRM_DELIVERY_STALE_MS = Number(process.env.CRM_DELIVERY_STALE_MS || 5 * 60 * 1000)
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -135,6 +136,10 @@ async function recoverStaleSendingDeliveries(prisma) {
   await prisma.crmDelivery.updateMany({
     where: { status: "sending", kind: "agent_media", sourceId: "sdr:audio", updatedAt: { lt: cutoff } },
     data: { status: "cancelled", error: "Áudio interrompido.", mediaBase64: null },
+  })
+  await prisma.crmDelivery.updateMany({
+    where: { status: "sending", kind: "agent_media", sourceId: { startsWith: SOURCE_VIDEO }, updatedAt: { lt: cutoff } },
+    data: { status: "cancelled", error: "Vídeo interrompido.", mediaBase64: null },
   })
   const { count } = await prisma.crmDelivery.updateMany({
     where: { status: "sending", updatedAt: { lt: cutoff } },
@@ -364,6 +369,8 @@ async function processOneDelivery(deps, delivery, options = {}) {
     const to = assertOutboundRecipient(conversation)
     const mediaType = delivery.mediaType && delivery.mediaType !== "none" ? delivery.mediaType : "none"
     const hasMedia = ["image", "video", "audio", "document"].includes(mediaType)
+    // Vídeo de campanha do SDR: já convertido no upload e guardado uma vez só (a conversa guarda só a referência).
+    const videoDaCampanha = String(delivery.sourceId || "").startsWith(SOURCE_VIDEO)
     const sendContext = hasMedia ? `mídia (${mediaType})` : "texto"
 
     validateOutboundMediaPayload({
@@ -403,6 +410,7 @@ async function processOneDelivery(deps, delivery, options = {}) {
           mimetype: delivery.mediaMime || undefined,
           caption: delivery.body || undefined,
           fileName: delivery.mediaName || undefined,
+          ...(videoDaCampanha ? { jaConvertido: true } : {}),
         })
       }
     } else {
@@ -416,7 +424,7 @@ async function processOneDelivery(deps, delivery, options = {}) {
 
     const now = new Date()
     const msgType = hasMedia ? mediaType : "text"
-    const mediaB64 = hasMedia ? stripMediaBase64(delivery.mediaBase64) : null
+    const mediaB64 = hasMedia && !videoDaCampanha ? stripMediaBase64(delivery.mediaBase64) : null
     const storedMime = hasMedia
       ? mediaType === "audio"
         ? resp?._vestoAudio?.mimetype || delivery.mediaMime || "audio/ogg; codecs=opus"

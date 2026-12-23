@@ -23,6 +23,7 @@ const { trackEvent } = require("./crmAiSdrLearning")
 const { appendSdrNote } = require("./crmAiSdrNotes")
 const { formatRaulPackage, sendRaulPackage } = require("./crmAiSdrRaul")
 const { alertLeo } = require("./alertRetry")
+const campanhas = require("./crmAiSdrCampanhas")
 
 const TOOL_DEFS = {
   ver_conversa: {
@@ -266,7 +267,7 @@ function leadAcceptedCall(lastLeadText, args = {}) {
 }
 
 /** Ferramentas com os textos em vigor (painel: Mensagens e Passagem pro Raul). */
-function buildSdrTools() {
+function buildSdrTools({ videoCampanha = false } = {}) {
   const st = require("./crmAiSdrSettings").get()
   const defaults = require("./crmAiSdrSettings").buildDefaults()
   const tools = Object.values(TOOL_DEFS).map((t) => {
@@ -281,6 +282,8 @@ function buildSdrTools() {
     copy.function.parameters.properties.scriptText.description = st["raul.scriptConfirmado"]
     return copy
   })
+  // Só em conversa de campanha com vídeo ainda não enviado. Nas outras a lista é a de sempre.
+  if (videoCampanha) tools.push(campanhas.TOOL_DEF)
   return require("./crmAiSdrRules").withRules(tools)
 }
 
@@ -395,6 +398,8 @@ async function executeSdrToolInner(deps, { conversation, toolName, args, state =
     })
     return { ok: true, messages: msgs.reverse() }
   }
+
+  if (name === campanhas.TOOL_VIDEO) return campanhas.planejarVideo(prisma, conversation, args)
 
   if (name === "transcrever_audio") {
     try {

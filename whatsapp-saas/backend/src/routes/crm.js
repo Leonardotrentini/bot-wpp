@@ -609,6 +609,14 @@ function createCrmRouter({ io }) {
       if (midia) return res.json({ kind: mediaKind, mimetype: midia.mime, base64: Buffer.from(midia.dados).toString("base64") })
     }
 
+    // Vídeo de campanha do SDR: idem, guardado uma vez só no painel dele.
+    if (msg.source === "agent_media" && mediaKind === "video") {
+      const { SOURCE_VIDEO } = require("../lib/crmAiSdrCampanhas")
+      const envio = await prisma.crmDelivery.findFirst({ where: { userId: msg.userId, conversationId: msg.conversationId, providerMessageId: msg.messageId, sourceId: { startsWith: SOURCE_VIDEO } }, select: { sourceId: true } })
+      const midia = envio && (await prisma.crmAiSdrMidia.findFirst({ where: { id: envio.sourceId.slice(SOURCE_VIDEO.length), userId: msg.userId } }))
+      if (midia) return res.json({ kind: mediaKind, mimetype: midia.mime, base64: Buffer.from(midia.dados).toString("base64") })
+    }
+
     const conn = await ensureWhatsAppConnected(prisma, msg.userId)
     if (!conn) {
       return res.status(409).json({ error: "WHATSAPP_DISCONNECTED", message: "WhatsApp não está conectado." })
@@ -3883,6 +3891,31 @@ function createCrmRouter({ io }) {
       await settings.refresh(prisma)
       const out = await settings.restoreVersion(prisma, { version, actorId: req.user.sub, actorName: await sdrActorName(req) })
       return res.json({ ok: true, ...out })
+    } catch (err) {
+      return sdrConfigError(res, err)
+    }
+  })
+
+  /** Vídeo "como funciona" de uma campanha: guarda o arquivo e devolve a referência que entra no rascunho. Não envia nada. */
+  router.post("/sdr/campanhas/video", async (req, res) => {
+    if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
+    try {
+      const video = await require("../lib/crmAiSdrCampanhas").salvarVideo(prisma, req.body || {})
+      await auditSdrPanel(req, "sdr_video_campanha_enviado", video)
+      return res.status(201).json({ video })
+    } catch (err) {
+      return sdrConfigError(res, err)
+    }
+  })
+
+  router.get("/sdr/campanhas/video/:id", async (req, res) => {
+    if (!sdrPanelAllowed(req)) return res.status(403).json(SDR_PANEL_FORBIDDEN)
+    try {
+      const { VESTO_USER_ID } = require("../lib/crmAiSdrConfig")
+      const m = await prisma.crmAiSdrMidia.findFirst({ where: { id: req.params.id, userId: VESTO_USER_ID } })
+      if (!m) return res.status(404).json({ error: "NOT_FOUND", message: "Vídeo não encontrado." })
+      res.set({ "Content-Type": m.mime, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" })
+      return res.send(Buffer.from(m.dados))
     } catch (err) {
       return sdrConfigError(res, err)
     }
