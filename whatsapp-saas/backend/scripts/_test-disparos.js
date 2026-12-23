@@ -120,6 +120,7 @@ async function main() {
   const app = express()
   app.use(express.json({ limit: "80mb" }))
   app.use("/crm", require("../src/routes/crm").createCrmRouter({ io: null }))
+  process.env.DISPAROS_ORG_IDS = `${org.id}, ${org2.id}`
   const server = app.listen(0)
   const api = async (u, metodo, caminho, body) => {
     const r = await fetch(`http://localhost:${server.address().port}/crm/disparos${caminho}`, {
@@ -547,6 +548,19 @@ async function main() {
   await prisma.organizationAgentKeys.update({ where: { organizationId: org.id }, data: { monthlyBudgetUsd: 0 } })
   assert.match((await pedir()).erro, /teto mensal/)
   ok("IA usa a chave da empresa, respeita o teto e descarta versão infiel")
+
+  // ——— Liberação por empresa ———
+  const { disparoLiberado } = require("../src/lib/disparoAcesso")
+  process.env.DISPAROS_ORG_IDS = org.id
+  assert.equal((await api(vend, "GET", "")).status, 200)
+  for (const [m, c] of [["GET", ""], ["GET", "/opcoes"], ["POST", ""], ["POST", "/previa"], ["POST", "/variacoes"]]) assert.equal((await api(outro, m, c, m === "POST" ? {} : undefined)).status, 403)
+  delete process.env.DISPAROS_ORG_IDS
+  assert.equal(disparoLiberado(org.id), false)
+  assert.equal(disparoLiberado(null), false)
+  assert.equal(disparoLiberado(require("../src/lib/crmAiSdrConfig").VESTO_ORG_ID), true)
+  process.env.DISPAROS_ORG_IDS = "todas"
+  assert.equal(disparoLiberado(org2.id), true)
+  ok("sem configuração, só a Vesto usa; as outras empresas são barradas no servidor")
 
   server.close()
   evoServer.close()

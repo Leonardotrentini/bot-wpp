@@ -18,6 +18,7 @@ const bcrypt = require("bcryptjs")
 const { z } = require("zod")
 const { createServer } = require("http")
 const { Server } = require("socket.io")
+const { disparoLiberado } = require("./lib/disparoAcesso")
 const { prisma } = require("./lib/prisma")
 const { isPlausibleWhatsAppGroup, cleanupGhostGroups } = require("./lib/groupDiscovery")
 const {
@@ -449,6 +450,7 @@ app.post("/api/auth/register", authRateLimit, async (req, res) => {
       orgId: orgMember?.organizationId || null,
       orgRole: orgMember?.role || null,
       orgName: orgMember?.organization?.name || null,
+      disparos: disparoLiberado(orgMember?.organizationId),
     },
     token,
   })
@@ -493,6 +495,7 @@ app.post("/api/auth/login", authRateLimit, async (req, res) => {
       orgId: orgMember?.organizationId || null,
       orgRole: orgMember?.role || null,
       orgName: orgMember?.organization?.name || null,
+      disparos: disparoLiberado(orgMember?.organizationId),
     },
     token,
   })
@@ -534,6 +537,7 @@ app.get("/api/auth/me", authMiddleware, async (req, res) => {
       orgId: orgMember?.organizationId || null,
       orgRole: orgMember?.role || null,
       orgName: orgMember?.organization?.name || null,
+      disparos: disparoLiberado(orgMember?.organizationId),
       plan: sub ? { id: sub.plan.id, name: sub.plan.name, slug: sub.plan.slug, maxGroups: sub.plan.maxGroups } : null,
     },
   })

@@ -15,6 +15,7 @@ Object.assign(process.env, {
   DATABASE_URL: url,
   PORT: String(PORTA),
   NODE_ENV: "development",
+  DISPAROS_ORG_IDS: "todas",
   JWT_SECRET: "somente-demonstracao-local-0123456789abcdef",
   FRONTEND_URL: "http://localhost:5217",
   EVOLUTION_BASE_URL: `http://127.0.0.1:${PORTA_EVO}`,

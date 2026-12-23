@@ -30,6 +30,8 @@ Limite honesto: o envio usa a Evolution (WhatsApp não oficial). Ritmo e variaç
 10. **Aquecimento** (opcional): limite do dia de 20, 30, 45, 70, 100, 150 e 220 conforme os dias de uso do número nas últimas duas semanas, sem passar do limite escolhido.
 11. **Variações por IA**: usa a chave da própria empresa (Agentes, "Chaves de IA desta empresa") e respeita o teto mensal. Sugestão que muda números, links, nome ou a saída é descartada. A pessoa revisa antes de usar.
 
+12. **Liberação por empresa**: em teste, só a Vesto vê e usa a aba. `DISPAROS_ORG_IDS` no backend aceita ids separados por vírgula, ou `todas`.
+
 ## Alinhamento com o gerador de orçamento
 
 O orçamento em PDF e o registrado à mão gravam no mesmo histórico (`saveContactQuote`, atividade `quote_saved`), e a venda em `purchase_confirmed`. O disparo só lê esses registros, então as duas funções não dependem uma da outra e podem ser publicadas em qualquer ordem. Nos arquivos em comum, cada uma mexe em pontos diferentes.
