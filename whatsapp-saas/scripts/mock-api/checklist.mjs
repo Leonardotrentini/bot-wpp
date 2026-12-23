@@ -12,9 +12,12 @@ const TAREFAS = [
   ['lembrete', 'Hoje às 10:30: confirmar o frete', null], ['orcamento_vencendo', 'Orçamento de R$ 2.480,00 vence em 24/12', null], ['orcamento_parado', 'Orçamento de R$ 1.150,00, sem conversa há 3 dias', null],
   ['pos_venda', 'Comprou há 9 dias', null], ['retomar', 'Sem conversa há 5 dias', null],
 ]
+// Como a IA escreve nas empresas de atacado (null = a tarefa veio só da regra).
+const IA = [null, ['Passar o preço da polo tamanho 44', 'escolhendo', 'Perguntou o tamanho e ninguém respondeu'], null, null, ['Fechar o pagamento de R$ 2.480,00 antes de vencer', 'pagamento', 'Aprovou o orçamento e perguntou se parcela em 3 vezes'], ['Cobrar a resposta do orçamento de 40 camisetas', 'orcamento', 'Recebeu o valor com frete e disse que ia analisar com a sócia'], ['Perguntar como foram as vendas da primeira grade', 'pos_venda', 'Recebeu o pedido na semana passada'], ['Pedir a quantidade e o CEP para calcular o frete', 'falta_dado', 'Gostou do moletom, mas não disse quantas peças quer']]
 const listas = {}
 const listaDe = (id) => (listas[id] ||= TAREFAS.map(([regra, detalhe, ultima], i) => {
   const r = R.REGRAS[regra]; const item = { id: `${id}-${i}`, regra, titulo: r.titulo, prioridade: r.prioridade, detalhe, pontos: pontos[regra], status: 'aberto', origem: null, pontosGanhos: 0, conversationId: 'mock-c1', nome: NOMES[i], ultima }
+  if (IA[i]) Object.assign(item, { titulo: IA[i][0], situacao: R.SITUACOES[IA[i][1]], detalhe: `${detalhe} · ${IA[i][2]}` })
   item.pontosSeManual = R.pontosDaTarefa(item, 'manual')
   if (i === 1) Object.assign(item, { status: 'feito', origem: 'auto', pontosGanhos: item.pontos })
   if (i === 3) Object.assign(item, { status: 'feito', origem: 'manual', pontosGanhos: item.pontosSeManual })
@@ -23,7 +26,7 @@ const listaDe = (id) => (listas[id] ||= TAREFAS.map(([regra, detalhe, ultima], i
 }))
 const ver = (id) => {
   const itens = EMPTY ? [] : listaDe(id); const fechada = R.listaFechada(itens); const bonus = fechada ? pontos.lista_fechada : 0
-  return { hoje: spDay(Date.now()), sequencia: EMPTY ? 0 : 3 + fechada, lista: { geradoEm: new Date().toISOString(), sobraram: EMPTY ? 0 : 4, bonus, fechada, pontos: bonus + itens.reduce((a, i) => a + i.pontosGanhos, 0), itens } }
+  return { hoje: spDay(Date.now()), sequencia: EMPTY ? 0 : 3 + fechada, lista: { geradoEm: new Date().toISOString(), sobraram: EMPTY ? 0 : 4, analisadas: EMPTY ? 0 : 62, bonus, fechada, pontos: bonus + itens.reduce((a, i) => a + i.pontosGanhos, 0), itens } }
 }
 const tabela = () => { const linha = ([chave, r]) => ({ chave, titulo: r.titulo, ajuda: r.ajuda || null, prioridade: r.prioridade || null, pontos: pontos[chave], padrao: r.pontos }); return { tarefas: Object.entries(R.REGRAS).map(linha), resultados: Object.entries(R.RESULTADOS).map(linha) } }
 
