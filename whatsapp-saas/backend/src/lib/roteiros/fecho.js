@@ -11,10 +11,12 @@ function textoComFecho(texto) {
   const s = String(texto || "").trim()
   if (!s || soClique(s)) return s
   // O que está entre colchetes é uma lacuna: ponto dentro dela não separa frase.
-  const frases = s.match(/(?:\[[^\]]*\]|[^.!?\n[])+(?:[.!?]+|\n+|$)/g)?.map((f) => f.trim()).filter(Boolean) || [s]
-  while (frases.length && (OUTRA_ACAO.test(frases.at(-1)) || PEDE_CLIQUE.test(frases.at(-1)) || (frases.length > 1 && /\?$/.test(frases.at(-1))))) frases.pop()
-  const corpo = frases.join(" ").trim()
-  return corpo ? `${corpo}${/[.!?]$/.test(corpo) ? "" : "."} ${FECHO}` : FECHO
+  const frases = s.match(/(?:\[[^\]]*\]|[^.!?\n[])+(?:[.!?]+\s*|\n+|$)/g) || [s]
+  while (frases.length && (OUTRA_ACAO.test(frases.at(-1)) || PEDE_CLIQUE.test(frases.at(-1)) || (frases.length > 1 && /\?\s*$/.test(frases.at(-1))))) frases.pop()
+  const corpo = frases.join("").trim()
+  // Texto em parágrafos continua em parágrafos.
+  const espaco = corpo.includes("\n") ? "\n\n" : " "
+  return corpo ? `${corpo}${/[.!?]$/.test(corpo) ? "" : "."}${espaco}${FECHO}` : FECHO
 }
 
 function roteiroComFecho(r) {

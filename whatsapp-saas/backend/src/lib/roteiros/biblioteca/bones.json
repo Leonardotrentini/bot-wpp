@@ -1,0 +1,765 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido de revenda montado na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos pegando bonés de uma caixa e empilhando na mesa do estoque, uma peça por vez.",
+    "fala": "Quem revende boné monta o pedido assim.",
+    "textoNaTela": "Pedido de revenda"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Boné aba reta preta virado para a câmera, em cima da mesa, com a luz da janela no tecido.",
+    "fala": "Aba reta preta. Vende bem para quem trabalha na obra.",
+    "textoNaTela": "Aba reta preta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão dobra a aba de um trucker de malha e solta, a aba volta sozinha na frente da câmera.",
+    "fala": "Trucker de malha, pra quem passa o dia na rua.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na fita traseira puxada na nuca, depois solta para mostrar o ajuste.",
+    "fala": "Fita ajustável, a cliente ajusta na nuca.",
+    "textoNaTela": "Fita ajustável"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Vista de cima da mesa com as caixas abertas e as peças de cores diferentes lado a lado.",
+    "fala": "Cada modelo entra no pedido com um motivo para girar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesa cheia, câmera parada, um papel escrito à mão encostado numa caixa.",
+    "fala": "Pedido mínimo de [quantidade mínima] peças, valor de [seu preço] por peça.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão apontando para a câmera ao lado da mesa cheia, sem tirar as peças do quadro.",
+    "fala": "Chama no WhatsApp e manda o modelo que você quer.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de boné para revenda. Chama no WhatsApp e escolhe modelo e cor.",
+  "dica": "Monte o pedido na mesa antes de gravar e deixe o celular apoiado numa caixa, para a cena não parar enquanto você arruma as peças.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Uma pessoa segura um boné em cada mão, na altura do peito, olhando para a câmera.",
+    "fala": "Fita que estoura na segunda lavagem, já viu?",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão esquerda mostra o boné de aba curva bege, girando devagar perto da câmera.",
+    "fala": "Essa é aba curva, bege.",
+    "textoNaTela": "Aba curva bege"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão direita mostra o boné de aba reta preta, levantando a aba para a câmera.",
+    "fala": "Essa é aba reta, preta.",
+    "textoNaTela": "Aba reta preta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close curto na fita traseira do boné bege, puxada e solta na nuca.",
+    "fala": "Fita de trás. Puxa aqui e vê o acabamento.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close curto no bordado de patch do boné preto, perto da lente.",
+    "fala": "Bordado de patch. Olha a costura de perto.",
+    "textoNaTela": "Bordado de patch"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Os dois bonés juntos na mesa, lado a lado, com um papel de preço embaixo.",
+    "fala": "Pedido mínimo de [quantidade mínima] peças, [seu preço] cada.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Os dois bonés levantados, um em cada mão, de novo na altura do peito.",
+    "fala": "Vota no grupo: a da esquerda ou a da direita.",
+    "textoNaTela": "Vota no grupo"
+   }
+  ],
+  "legenda": "Fita ou acabamento, qual você olha primeiro? Vota no grupo. Mínimo de [quantidade mínima] peças.",
+  "dica": "Apoie o celular numa mesa com um boné de cada lado do quadro, assim a pessoa não precisa de outra mão para segurar a segunda peça.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das duas mãos segurando um boné em cada uma, uma aba reta e outra curva, na altura do peito.",
+    "fala": "Fica ou vai? Você escolhe no grupo agora.",
+    "textoNaTela": "Fica ou vai?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa olhando para a câmera, boné da mão direita erguido. Close curto da aba reta entra por cima da fala.",
+    "fala": "Esta é aba reta, e a cliente pergunta pela tela de malha.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Troca de mão: boné da esquerda erguido. Close curto do bordado a poucos centímetros da câmera.",
+    "fala": "Esta tem bordado. Chega perto e olha o acabamento.",
+    "textoNaTela": "Olha o bordado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa com as duas peças lado a lado na mesa, olhando para a câmera.",
+    "fala": "A condição vale para as duas: [condição da oferta].",
+    "textoNaTela": "Vale para as duas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa segura as duas peças e aponta para cada uma ao falar.",
+    "fala": "Pode ser para você usar ou para vender na sua banca.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa levanta uma peça de cada vez na frente da câmera e espera.",
+    "fala": "Vota no grupo: a da direita ou a da esquerda?",
+    "textoNaTela": "Vota no grupo"
+   }
+  ],
+  "legenda": "Duas peças, uma aba reta e uma com bordado. Vota no grupo: a da direita ou a da esquerda?",
+  "dica": "Grave a fala primeiro com o celular parado, depois faça os closes das duas peças com o mesmo celular e corte por cima.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Boné trucker preço no fim",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Só mãos, boné trucker de tela em cima da mesa, a aba voltada para a câmera, loja desfocada atrás.",
+    "fala": "O preço só aparece depois de três coisas dessa peça.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa a fita traseira do boné e solta, close na nuca do boné sobre a mesa.",
+    "fala": "Primeira, a fita. Ela ajusta atrás, na nuca.",
+    "textoNaTela": "Primeira, a fita"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Boné virado contra a luz da janela, mão mostrando a trama da tela de malha.",
+    "fala": "Segunda, a tela. Deixa o ar passar na cabeça.",
+    "textoNaTela": "Segunda, a tela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Boné de lado na mesa, mão passando o dedo sobre o bordado do patch.",
+    "fala": "Terceira, o bordado. Olha o acabamento de perto.",
+    "textoNaTela": "Terceira, o bordado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Boné colocado de frente no espelho, mão ajustando a fita na nuca.",
+    "fala": "No espelho, a fita fica assim na cabeça.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Papel escrito à mão encostado no boné sobre a mesa, a caneta aparece no quadro.",
+    "fala": "Preço do boné: [seu preço]. Pedido mínimo de [quantidade mínima] peças.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Boné sobre a mesa, mão apontando o papel de preço para a câmera.",
+    "fala": "Me fala o modelo, a cor e a quantidade no WhatsApp.",
+    "textoNaTela": "Manda modelo e cor"
+   }
+  ],
+  "legenda": "Boné trucker de tela com fita traseira. Preço e pedido mínimo chegam pelo WhatsApp.",
+  "dica": "Grave as mãos e o papel com a mesma luz, depois grave a narração num lugar quieto para a voz não pegar o barulho da loja.",
+  "nota": 6
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim olhar",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Cliente de costas com três bonés empilhados no braço. Ela vira para a câmera e levanta o de cima.",
+    "fala": "Só vim olhar, viu.",
+    "textoNaTela": "Cliente: só vim olhar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Balcão visto de frente, com o vendedor do outro lado e o celular apoiado. Ele segura um boné de tela de malha perto da câmera e puxa a malha com o dedo.",
+    "fala": "Essa é a malha, pode puxar.",
+    "textoNaTela": "Vendedor"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cliente troca de lado. Põe o boné de aba curva, aperta o aro na testa e faz careta.",
+    "fala": "Esse aperta na testa.",
+    "textoNaTela": "Cliente: aba curva"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Vendedor troca de lado. Segura um boné com fita traseira e puxa a fita na nuca até fechar.",
+    "fala": "Esse tem fita atrás, ajusta aqui.",
+    "textoNaTela": "Vendedor: fita traseira"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Cliente pega mais um boné de tela de malha e coloca na sacola sem tirar o da cabeça. A sacola já está cheia no balcão.",
+    "fala": "Só vim olhar mesmo, viu.",
+    "textoNaTela": "Cliente: sacola cheia"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Vendedor puxa a sacola para perto e olha para a câmera.",
+    "fala": "Responde no grupo com seu tamanho e a cor.",
+    "textoNaTela": "Responde: tamanho e cor"
+   }
+  ],
+  "legenda": "Entrou só pra olhar? Responde no grupo com seu tamanho e a cor.",
+  "dica": "Como são duas pessoas e um celular, grave com o celular parado no balcão e troque de lado na frente da câmera; escreva na tela quem está falando.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Quinto boné",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na cabeça de quem está de frente para a câmera. Ele põe um boné de aro fixo e o boné desce até a sobrancelha. A mão segura a aba.",
+    "fala": "Quinto boné. Ainda não achei.",
+    "textoNaTela": "Quinto boné"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma pessoa diante de um espelho, com uma pilha de bonés na mesa. Ele põe o segundo, a aba cai e tampa um olho. A cara é de quem não acredita.",
+    "fala": "Esse cai pra frente.",
+    "textoNaTela": "Cai pra frente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ele pega o terceiro, aperta o aro e leva a mão à testa, com a cara fechada.",
+    "fala": "Esse aperta na testa.",
+    "textoNaTela": "Aperta na testa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Ele volta à mesa, pega o boné de fita traseira e puxa a fita na nuca até fechar. A cabeça balança e o boné fica.",
+    "fala": "Esse tem fita atrás. Fica.",
+    "textoNaTela": "Fita traseira"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Ele tira os outros bonés da cabeça, deixa na mesa e fica só com o da fita. Olha para a câmera e ajeita a aba.",
+    "fala": "Esse eu levo. Não tenho mais paciência.",
+    "textoNaTela": "Esse eu levo"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Ele aponta para a câmera com o boné da fita na cabeça.",
+    "fala": "Me chama no WhatsApp com seu tamanho.",
+    "textoNaTela": "WhatsApp [seu número]"
+   }
+  ],
+  "legenda": "Experimentou cinco e saiu com o primeiro? Me chama no WhatsApp com seu tamanho.",
+  "dica": "Como é uma pessoa só, apoie o celular numa pilha de caixas, aperte gravar antes de cada tentativa e troque de boné sem cortar o cenário.",
+  "nota": 6
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão abre a caixa de papelão em cima da mesa, boné dentro embrulhado em papel, close.",
+    "fala": "Esse pedido eu confiro antes de fechar a caixa.",
+    "textoNaTela": "Confiro antes de fechar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão vira o boné do avesso e a câmera fecha na costura interna.",
+    "fala": "Vira do avesso e olha a costura.",
+    "textoNaTela": "Costura conferida por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Etiqueta de tamanho e cor sendo conferida ao lado do pedido escrito num papel.",
+    "fala": "Tamanho e cor batem com o papel.",
+    "textoNaTela": "Confere com o pedido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Aba dobrada com cuidado e papel de seda entrando por cima, close nas mãos.",
+    "fala": "Aba dobrada, papel por cima, para não amassar.",
+    "textoNaTela": "Papel protege a aba"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caixa sendo fechada com fita adesiva, close nas mãos.",
+    "fala": "Embalo em [tipo de embalagem] e fecho.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão segura a caixa fechada, câmera no rosto, olhando para a câmera.",
+    "fala": "Quer algum modelo desse? Me responde no grupo.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Antes de fechar cada caixa, eu confiro tamanho, cor e costura. Quer algum modelo? Me responde no grupo.",
+  "dica": "Grave com o celular apoiado numa caixa e só as mãos em cena, sem mostrar rosto, para ninguém precisar filmar por você.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Fita, aba e bordado",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na nuca. Mão puxa a fita traseira do boné de aba reta até ajustar, depois solta.",
+    "fala": "Aperta na testa? Puxa a fita comigo.",
+    "textoNaTela": "Fita ajustável na nuca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano do busto. Mão afrouxa a fita, depois aperta de novo até ficar firme na cabeça.",
+    "fala": "Afrouxo e aperto. Você ajusta do seu tamanho.",
+    "textoNaTela": "Ajusta do seu jeito"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Boné com aba curva dobrada na mão. A mão solta a aba e a câmera fecha na aba voltando sozinha.",
+    "fala": "Dobro a aba e solto. Ela volta sozinha.",
+    "textoNaTela": "Aba volta sozinha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do bordado da frente, com a câmera bem perto. O boné gira devagar na luz do dia.",
+    "fala": "Esse bordado você olha de perto antes de levar.",
+    "textoNaTela": "Bordado de perto"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Boné levantado na altura do rosto, olhando para a câmera.",
+    "fala": "Me fala o modelo e a cor no WhatsApp.",
+    "textoNaTela": "Modelo e cor no WhatsApp"
+   }
+  ],
+  "legenda": "Fita que ajusta, aba que volta e bordado que você vê de perto. Me fala o modelo e a cor no WhatsApp [seu número].",
+  "dica": "Apoie o celular na altura dos olhos e grave cada gesto em plano fechado, sem trocar de posição no meio do teste.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do boné no dia a dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na nuca. Mão puxa a fita traseira até apertar, sem corte.",
+    "fala": "Puxa a fita aqui.",
+    "textoNaTela": "Fita puxada na nuca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano do busto, boné na cabeça. Balança a cabeça para os dois lados, sem corte.",
+    "fala": "Agora eu balanço a cabeça.",
+    "textoNaTela": "Balança a cabeça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano do corpo inteiro. Dobra a aba para baixo com as duas mãos, solta, sem corte.",
+    "fala": "A aba dobra e volta.",
+    "textoNaTela": "Aba dobra e volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close na tela de malha atrás da cabeça, com a luz do sol passando pela malha.",
+    "fala": "Olha a malha.",
+    "textoNaTela": "Malha de trás, na luz"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Plano do rosto, boné no lugar, olhando para a câmera.",
+    "fala": "Me fala o modelo e a cor no WhatsApp.",
+    "textoNaTela": "Modelo e cor no WhatsApp"
+   }
+  ],
+  "legenda": "Boné [nome do modelo]: fita que ajusta, aba que volta e malha atrás. Me fala o modelo e a cor no WhatsApp [seu número].",
+  "dica": "Apoie o celular num espelho ou numa caixa, no mesmo lugar, e grave cada ação inteira de uma vez, sem parar no meio.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Boné: tamanho sem chute",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Boné de aba reta na mão, com a fita métrica enrolada ao lado, tudo virado para a câmera.",
+    "fala": "Comprou tamanho único e não fechou? Meça antes.",
+    "textoNaTela": "Meça antes de pedir"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da fita métrica rente à testa, logo acima da sobrancelha, com a mão segurando a ponta no lugar.",
+    "fala": "Fita rente à testa, logo acima da sobrancelha.",
+    "textoNaTela": "Rente à testa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do número marcado na fita, com a mão anotando num papel ao lado.",
+    "fala": "Anota o número e compara com a [tabela de medidas].",
+    "textoNaTela": "Compara com a tabela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da fita traseira do boné. A mão puxa a fita e a câmera fica no ajuste até o fim do movimento.",
+    "fala": "Se tem fita atrás, ela ajusta. Se é aro, a medida manda.",
+    "textoNaTela": "Fita ou aro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Boné vestido em alguém de frente, depois a pessoa vira de lado mostrando a fita de trás fechada. Se for você, celular apoiado e filmado de frente e de lado.",
+    "fala": "Esse é [tamanho da peça]. Veja a aba reta e a testa livre.",
+    "textoNaTela": "Vestido, de frente e de lado"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Boné na mão, parado na frente da câmera, com o texto de contato embaixo.",
+    "fala": "Manda a sua medida pelo WhatsApp [seu número].",
+    "textoNaTela": "Manda a medida"
+   }
+  ],
+  "legenda": "Comprou e não fechou? Antes de pedir, meça a testa rente, logo acima da sobrancelha, e compare com a [tabela de medidas]. Manda a sua medida pelo WhatsApp [seu número]. Exemplo: [tamanho da peça].",
+  "dica": "Antes de gravar, meça a sua própria cabeça com a fita e confirme que a marcação bate com a [tabela de medidas]; se for você na cena, filme de frente e depois de lado com o celular apoiado numa caixa, sem trocar de celular.",
+  "nota": 6.8
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Boné: dúvidas respondidas na peça",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de boné de aba reta na mão, com a tela de malha virada para a câmera. Fundo da loja desfocado. Só as mãos aparecem.",
+    "fala": "Esse boné aperta na testa ou cai para frente?",
+    "textoNaTela": "Aperta ou cai?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da fita traseira por dentro do boné. A mão puxa a fita devagar até ela fechar na nuca e a aba fica no lugar.",
+    "fala": "A fita de trás segura a cabeça. Puxo e vejo ela fechar.",
+    "textoNaTela": "Fita traseira: ajuste"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Boné dobrado ao meio na mão, com a aba amassada em close. A mão desdobra e solta, e a câmera mostra a aba como ficou.",
+    "fala": "Dobro a aba e solto. Olha a forma que ela fica.",
+    "textoNaTela": "Amassa na mochila?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do bordado de frente. A unha passa de leve sobre o bordado, sem pressionar, e a câmera fica parada.",
+    "fala": "Passo a unha no bordado. Olha o que ela faz com a linha.",
+    "textoNaTela": "Bordado: teste da unha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Boné contra a luz da janela, close na tela de malha. A câmera fica parada para os furos aparecerem.",
+    "fala": "Olha a malha contra a luz. Dá para ver os furos.",
+    "textoNaTela": "Malha contra a luz"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Boné parado na frente da câmera, com o texto de contato aparecendo embaixo.",
+    "fala": "Manda o modelo no WhatsApp [seu número].",
+    "textoNaTela": "WhatsApp [seu número]"
+   }
+  ],
+  "legenda": "Aperta na testa ou cai para frente? Mostro a fita, a aba, o bordado e a malha na peça, sem enrolação. Manda o modelo no WhatsApp [seu número].",
+  "dica": "Teste cada cena com o boné que vai aparecer antes de gravar; se a aba não voltar à forma ou o bordado soltar, troque a fala daquela cena pelo que você viu de fato. Apoie o celular numa caixa, na altura da mão, e fale em voz alta sem sair do quadro.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Boné por dentro, para o grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Você olha para a câmera com o boné virado do avesso na mão, a parte de dentro voltada para a lente. Celular apoiado numa caixa.",
+    "fala": "Boné bonito, mas e a fita de dentro?",
+    "textoNaTela": "E a fita de dentro?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da fita traseira por dentro. A mão puxa a fita de leve até o ponto em que ela para na nuca. A câmera fica parada.",
+    "fala": "Puxo a fita de leve e vejo onde ela para na nuca.",
+    "textoNaTela": "Fita: onde para"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da costura do avesso, com a luz da loja nas linhas. A câmera acompanha a linha de ponta a ponta.",
+    "fala": "Costura do avesso. Passo o dedo para ver ponta solta.",
+    "textoNaTela": "Ponta solta?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do bordado da frente. Você passa a unha de leve por cima, sem pressionar.",
+    "fala": "Na frente, o bordado. Passo a unha e vejo se firma.",
+    "textoNaTela": "Bordado ao toque"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Boné de lado no balcão, girado devagar para a aba aparecer em close.",
+    "fala": "Curva fica mais perto do rosto. Reta sai mais alta.",
+    "textoNaTela": "Aba: curva ou reta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Etiqueta de preço e tamanho virada para a câmera, com o boné ao lado no balcão.",
+    "fala": "Sai por [seu preço], tamanho [tamanho da peça].",
+    "textoNaTela": "[seu preço] | [tamanho da peça]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Você olha para a câmera, com o boné na outra mão.",
+    "fala": "Responde aqui no grupo: qual cor você quer?",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Boné pelo avesso: fita, costura, bordado e aba, do jeito que chega na sua mão. Preço: [seu preço]. Tamanho: [tamanho da peça]. Qual cor você quer? Responde aqui no grupo.",
+  "dica": "Grave com o celular apoiado numa caixa, na altura do peito, e trave o foco no boné; para o close da costura, aproxime a lente com a mão que segura a peça, sem chamar ninguém para segurar o celular.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio com bonés",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos fechando a caixa de papelão em cima da mesa de envio, um boné de aba reta aparecendo pela fresta",
+    "fala": "Esse boné de aba reta sai daqui hoje.",
+    "textoNaTela": "Sai daqui hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos dobrando a aba de um boné preto e colocando dentro de saco plástico, etiqueta do pedido com o nome do cliente tapado com fita",
+    "fala": "Aba dobrada, saco fechado, nome do cliente tapado.",
+    "textoNaTela": "Pedido real, nome tapado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caixa aberta na prateleira com bonés de cores diferentes, câmera passando devagar por cima",
+    "fala": "Tela de malha, aba curva, aba reta, tudo na mesma caixa.",
+    "textoNaTela": "Modelos misturados na caixa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Fita traseira de um boné puxada pela mão em cima da mesa, aperta e solta",
+    "fala": "Olha a fita sendo puxada, do jeito que a cliente vai usar.",
+    "textoNaTela": "Fita puxada na nuca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão medindo a fita de um boné na própria testa, câmera perto do rosto da mão",
+    "fala": "Aro de [medida do aro], confere na etiqueta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segurando celular com a conversa do WhatsApp aberta sobre a mesa de envio",
+    "fala": "Manda o modelo que você quer no WhatsApp.",
+    "textoNaTela": "Manda o modelo no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de hoje saindo da mesa de envio. Bonés de aba reta e aba curva, tela de malha, modelos misturados na mesma caixa. Aro de [medida do aro]. Manda o modelo no WhatsApp.",
+  "dica": "Grave só em dia de envio real, com pedido de verdade na mesa, e tape o nome e o endereço com fita antes de filmar.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça já usada",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano fixo de cima sobre uma mesa de madeira, dois bonés lado a lado, um com a aba torta e outro novo ao lado",
+    "fala": "Esse já rodou [tempo de uso] no trabalho.",
+    "textoNaTela": "Rodou [tempo de uso] no trabalho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na fita traseira dos dois bonés, mãos puxando cada uma na nuca",
+    "fala": "A fita é onde mais aparece o uso, olha o de cada lado.",
+    "textoNaTela": "Fita: onde aparece o uso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Aba dobrada de cada boné e soltando devagar sobre a mesa",
+    "fala": "Aba dobrada e solta, cada um volta de um jeito.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na tela de malha de cada boné perto da janela, luz do dia",
+    "fala": "Tela perto da janela, a luz passa por ela.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close no bordado dos dois lado a lado, mão passando o dedo no relevo de cada um",
+    "fala": "Passa o dedo no bordado dos dois, sente se o relevo ficou.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mãos segurando a aba de frente dos dois bonés, câmera fixa",
+    "fala": "Olha a aba de frente, qual deles ainda está reta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close na tela do celular com a conversa do WhatsApp aberta",
+    "fala": "Me fala tamanho e cor no WhatsApp.",
+    "textoNaTela": "Tamanho e cor no WhatsApp"
+   }
+  ],
+  "legenda": "Dois bonés lado a lado: um usado por [tempo de uso], outro novo. Compara a fita, a aba, a tela e o bordado. Me fala tamanho e cor no WhatsApp.",
+  "dica": "Use uma peça que a própria loja usou de verdade e filme o uso real sem encenar; se a peça não foi usada, não grave a comparação.",
+  "nota": 6.1
+ }
+]

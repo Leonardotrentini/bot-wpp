@@ -1,304 +1,933 @@
 [
-  {
-    "tipo": "oferta",
-    "destino": "anuncio",
-    "titulo": "A primeira sacolinha",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "A mão enfia a última legging em uma sacola cheia e ergue a sacola na frente da câmera.",
-        "fala": "[valor do pedido mínimo]: é quanto custa sair com essa sacolinha.",
-        "textoNaTela": "Pra vender na academia"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A sacola é virada em cima do balcão. As peças se espalham com as etiquetas de tamanho à vista.",
-        "fala": "Virei tudo. Tamanho e modelo, você mistura assim: [sua regra de mistura].",
-        "textoNaTela": "Montando o pedido"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "As mãos pegam a legging preta, puxam o cós e soltam bem perto da câmera.",
-        "fala": "Legging preta: puxei o cós, soltei, voltou pro lugar.",
-        "textoNaTela": "Pra quem não larga a preta"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "A mão pega o conjunto mais claro da sacola, entra na perna da legging e estica o tecido contra a janela.",
-        "fala": "E a mais clara da sacola: estiquei na janela, e a mão não aparece.",
-        "textoNaTela": "Sua cliente vai testar igual"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "A pessoa que grava aparece devolvendo as peças para a sacola.",
-        "fala": "O mínimo é esse porque [motivo do valor].",
-        "textoNaTela": "Dito antes de você perguntar"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 6,
-        "imagem": "A mesma pessoa, de rosto na câmera, com a arara da loja atrás, cola a etiqueta de envio em um pacote.",
-        "fala": "Primeira compra dá medo, eu sei. Quem te atende sou eu, e sai em [seu prazo].",
-        "textoNaTela": "Prazo combinado antes"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "Mão fecha a sacola e desliza ela na direção da câmera.",
-        "fala": "Me chama no WhatsApp e escreve sacolinha.",
-        "textoNaTela": "Eu respondo com os modelos"
-      }
-    ],
-    "legenda": "Primeira compra pra revender na academia? Vê o que cabe no pedido mínimo, como mistura e quem te atende. Me escreve: sacolinha.",
-    "dica": "Fala com revendedora. As peças da sacola precisam somar o valor dito no começo. Quem aparece deve ser quem responde o WhatsApp. Faça o teste da janela antes de gravar: se a mão aparecer na peça clara, troque de peça.",
-    "nota": 9.1
-  },
-  {
-    "tipo": "humor",
-    "destino": "grupo",
-    "titulo": "O treino de perna no provador",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 3,
-        "imagem": "Cortina do provador fechada. Por baixo dela, só os pés de tênis e os joelhos descendo em um agachamento.",
-        "fala": "Cliente: Só vou ver se essa legging desce.",
-        "textoNaTela": "Provador, início da tarde"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "A vendedora, com cabides no braço, vê os pés virarem e outro agachamento.",
-        "fala": "Cliente: Agora de costas, só pra garantir.",
-        "textoNaTela": "Vendedora aguardando"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Uma mão sai pela cortina e pega a mesma legging em outra cor.",
-        "fala": "Cliente: Me dá a outra cor. Tem que testar também.",
-        "textoNaTela": "Critério técnico"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Os pés agora fazem agachamentos rápidos. A cortina balança. A vendedora se aproxima, preocupada.",
-        "fala": "Vendedora: Amiga, tá tudo bem aí dentro?",
-        "textoNaTela": "Barulho de treino"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A cortina abre. A cliente aparece ofegante, cabelo bagunçado, apoiada na parede, cós no lugar.",
-        "fala": "Cliente: A legging não desceu. Quem não sobe mais sou eu.",
-        "textoNaTela": "Resultado do teste"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "No balcão, ela entrega as duas leggings e senta no banco mais próximo.",
-        "fala": "Cliente: Vou levar as duas. E perna, hoje, já tá paga.",
-        "textoNaTela": "Treino concluído"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "A vendedora vira para a câmera, segurando as leggings.",
-        "fala": "E você, faz quantos agachamentos no provador? Responde aqui.",
-        "textoNaTela": "Vale contar os de costas"
-      }
-    ],
-    "legenda": "O treino de perna mais honesto da semana foi no provador. Quantos agachamentos você faz antes de aprovar uma legging?",
-    "dica": "Fala com a consumidora que está no grupo. Só pés e joelhos até a cortina abrir. Quem interpreta precisa sair mesmo ofegante: faça os agachamentos antes de gravar.",
-    "nota": 9
-  },
-  {
-    "tipo": "diferenciais",
-    "destino": "anuncio",
-    "titulo": "Me dá a mais clara",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Pilha de leggings no balcão. A mão empurra a preta para o lado e puxa a mais clara de baixo.",
-        "fala": "Testar transparência com a preta é fácil. Me dá a mais clara.",
-        "textoNaTela": "A cor que dá medo"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Close da mão por dentro da perna da legging, tecido esticado contra a janela.",
-        "fala": "Estiquei com a mão dentro. É isso que aparece.",
-        "textoNaTela": "Tecido esticado"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "No corpo, agachamento de lado, perto da janela, câmera parada na altura do joelho.",
-        "fala": "Agora no agachamento, do lado da janela, sem filtro.",
-        "textoNaTela": "Luz de verdade"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Close do cós sendo puxado para longe da barriga e solto. Depois ela senta e levanta.",
-        "fala": "Puxei o cós, soltei, sentei. Vê se ele enrolou.",
-        "textoNaTela": "Cós alto"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "O celular entra no bolso lateral e ela faz polichinelos, corpo inteiro no quadro.",
-        "fala": "Celular no bolso e polichinelo. Se cair, você vai ver.",
-        "textoNaTela": "Bolso com peso"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Ela tira o celular do bolso, mostra para a câmera e puxa o tecido claro da perna.",
-        "fala": "É a mesma legging do começo. Volta o vídeo se quiser.",
-        "textoNaTela": "Uma peça, três testes"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "A pilha de cores volta para o quadro e a mão passa por cima dela.",
-        "fala": "Me chama no WhatsApp e diz qual cor você quer ver agachando.",
-        "textoNaTela": "Escolhe a mais difícil"
-      }
-    ],
-    "legenda": "Legging preta passa em qualquer teste. Por isso o vídeo é com a mais clara da pilha. Qual cor você quer ver agachando?",
-    "dica": "Fala com quem treina. Use uma peça com bolso e grave do agachamento ao polichinelo sem trocar de legging. Se a clara falhar no teste, escolha outro produto para este roteiro.",
-    "nota": 9.2
-  },
-  {
-    "tipo": "detalhes",
-    "destino": "produto",
-    "titulo": "Legging pelo lado que encosta em você",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "A legging é virada do avesso em um movimento e jogada aberta no balcão. O dedo bate na costura.",
-        "fala": "Se a legging te assa, o problema tá deste lado aqui.",
-        "textoNaTela": "Avesso primeiro"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Close do dedo passando devagar pela costura entre as pernas, ida e volta.",
-        "fala": "Costura da coxa: passei o dedo, fui e voltei, não enroscou.",
-        "textoNaTela": "Onde mais encosta"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Duas partes da coxa da legging são esfregadas uma na outra, bem perto da câmera.",
-        "fala": "Agora coxa com coxa, igual na caminhada, por [tempo do teste].",
-        "textoNaTela": "O lugar da bolinha"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "A mão alisa a área esfregada e a aproxima da lente.",
-        "fala": "E o tecido ficou assim: [o que você viu].",
-        "textoNaTela": "Depois do atrito"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "No corpo, a mão puxa o cós e solta. Ela agacha, levanta, e a câmera fecha no cós.",
-        "fala": "Puxei o cós, soltei, agachei. Ficou no lugar, sem enrolar.",
-        "textoNaTela": "Cós alto no agachamento"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mão entra na perna da legging, abre os dedos e estica o tecido contra a janela.",
-        "fala": "Agora mão por dentro, esticando na janela: [o que aparece].",
-        "textoNaTela": "O que se vê no agachamento"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Close da etiqueta de composição, e a mão estica o tecido na largura e no comprimento.",
-        "fala": "Na etiqueta: [composição da peça]. Estica pros dois lados e volta.",
-        "textoNaTela": "Lê comigo"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "A legging volta para o lado certo, de frente, com o cós na altura da cintura de quem segura.",
-        "fala": "Me manda seu tamanho que eu te mostro as cores que tem nele.",
-        "textoNaTela": "Só o tamanho"
-      }
-    ],
-    "legenda": "Costura da coxa, cós no agachamento e a mão contra a janela. O avesso é o lado que passa o treino com você. Me manda seu tamanho.",
-    "dica": "Fala com quem treina ou caminha. Marque no relógio o tempo real do teste e conte o que viu, mesmo que apareça algum pelinho. Faça o teste da janela na cor mais clara que você vende desse modelo.",
-    "nota": 9
-  },
-  {
-    "tipo": "prova",
-    "destino": "grupo",
-    "titulo": "A conversa que começou com medo",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Celular apoiado em uma pilha de leggings, com nome e foto cobertos. O dedo rola a conversa para cima até a primeira mensagem.",
-        "fala": "Antes da primeira legging, essa revendedora me escreveu: [dúvida real dela].",
-        "textoNaTela": "Conversa autorizada"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Close na resposta enviada: o vídeo de alguém da loja agachando com a legging. O dedo dá o play.",
-        "fala": "Respondi com a legging no corpo, agachando. Tá aqui o vídeo.",
-        "textoNaTela": "Dúvida se responde vestindo"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "O dedo desce a conversa e para no primeiro pedido, com valores cobertos.",
-        "fala": "Aí ela arriscou: [o que ela comprou].",
-        "textoNaTela": "Primeira compra"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "O dedo para na mensagem que ela mandou ao receber. A tela fica parada o tempo de ler.",
-        "fala": "Quando chegou na mão dela, veio isso: [mensagem real dela].",
-        "textoNaTela": "Escrito por ela"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "O dedo desce até o pedido mais novo. A outra mão puxa da pilha a legging que aparece nele.",
-        "fala": "E olha quem voltou pra buscar mais: [modelo que ela repetiu].",
-        "textoNaTela": "Mesma conversa, mais embaixo"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A legging repetida é esticada com as mãos e colocada na sacola de envio.",
-        "fala": "É essa aqui. Já tô separando os tamanhos das alunas dela.",
-        "textoNaTela": "Vai pra academia"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "A pessoa vira o celular para baixo e olha para a câmera.",
-        "fala": "E você, qual foi seu maior medo na primeira compra? Conta aqui.",
-        "textoNaTela": "Pode falar, a gente aguenta"
-      }
-    ],
-    "legenda": "Do medo da primeira mensagem até o pedido repetido, na mesma conversa. Qual foi o seu maior medo quando comprou pra revender?",
-    "dica": "Fala com revendedora. Só grave com conversa real, em que houve vídeo de resposta, entrega e recompra, e com autorização dela. Cubra nome, foto, telefone e valores. Se ela não vende em academia, troque \"alunas\" por \"clientes\".",
-    "nota": 9
-  }
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "titulo": "A primeira sacolinha",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "A mão enfia a última legging em uma sacola cheia e ergue a sacola na frente da câmera.",
+    "fala": "[valor do pedido mínimo]: é quanto custa sair com essa sacolinha.",
+    "textoNaTela": "Pra vender na academia"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A sacola é virada em cima do balcão. As peças se espalham com as etiquetas de tamanho à vista.",
+    "fala": "Virei tudo. Tamanho e modelo, você mistura assim: [sua regra de mistura].",
+    "textoNaTela": "Montando o pedido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "As mãos pegam a legging preta, puxam o cós e soltam bem perto da câmera.",
+    "fala": "Legging preta: puxei o cós, soltei, voltou pro lugar.",
+    "textoNaTela": "Pra quem não larga a preta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A mão pega o conjunto mais claro da sacola, entra na perna da legging e estica o tecido contra a janela.",
+    "fala": "E a mais clara da sacola: estiquei na janela, e a mão não aparece.",
+    "textoNaTela": "Sua cliente vai testar igual"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "A pessoa que grava aparece devolvendo as peças para a sacola.",
+    "fala": "O mínimo é esse porque [motivo do valor].",
+    "textoNaTela": "Dito antes de você perguntar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "A mesma pessoa, de rosto na câmera, com a arara da loja atrás, cola a etiqueta de envio em um pacote.",
+    "fala": "Primeira compra dá medo, eu sei. Quem te atende sou eu, e sai em [seu prazo].",
+    "textoNaTela": "Prazo combinado antes"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão fecha a sacola e desliza ela na direção da câmera.",
+    "fala": "Me chama no WhatsApp e escreve sacolinha.",
+    "textoNaTela": "Eu respondo com os modelos"
+   }
+  ],
+  "legenda": "Primeira compra pra revender na academia? Vê o que cabe no pedido mínimo, como mistura e quem te atende. Me escreve: sacolinha.",
+  "dica": "Fala com revendedora. As peças da sacola precisam somar o valor dito no começo. Quem aparece deve ser quem responde o WhatsApp. Faça o teste da janela antes de gravar: se a mão aparecer na peça clara, troque de peça.",
+  "nota": 9.1
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "titulo": "O treino de perna no provador",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Cortina do provador fechada. Por baixo dela, só os pés de tênis e os joelhos descendo em um agachamento.",
+    "fala": "Cliente: Só vou ver se essa legging desce.",
+    "textoNaTela": "Provador, início da tarde"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "A vendedora, com cabides no braço, vê os pés virarem e outro agachamento.",
+    "fala": "Cliente: Agora de costas, só pra garantir.",
+    "textoNaTela": "Vendedora aguardando"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Uma mão sai pela cortina e pega a mesma legging em outra cor.",
+    "fala": "Cliente: Me dá a outra cor. Tem que testar também.",
+    "textoNaTela": "Critério técnico"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Os pés agora fazem agachamentos rápidos. A cortina balança. A vendedora se aproxima, preocupada.",
+    "fala": "Vendedora: Amiga, tá tudo bem aí dentro?",
+    "textoNaTela": "Barulho de treino"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A cortina abre. A cliente aparece ofegante, cabelo bagunçado, apoiada na parede, cós no lugar.",
+    "fala": "Cliente: A legging não desceu. Quem não sobe mais sou eu.",
+    "textoNaTela": "Resultado do teste"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "No balcão, ela entrega as duas leggings e senta no banco mais próximo.",
+    "fala": "Cliente: Vou levar as duas. E perna, hoje, já tá paga.",
+    "textoNaTela": "Treino concluído"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A vendedora vira para a câmera, segurando as leggings.",
+    "fala": "E você, faz quantos agachamentos no provador? Responde aqui.",
+    "textoNaTela": "Vale contar os de costas"
+   }
+  ],
+  "legenda": "O treino de perna mais honesto da semana foi no provador. Quantos agachamentos você faz antes de aprovar uma legging?",
+  "dica": "Fala com a consumidora que está no grupo. Só pés e joelhos até a cortina abrir. Quem interpreta precisa sair mesmo ofegante: faça os agachamentos antes de gravar.",
+  "nota": 9
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "titulo": "Me dá a mais clara",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pilha de leggings no balcão. A mão empurra a preta para o lado e puxa a mais clara de baixo.",
+    "fala": "Testar transparência com a preta é fácil. Me dá a mais clara.",
+    "textoNaTela": "A cor que dá medo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão por dentro da perna da legging, tecido esticado contra a janela.",
+    "fala": "Estiquei com a mão dentro. É isso que aparece.",
+    "textoNaTela": "Tecido esticado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "No corpo, agachamento de lado, perto da janela, câmera parada na altura do joelho.",
+    "fala": "Agora no agachamento, do lado da janela, sem filtro.",
+    "textoNaTela": "Luz de verdade"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do cós sendo puxado para longe da barriga e solto. Depois ela senta e levanta.",
+    "fala": "Puxei o cós, soltei, sentei. Vê se ele enrolou.",
+    "textoNaTela": "Cós alto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "O celular entra no bolso lateral e ela faz polichinelos, corpo inteiro no quadro.",
+    "fala": "Celular no bolso e polichinelo. Se cair, você vai ver.",
+    "textoNaTela": "Bolso com peso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ela tira o celular do bolso, mostra para a câmera e puxa o tecido claro da perna.",
+    "fala": "É a mesma legging do começo. Volta o vídeo se quiser.",
+    "textoNaTela": "Uma peça, três testes"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A pilha de cores volta para o quadro e a mão passa por cima dela.",
+    "fala": "Me chama no WhatsApp e diz qual cor você quer ver agachando.",
+    "textoNaTela": "Escolhe a mais difícil"
+   }
+  ],
+  "legenda": "Legging preta passa em qualquer teste. Por isso o vídeo é com a mais clara da pilha. Qual cor você quer ver agachando?",
+  "dica": "Fala com quem treina. Use uma peça com bolso e grave do agachamento ao polichinelo sem trocar de legging. Se a clara falhar no teste, escolha outro produto para este roteiro.",
+  "nota": 9.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "titulo": "Legging pelo lado que encosta em você",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "A legging é virada do avesso em um movimento e jogada aberta no balcão. O dedo bate na costura.",
+    "fala": "Se a legging te assa, o problema tá deste lado aqui.",
+    "textoNaTela": "Avesso primeiro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do dedo passando devagar pela costura entre as pernas, ida e volta.",
+    "fala": "Costura da coxa: passei o dedo, fui e voltei, não enroscou.",
+    "textoNaTela": "Onde mais encosta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Duas partes da coxa da legging são esfregadas uma na outra, bem perto da câmera.",
+    "fala": "Agora coxa com coxa, igual na caminhada, por [tempo do teste].",
+    "textoNaTela": "O lugar da bolinha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "A mão alisa a área esfregada e a aproxima da lente.",
+    "fala": "E o tecido ficou assim: [o que você viu].",
+    "textoNaTela": "Depois do atrito"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "No corpo, a mão puxa o cós e solta. Ela agacha, levanta, e a câmera fecha no cós.",
+    "fala": "Puxei o cós, soltei, agachei. Ficou no lugar, sem enrolar.",
+    "textoNaTela": "Cós alto no agachamento"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão entra na perna da legging, abre os dedos e estica o tecido contra a janela.",
+    "fala": "Agora mão por dentro, esticando na janela: [o que aparece].",
+    "textoNaTela": "O que se vê no agachamento"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da etiqueta de composição, e a mão estica o tecido na largura e no comprimento.",
+    "fala": "Na etiqueta: [composição da peça]. Estica pros dois lados e volta.",
+    "textoNaTela": "Lê comigo"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A legging volta para o lado certo, de frente, com o cós na altura da cintura de quem segura.",
+    "fala": "Me manda seu tamanho que eu te mostro as cores que tem nele.",
+    "textoNaTela": "Só o tamanho"
+   }
+  ],
+  "legenda": "Costura da coxa, cós no agachamento e a mão contra a janela. O avesso é o lado que passa o treino com você. Me manda seu tamanho.",
+  "dica": "Fala com quem treina ou caminha. Marque no relógio o tempo real do teste e conte o que viu, mesmo que apareça algum pelinho. Faça o teste da janela na cor mais clara que você vende desse modelo.",
+  "nota": 9
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "titulo": "A conversa que começou com medo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Celular apoiado em uma pilha de leggings, com nome e foto cobertos. O dedo rola a conversa para cima até a primeira mensagem.",
+    "fala": "Antes da primeira legging, essa revendedora me escreveu: [dúvida real dela].",
+    "textoNaTela": "Conversa autorizada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na resposta enviada: o vídeo de alguém da loja agachando com a legging. O dedo dá o play.",
+    "fala": "Respondi com a legging no corpo, agachando. Tá aqui o vídeo.",
+    "textoNaTela": "Dúvida se responde vestindo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "O dedo desce a conversa e para no primeiro pedido, com valores cobertos.",
+    "fala": "Aí ela arriscou: [o que ela comprou].",
+    "textoNaTela": "Primeira compra"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "O dedo para na mensagem que ela mandou ao receber. A tela fica parada o tempo de ler.",
+    "fala": "Quando chegou na mão dela, veio isso: [mensagem real dela].",
+    "textoNaTela": "Escrito por ela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "O dedo desce até o pedido mais novo. A outra mão puxa da pilha a legging que aparece nele.",
+    "fala": "E olha quem voltou pra buscar mais: [modelo que ela repetiu].",
+    "textoNaTela": "Mesma conversa, mais embaixo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A legging repetida é esticada com as mãos e colocada na sacola de envio.",
+    "fala": "É essa aqui. Já tô separando os tamanhos das alunas dela.",
+    "textoNaTela": "Vai pra academia"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A pessoa vira o celular para baixo e olha para a câmera.",
+    "fala": "E você, qual foi seu maior medo na primeira compra? Conta aqui.",
+    "textoNaTela": "Pode falar, a gente aguenta"
+   }
+  ],
+  "legenda": "Do medo da primeira mensagem até o pedido repetido, na mesma conversa. Qual foi o seu maior medo quando comprou pra revender?",
+  "dica": "Fala com revendedora. Só grave com conversa real, em que houve vídeo de resposta, entrega e recompra, e com autorização dela. Cubra nome, foto, telefone e valores. Se ela não vende em academia, troque \"alunas\" por \"clientes\".",
+  "nota": 9
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Marca a calcinha no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na legging clara com a mão esticando o tecido na frente da janela. Sem rosto.",
+    "fala": "Minha cliente sempre pergunta: marca a calcinha?",
+    "textoNaTela": "Marca a calcinha?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão segura a legging clara contra a janela, sem puxar, com a luz batendo no tecido.",
+    "fala": "Seguro contra a janela, do jeito que ela vai ver.",
+    "textoNaTela": "Contra a janela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Papel escrito à mão ao lado das duas leggings. A mão aponta o papel.",
+    "fala": "Condição: [condição da oferta]. Vale para as duas.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na legging preta dobrada. A mão pega o cós e mostra a altura dele.",
+    "fala": "Cós que enrola incomoda no treino. Esse eu confiro antes.",
+    "textoNaTela": "Cós que não enrola"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close das duas leggings lado a lado em cima da mesa. A mão aponta uma e depois a outra.",
+    "fala": "Uma pra treino, outra pra cor nova.",
+    "textoNaTela": "Treino ou cor nova"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Plano da tela de um grupo de WhatsApp com a mão digitando. Sem rosto.",
+    "fala": "Vota no grupo: treino ou cor nova?",
+    "textoNaTela": "Vota no grupo"
+   }
+  ],
+  "legenda": "Qual você levaria: pra treino ou pra cor nova? Condição: [condição da oferta]. Responde no grupo.",
+  "dica": "Apoie o celular na janela e filme só a sua mão. Se tiver outra pessoa no quadro, filme apenas as peças.",
+  "nota": 7.1
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido que não fecha na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mesa de madeira vista de cima. Uma folha com lista escrita à mão é empurrada pela mão até o centro do quadro. Nenhum rosto aparece.",
+    "fala": "Quem revende sabe: pedido que não fecha é dinheiro parado.",
+    "textoNaTela": "Pedido que não fecha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Papel com a condição escrita à mão ao lado de duas peças. A mão aponta o papel e depois as peças.",
+    "fala": "Condição: [condição da oferta]. Vale para este pedido.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na legging preta sobre a mesa. A mão puxa o cós para o lado e solta.",
+    "fala": "Cós que volta. Cor nova pra quem já tem várias.",
+    "textoNaTela": "Cor nova pra quem já tem várias"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano de cima com uma peça de outro modelo entrando no quadro e sendo colocada sobre a legging. A mão risca a lista com caneta.",
+    "fala": "Modelo que sai na academia, misturado no pedido.",
+    "textoNaTela": "Modelo que sai na academia"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano aberto da mesa com peças de modelos diferentes lado a lado. A mão aponta a fila inteira.",
+    "fala": "Pedido mínimo é [pedido mínimo]. Cabe mistura de modelos.",
+    "textoNaTela": "Mistura até o mínimo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de uma etiqueta em branco encostada numa legging lisa, sem marca nenhuma. A mão segura a etiqueta no lugar.",
+    "fala": "Peça lisa. Põe sua etiqueta por cima.",
+    "textoNaTela": "Peça lisa, sua etiqueta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A mão segura o celular sobre a mesa e digita. A tela mostra o WhatsApp aberto com a lista de peças.",
+    "fala": "Manda a lista de peças que eu confirmo.",
+    "textoNaTela": "Manda a lista no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido mínimo de [pedido mínimo]. Condição: [condição da oferta]. Manda a lista no WhatsApp.",
+  "dica": "Filme sozinho, com a mesa vista de cima perto da janela. Apoie o celular numa caixa para a imagem não tremer.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Antes do preço, marca a calcinha",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano de cima. A mão coloca uma legging preta dobrada sobre a mesa clara e para de mexer. Sem rosto.",
+    "fala": "Antes do preço, uma coisa: marca a calcinha?",
+    "textoNaTela": "Antes do preço"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do tecido esticado entre os dedos, a mão segurando contra a janela.",
+    "fala": "Esticado entre os dedos, é assim que ela vai ver.",
+    "textoNaTela": "Contra a luz"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no cós dobrado. A mão mostra a altura dele sobre o pulso.",
+    "fala": "Cós: ela quer saber se fica no lugar.",
+    "textoNaTela": "Cós que fica no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Papel escrito à mão ao lado da peça. A mão aponta o papel sem sair do quadro.",
+    "fala": "Preço: [preço da peça]. Composição: [composição].",
+    "textoNaTela": "[preço da peça]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Outro papel com a grade de tamanhos. A mão aponta a grade e depois a peça dobrada.",
+    "fala": "Tamanhos: [tamanhos disponíveis].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A mão pega o celular e escreve. A tela mostra o WhatsApp aberto, sem rosto.",
+    "fala": "Me manda o tamanho que você quer.",
+    "textoNaTela": "Manda o tamanho"
+   }
+  ],
+  "legenda": "Preço: [preço da peça]. Tamanhos: [tamanhos disponíveis]. Me manda o tamanho que você quer no WhatsApp.",
+  "dica": "Filme só as mãos, com a peça sobre mesa clara e luz de janela. Grave a fala depois, num cômodo sem eco.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Segunda eu começo, legging que não desce",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Plano médio, quarto de manhã. Mulher de costas puxa uma legging nova pelos quadris, com o celular apoiado numa pilha de roupas à frente.",
+    "fala": "Segunda eu começo. Hoje só visto.",
+    "textoNaTela": "Segunda eu começo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Ela senta na beira da cama e levanta sem segurar o cós.",
+    "fala": "Sentei. Levantei.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ela sobe em uma cadeira da cozinha e agacha devagar, com a mão na frente do quadril para ver se o tecido estica.",
+    "fala": "Agachei. Nada desceu.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Corte rápido. Ela pula três vezes no meio da sala, sem a câmera sair do lugar.",
+    "fala": "Pulei na sala. Ficou no lugar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Ela para em frente à janela, olha o próprio reflexo no vidro e sorri.",
+    "fala": "Segunda eu começo, de novo.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ela dobra a legging em cima da cama e alisa a frente com a mão para mostrar o tecido.",
+    "fala": "A composição é [sua composição].",
+    "textoNaTela": "Composição: [sua composição]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Ela pega o celular e aponta para a tela, com a legging dobrada no colo.",
+    "fala": "Me chama no WhatsApp e pede o seu tamanho.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Segunda eu começo, todo mundo fala isso. Veja no vídeo o que ela faz com a legging. Chama no WhatsApp e pede o seu tamanho. Preço: [seu preço].",
+  "dica": "Apoie o celular numa pilha de roupas e faça as três tentativas no mesmo take, cada uma um pouco mais exagerada, para que a cena do pulo não precise de outra pessoa filmando.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma peça escura na mão, já virando ela do avesso por dentro, em cima da mesa de embalagem.",
+    "fala": "Antes de embalar, eu viro a peça do avesso.",
+    "textoNaTela": "Antes de embalar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do dedo passando pela costura interna do cós, de ponta a ponta.",
+    "fala": "Olho a costura. Está lisa, sem fio solto.",
+    "textoNaTela": "Costura lisa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da etiqueta de tamanho na peça, com a mão segurando a folha do pedido do lado.",
+    "fala": "Confiro o tamanho com o pedido. Bateu.",
+    "textoNaTela": "Tamanho confere"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça lisa, sem nada escrito, sobre a mesa; a mão prende a etiqueta da loja por dentro do cós.",
+    "fala": "Lisa, então a sua etiqueta entra aqui, por dentro.",
+    "textoNaTela": "Sua etiqueta por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão dobrando a peça, colocando na sacola e depois fechando a caixa.",
+    "fala": "Dobro, embalo e fecho a caixa. Sai do jeito que foi conferida.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Caixa fechada na mão, eu olhando para a câmera.",
+    "fala": "Manda seu pedido pelo WhatsApp e eu separo o seu.",
+    "textoNaTela": "Manda seu pedido"
+   }
+  ],
+  "legenda": "Antes de embalar, viro a peça do avesso, confiro a costura e o tamanho com o pedido. Lisa? Sai com a sua etiqueta. Pedido mínimo: [seu mínimo de peças]. WhatsApp: [seu número].",
+  "dica": "Apoie o celular numa caixa, de cima, com a mesa e a folha do pedido no quadro, porque a conferência de tamanho só convence se a pessoa vê a peça e o papel juntos.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste de degrau e cadeira",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Corpo inteiro, de frente pra câmera, legging vestida, parada ao lado de um degrau baixo. Celular apoiado na parede, a dois passos.",
+    "fala": "Subo esse degrau sem puxar nada.",
+    "textoNaTela": "Sem puxar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mesma tomada, sem corte: subo e desço o degrau, depois ando até a câmera e volto, com a câmera parada no corpo inteiro.",
+    "fala": "Ando até a câmera e volto. O cós não desce.",
+    "textoNaTela": "O cós não desce"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Sem corte: sento num banquinho e fico sentada, com a câmera mostrando a coxa e a barriga.",
+    "fala": "Sento, e ela não aperta a barriga.",
+    "textoNaTela": "Sem aperto na barriga"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Levanto e passo a mão de cima a baixo na coxa, sem parar, com a câmera fechando na mão e no tecido.",
+    "fala": "Levanto e passo a mão. Sem bolinha.",
+    "textoNaTela": "Sem bolinha"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Eu de pé, corpo inteiro, de frente pra câmera, legging vestida.",
+    "fala": "Me fala o tamanho e a cor que você quer no WhatsApp.",
+    "textoNaTela": "Tamanho e cor no WhatsApp"
+   }
+  ],
+  "legenda": "[nome do modelo]: subo degrau, ando, sento e passo a mão na coxa, tudo sem cortar. Cós que não desce e coxa sem bolinha, no vídeo. Me fala tamanho e cor no WhatsApp: [seu número].",
+  "dica": "Grave tudo num plano só, com o celular apoiado na parede a uns dois passos, à altura do quadril, e deixe a câmera parada: se a pessoa vê o cós descendo ou não sozinha, o teste convence.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Teste de agachar na janela",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Eu de corpo inteiro, de frente pra janela, legging clara, começando a agachar. Celular apoiado na prateleira, à altura da cintura.",
+    "fala": "Agacho aqui, de frente pra janela.",
+    "textoNaTela": "Agacha na janela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na parte de trás da legging agachada, com a luz da janela batendo direto no tecido esticado.",
+    "fala": "A luz bate direto no tecido.",
+    "textoNaTela": "Luz direto no tecido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na frente da legging, eu de pé, com a janela atrás, sem cortar a cena.",
+    "fala": "Agachei, e na [cor da peça] não apareceu nada.",
+    "textoNaTela": "Sem transparência"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas mãos puxando o cós da legging para baixo e soltando de uma vez.",
+    "fala": "Puxo e solto. Ele volta reto, sem enrolar.",
+    "textoNaTela": "Puxa e solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do dedo passando pela costura interna da virilha, de dentro da peça virada do avesso.",
+    "fala": "Passo o dedo na costura. Ela fica lisa.",
+    "textoNaTela": "Costura lisa"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Eu de pé, olhando para a câmera, com a legging vestida.",
+    "fala": "Quer ver esse teste com a sua cor? Chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Agacho na janela, puxo o cós e passo o dedo na costura. Teste feito com a peça na mão, na [cor da peça]. Pedidos pelo WhatsApp: [seu número].",
+  "dica": "Apoie o celular na prateleira, à altura da cintura, de frente pra janela, e grave o agachar inteiro sem cortar: o teste só convence se a pessoa vê a peça de corpo inteiro.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Dúvidas respondidas na peça",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de duas mãos segurando a legging escura na frente de uma janela com luz do dia, o tecido atravessado pela claridade.",
+    "fala": "Essa é a dúvida que mais aparece. A resposta está na mão.",
+    "textoNaTela": "Transparente ao agachar?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão puxando o tecido da coxa até esticar, com a luz da janela do lado.",
+    "fala": "Puxa até esticar. A luz passa ou não passa?",
+    "textoNaTela": "Puxou até esticar."
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão por dentro do cós, puxando a faixa para baixo e soltando.",
+    "fala": "O cós tem [altura do cós]. Puxa e solta.",
+    "textoNaTela": "Cós: puxa e solta."
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close de uma legging dobrada sobre a bancada, mostrando a costura do cavalo.",
+    "fala": "A costura fica por dentro e não marca.",
+    "textoNaTela": "Costura por dentro"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Tela cheia com a legging e a mão apontando para baixo, onde está o contato.",
+    "fala": "Tem outra dúvida? Chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Transparência, cós e costura, mostrados na peça. Tem outra dúvida? Chama no WhatsApp [seu número].",
+  "dica": "Grave o teste de luz de verdade: se a luz passar na cor escolhida, troque a cor antes de gravar e não use este vídeo com essa peça.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Cós que enrola",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Você de lado, agachando devagar, legging vestida, a câmera focada na cintura.",
+    "fala": "Agachei com ela. Olha o que a cintura faz.",
+    "textoNaTela": "Olha o cós agachando"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da sua mão no cós da legging vestida, puxando a faixa para baixo e soltando, com a cintura aparecendo na tela.",
+    "fala": "Puxa pra baixo e solta. Ela volta no lugar.",
+    "textoNaTela": "Puxa e solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da cintura por dentro, com a etiqueta da peça na tela mostrando a altura da faixa.",
+    "fala": "O cós tem [altura do cós]. Isso muda o que fica na barriga.",
+    "textoNaTela": "Altura do cós"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Você de frente, agachada, com a câmera na altura do quadril e o tecido da coxa em destaque.",
+    "fala": "De frente, agachada, o tecido na coxa fica assim.",
+    "textoNaTela": "De frente, agachada"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Você olhando para a câmera, com a legging dobrada no colo.",
+    "fala": "Responde aqui no grupo com o tamanho que você usa.",
+    "textoNaTela": "Responde com seu tamanho"
+   }
+  ],
+  "legenda": "Cós, agachamento e tecido de frente, mostrados na peça. Responde no grupo com o tamanho que você usa.",
+  "dica": "Apoie o celular numa caixa ou bancada e grave sozinha; se o cós não voltar no teste, tire a cena de puxar e soltar e grave outra cor ou tamanho.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho sem chute",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma fita métrica nas mãos, passando pela cintura de quem vai usar a peça.",
+    "fala": "Antes de escolher o tamanho, faça isso.",
+    "textoNaTela": "Mede antes de escolher."
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita passando na cintura sobre a roupa, com o dedo marcando o número na fita.",
+    "fala": "Mede a cintura com a fita, sem apertar.",
+    "textoNaTela": "Fita na cintura, sem apertar."
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão pegando uma legging que você já usa e medindo o cós deitada sobre a bancada.",
+    "fala": "Pega uma legging que você já usa e mede o cós deitada.",
+    "textoNaTela": "Mede uma que você já tem."
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "[nome da peça] vestida no corpo, de lado para a janela, agachando e subindo.",
+    "fala": "Esse é o [tamanho] no corpo. Agacha e sobe.",
+    "textoNaTela": "[tamanho] no corpo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma peça vestida, de costas para a câmera, em pé, mostrando o caimento do cós.",
+    "fala": "Por trás, o cós fica no lugar.",
+    "textoNaTela": "Caimento de costas"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Você olhando para a câmera com a fita enrolada na mão.",
+    "fala": "Manda a medida da cintura no WhatsApp.",
+    "textoNaTela": "Manda sua medida"
+   }
+  ],
+  "legenda": "Tamanho sem chute: mede a cintura com fita e compara com uma legging que você já usa. Manda a medida no WhatsApp [seu número].",
+  "dica": "Meça a própria cintura com a fita de costura antes de gravar, para a cena mostrar uma medida real; se a grade da peça não estiver confirmada, deixe o [tamanho] como lacuna e não fale número.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio hoje",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mesa de envio. Mão dobra uma legging cinza e a coloca numa caixa aberta ao lado. Câmera parada, sem rosto.",
+    "fala": "Essa caixa sai hoje para uma revendedora.",
+    "textoNaTela": "Sai hoje da mesa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão conferindo a etiqueta de tamanho de uma peça sobre a mesa. Câmera acompanha o dedo até a etiqueta.",
+    "fala": "Cada pedido passa por essa conferência antes de fechar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Prateleira com peças dobradas por cor. Câmera passa devagar da esquerda para a direita, mostrando as pilhas.",
+    "fala": "Cor e modelo separados, para conferir antes de embalar.",
+    "textoNaTela": "Separado por cor"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Sacola de revendedora aberta na bancada, com peças já separadas dentro. Mão apoia a sacola e aponta para ela.",
+    "fala": "Quer misturar modelo e tamanho? Pergunta antes de fechar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Fita adesiva fechando a caixa, etiqueta de envio colada por cima.",
+    "fala": "A caixa fecha, a etiqueta vai junto.",
+    "textoNaTela": "Caixa fechada"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segura o celular em frente à caixa fechada, tela virada para a câmera.",
+    "fala": "Chama no WhatsApp que eu mostro a mesa.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido saindo hoje. Quer ver a mesa ou montar a sua sacola? Me chama no WhatsApp.",
+  "dica": "Grave só em dia de envio real, com nome e endereço tapados antes de filmar, e não mostre etiqueta com dados de cliente.",
+  "nota": 6
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça já usada",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Duas leggings lado a lado no balcão, uma usada e uma nova. Mão aponta para a usada.",
+    "fala": "Esta aqui já foi usada por [tempo de uso].",
+    "textoNaTela": "Já usada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no cós das duas peças. Mão puxa e solta a usada, depois a nova, com a câmera firme.",
+    "fala": "Puxa o cós das duas e olha o que volta.",
+    "textoNaTela": "Cós: usada e nova"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão passando por dentro do tecido esticado, perto da janela. Câmera no tecido e não no rosto.",
+    "fala": "Mão por dentro, esticando. Veja no que aparece.",
+    "textoNaTela": "Mão esticando o tecido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na costura da usada. Dedo passa devagar sobre a costura.",
+    "fala": "Agora a costura. Passa o dedo e vê se marca.",
+    "textoNaTela": "Costura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "As duas peças dobradas uma sobre a outra, lado a lado no balcão.",
+    "fala": "Usada e nova lado a lado, você escolhe.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Mão segurando a peça nova, olhando para a câmera.",
+    "fala": "Me fala a cor que você quer.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Usada e nova, lado a lado. Qual você escolheria? Me fala a cor que quer.",
+  "dica": "Grave só com peça realmente usada e mostre o resultado do cós e da costura sem cortar; se a usada não voltar igual, troque o trecho.",
+  "nota": 5.9
+ }
 ]

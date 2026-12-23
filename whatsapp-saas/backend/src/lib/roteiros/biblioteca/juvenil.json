@@ -1,0 +1,698 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de duas peças parecidas, uma em cada mão, a pessoa olha para a câmera",
+    "fala": "Duas peças parecidas. Só uma entra no pedido.",
+    "textoNaTela": "Fica ou vai?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão esquerda segura o moletom com capuz, a outra mão puxa o capuz para a luz",
+    "fala": "Pegue o capuz e sinta o peso. Composição: [composição].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da costura da barra da peça da direita, a câmera aproxima",
+    "fala": "Olhe a costura da barra de perto antes de decidir.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão direita puxa o punho da outra peça e solta, o punho volta ao lugar",
+    "fala": "Esta outra tem punho. Puxe e veja se volta no lugar.",
+    "textoNaTela": "Punho volta no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "As duas peças lado a lado, a pessoa aponta para cada uma com a mão",
+    "fala": "A condição vale para as duas: [condição].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa olha para a câmera e aponta para a esquerda, depois para a direita",
+    "fala": "No grupo, vota: direita ou esquerda?",
+    "textoNaTela": "Vota no grupo"
+   }
+  ],
+  "legenda": "Fica ou vai? Duas peças parecidas, uma escolha. Condição: [condição].",
+  "dica": "Use um fundo liso e a luz da janela de frente para a câmera, assim o capuz e o punho aparecem sem sombra; se o celular tremer, apoie num livro.",
+  "nota": 6.8
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido montado na mesa juvenil",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos empilhando um moletom dobrado sobre a mesa cheia de peças, celular parado num suporte",
+    "fala": "Olha quantas peças cabem num pedido só.",
+    "textoNaTela": "Pedido montado na mesa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa o punho do moletom cinza e solta, o punho volta ao lugar",
+    "fala": "Este cinza combina com jogger e com tênis branco.",
+    "textoNaTela": "Cinza combina com jogger"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Conjunto dobrado no balcão, a etiqueta de composição aparece virada para a câmera",
+    "fala": "Antes de pagar, confira a composição na etiqueta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caixa aberta, a mão coloca as peças dobradas uma por uma",
+    "fala": "Cada peça tem um motivo para girar na revenda.",
+    "textoNaTela": "Cada peça, um motivo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesa cheia, a câmera desce devagar e para na etiqueta de preço escrita à mão",
+    "fala": "Pedido mínimo: [pedido mínimo]. Preço por peça: [preço por peça].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segura o celular mostrando a mesa cheia e aponta para a tela",
+    "fala": "Me chama no WhatsApp para montar o seu pedido.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido montado peça por peça, do jeito que você vai revender. Chama no WhatsApp para montar o seu.",
+  "dica": "Apoie o celular numa caixa ou num suporte e filme sozinho; se alguém da casa entrar no quadro, peça para ficar fora dele ou corte essa parte.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido de revenda: encolhe na lavagem",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio da mesa de trabalho com moletons dobrados. A mão entra pela direita e pega a primeira peça.",
+    "fala": "A mãe pergunta primeiro: esse moletom encolhe?",
+    "textoNaTela": "Encolhe na lavagem?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano geral da mesa com as peças do pedido e a caixa aberta ao lado. A mão aponta para a caixa.",
+    "fala": "Preço: [seu preço]. Pedido mínimo: [quantidade mínima].",
+    "textoNaTela": "Mínimo: [quantidade mínima]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na mão puxando o punho do moletom cinza para fora e soltando. O punho volta ao lugar.",
+    "fala": "Puxa o punho e solta. Ele volta no lugar.",
+    "textoNaTela": "Punho volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Conjunto dobrado sobre a mesa, com a etiqueta de composição virada para a câmera.",
+    "fala": "Composição na etiqueta: [composição]. Confere antes de fechar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Zíper correndo devagar do início ao fim do moletom com capuz, com o capuz virado para a luz da janela.",
+    "fala": "Zíper correndo liso, do começo ao fim.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão no centro da mesa colocando a última peça no pedido.",
+    "fala": "Manda no WhatsApp o que você precisa.",
+    "textoNaTela": "Manda no WhatsApp"
+   }
+  ],
+  "legenda": "Moletom de escola para revenda. Preço: [seu preço]. Pedido mínimo: [quantidade mínima]. Composição: [composição]. Manda no WhatsApp o que você precisa.",
+  "dica": "Apoie o celular numa pilha de caixas e grave sozinho, com a mão entrando pela lateral do quadro. Se alguém ajudar, que fique com as mãos fora do quadro.",
+  "nota": 6
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Moletom que vive na sacola",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos abrindo uma sacola de papel e tirando um moletom cinza dobrado, com o balcão da loja ao fundo.",
+    "fala": "Eu fico no cabide esperando alguém me escolher.",
+    "textoNaTela": "Eu fico no cabide"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Duas mãos puxam o punho do moletom esticado na prateleira e soltam; a manga volta ao normal.",
+    "fala": "Puxam meu punho. Eu volto ao normal.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Moletom sendo colocado dentro de uma sacola de papel, em cima de uma calça jeans dobrada.",
+    "fala": "Vou dentro da sacola, em cima do jeans.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Moletom enfiado na mochila de uma criança, com o capuz amassado para fora do ombro.",
+    "fala": "Vou na mochila, amasso e sigo a vida.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Porta da máquina de lavar aberta, a mão coloca o moletom dentro e fecha a porta devagar.",
+    "fala": "Então vem a máquina. Eu fico calado.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos tiram o moletom seco da máquina e viram a etiqueta de composição para a câmera.",
+    "fala": "Minha etiqueta está aqui. Confere comigo.",
+    "textoNaTela": "Composição: [composição]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Moletom pendurado em um cabide no balcão, a mão encosta na etiqueta de tamanhos.",
+    "fala": "Me pede no WhatsApp, no seu tamanho.",
+    "textoNaTela": "Tamanhos: [tamanhos]"
+   }
+  ],
+  "legenda": "Eu fico no cabide esperando alguém me escolher. Veja a composição na etiqueta e peça pelo WhatsApp no seu tamanho.",
+  "dica": "Grave só mãos e peça, sem rosto; a voz é uma narração gravada depois, num canto calmo da loja, e a imagem deve ficar parada em cada cena, com a luz da janela, para que a peça não pareça tremer.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim olhar, viu",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Pessoa de pé do lado do balcão, segurando um moletom cinza, olhando para a câmera com ar de inocente. Legenda CLIENTE no canto superior.",
+    "fala": "Só vim olhar, viu.",
+    "textoNaTela": "Cliente: só vim olhar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mesma pessoa dá um passo para o outro lado do balcão e encosta a mão no moletom. Legenda VENDEDOR no canto superior.",
+    "fala": "Claro. Mas esse moletom você nem olhou ainda.",
+    "textoNaTela": "Vendedor: aqui o moletom"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Volta para o lado do cliente, segura o moletom pelo punho e puxa de leve. Legenda CLIENTE no canto superior.",
+    "fala": "Esse encolhe na máquina?",
+    "textoNaTela": "Cliente: encolhe na máquina?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Volta ao lado do vendedor, vira a barra do moletom e aponta a etiqueta de composição para a câmera.",
+    "fala": "Olha a etiqueta. A composição está aqui, pode confirmar.",
+    "textoNaTela": "Composição: [composição]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Cliente, de volta ao lado do balcão, dobra o moletom com as duas mãos e olha para a câmera.",
+    "fala": "E qual tamanho eu pego, pra durar o ano?",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Celular na mão, na tela o grupo da loja aberto, com a câmera focada na tela e na mão.",
+    "fala": "Responde no grupo com o tamanho.",
+    "textoNaTela": "Responde no grupo: tamanho"
+   }
+  ],
+  "legenda": "Só vim olhar, viu. Pergunta de quem compra: esse encolhe na máquina? Responde no grupo com o tamanho.",
+  "dica": "Fique no mesmo lugar do balcão e só dê um passo para o lado quando a fala mudar; com um celular só, troque a legenda na tela e corte antes de cada mudança de lado, sem trocar de roupa.",
+  "nota": 5.8
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Capuz e medida",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de pé, de frente para a câmera, vestindo a peça e segurando o capuz com uma mão.",
+    "fala": "Capuz que pesa é o que faz a pessoa tirar o moletom.",
+    "textoNaTela": "Capuz que pesa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mesma tomada sem corte: a pessoa solta o capuz, que cai sobre a nuca, e a câmera fica no capuz.",
+    "fala": "Solto o capuz. Ele cai sozinho nas costas.",
+    "textoNaTela": "Capuz cai nas costas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mesma tomada sem corte: a pessoa abaixa a cabeça para frente devagar, depois volta, com o capuz à vista.",
+    "fala": "Abaixo a cabeça. O capuz fica onde está.",
+    "textoNaTela": "Capuz fica onde está"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesma tomada sem corte: a pessoa mostra a medida do peito na etiqueta de tamanho da gola.",
+    "fala": "A medida do peito está na etiqueta: [medida do peito em cm].",
+    "textoNaTela": "Medida na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da mão puxando o cós e a barra da peça, depois soltando, com o tecido voltando ao lugar.",
+    "fala": "Puxo o cós e a barra. Olha o tecido depois.",
+    "textoNaTela": "Cós e barra puxados"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa de frente para a câmera, segurando a barra da peça com as duas mãos.",
+    "fala": "Me fala o tamanho no WhatsApp [seu WhatsApp].",
+    "textoNaTela": "Tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "A peça testada em três movimentos: abaixar a cabeça, puxar o cós e mostrar a medida do peito. Me fala o tamanho que você usa.",
+  "dica": "Grave sozinho com o celular apoiado em estante, no mesmo plano, sem cortar entre os movimentos; se alguém ajudar, peça que fique fora do quadro.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "O que eu olho antes de vender",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mão segurando a manga de um moletom cinza, puxando o punho devagar na frente da câmera, com luz de janela de lado.",
+    "fala": "Antes de comprar moletom pra revender, puxo o punho.",
+    "textoNaTela": "O que eu olho antes de vender"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesmo punho esticado entre os dedos, depois solto. O punho volta ao tamanho normal na tela.",
+    "fala": "Puxo o punho, solto, e ele volta sozinho.",
+    "textoNaTela": "Punho puxa e volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera baixa na barra e na etiqueta de composição costurada no moletom, com a etiqueta virada para a lente.",
+    "fala": "Depois a etiqueta. Algodão, poliéster, quanto de cada.",
+    "textoNaTela": "Composição na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Palma da mão passando devagar sobre o tecido do moletom, em close, mostrando a superfície lisa sem bolinhas.",
+    "fala": "Passo a mão. Se soltar bolinha aqui, solta na máquina.",
+    "textoNaTela": "Passa a palma e olha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa olhando para a câmera, com o moletom dobrado sobre o braço, falando de frente.",
+    "fala": "Faz o mesmo com qualquer peça antes de pagar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Close na peça dobrada sobre a mesa, com a mão ao lado do celular, mostrando a tela de conversa aberta.",
+    "fala": "Me chama no WhatsApp [seu WhatsApp] com o modelo.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de vender moletom, eu faço três testes: punho, etiqueta e bolinha. Você pode fazer o mesmo em qualquer peça. Me chama no WhatsApp [seu WhatsApp] com o modelo que você quer.",
+  "dica": "Grave com uma janela de luz do lado, o punho em close e a peça segurada na mão, sem outra pessoa no quadro.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Confiro antes de fechar",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão abre a caixa de um pedido e tira a peça de dentro, com o saco plástico ainda na outra mão.",
+    "fala": "Antes de fechar a caixa, eu confiro o tamanho.",
+    "textoNaTela": "Confiro antes de fechar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa a etiqueta de tamanho da gola e segura para a câmera, de frente.",
+    "fala": "Olho a etiqueta da gola e comparo com o pedido.",
+    "textoNaTela": "Etiqueta contra o pedido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão vira a peça do avesso sobre a mesa e passa o dedo na costura, com a costura no centro do quadro.",
+    "fala": "Viro do avesso. A costura é a primeira coisa que eu olho.",
+    "textoNaTela": "A costura primeiro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça dobrada, com a mão puxando a etiqueta de composição para a câmera.",
+    "fala": "Essa etiqueta diz o tecido: [composição da peça].",
+    "textoNaTela": "Tecido na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão escreve o tamanho num papel, cola no saco plástico e depois fecha com fita adesiva.",
+    "fala": "Tamanho escrito no saco. Troca segundo [sua regra de troca].",
+    "textoNaTela": "Tamanho escrito no saco"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close na caixa fechada sobre a mesa, com a mão ao lado do celular mostrando a conversa aberta.",
+    "fala": "Responde aqui com o tamanho que você quer.",
+    "textoNaTela": "Responde com o tamanho"
+   }
+  ],
+  "legenda": "Antes de fechar a caixa, confiro o tamanho na etiqueta, vejo a costura e anoto o tamanho no saco. Responde aqui com o tamanho que você quer.",
+  "dica": "Apoie o celular em caixa de papelão na altura da mesa, sem segurar, para as mãos caberem inteiras no quadro.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho pela peça que já está em casa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Fita métrica esticada sobre um moletom estendido na mesa. A mão vai até a ponta da fita.",
+    "fala": "Tamanho errado e sem troca dói. Mede antes.",
+    "textoNaTela": "Mede antes de pedir"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da fita de uma axila à outra, com a peça deitada na mesa e sem sombra da mão.",
+    "fala": "Peça deitada, a fita vai de uma axila à outra.",
+    "textoNaTela": "De axila a axila, deitada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A mesma fita sobre outro moletom da casa, lado a lado com a peça da loja.",
+    "fala": "A loja tem [medida do peito]. Se a sua é menor, essa fica folgada.",
+    "textoNaTela": "Compara com a peça de casa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close da etiqueta de tamanho dentro da gola.",
+    "fala": "O tamanho fica nessa etiqueta: [tamanhos disponíveis].",
+    "textoNaTela": "Tamanho na etiqueta da gola"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça na mão perto da janela, close da cor, depois a mesma peça na tela do celular.",
+    "fala": "Na foto a cor pode mudar. Vê na mão, perto da janela.",
+    "textoNaTela": "Vê a cor na mão"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segura a fita sobre a peça, loja ao fundo.",
+    "fala": "Manda a medida da peça de casa no WhatsApp.",
+    "textoNaTela": "Manda a medida no WhatsApp"
+   }
+  ],
+  "legenda": "Mede a peça que já está em casa e manda a medida no WhatsApp [número do WhatsApp]. Tamanhos: [tamanhos disponíveis]. Medida do peito da loja: [medida do peito].",
+  "dica": "Põe a peça bem esticada sobre a mesa, com a mão fora da fita, porque sombra e dobra fazem a medida parecer menor.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Dúvidas do balcão com a peça na mão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mão segurando a barra cinza de um moletom sobre o balcão, loja desfocada ao fundo, sem rosto.",
+    "fala": "Mãe pergunta isso antes de pagar: encolhe na máquina?",
+    "textoNaTela": "Encolhe na lavagem?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da etiqueta dentro da gola. O dedo vira a etiqueta para a câmera e para na parte de cuidados.",
+    "fala": "A resposta está nessa etiqueta, aqui dentro.",
+    "textoNaTela": "Lavagem está na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do punho esticado entre dois dedos, depois solto. O punho volta ao lugar e a câmera fica parada.",
+    "fala": "Puxa e solta. O punho volta e a manga não cai.",
+    "textoNaTela": "Punho volta ao lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Capuz virado para a janela, mostrando a costura por dentro. Close, sem cortes.",
+    "fala": "Virado para a janela, dá para ver a costura do capuz.",
+    "textoNaTela": "Costura do capuz à vista"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Frente do moletom contra a luz da janela, a mão de lado segurando o tecido.",
+    "fala": "Contra a luz, dá para ver se o tecido é fino.",
+    "textoNaTela": "Contra a luz: fino ou grosso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do zíper correndo devagar, a mão para no fim do trajeto.",
+    "fala": "Testa na loja: corre o zíper até o fim.",
+    "textoNaTela": "Zíper corre até o fim"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Mão segurando a peça com a loja ao fundo, sem rosto.",
+    "fala": "Manda sua dúvida no WhatsApp.",
+    "textoNaTela": "Manda sua dúvida no WhatsApp"
+   }
+  ],
+  "legenda": "Dúvida de balcão, respondida com a peça na mão: lavagem na etiqueta, punho, capuz, zíper e tecido. Composição: [composição]. Chama no WhatsApp [número do WhatsApp].",
+  "dica": "Grava os closes perto da janela, com a peça apoiada numa superfície clara, e aproxima o celular em vez de usar zoom digital, que deixa a imagem borrada.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Bolso e capuz no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos segurando um moletom de canguru aberto, de frente, com o bolso à vista.",
+    "fala": "Quem compra moletom olha o bolso primeiro.",
+    "textoNaTela": "Primeiro olha o bolso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da mão abrindo o bolso canguru por dentro e puxando a costura de um lado ao outro.",
+    "fala": "É ali que vai celular e chave. Puxa a costura e solta.",
+    "textoNaTela": "Bolso volta ao lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa de moletom com capuz no corpo, olhando para a câmera, vira a cabeça de um lado para o outro.",
+    "fala": "Vira a cabeça. O capuz fica no lugar.",
+    "textoNaTela": "Capuz fica no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa de lado, com a peça no corpo, a barra à mostra, a câmera no nível da cintura.",
+    "fala": "De lado, dá para ver se a barra cai reta.",
+    "textoNaTela": "Barra de lado, reta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close da etiqueta de tamanho dentro da gola, a mão aponta para o número.",
+    "fala": "O número da grade está nessa etiqueta.",
+    "textoNaTela": "Grade na etiqueta da gola"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa com a peça no braço, olhando para a câmera, loja ao fundo.",
+    "fala": "Responde no grupo com o tamanho que você usa.",
+    "textoNaTela": "Responde o tamanho no grupo"
+   }
+  ],
+  "legenda": "Mostrei o bolso, o capuz e a barra de lado. Preço: [seu preço]. Responde no grupo com o tamanho que você usa.",
+  "dica": "Apoia o celular numa caixa ou numa pilha de livros, na altura da peça, para o close não tremer.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos puxando o punho de um moletom sobre a mesa de envio, olhando para a câmera.",
+    "fala": "Mãe, esse punho eu puxo antes de embalar.",
+    "textoNaTela": "Punho puxado antes de embalar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Panorama da mesa de envio com caixas abertas e fechadas, nome de quem comprou coberto com fita.",
+    "fala": "Esta é a mesa de envio, com o nome de quem comprou tapado.",
+    "textoNaTela": "Mesa de envio, nome tapado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão vira a etiqueta de composição costurada no cós do moletom para a câmera.",
+    "fala": "A etiqueta diz a composição. Confere antes de pedir.",
+    "textoNaTela": "Composição: [composição]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caixa aberta, a mão passa devagar pelas peças e para na etiqueta de tamanho.",
+    "fala": "Tamanho na etiqueta, dá para conferir antes de fechar.",
+    "textoNaTela": "Tamanho na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita fecha a caixa e a etiqueta de envio aparece em close.",
+    "fala": "Fecha, etiqueta, sai. Prazo: [prazo].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão coloca a caixa na pilha e olha para a câmera.",
+    "fala": "Quer ver as cores? Me chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Mãe, antes de mandar o moletom eu puxo o punho. Veja a mesa de envio, com o nome de quem comprou tapado. Composição: [composição]. Prazo: [prazo]. Me chama no WhatsApp.",
+  "dica": "Grave só em dia de envio real, com as caixas já embaladas, e tape o nome de quem comprou antes de ligar a câmera.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Mensagem da cliente",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close no punho esticado na mão de quem vende, olhando para a câmera.",
+    "fala": "Me perguntaram se esse moletom encolhe na máquina. Vou mostrar.",
+    "textoNaTela": "Encolhe na máquina?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Print impresso da mensagem em cima da mesa, nome coberto com fita, moletom ao lado.",
+    "fala": "Essa cliente me escreveu: [mensagem da cliente].",
+    "textoNaTela": "Mensagem real, nome coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na barra do moletom; a mão puxa a barra e solta, e a barra volta ao lugar.",
+    "fala": "Puxa a barra e solta. Ela volta ao lugar.",
+    "textoNaTela": "Puxa e volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de composição costurada no cós.",
+    "fala": "A composição está na etiqueta: [composição]. Confere antes de pedir.",
+    "textoNaTela": "Composição na etiqueta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Quem vende segura a peça na altura do rosto e olha para a câmera.",
+    "fala": "Me manda no grupo o tamanho que você precisa.",
+    "textoNaTela": "Manda o tamanho no grupo"
+   }
+  ],
+  "legenda": "Mostrei a mensagem real de uma cliente, com o nome coberto, e o punho da peça. Composição: [composição]. Manda o tamanho no grupo.",
+  "dica": "Imprima a mensagem em vez de filmar a tela de outro celular, tape o nome antes de gravar e use um apoio para o celular, sem ninguém segurando a câmera.",
+  "nota": 5.8
+ }
+]

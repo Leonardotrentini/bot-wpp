@@ -1,311 +1,859 @@
 [
-  {
-    "tipo": "oferta",
-    "destino": "anuncio",
-    "titulo": "Bota antes do rodeio",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Close em uma bota nova entrando no pé e batendo no chão, com som.",
-        "fala": "Bota nova em noite de rodeio dá bolha no primeiro modão.",
-        "textoNaTela": "Vai pra rodeio? Compra antes"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Você segura o par na frente da câmera e bate uma bota na outra.",
-        "fala": "Então a condição é antes da festa: [seu preço] o par.",
-        "textoNaTela": "Este par da câmera"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Você na frente da prateleira de botas, com a mão no modelo da oferta.",
-        "fala": "Separei este modelo pra oferta porque [motivo da condição].",
-        "textoNaTela": "O motivo"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "As mãos dobram a bota na frente e apertam o peito do pé, onde o cano começa.",
-        "fala": "Ela vem firme aqui, no peito do pé. É onde pega.",
-        "textoNaTela": "Onde a bota nova aperta"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Uma pessoa de roupa de casa e bota varre o chão, concentrada.",
-        "fala": "Leva pra casa e usa de pouquinho. Varre a sala de bota mesmo.",
-        "textoNaTela": "Treino pro rodeio"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Corte para a mesma bota com jeans e fivela, pisando na terra e marcando o ritmo.",
-        "fala": "No dia da festa, o pé já conhece a bota.",
-        "textoNaTela": "Aí sim, traiado"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "Você com a bota na mão, mostrando o número na sola.",
-        "fala": "Me diz no WhatsApp quanto você calça. Eu vejo se tenho o par.",
-        "textoNaTela": "Só o número que calça"
-      }
-    ],
-    "legenda": "Bota se compra antes do rodeio, pra ir usando em casa. O par está [seu preço]. Manda o número que você calça no WhatsApp.",
-    "dica": "A pessoa varrendo de bota tem que estar séria, como se fosse normal. Diga o material da bota só se estiver na etiqueta.",
-    "nota": 9.2
-  },
-  {
-    "tipo": "humor",
-    "destino": "grupo",
-    "titulo": "O chapéu vai na frente",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 3,
-        "imagem": "Um rapaz de chapéu novo tenta entrar no carro. A aba bate na porta e ele volta.",
-        "fala": "Comprei o chapéu. Esqueci de medir o carro.",
-        "textoNaTela": "Traiado, porém a pé"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Ele apoia o chapéu no teto do carro, solta, olha para o céu e pega de volta correndo.",
-        "fala": "No teto? Bate um vento e eu perco o chapéu.",
-        "textoNaTela": "Nem pensar"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Porta-malas aberto. Ele aproxima o chapéu, olha a aba e desiste.",
-        "fala": "Porta-malas? Pra amassar essa aba? Também não.",
-        "textoNaTela": "Muito menos"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Ele põe o chapéu no banco da frente, passa o cinto em volta e confere se travou. A namorada segura a porta, olhando.",
-        "fala": "Vai na frente, de cinto. Ela que vá atrás.",
-        "textoNaTela": "Segurança em primeiro lugar"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Ela some do quadro e volta com um chapéu na cabeça e um em cada mão. Ele arregala os olhos.",
-        "fala": "Achei que ia dar briga. Ela tinha comprado três.",
-        "textoNaTela": "Casal combinando"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "O chapéu dele de cinto na frente, um dela no banco do motorista e dois atrás. O casal do lado de fora, olhando pelo vidro.",
-        "fala": "Lotou. Tem chapéu até no volante, e nós dois na calçada.",
-        "textoNaTela": "Lotação esgotada"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "O casal na calçada, os quatro chapéus agora na mureta, cada um com um papel com uma letra: A, B, C e D.",
-        "fala": "Estão todos aqui na loja. Qual deles você levava no colo?",
-        "textoNaTela": "Responde: A, B, C ou D"
-      }
-    ],
-    "legenda": "Os quatro estão aqui na loja. Se só coubesse um no colo, qual você levava: A, B, C ou D?",
-    "dica": "Grave com o carro parado e desligado. Use quatro modelos que estão à venda, e no fim ponha as letras na frente deles. Na cena do carro cheio, espere um segundo antes de falar: a imagem é a piada.",
-    "nota": 9.1
-  },
-  {
-    "tipo": "diferenciais",
-    "destino": "anuncio",
-    "titulo": "O puxão da camisa",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 3,
-        "imagem": "Close no peito de uma camisa country. A mão abre todos os botões de pressão num puxão só, com som.",
-        "fala": "Abri no puxão. Procura botão no chão.",
-        "textoNaTela": "Pra lojista de moda country"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A câmera desce ao piso e volta para a camisa. Os botões fecham um a um, com estalo.",
-        "fala": "Agora fecha. Escuta o estalo, que seu cliente vai testar.",
-        "textoNaTela": "Botão de pressão"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "A mão vira a camisa do avesso bem no bordado do ombro. Close nos arremates.",
-        "fala": "Bordado eu viro do avesso. Fio solto não tem onde se esconder.",
-        "textoNaTela": "O outro lado do bordado"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "A mão alisa a frente do bordado com luz de lado.",
-        "fala": "Na frente, assentado. Não repuxou o pano.",
-        "textoNaTela": "Bordado assentado"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Um pano branco úmido é esfregado na parte escura da camisa e aberto para a câmera.",
-        "fala": "Pano branco, molhado, na parte mais escura. Esfreguei. Agora olha o pano.",
-        "textoNaTela": "Teste da tinta"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A camisa testada entra na arara, com jeans e cinto ao lado, montando um look sem exagero.",
-        "fala": "Vai na missa e vai no rodeio, sem cara de fantasia.",
-        "textoNaTela": "Pra usar, sem personagem"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "Você segura a camisa aberta e dá o último estalo num botão.",
-        "fala": "Escreve ESTALO no WhatsApp. Eu te mando a grade dessa camisa.",
-        "textoNaTela": "Palavra: ESTALO"
-      }
-    ],
-    "legenda": "Puxão no botão, bordado do avesso e pano molhado na cor escura. Lojista, escreve ESTALO no WhatsApp que a grade dessa camisa vai pra você.",
-    "dica": "Teste a camisa antes. Se o pano sair manchado ou o bordado repuxar, escolha outra peça; a fala só vale com o que aparece.",
-    "nota": 9.2
-  },
-  {
-    "tipo": "detalhes",
-    "destino": "produto",
-    "titulo": "Jeans no banco",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Uma mulher de jeans e bota passa a perna por cima de um banco e senta como em uma sela.",
-        "fala": "Jeans pra usar com bota eu testo assim: montada no banco.",
-        "textoNaTela": "Jeans country feminino"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Vista de trás, na altura da cintura: a mão mostra a distância entre o cós e a blusa.",
-        "fala": "Olha o cós atrás, comigo sentada. Ele parou aqui.",
-        "textoNaTela": "O cós na montaria"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Close no joelho dobrado. A mão puxa o tecido e solta.",
-        "fala": "Joelho dobrado, puxo e solto. Dá pra ver quanto ele cede.",
-        "textoNaTela": "Tecido no joelho"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Em pé, ela levanta a barra e mostra o cano da bota passando por dentro.",
-        "fala": "O cano da bota passa por dentro, a barra desce por cima.",
-        "textoNaTela": "Largura da barra"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mão passa um cinto pelos passadores e fecha uma fivela grande.",
-        "fala": "O passador aceita cinto largo. E a fivela assenta no cós.",
-        "textoNaTela": "Cinto e fivela"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Peça fora do corpo. Os dedos puxam a boca do bolso de trás e a câmera segue o pesponto até o canto.",
-        "fala": "Puxo o bolso e procuro ponto pulado. É onde a mão força.",
-        "textoNaTela": "Canto do bolso"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Ela caminha com a bota. A câmera baixa segue a barra e o salto.",
-        "fala": "Andando, a barra cobre a bota e não arrasta no salto.",
-        "textoNaTela": "Comprimento com bota"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Close na etiqueta de composição.",
-        "fala": "Na etiqueta está [composição do jeans].",
-        "textoNaTela": "Composição"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "Ela volta ao banco, com a mão na fivela.",
-        "fala": "Qual número você veste? Me fala que eu confiro a cintura.",
-        "textoNaTela": "Responda seu número"
-      }
-    ],
-    "legenda": "Jeans feminino testado montada no banco, com bota e fivela. Na etiqueta: [composição do jeans]. Qual número você veste?",
-    "dica": "Mostre o cós por cima da blusa e o bolso com a peça fora do corpo. Antes de gravar, confira o pesponto e se a barra cobre a bota.",
-    "nota": 9.1
-  },
-  {
-    "tipo": "prova",
-    "destino": "grupo",
-    "titulo": "Do cabide pra arquibancada",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "O celular com a foto autorizada de uma cliente no rodeio, rosto coberto, encosta numa camisa igual no cabide.",
-        "fala": "Essa foto veio do rodeio. A camisa veio deste cabide.",
-        "textoNaTela": "Foto autorizada pela cliente"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Zoom na foto e corte para a camisa: o mesmo desenho do bordado nas duas.",
-        "fala": "Compara o bordado do ombro. Mesmo desenho, foto e cabide.",
-        "textoNaTela": "Procure a diferença"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Você segura o celular e fala, com a foto aparecendo.",
-        "fala": "Foi em [festa e cidade]. Ela mandou de lá e deixou mostrar.",
-        "textoNaTela": "Direto da festa"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mão monta no balcão o mesmo look da foto: a camisa, um jeans e um cinto de fivela.",
-        "fala": "Montei aqui igual ela usou, pra vocês verem de perto.",
-        "textoNaTela": "O look da foto"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Segunda foto autorizada: a camisa lavada no varal da cliente, ao lado da nova no cabide.",
-        "fala": "Depois pedi foto dela lavada, no varal. Põe a cor do lado da nova.",
-        "textoNaTela": "Depois da festa e do tanque"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Close na mensagem autorizada, com nome e número cobertos.",
-        "fala": "E a noite, como foi? Palavra dela: [mensagem autorizada].",
-        "textoNaTela": "Publicado com autorização"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "A camisa volta para o cabide e você olha para a câmera.",
-        "fala": "E vocês, qual é o próximo rodeio? Escreve a cidade aqui.",
-        "textoNaTela": "Responda a cidade"
-      }
-    ],
-    "legenda": "Saiu do cabide, foi pro rodeio e passou pelo tanque. Tudo com foto da cliente. Qual é o próximo rodeio de vocês?",
-    "dica": "Peça as duas fotos e a autorização no mesmo dia. Sem a foto do varal, corte a cena; cuidado para não aparecer artista ao fundo.",
-    "nota": 9.1
-  }
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "titulo": "Bota antes do rodeio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close em uma bota nova entrando no pé e batendo no chão, com som.",
+    "fala": "Bota nova em noite de rodeio dá bolha no primeiro modão.",
+    "textoNaTela": "Vai pra rodeio? Compra antes"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Você segura o par na frente da câmera e bate uma bota na outra.",
+    "fala": "Então a condição é antes da festa: [seu preço] o par.",
+    "textoNaTela": "Este par da câmera"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Você na frente da prateleira de botas, com a mão no modelo da oferta.",
+    "fala": "Separei este modelo pra oferta porque [motivo da condição].",
+    "textoNaTela": "O motivo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "As mãos dobram a bota na frente e apertam o peito do pé, onde o cano começa.",
+    "fala": "Ela vem firme aqui, no peito do pé. É onde pega.",
+    "textoNaTela": "Onde a bota nova aperta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Uma pessoa de roupa de casa e bota varre o chão, concentrada.",
+    "fala": "Leva pra casa e usa de pouquinho. Varre a sala de bota mesmo.",
+    "textoNaTela": "Treino pro rodeio"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Corte para a mesma bota com jeans e fivela, pisando na terra e marcando o ritmo.",
+    "fala": "No dia da festa, o pé já conhece a bota.",
+    "textoNaTela": "Aí sim, traiado"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Você com a bota na mão, mostrando o número na sola.",
+    "fala": "Me diz no WhatsApp quanto você calça. Eu vejo se tenho o par.",
+    "textoNaTela": "Só o número que calça"
+   }
+  ],
+  "legenda": "Bota se compra antes do rodeio, pra ir usando em casa. O par está [seu preço]. Manda o número que você calça no WhatsApp.",
+  "dica": "A pessoa varrendo de bota tem que estar séria, como se fosse normal. Diga o material da bota só se estiver na etiqueta.",
+  "nota": 9.2
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "titulo": "O chapéu vai na frente",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Um rapaz de chapéu novo tenta entrar no carro. A aba bate na porta e ele volta.",
+    "fala": "Comprei o chapéu. Esqueci de medir o carro.",
+    "textoNaTela": "Traiado, porém a pé"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ele apoia o chapéu no teto do carro, solta, olha para o céu e pega de volta correndo.",
+    "fala": "No teto? Bate um vento e eu perco o chapéu.",
+    "textoNaTela": "Nem pensar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Porta-malas aberto. Ele aproxima o chapéu, olha a aba e desiste.",
+    "fala": "Porta-malas? Pra amassar essa aba? Também não.",
+    "textoNaTela": "Muito menos"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ele põe o chapéu no banco da frente, passa o cinto em volta e confere se travou. A namorada segura a porta, olhando.",
+    "fala": "Vai na frente, de cinto. Ela que vá atrás.",
+    "textoNaTela": "Segurança em primeiro lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ela some do quadro e volta com um chapéu na cabeça e um em cada mão. Ele arregala os olhos.",
+    "fala": "Achei que ia dar briga. Ela tinha comprado três.",
+    "textoNaTela": "Casal combinando"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "O chapéu dele de cinto na frente, um dela no banco do motorista e dois atrás. O casal do lado de fora, olhando pelo vidro.",
+    "fala": "Lotou. Tem chapéu até no volante, e nós dois na calçada.",
+    "textoNaTela": "Lotação esgotada"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "O casal na calçada, os quatro chapéus agora na mureta, cada um com um papel com uma letra: A, B, C e D.",
+    "fala": "Estão todos aqui na loja. Qual deles você levava no colo?",
+    "textoNaTela": "Responde: A, B, C ou D"
+   }
+  ],
+  "legenda": "Os quatro estão aqui na loja. Se só coubesse um no colo, qual você levava: A, B, C ou D?",
+  "dica": "Grave com o carro parado e desligado. Use quatro modelos que estão à venda, e no fim ponha as letras na frente deles. Na cena do carro cheio, espere um segundo antes de falar: a imagem é a piada.",
+  "nota": 9.1
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "titulo": "O puxão da camisa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Close no peito de uma camisa country. A mão abre todos os botões de pressão num puxão só, com som.",
+    "fala": "Abri no puxão. Procura botão no chão.",
+    "textoNaTela": "Pra lojista de moda country"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A câmera desce ao piso e volta para a camisa. Os botões fecham um a um, com estalo.",
+    "fala": "Agora fecha. Escuta o estalo, que seu cliente vai testar.",
+    "textoNaTela": "Botão de pressão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A mão vira a camisa do avesso bem no bordado do ombro. Close nos arremates.",
+    "fala": "Bordado eu viro do avesso. Fio solto não tem onde se esconder.",
+    "textoNaTela": "O outro lado do bordado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "A mão alisa a frente do bordado com luz de lado.",
+    "fala": "Na frente, assentado. Não repuxou o pano.",
+    "textoNaTela": "Bordado assentado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Um pano branco úmido é esfregado na parte escura da camisa e aberto para a câmera.",
+    "fala": "Pano branco, molhado, na parte mais escura. Esfreguei. Agora olha o pano.",
+    "textoNaTela": "Teste da tinta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A camisa testada entra na arara, com jeans e cinto ao lado, montando um look sem exagero.",
+    "fala": "Vai na missa e vai no rodeio, sem cara de fantasia.",
+    "textoNaTela": "Pra usar, sem personagem"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Você segura a camisa aberta e dá o último estalo num botão.",
+    "fala": "Escreve ESTALO no WhatsApp. Eu te mando a grade dessa camisa.",
+    "textoNaTela": "Palavra: ESTALO"
+   }
+  ],
+  "legenda": "Puxão no botão, bordado do avesso e pano molhado na cor escura. Lojista, escreve ESTALO no WhatsApp que a grade dessa camisa vai pra você.",
+  "dica": "Teste a camisa antes. Se o pano sair manchado ou o bordado repuxar, escolha outra peça; a fala só vale com o que aparece.",
+  "nota": 9.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "titulo": "Jeans no banco",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Uma mulher de jeans e bota passa a perna por cima de um banco e senta como em uma sela.",
+    "fala": "Jeans pra usar com bota eu testo assim: montada no banco.",
+    "textoNaTela": "Jeans country feminino"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Vista de trás, na altura da cintura: a mão mostra a distância entre o cós e a blusa.",
+    "fala": "Olha o cós atrás, comigo sentada. Ele parou aqui.",
+    "textoNaTela": "O cós na montaria"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no joelho dobrado. A mão puxa o tecido e solta.",
+    "fala": "Joelho dobrado, puxo e solto. Dá pra ver quanto ele cede.",
+    "textoNaTela": "Tecido no joelho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Em pé, ela levanta a barra e mostra o cano da bota passando por dentro.",
+    "fala": "O cano da bota passa por dentro, a barra desce por cima.",
+    "textoNaTela": "Largura da barra"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão passa um cinto pelos passadores e fecha uma fivela grande.",
+    "fala": "O passador aceita cinto largo. E a fivela assenta no cós.",
+    "textoNaTela": "Cinto e fivela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça fora do corpo. Os dedos puxam a boca do bolso de trás e a câmera segue o pesponto até o canto.",
+    "fala": "Puxo o bolso e procuro ponto pulado. É onde a mão força.",
+    "textoNaTela": "Canto do bolso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ela caminha com a bota. A câmera baixa segue a barra e o salto.",
+    "fala": "Andando, a barra cobre a bota e não arrasta no salto.",
+    "textoNaTela": "Comprimento com bota"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close na etiqueta de composição.",
+    "fala": "Na etiqueta está [composição do jeans].",
+    "textoNaTela": "Composição"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Ela volta ao banco, com a mão na fivela.",
+    "fala": "Qual número você veste? Me fala que eu confiro a cintura.",
+    "textoNaTela": "Responda seu número"
+   }
+  ],
+  "legenda": "Jeans feminino testado montada no banco, com bota e fivela. Na etiqueta: [composição do jeans]. Qual número você veste?",
+  "dica": "Mostre o cós por cima da blusa e o bolso com a peça fora do corpo. Antes de gravar, confira o pesponto e se a barra cobre a bota.",
+  "nota": 9.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "titulo": "Do cabide pra arquibancada",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "O celular com a foto autorizada de uma cliente no rodeio, rosto coberto, encosta numa camisa igual no cabide.",
+    "fala": "Essa foto veio do rodeio. A camisa veio deste cabide.",
+    "textoNaTela": "Foto autorizada pela cliente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Zoom na foto e corte para a camisa: o mesmo desenho do bordado nas duas.",
+    "fala": "Compara o bordado do ombro. Mesmo desenho, foto e cabide.",
+    "textoNaTela": "Procure a diferença"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Você segura o celular e fala, com a foto aparecendo.",
+    "fala": "Foi em [festa e cidade]. Ela mandou de lá e deixou mostrar.",
+    "textoNaTela": "Direto da festa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão monta no balcão o mesmo look da foto: a camisa, um jeans e um cinto de fivela.",
+    "fala": "Montei aqui igual ela usou, pra vocês verem de perto.",
+    "textoNaTela": "O look da foto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Segunda foto autorizada: a camisa lavada no varal da cliente, ao lado da nova no cabide.",
+    "fala": "Depois pedi foto dela lavada, no varal. Põe a cor do lado da nova.",
+    "textoNaTela": "Depois da festa e do tanque"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na mensagem autorizada, com nome e número cobertos.",
+    "fala": "E a noite, como foi? Palavra dela: [mensagem autorizada].",
+    "textoNaTela": "Publicado com autorização"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A camisa volta para o cabide e você olha para a câmera.",
+    "fala": "E vocês, qual é o próximo rodeio? Escreve a cidade aqui.",
+    "textoNaTela": "Responda a cidade"
+   }
+  ],
+  "legenda": "Saiu do cabide, foi pro rodeio e passou pelo tanque. Tudo com foto da cliente. Qual é o próximo rodeio de vocês?",
+  "dica": "Peça as duas fotos e a autorização no mesmo dia. Sem a foto do varal, corte a cena; cuidado para não aparecer artista ao fundo.",
+  "nota": 9.1
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Duas camisas jeans parecidas, uma em cada mão, erguidas na frente da câmera.",
+    "fala": "Uma dessas duas vai pro seu estoque.",
+    "textoNaTela": "Fica ou vai?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do botão de pressão de uma camisa fechando com um clique.",
+    "fala": "Essa tem botão de pressão. Fecha num clique, sem perder tempo.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do bordado na frente da outra camisa, de perto, com o tecido ocupando o quadro.",
+    "fala": "Essa tem bordado. Vende para quem vai ao rodeio.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Dona da loja olhando para a câmera, com as duas camisas na mão, uma em cada lado.",
+    "fala": "A lisa entra com fivela e bota. A bordada chama o olho.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "As duas camisas lado a lado na mesa, a mão aponta para cada uma.",
+    "fala": "A condição vale para as duas: [condição].",
+    "textoNaTela": "Condição: [condição]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Tela com as duas camisas e a mão apontando para a da direita e depois para a da esquerda.",
+    "fala": "Vota no grupo: a da direita ou a da esquerda.",
+    "textoNaTela": "Vota: direita ou esquerda"
+   }
+  ],
+  "legenda": "Fica ou vai? Vota no grupo. Condição para as duas: [condição].",
+  "dica": "Grave as duas peças na mesma luz e com o mesmo fundo para a comparação ficar justa. Se precisar de alguém para segurar a peça, avise: sem ajuda, apoie o celular num suporte e grave a parte de cada mão separada.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Fivela antes do preço",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão gira um cinto de fivela na luz da loja, sem mostrar rosto, com o metal brilhando.",
+    "fala": "Antes do preço, olha essa fivela na luz.",
+    "textoNaTela": "Antes do preço"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa a cintura de um jeans de lado, solta e o tecido volta.",
+    "fala": "Primeiro, o jeans. Puxa e ele volta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão abre e fecha o botão de pressão de uma camisa, duas vezes, em close.",
+    "fala": "Segundo, o botão de pressão fecha num clique.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça ao lado de uma bota de couro sobre um chão de terra batida, sem pessoas no quadro.",
+    "fala": "Terceiro, a peça com a bota de couro, do jeito que se usa.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Papel escrito à mão sobre a mesa, a mão aponta para o preço escrito.",
+    "fala": "O preço é [preço da peça].",
+    "textoNaTela": "Preço: [preço da peça]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Tela parada na peça, com a mão apontando para a tela.",
+    "fala": "Me fala o tamanho no WhatsApp.",
+    "textoNaTela": "Fala o tamanho"
+   }
+  ],
+  "legenda": "Jeans com fivela e botão de pressão. Preço no vídeo, tamanho no WhatsApp.",
+  "dica": "Grave a narração depois, em um lugar sem barulho de estoque, com o celular na mão. Se alguma mão sair do quadro, regrave só essa cena, para o espectador acompanhar o gesto até o fim.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Meme country: traiado no show",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão fechando o botão de pressão de uma camisa country. A pessoa olha para o espelho e dá um passo para o lado.",
+    "fala": "Foi só ver o show e voltou traiado.",
+    "textoNaTela": "Foi no show e voltou traiado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Tentativa 1: a pessoa veste a camisa de botão, tenta fechar, um botão só fecha e o de cima abre. Ela puxa a barra e se olha de lado.",
+    "fala": "Mais um pouco e o botão voa.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Tentativa 2: a pessoa tenta fechar a calça jeans, não consegue, deita na cama, respira fundo e fecha o zíper de barriga para cima.",
+    "fala": "Deitei, respirei, e foi.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Tentativa 3 com a peça certa: a pessoa veste a calça, senta na escada, sobe dois degraus e levanta as mãos como quem comemora.",
+    "fala": "Essa aqui senta, sobe escada e não reclama.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no tecido da calça na altura da coxa. A mão puxa o tecido para o lado e solta, e ele volta sozinho ao lugar.",
+    "fala": "Puxa aqui, ele volta sozinho.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Plano médio da pessoa segurando o celular na frente do corpo, olhando para a câmera.",
+    "fala": "Chama no WhatsApp e fala seu tamanho.",
+    "textoNaTela": "WhatsApp: [seu número]"
+   }
+  ],
+  "legenda": "Foi no show e voltou traiado? Chama no WhatsApp e fala seu tamanho. Preço: [seu preço].",
+  "dica": "Apoie o celular numa caixa ou tripé para filmar sozinho e grave as três tentativas em sequência, sem trocar de roupa entre elas, para o exagero crescer de um corte para o outro.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim olhar no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Close na sacola de papel já cheia, com a ponta de uma fivela grande aparecendo pela boca dela. A mão de quem grava segura a alça.",
+    "fala": "Só vim olhar a fivela.",
+    "textoNaTela": "Só vim olhar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão tira um cinto com fivela grande do balcão e coloca na sacola. Plano de perto na fivela sob a luz da janela.",
+    "fala": "Essa fivela é pro dia de rodeio.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A pessoa segura uma camisa de botão bordada na altura do peito, em frente ao espelho, e fecha os botões devagar.",
+    "fala": "Essa é pra comitiva, bordado de perto.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Uma calça jeans dobrada é puxada pela coxa com a mão e solta. O tecido volta a ficar liso.",
+    "fala": "E essa é pra quem passa o dia na lida.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "A sacola pesada é levada até o caixa e a pessoa olha para trás com ar de quem não sabe onde vai caber mais.",
+    "fala": "Só vim olhar, tá?",
+    "textoNaTela": "Só vim olhar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão aparece no quadro segurando o celular com a conversa do grupo aberta. A pessoa olha para a câmera.",
+    "fala": "No grupo, responde qual peça você levava.",
+    "textoNaTela": "Qual peça você levava?"
+   }
+  ],
+  "legenda": "Só vim olhar, tá? Responde no grupo qual peça você levava. Preço: [seu preço].",
+  "dica": "Filme sozinho com o celular apoiado numa caixa e troque de lugar dentro do quadro. Escreva encenação na tela no primeiro segundo para o público saber que não é cliente real.",
+  "nota": 5.8
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Inspeção antes de vender",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mão puxando a barra do jeans, a câmera acompanha de cima. A pessoa segura a peça como quem vai comprar para a loja.",
+    "fala": "Antes de vender, eu testo isso aqui.",
+    "textoNaTela": "Teste antes de vender"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do botão de pressão sendo fechado, depois puxado de lado sem abrir.",
+    "fala": "Botão de pressão fecha de primeira e não solta quando eu puxo.",
+    "textoNaTela": "Fecha e não solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Bordado visto de perto, com o dedo passando sobre as linhas e nenhum fio solto.",
+    "fala": "Bordado eu passo o dedo. Ponta solta aparece na hora.",
+    "textoNaTela": "Sem ponta solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Fivela segurada contra a luz da janela, girada para mostrar o encaixe sem folga.",
+    "fala": "Fivela eu giro na luz. Se tiver folga, dá para ver.",
+    "textoNaTela": "Encaixe sem folga"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A pessoa olha para a câmera com a peça dobrada na mão.",
+    "fala": "Chama no WhatsApp e pede a peça que você quer ver.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de vender peça para revender, testo botão, bordado e fivela. Chama no WhatsApp e pede a peça que você quer ver.",
+  "dica": "Grave cada teste num plano só, com a peça apoiada em cima de uma caixa, para o botão e a fivela aparecerem sem tremer na tela.",
+  "nota": 7
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do lenço branco e do tecido",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano do corpo inteiro, de frente, com a peça vestida. A pessoa segura um lenço branco na mão, câmera na altura da cintura.",
+    "fala": "Lenço branco na coxa é o meu teste de desbote.",
+    "textoNaTela": "Lenço branco: teste de desbote"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do lenço branco esfregado com força na coxa da peça, depois o lenço aberto mostrando a parte limpa.",
+    "fala": "Esfrego firme. Se o lenço sujar, essa peça eu não vendo.",
+    "textoNaTela": "Lenço sujou, não vende"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da barra do jeans puxada para baixo pela mão e solta, a câmera acompanha o tecido voltando.",
+    "fala": "Puxo a barra e solto. O tecido volta sozinho.",
+    "textoNaTela": "Puxo e solto: volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Sentada numa cadeira, câmera parada na altura do joelho, sem cortar. Levanta e fica de pé sem mudar o enquadramento.",
+    "fala": "Sento e levanto. A costura do joelho continua no lugar.",
+    "textoNaTela": "Costura do joelho no lugar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close da mão apoiada na peça, a pessoa olha para a câmera.",
+    "fala": "Me fala o tamanho e a cor da [nome da peça] no WhatsApp.",
+    "textoNaTela": "Tamanho e cor no WhatsApp"
+   }
+  ],
+  "legenda": "Passo lenço branco na coxa da [nome da peça]. Se sair cor, eu não vendo. Me fala tamanho e cor no WhatsApp.",
+  "dica": "Só grave a parte do lenço depois de testar a peça de verdade; se o lenço sujar, troque essa cena por outra. Apoie o celular numa caixa na altura da cintura, com uma pessoa só, sem cortar.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão tirando a peça de dentro do saco plástico sobre a bancada, câmera de cima.",
+    "fala": "Esse pedido eu confiro antes de fechar a caixa.",
+    "textoNaTela": "Confiro antes da caixa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Etiqueta de tamanho virada para a câmera, dedo lendo a numeração, depois a peça esticada na bancada.",
+    "fala": "Etiqueta de tamanho eu leio antes de dobrar.",
+    "textoNaTela": "Lê a etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça virada do avesso, com close na costura do bolso e na barra.",
+    "fala": "Vira do avesso. Costura solta aparece logo aqui.",
+    "textoNaTela": "Vira do avesso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça dobrada em quadrado e colocada no saco com a etiqueta visível.",
+    "fala": "Dobro do jeito que ela vai chegar na sua casa.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caixa fechada com fita e etiqueta colada, posta na pilha da bancada.",
+    "fala": "Caixa fechada só depois de conferir.",
+    "textoNaTela": "Só fecha depois de conferir"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A lojista olha para a câmera com a caixa atrás, sem exagero na expressão.",
+    "fala": "Responde aqui no grupo com o seu tamanho.",
+    "textoNaTela": "Responde com seu tamanho"
+   }
+  ],
+  "legenda": "Do pedido à caixa: confiro a etiqueta, viro a peça do avesso, dobro e embalo. Responde aqui no grupo com o seu tamanho.",
+  "dica": "Apoie o celular numa pilha de caixas na altura da bancada e grave tudo em um plano só, sem cortar, para o gesto de virar a peça aparecer inteiro.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "De frente pro avesso",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Lojista segura a camisa jeans pelo colarinho, de frente para a câmera, com a fivela iluminada pela luz da loja.",
+    "fala": "Todo mundo olha a fivela. Ninguém vira a peça.",
+    "textoNaTela": "Olha o avesso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close do bordado da frente, depois a mão passando o dedo sobre a costura por dentro, com a peça aberta.",
+    "fala": "Bordado na frente, linha por dentro. Passa o dedo aqui e vê se incomoda na pele.",
+    "textoNaTela": "Linha por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Lojista vira a peça do avesso, de frente para a câmera, e mostra a costura do cós.",
+    "fala": "Vira a peça. A costura de dentro é a que estica quando você monta na bota.",
+    "textoNaTela": "Avesso do cós"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close na etiqueta de dentro da peça, com a luz da loja, e depois a fivela ao lado.",
+    "fala": "Etiqueta: [composição da peça]. É daqui que sai a resposta para o tecido.",
+    "textoNaTela": "Do que é feita?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista com a peça dobrada no colo, olhando para a câmera, apontando para o grupo.",
+    "fala": "Manda sua medida no grupo que eu digo qual veste.",
+    "textoNaTela": "Manda no grupo"
+   }
+  ],
+  "legenda": "De frente e do avesso. Manda a sua medida no grupo que eu falo qual tamanho veste.",
+  "dica": "Grave a parte de dentro com a peça já virada na mão, sem trocar de luz. Apoie o celular numa caixa de estoque e faça os closes depois, com a mesma roupa, para não parecer outra peça.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Country: caimento, costura e cor",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de jeans escuro dobrado sobre a bancada, mão puxando a barra até a bota de couro no chão, luz da loja vindo de lado. Sem rosto.",
+    "fala": "Jeans de country tem que sentar bem na bota.",
+    "textoNaTela": "Senta na bota?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Peça vestida num manequim de perna, do quadril para baixo, em close. A mão passa pela coxa e pelo joelho.",
+    "fala": "Caimento se vê no corpo, não no cabide.",
+    "textoNaTela": "Caimento"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Dois dedos puxam com força a costura do bolso, em close, e a costura volta ao lugar sem abrir.",
+    "fala": "Costura do bolso. Puxa forte e ela fica no lugar.",
+    "textoNaTela": "Costura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pano branco esfregado na coxa do jeans, em close. Depois o pano aparece sozinho na tela, mostrando se a cor veio junto.",
+    "fala": "Desbota? Pano branco na coxa. Olha o que sai.",
+    "textoNaTela": "Desbota? Olha o pano"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segurando o celular com a tela de mensagens aberta, peça dobrada na bancada ao lado.",
+    "fala": "Me chama no WhatsApp com a medida da cintura.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Caimento, costura e cor: as três dúvidas que mais aparecem no country. Me chama no WhatsApp com a medida da cintura.",
+  "dica": "Faça o teste do pano de verdade antes de gravar e mostre o resultado como ficou, sem editar a cor.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho com fita",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de fita métrica passando pela cintura de um jeans deitado na bancada, de cima, com luz de lado.",
+    "fala": "Número de jeans engana. A fita não.",
+    "textoNaTela": "A fita não mente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Fita passando de um lado ao outro da cintura da peça deitada, em close, depois a mão anota a medida num papel.",
+    "fala": "Cintura de um lado ao outro, sem apertar. Anota.",
+    "textoNaTela": "Cintura: [medida]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Lojista veste a peça e senta numa cadeira, de lado, com a mão mostrando o cós e o joelho, do quadril para baixo.",
+    "fala": "Sentado, o cós fica onde está? Olha aqui, de lado.",
+    "textoNaTela": "Senta e vira"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Pés calçando bota, em close, com a barra do jeans caindo sobre o peito do pé e alguns passos de andar.",
+    "fala": "Vê onde a barra para na bota. Me conta qual bota você usa.",
+    "textoNaTela": "Barra sobre a bota"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segurando o celular com a tela de mensagem aberta, peça dobrada ao lado.",
+    "fala": "Me manda cintura, quadril e a bota que você usa.",
+    "textoNaTela": "Manda as medidas"
+   }
+  ],
+  "legenda": "Número de jeans engana. Me manda cintura, quadril e a bota que você usa, e eu comparo com a [tabela de medidas] para indicar o tamanho.",
+  "dica": "Veste a peça você mesma e corta a imagem no quadril para não mostrar o rosto; se alguém te filmar, pede para ficar fora do quadro.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Fivela embrulhada na mesa de envio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Câmera do celular no alto, sem rosto. Mãos embrulham a fivela de uma calça jeans em plástico bolha sobre a mesa de envio.",
+    "fala": "A fivela vai embrulhada antes de entrar na caixa.",
+    "textoNaTela": "Fivela embrulhada antes de fechar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na caixa aberta com a calça dobrada por cima e a mão colando a fita.",
+    "fala": "Essa caixa é de um pedido que saiu agora.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close na etiqueta de envio com o nome do cliente tapado por um pedaço de fita.",
+    "fala": "Nome tapado na etiqueta, por privacidade.",
+    "textoNaTela": "Nome tapado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera passa devagar pela prateleira onde ficam as caixas já fechadas, sem contar uma por uma.",
+    "fala": "Quem já recebeu caixa amassada sabe a diferença.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão segura a calça contra a luz da janela e a câmera fecha na fivela.",
+    "fala": "Fivela na luz, pra você ver o acabamento antes de comprar.",
+    "textoNaTela": "Fivela na luz"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão deixa a caixa fechada no balcão e a câmera fica parada nela.",
+    "fala": "Me chama no WhatsApp e pergunta se tem o seu tamanho.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido saindo na mesa de envio, com o nome da cliente tapado. Quer saber se tem o seu tamanho? Me chama no WhatsApp.",
+  "dica": "Grave só em dia de envio real, com a caixa, a fita e a etiqueta que você usa de verdade, e apoie o celular para não precisar de ninguém filmando.",
+  "nota": 5.9
+ }
 ]

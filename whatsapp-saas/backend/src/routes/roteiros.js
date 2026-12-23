@@ -15,7 +15,7 @@ const { MOTIVOS, gostoDaLoja } = require("../lib/roteiros/gosto")
 const { transcreverReferencia } = require("../lib/roteiros/transcricao")
 const { temasDaConta } = require("../lib/roteiros/temas")
 
-const POR_DIA = Math.max(1, Number(process.env.ROTEIRO_POR_DIA || 15))
+const POR_DIA = Math.max(1, Number(process.env.ROTEIRO_POR_DIA || 20))
 /** Sem sinal de vida por este tempo: o servidor reiniciou no meio. */
 const PARADO_MS = 12 * 60_000
 

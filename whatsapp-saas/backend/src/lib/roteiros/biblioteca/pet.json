@@ -1,0 +1,716 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Serve no meu bicho",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa olha para a câmera de frente, segurando uma caminha dobrada com uma das mãos na altura do peito.",
+    "fala": "Toda semana alguém pergunta: serve no meu bicho?",
+    "textoNaTela": "Serve no meu bicho?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close das mãos com uma fita métrica medindo o comprimento da caminha aberta sobre a mesa.",
+    "fala": "Não adivinha pelo porte. Pede a medida do bicho antes.",
+    "textoNaTela": "Medida antes de pedir"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão passa devagar pela borda da caminha, mostrando o acabamento em close.",
+    "fala": "Quem tem bicho sabe o trabalho que dá tirar pelo da cama.",
+    "textoNaTela": "Pelo da cama"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da etiqueta da caminha, com a mão apontando para o texto.",
+    "fala": "A composição está aqui: [composição]. Pergunta antes de comprar.",
+    "textoNaTela": "Composição: [composição]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa volta a olhar para a câmera, com a caminha ao lado do corpo.",
+    "fala": "Preço é [preço]. Pergunta o que quiser.",
+    "textoNaTela": "Preço: [preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa olha para a câmera com o celular na mão, sorrindo de leve.",
+    "fala": "Manda a medida dele no grupo que eu respondo.",
+    "textoNaTela": "Manda a medida no grupo"
+   }
+  ],
+  "legenda": "Serve no meu bicho? Manda a medida dele no grupo que eu respondo. Composição: [composição]. Preço: [preço].",
+  "dica": "Prenda o celular num suporte e grave de frente para a janela, com a luz no rosto, para não depender de ninguém segurando a câmera.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peitoral, medida antes do preço",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano fechado de uma peitoral aberta sobre a mesa. Uma mão entra e puxa a borda para esticar o tecido.",
+    "fala": "Peitoral de tamanho errado fica parada no armário.",
+    "textoNaTela": "Tamanho errado fica parado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Fita métrica medindo a largura da peitoral aberta, com um papel com a medida do bicho ao lado.",
+    "fala": "Primeiro, mede o peito do bicho. Só depois escolhe o tamanho.",
+    "textoNaTela": "Primeiro, a medida do peito"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão abre e fecha o velcro da peitoral deitada na mesa, em close.",
+    "fala": "Depois, o fecho. Velcro ou pressão, abre e fecha na mão.",
+    "textoNaTela": "Depois, o fecho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Dedos passam pela borda interna do tecido, devagar, em close.",
+    "fala": "Por último, o tecido que encosta na pele do bicho.",
+    "textoNaTela": "Por último, o tecido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Um papel escrito com o preço é colocado ao lado da peitoral na mesa.",
+    "fala": "O preço é [preço].",
+    "textoNaTela": "Preço: [preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão segura a peitoral dobrada em plano fechado, sem mostrar rosto.",
+    "fala": "Manda a medida do peito no WhatsApp antes de pedir, pra não errar.",
+    "textoNaTela": "Manda a medida no WhatsApp"
+   }
+  ],
+  "legenda": "Peitoral pet. Antes de pedir, mede o peito do bicho. Preço: [preço]. Manda a medida no WhatsApp.",
+  "dica": "Grave a narração em separado, num lugar sem barulho, e encaixe sobre as cenas; o vídeo fica só com mãos e peça, sem outra pessoa.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido na mesa e medida da etiqueta",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano de cima da mesa com peças dobradas e caixas abertas. Celular preso na altura da mesa. Uma mão entra no quadro e pega uma roupinha dobrada.",
+    "fala": "Cliente pediu tamanho e voltou reclamando.",
+    "textoNaTela": "Tamanho que não bate"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Fita métrica medindo a largura de uma roupinha de malha aberta sobre a mesa. Em seguida a mão vira a etiqueta de tamanho para a câmera.",
+    "fala": "Antes de fechar, confiro a etiqueta com a medida do bicho.",
+    "textoNaTela": "Confere a etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão pega uma cama dobrada e coloca numa pilha separada, com um papel de etiqueta por cima.",
+    "fala": "Se a cama lava na máquina, ela vai na pilha à parte.",
+    "textoNaTela": "Pilha à parte"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão coloca uma bandana por cima da coleira, na mesma pilha, e ajeita as duas juntas.",
+    "fala": "A bandana entra no pedido se combinar com a coleira.",
+    "textoNaTela": "Combina com coleira"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão fecha a caixa e aponta para o papel com o mínimo escrito.",
+    "fala": "O mínimo é [pedido mínimo]. Me diz se quer misturar tamanho.",
+    "textoNaTela": "Mínimo: [pedido mínimo]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular na altura do rosto, olhando para a câmera, com a caixa fechada atrás.",
+    "fala": "Me manda o tamanho do bicho no WhatsApp.",
+    "textoNaTela": "Manda o tamanho"
+   }
+  ],
+  "legenda": "Pedido para revenda de roupinha e acessórios pet. Mínimo: [pedido mínimo]. Preço: [preço]. Me manda o tamanho do bicho no WhatsApp.",
+  "dica": "Prenda o celular numa caixa virada na altura da mesa, para a mão ser a única coisa que se mexe no quadro.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim olhar a caminha, cliente e vendedor",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio no balcão. A pessoa do lado CLIENTE segura uma caminha dobrada e olha para o lado, de forma despretensiosa. Um papel escrito ENCENAÇÃO aparece no canto.",
+    "fala": "Só vim olhar a caminha.",
+    "textoNaTela": "Encenação: cliente e vendedor"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Troca de lado. A mesma pessoa agora está do lado VENDEDOR, com uma sacola aberta sobre o balcão, sorrindo sem pressa.",
+    "fala": "Claro. Olha à vontade. A sacola está ali.",
+    "textoNaTela": "Vendedor: sem pressa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Volta para o lado CLIENTE. Ela segura a caminha em uma mão e uma coleira na outra, e encosta as duas no balcão.",
+    "fala": "Só vim olhar. Essa coleira é pra festa de aniversário dele.",
+    "textoNaTela": "Só vim olhar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Lado VENDEDOR. A pessoa coloca a roupinha dentro da sacola, junto com a caminha e a coleira, sem falar nada por um instante.",
+    "fala": "Então ela já tem três coisas na sacola.",
+    "textoNaTela": "Três coisas na sacola"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Lado CLIENTE. Ela pega a roupinha e mostra o tecido, passando a mão e apontando para o sofá da própria casa, fora de quadro.",
+    "fala": "Essa roupinha é pra quem tem pelo no sofá. O tecido não gruda.",
+    "textoNaTela": "Pelo não gruda"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Plano médio no balcão, com a sacola cheia. A pessoa do lado VENDEDOR aponta para a tela sorrindo.",
+    "fala": "Me chama no WhatsApp e fala o nome do seu bicho.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Só vim olhar a caminha. Quem já passou por isso, me chama no WhatsApp e fala o nome do seu bicho.",
+  "dica": "Use o tripé parado e troque de lado no mesmo lugar, com uma folha escrita CLIENTE ou VENDEDOR que apareça no começo de cada cena, para ficar claro quem fala.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Caixa ganha da roupinha, três tentativas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na caixa de papelão no chão com o cachorro já deitado dentro dela. A mão do tutor segura uma roupinha dobrada, fora de quadro.",
+    "fala": "Comprei roupinha nova. Ele só quer a caixa.",
+    "textoNaTela": "Ele só quer a caixa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio na sala. O tutor tira o cachorro da caixa e veste a roupinha nele. O cachorro sai andando e a peça fica no chão, no meio do caminho.",
+    "fala": "Vesti. Ele saiu e deixou a roupa no chão.",
+    "textoNaTela": "Primeira tentativa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano aberto. O cachorro corre em volta do sofá com a roupinha torta, o fecho preso no pelo do pescoço. O tutor aparece de costas, tentando pegar.",
+    "fala": "Segunda vez. O fecho prendeu o pelo e ele correu.",
+    "textoNaTela": "Segunda tentativa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas mãos abrindo o velcro devagar, sem puxar o pelo, e depois passando a mão no tecido, que volta liso.",
+    "fala": "Terceira. Velcro não puxa pelo, e o tecido volta liso.",
+    "textoNaTela": "Velcro não puxa pelo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio. O cachorro está deitado dentro da caixa, com a roupinha no corpo, sem se mexer.",
+    "fala": "Ele deitou e ficou quieto. Essa ele aceitou.",
+    "textoNaTela": "Deitou e ficou quieto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na fita métrica passada no pescoço do cachorro, sem apertar, com a mão do tutor segurando a ponta.",
+    "fala": "Mede o pescoço com fita e compara com a tabela.",
+    "textoNaTela": "Mede o pescoço"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "O tutor olha para a câmera, com a fita ainda na mão, e aponta para a tela.",
+    "fala": "Me chama no WhatsApp com a medida do pescoço.",
+    "textoNaTela": "Medida do pescoço no WhatsApp"
+   }
+  ],
+  "legenda": "Ele quis a caixa e a roupinha ficou para depois. Me chama no WhatsApp com a medida do pescoço do seu bicho.",
+  "dica": "Apoie o celular numa caixa de sapato, sem ninguém segurando, e deixe o cachorro dentro da caixa desde o começo, sem forçar a peça.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Olho antes de mandar",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na roupinha na mão, a pessoa puxa o tecido de leve e olha para a câmera.",
+    "fala": "Roupinha que gruda pelo eu nem mando pra cliente.",
+    "textoNaTela": "Pelo grudado, não mando"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close na mão passando fita adesiva sobre o tecido, depois a fita aparece na tela com o pelo grudado.",
+    "fala": "Passo a fita no tecido. Olha quanto pelo saiu aqui.",
+    "textoNaTela": "Fita no tecido, pelo na fita"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close no velcro abrindo e fechando, sem corte, até o fecho aparecer inteiro na tela.",
+    "fala": "O velcro eu abro e fecho sem parar. Ele segura e não solta.",
+    "textoNaTela": "Abre e fecha sem parar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pet parado se o bicho aceitar, fita métrica no peitoral, plano médio com a mão segurando a ponta da fita.",
+    "fala": "A medida é a fita no peito, não o chute pelo porte.",
+    "textoNaTela": "Medida no peito, não o porte"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Plano fechado da pessoa com a roupinha na mão, olhando para a câmera.",
+    "fala": "Manda o tamanho do seu pet no WhatsApp: [seu WhatsApp].",
+    "textoNaTela": "Manda o tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de mandar, eu passo fita no tecido, testo o velcro e meço o peito com fita. Manda o tamanho do seu pet no WhatsApp: [seu WhatsApp].",
+  "dica": "Se o pet não ficar parado, grave a fita no peito de uma roupa que ele já usa, esticada na mesa.",
+  "nota": 6.8
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mesa com uma pilha de roupinhas, a mão tira a de cima e segura na frente da câmera.",
+    "fala": "Pelo que sobra na roupinha eu tiro aqui.",
+    "textoNaTela": "Tiro o pelo aqui"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta da roupinha e a fita métrica passando no peito da peça dobrada ao lado.",
+    "fala": "A etiqueta diz o tamanho. Eu confiro com fita no peito.",
+    "textoNaTela": "Etiqueta e fita"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close nas mãos virando a peça do avesso e mostrando a costura por dentro.",
+    "fala": "Viro do avesso e olho a costura por dentro.",
+    "textoNaTela": "Costura por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Peça dobrada na mesa, a fita adesiva passa sobre o tecido e a fita sai com pelo grudado.",
+    "fala": "A fita tira o pelo que sobra antes da caixa.",
+    "textoNaTela": "Pelo tirado antes da caixa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça dobrada entrando na caixa, a tampa fecha, plano médio da mesa.",
+    "fala": "Assim ela sai daqui.",
+    "textoNaTela": "Da mesa para a caixa"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Plano fechado da pessoa com a caixa na mão, olhando para a câmera.",
+    "fala": "Manda a medida do seu pet no WhatsApp: [seu WhatsApp].",
+    "textoNaTela": "Manda a medida no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de embalar: medida com fita, costura olhada por dentro e pelo tirado com fita. Manda a medida do seu pet no WhatsApp: [seu WhatsApp].",
+  "dica": "Arruma a bancada antes de gravar, apoia o celular numa pilha de caixas e deixa a peça dobrada perto da caixa, sem cortar entre um gesto e outro.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Passeio e fita",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close no velcro da peça na mão, abrindo e fechando na frente da câmera.",
+    "fala": "Esse velcro voltou do passeio. Olha o que ficou.",
+    "textoNaTela": "Velcro voltou do passeio"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano médio do pet com [nome da peça] no corpo, andando até a sala, sem corte.",
+    "fala": "Ele fez o passeio com a peça no corpo.",
+    "textoNaTela": "Passeio com a peça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close na mão passando fita adesiva sobre o tecido da peça, depois a fita aparece na tela.",
+    "fala": "Passo a fita no tecido. Olha o que a fita levou.",
+    "textoNaTela": "Fita mostra o que ficou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça estendida na mesa, a pessoa aponta para o velcro e para o tecido, plano médio.",
+    "fala": "Velcro, tecido e passeio. Foi isso que você viu.",
+    "textoNaTela": "Velcro, tecido e passeio"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Plano fechado da pessoa com a peça na mão, olhando para a câmera.",
+    "fala": "Manda a medida do seu pet no WhatsApp: [seu WhatsApp].",
+    "textoNaTela": "Manda a medida no WhatsApp"
+   }
+  ],
+  "legenda": "[nome da peça] depois do passeio: fecho sem pelo preso e tecido testado com fita. Manda a medida do seu pet no WhatsApp: [seu WhatsApp].",
+  "dica": "Se o pet não aceitar a peça, grave só a mesa com a fita passando e o velcro abrindo; não force o bicho.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Pelo na cama",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da fita adesiva puxada sobre o tecido de uma cama pet, a mão arrancando o pelo. Só mão e tecido, sem rosto.",
+    "fala": "Fita adesiva de manhã pra tirar pelo da cama.",
+    "textoNaTela": "Fita adesiva de manhã"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "A mesma cama sobre a mesa da loja. A mão passa a palma por cima do tecido e depois vira a palma para a câmera, em close.",
+    "fala": "Passa a mão e olha a palma.",
+    "textoNaTela": "Olha o que ficou na palma"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do fecho de velcro de uma roupinha aberta na mesa. A mão fecha devagar até ouvir o estalo.",
+    "fala": "Esse é velcro. Abre e fecha devagar, sem puxar a roupa.",
+    "textoNaTela": "Fecho de velcro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Fita métrica passada sobre o peito da roupinha dobrada na mesa, com a etiqueta de medida em close.",
+    "fala": "Tamanho pela medida do peito, não pelo porte que você acha.",
+    "textoNaTela": "Mede o peito antes de pedir"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão segurando o celular com a conversa do WhatsApp da loja aberta, a peça dobrada na outra mão.",
+    "fala": "Manda a medida do peito no WhatsApp.",
+    "textoNaTela": "WhatsApp: [seu número]"
+   }
+  ],
+  "legenda": "Pelo na cama, fecho de velcro, tamanho que erra. Mostrei no vídeo como checar cada um antes de pedir. Manda a medida do peito no WhatsApp: [seu número].",
+  "dica": "Grave os closes com o celular apoiado numa caixa de papelão, na mesma luz da mesa. Não peça para ninguém segurar o celular.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "De fora para dentro",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da pessoa segurando a peça pelo gancho, olhando para a câmera, com a peça girando devagar.",
+    "fala": "Essa peça parece simples. O avesso é que conta.",
+    "textoNaTela": "O avesso é que conta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça aberta na frente da câmera, sem dobra, em close na estampa e na cor.",
+    "fala": "Por fora é cor e estampa. Isso todo mundo vê na foto.",
+    "textoNaTela": "Por fora: cor e estampa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mão puxa a costura do ombro com firmeza e solta. A costura volta ao lugar, sem abrir.",
+    "fala": "Agora a costura. Puxei e ela segurou. Costura que abre no banho vira reclamação.",
+    "textoNaTela": "Costura: puxa e solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Peça virada do avesso, close na parte de dentro do tecido. A mão passa a palma por ele.",
+    "fala": "Vira do avesso. É aqui que o pelo se prende. Passa a mão e vê.",
+    "textoNaTela": "Avesso: o pelo prende?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Peça dobrada na mão, mostrando o avesso, e a pessoa aponta para a câmera.",
+    "fala": "Me conta no grupo o tamanho do seu bicho.",
+    "textoNaTela": "Conta no grupo o tamanho"
+   }
+  ],
+  "legenda": "Tem detalhe que a foto não mostra. Hoje eu vou pelo avesso: costura, acabamento e o que muda no uso. Me conta no grupo se quer ver a próxima peça assim.",
+  "dica": "Grave a fala primeiro, com a peça na mão, e depois os closes com o celular apoiado em algo firme, na mesma luz. Sem outra pessoa segurando a câmera.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "A caixa que ele prefere",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma caixa de papelão aberta no chão da loja, a cama nova ao lado e a mão apontando para a caixa.",
+    "fala": "Comprei a cama nova. Ele dormiu na caixa.",
+    "textoNaTela": "Ele dormiu na caixa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "A mão tira a caixa do chão e deixa a cama no mesmo lugar. Close na borda da cama.",
+    "fala": "Tirei a caixa e deixei a cama no mesmo lugar. Ele cheirou a borda.",
+    "textoNaTela": "Cama no lugar da caixa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A palma da mão afunda no centro da cama e mostra a altura do enchimento. Depois a mão sai.",
+    "fala": "Esta cama é [tamanho da cama] e [tipo de enchimento].",
+    "textoNaTela": "[tamanho da cama]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de um cachorro farejando a cama. O tutor fica com a mão ao lado, sem tocar no bicho.",
+    "fala": "Se ele não quis, a gente tenta de novo amanhã.",
+    "textoNaTela": "Se não quis, tenta amanhã"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 6,
+    "imagem": "Tutor com a cama na frente, celular na outra mão mostrando o WhatsApp da loja, mão ajeitando a borda da cama.",
+    "fala": "Me fala o tamanho do seu no WhatsApp.",
+    "textoNaTela": "WhatsApp: [seu número]"
+   }
+  ],
+  "legenda": "Cama nova e o bicho prefere a caixa. Mostrei como trocar a caixa pela cama, sem pressa. Me fala o tamanho do seu no WhatsApp.",
+  "dica": "Grave com o celular apoiado numa caixa de papelão na altura da cama, sem pedir para ninguém segurar. Se o bicho não quiser chegar perto, grave só a caixa e a mão.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio pet",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos segurando uma roupinha com a etiqueta de tamanho virada para a câmera. Sem rosto, sem outra pessoa no quadro.",
+    "fala": "Tamanho P ou G não é o porte que o dono acha.",
+    "textoNaTela": "Tamanho pela medida do bicho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio da mesa de envio com a caixa aberta. A mão coloca a etiqueta de medida dentro da caixa, antes da roupinha.",
+    "fala": "Essa etiqueta de medida vai junto na caixa.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pilha de caixas fechadas ao fundo da mesa. A mão passa a fita adesiva e fecha a caixa da frente.",
+    "fala": "Hoje saíram [quantidade de pedidos] caixas dessa mesa.",
+    "textoNaTela": "Pedidos reais, nome coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na mão puxando o velcro de uma bandana, abrindo e fechando duas vezes. A câmera foca na borda do velcro.",
+    "fala": "Passa a mão no velcro. Pelo grudado, a gente vê.",
+    "textoNaTela": "Pelo grudado aparece aqui"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Cama dobrada sobre a mesa. A mão puxa o tecido da borda para o lado e solta, e o close mostra o tecido voltando.",
+    "fala": "Puxa o tecido e vê se ele volta.",
+    "textoNaTela": "Tecido puxado na mão"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista com a caixa fechada na mão, olhando para a câmera.",
+    "fala": "Me manda o tamanho e a cor no WhatsApp.",
+    "textoNaTela": "Manda tamanho e cor"
+   }
+  ],
+  "legenda": "Mesa de envio hoje: [quantidade de pedidos] caixas. Tamanho pela medida do bicho, não pelo porte que o dono acha. Manda o tamanho e a cor no WhatsApp.",
+  "dica": "Grave só em dia de envio real. Se outra pessoa ou outro celular entrar no quadro, peça para sair ou corte a cena e filme só a sua mão.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos fechando uma caixa de papelão com fita adesiva. Dentro, uma cama de pet dobrada. O nome do destinatário está coberto com fita.",
+    "fala": "Essa cama sai hoje para [cidade do cliente].",
+    "textoNaTela": "Pedido de hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Câmera de cima, na mesa de envio. As mãos separam roupinhas em duas pilhas, P e G, e colocam cada uma numa sacola.",
+    "fala": "Separo por tamanho antes de fechar cada pedido.",
+    "textoNaTela": "Separado por tamanho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close de uma coleira com fecho de velcro sobre a mesa. A mão abre e fecha o velcro duas vezes, sem pelo grudado.",
+    "fala": "O fecho eu confiro antes de embalar.",
+    "textoNaTela": "Fecho conferido antes de embalar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano médio. A pessoa aponta para a pilha de caixas fechadas e prontas na prateleira, sem tirar o foco da mesa.",
+    "fala": "Hoje saíram [quantidade de pedidos] pedidos, cada um com a etiqueta do tamanho.",
+    "textoNaTela": "[quantidade de pedidos] pedidos hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de tamanho presa numa roupinha. Depois a caixa fechada sendo colocada no balcão.",
+    "fala": "A etiqueta mostra a medida. Confere antes de pedir.",
+    "textoNaTela": "Confira a medida"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Mão segurando o celular com a conversa do WhatsApp da loja aberta na tela.",
+    "fala": "Quer o seu? Chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de hoje saindo da mesa de envio. Cama, roupinha e coleira com medida na etiqueta. Quer o seu? Chama no WhatsApp. Prazo de envio: [prazo de envio].",
+  "dica": "Grave só em dia de envio real, com o nome do cliente coberto com fita. Se não houver pedido saindo naquele dia, não grave.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça já usada",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de duas mãos segurando lado a lado uma bandana usada na loja e uma bandana nova. Sem rosto.",
+    "fala": "Tecido que solta pelo estraga qualquer peça.",
+    "textoNaTela": "Usada e nova, lado a lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na bandana usada. A mão passa a palma sobre o tecido e a câmera mostra a palma.",
+    "fala": "Esta foi usada na loja por [tempo de uso].",
+    "textoNaTela": "Usada na loja"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma passada da palma sobre a bandana nova, com a câmera fechando na palma.",
+    "fala": "Mesma passada na nova. Olha a palma.",
+    "textoNaTela": "Palma: pelo ou não"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "As duas bandanas lado a lado. A mão abre e fecha o velcro de cada uma, com foco no velcro.",
+    "fala": "Abre e fecha o velcro das duas.",
+    "textoNaTela": "Velcro das duas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "As duas peças lado a lado sobre a mesa. A mão puxa a ponta de cada uma e solta.",
+    "fala": "Puxa a ponta das duas. Vê se a usada ainda volta.",
+    "textoNaTela": "A usada ainda volta?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista segura a bandana nova na frente da câmera, olhando para ela.",
+    "fala": "Me fala o tamanho do seu bicho.",
+    "textoNaTela": "Manda o tamanho"
+   }
+  ],
+  "legenda": "Esta bandana foi usada na loja por [tempo de uso]. Passa a mão, compara com a nova e vê o pelo na palma. Me fala o tamanho do seu bicho.",
+  "dica": "Use uma peça que foi usada de verdade na loja, não uma preparada para o vídeo. Se a outra peça for de outra pessoa, filme apenas as suas mãos e a sua peça.",
+  "nota": 6.1
+ }
+]

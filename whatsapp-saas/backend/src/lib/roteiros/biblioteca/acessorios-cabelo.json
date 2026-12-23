@@ -1,0 +1,645 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de duas xuxinhas, uma em cada mão, na altura do peito. Uma pessoa só, de frente para a câmera, fala com as duas peças à mostra.",
+    "fala": "Essas duas parecem iguais. Não são.",
+    "textoNaTela": "Duas peças, duas diferenças"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close da mão direita passando a ponta de uma fita de cetim pelos dedos.",
+    "fala": "Esta é de cetim. Passa a mão e sente.",
+    "textoNaTela": "Cetim"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close da mão esquerda puxando um laço de gorgurão, que volta à forma depois de esticado.",
+    "fala": "A outra é gorgurão. Puxa e volta.",
+    "textoNaTela": "Gorgurão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da tesoura cortando a ponta da fita. A câmera fica na borda cortada, sem tremer.",
+    "fala": "Eu corto a ponta e você vê a borda.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A pessoa volta ao quadro na altura do rosto e segura as duas peças lado a lado.",
+    "fala": "As duas saem por [preço]. A condição vale para as duas.",
+    "textoNaTela": "Pedido mínimo: [pedido mínimo]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A pessoa aponta para a câmera com a peça da direita e depois com a da esquerda.",
+    "fala": "Responde no grupo: a da direita ou a da esquerda.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Duas peças parecidas, uma escolha. Cetim ou gorgurão? Preço: [preço]. Pedido mínimo: [pedido mínimo]. Responde no grupo: direita ou esquerda.",
+  "dica": "Só uma pessoa aparece, então apoie o celular num pote na altura do rosto; se precisar de outra mão no quadro, use a sua própria mão ao lado da câmera.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa do pedido de revenda",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mesa cheia de caixinhas. Uma mão joga um kit de laço de fita em cima da mesa. O celular está apoiado em uma caixa, sem ninguém mais no quadro.",
+    "fala": "Quem vende laço na escola, esse kit fecha seu pedido.",
+    "textoNaTela": "Kit para revenda"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close de uma xuxinha de cetim. A mão puxa o elástico esticado entre os dedos e solta, e ele volta.",
+    "fala": "Esta entra pelo elástico. Puxa e volta.",
+    "textoNaTela": "Elástico que volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Presilha de pressão sobre a mesa. A mão clica a presilha uma vez e abre de novo.",
+    "fala": "Presilha de pressão. Clica e segura.",
+    "textoNaTela": "Presilha que segura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita de cetim em close, com a borda virada para a câmera. O dedo passa pela borda e mostra o acabamento.",
+    "fala": "Essa fita tem [largura da fita]. A borda é essa aqui.",
+    "textoNaTela": "Largura: [largura da fita]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Laço de gorgurão solto na mão. A mão amarra o laço numa xuxinha e mostra o resultado de perto.",
+    "fala": "Laço de festa, pronto para a brincadeira.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesa com as cores das peças lado a lado, um kit aberto. A câmera desce devagar pela fileira de cores.",
+    "fala": "Cada peça entra por um motivo para girar na revenda.",
+    "textoNaTela": "Pedido mínimo: [pedido mínimo]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A mão fecha a tampa da caixa do kit. Em seguida aparece a tela do WhatsApp com a palavra pedido escrita.",
+    "fala": "Me chama no WhatsApp que eu monto o seu por [preço].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Kit para revenda de laço, xuxinha e presilha. Pedido mínimo: [pedido mínimo]. Preço: [preço]. Chama no WhatsApp.",
+  "dica": "Apoie o celular numa caixa da mesa e grave só as mãos e os kits, assim um celular só basta e a mesa aparece inteira.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Era só uma cor, saiu com o kit",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão pega uma xuxinha rosa de um mostruário e a segura na frente da câmera.",
+    "fala": "Era só uma cor.",
+    "textoNaTela": "Era só uma cor"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão volta ao mostruário e pega uma xuxinha azul, colocando-a ao lado da rosa na palma.",
+    "fala": "A azul combina com a rosa.",
+    "textoNaTela": "Mas tinha a azul"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão pega um laço de fita grande e coloca numa sacola de mercado aberta sobre o balcão.",
+    "fala": "Esse é pra festa, né.",
+    "textoNaTela": "Pra festa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão pega uma presilha de pressão e a põe na sacola. Em seguida clica a presilha num cabelo liso fora do quadro, só a mão aparece.",
+    "fala": "Essa presilha eu clico no cabelo liso.",
+    "textoNaTela": "Presilha pro cabelo liso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano de cima: a mão tira o kit de cores de cima da mesa e o coloca dentro da sacola, ao lado das outras peças.",
+    "fala": "Aí o kit já vai junto.",
+    "textoNaTela": "O kit vai junto"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão mostra o celular com a conversa aberta, depois a sacola cheia fechada sobre o balcão.",
+    "fala": "Manda a cor e o modelo no WhatsApp.",
+    "textoNaTela": "WhatsApp: [seu número]"
+   }
+  ],
+  "legenda": "Era só uma cor. Saiu com a azul, o laço e o kit. Manda a cor e o modelo no WhatsApp: [seu número].",
+  "dica": "Filme sozinho com o celular apoiado num suporte ou na caixa, e deixe só a mão aparecer no quadro. Troque de peça sem cortar, para a sacola ir enchendo na mesma tomada.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Presilha sumida, do pulso ao cabelo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão aberta, com a presilha de pressão na palma. Em seguida a mão vira e não tem nada na palma.",
+    "fala": "Essa presilha estava na minha mão agora.",
+    "textoNaTela": "Estava na mão agora"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mão procura no bolso da calça e depois no pulso. Ao lado de três xuxinhas, a presilha está clicada na pele do pulso.",
+    "fala": "Estava no pulso, junto das xuxinhas.",
+    "textoNaTela": "No pulso, junto das xuxinhas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Laço de fita grande preso no cabelo solto. A pessoa dá dois passos e o laço cai no chão.",
+    "fala": "Laço da festa.",
+    "textoNaTela": "Dois passos e cai"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Presilha de pressão do lado do cabelo liso. Ela clica a presilha e sacode a cabeça de leve.",
+    "fala": "Presilha de pressão. Clica e fica parada.",
+    "textoNaTela": "Clicou e ficou parada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mão estica o elástico entre os dedos e solta. O elástico volta ao lugar.",
+    "fala": "Esticou e voltou.",
+    "textoNaTela": "Esticou e voltou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano de cima: kit aberto sobre a mesa, com as presilhas em cores lado a lado. A mão pega uma presilha da cor escolhida.",
+    "fala": "Você escolhe a cor da presilha.",
+    "textoNaTela": "Escolhe a cor"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão mostra o celular com a conversa aberta no WhatsApp, depois o kit de novo na mesa.",
+    "fala": "Manda a cor da roupa no WhatsApp.",
+    "textoNaTela": "WhatsApp: [seu número]"
+   }
+  ],
+  "legenda": "Procurou a presilha e ela estava na mão? Manda a cor da roupa no WhatsApp: [seu número]. Kit com as cores à vista.",
+  "dica": "Apoie o celular numa caixa ou no balcão, sem tripé e sem ninguém segurando. Filme sozinho, trocando de cena com a mesma mão que aparece no quadro.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Fita narrando a própria vida",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Só mãos. Uma fita de cetim é enfiada dentro de uma mochila de escola, ao lado de lápis e um estojo.",
+    "fala": "Eu passo o dia dentro de uma mochila, com lápis e bolacha.",
+    "textoNaTela": "Sou a fita de cetim"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão puxa a fita pelo nó, em três puxões seguidos, e solta. A fita volta para o lugar.",
+    "fala": "Me puxam pelo nó toda manhã e eu continuo inteiro.",
+    "textoNaTela": "Puxa, puxa, e volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Tesoura corta a ponta da fita em cima da mesa. Mão aproxima a ponta da câmera e mostra que ela continua fechada.",
+    "fala": "Me cortam a ponta e eu não desfio. Olha.",
+    "textoNaTela": "Ponta cortada, sem desfiar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Fita amarrada em uma bolsa de festa, presa do lado. Mão dá um puxão lateral e a fita fica no lugar.",
+    "fala": "Na festa me amarram e eu fico no lugar.",
+    "textoNaTela": "Amarrada, no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Fita pendurada em um cabide de loja, com a etiqueta com preço virada para a câmera.",
+    "fala": "Me penduram no cabide com [seu preço] na etiqueta.",
+    "textoNaTela": "[seu preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão passa uma sacola de papel cheia de fitas na frente da câmera e depois mostra o celular com a conversa aberta.",
+    "fala": "Me escolhe pela cor e manda no WhatsApp: [seu número].",
+    "textoNaTela": "Escolhe a cor e manda"
+   }
+  ],
+  "legenda": "Eu passo o dia dentro de uma mochila. Escolhe a cor e manda no WhatsApp: [seu número].",
+  "dica": "Grave só mãos e peças, sem rosto, e grave a narração depois, em casa, num lugar silencioso, encaixando cada fala no corte que ela descreve.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia: presilha no liso",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close do rosto de frente, a pessoa balança a cabeça para os dois lados com o laço de fita preso no cabelo",
+    "fala": "Balanço a cabeça com ele preso. Ele fica ou cai?",
+    "textoNaTela": "Ele fica ou cai?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano médio, a pessoa se curva para frente, pega algo no chão e volta a ficar de pé, sem corte; depois close na presilha de pressão no cabelo liso",
+    "fala": "Me abaixo e volto. Olha a presilha de pressão no liso.",
+    "textoNaTela": "Presilha segura no liso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano médio, a pessoa caminha até a porta e volta para a câmera, sem corte",
+    "fala": "Ando até a porta. Não ajeito nada.",
+    "textoNaTela": "Não ajeito nada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano médio, a pessoa senta numa cadeira, encosta a cabeça no encosto e levanta, sem corte",
+    "fala": "Sento, encosto e levanto. Olha a fita: não escorregou.",
+    "textoNaTela": "Fita não escorregou"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Rosto de frente, a pessoa aponta para a tela com o modelo escolhido",
+    "fala": "Me diz a cor no WhatsApp: [seu WhatsApp].",
+    "textoNaTela": "Diz a cor no WhatsApp"
+   }
+  ],
+  "legenda": "Abaixo, ando e sento com a presilha de pressão no cabelo liso. Veja se ela sai do lugar. Me diz a cor no WhatsApp: [seu WhatsApp]",
+  "dica": "Use tripé ou caixa para o celular, de frente, e grave as três ações sem pausa. Se a presilha sair do lugar em alguma delas, não publique esse take e grave de novo com outra peça.",
+  "nota": 7.1
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Teste antes de vender: fita, presilha e elástico",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mão puxando a ponta de um laço de fita de cetim sobre a mesa, tesoura ao lado",
+    "fala": "Corto a ponta dessa fita e vejo se desfia.",
+    "textoNaTela": "Corto e vejo se desfia"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da tesoura cortando a borda da fita, a câmera fica parada mostrando o corte",
+    "fala": "Olha a borda cortada. Sem fio solto.",
+    "textoNaTela": "Borda cortada sem fio solto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Presilha de pressão clicada num cabelo liso de manequim, a mão puxa a presilha para baixo e solta",
+    "fala": "Presilha no cabelo liso, puxo para baixo. Ela não escorrega.",
+    "textoNaTela": "Não escorrega no liso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Elástico esticado entre dois dedos, depois solto, close no elástico voltando sem marca",
+    "fala": "Estico o elástico e solto. Ele volta sem marcar.",
+    "textoNaTela": "Volta sem marcar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Os três modelos testados lado a lado sobre a mesa, a mão aponta cada um",
+    "fala": "Os três passaram pelo mesmo teste. Faça o seu antes de comprar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Kit aberto na mesa com as cores lado a lado, a mão aponta a cor escolhida",
+    "fala": "Me chama no WhatsApp e diz a cor: [seu WhatsApp].",
+    "textoNaTela": "Diz a cor no WhatsApp"
+   }
+  ],
+  "legenda": "Testo cada modelo antes de vender: a borda da fita, a presilha de pressão no cabelo liso e o elástico. Me chama no WhatsApp e diz a cor: [seu WhatsApp]",
+  "dica": "Grave só o teste que você fez de verdade. Se a fita desfiar na sua tesoura, não use esse corte, troque o modelo e grave de novo, com o celular apoiado numa caixa para a câmera ficar parada.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Avesso do laço",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "A pessoa de frente para a câmera, na altura do peito, segurando um laço de fita pela frente.",
+    "fala": "Todo mundo olha a frente. Eu olho o avesso.",
+    "textoNaTela": "Frente ou avesso?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da frente do laço. A pessoa puxa a fita para os dois lados e solta, e a fita volta ao lugar.",
+    "fala": "Na frente, puxa a fita dos dois lados. Ela volta ao lugar.",
+    "textoNaTela": "Frente: volta ao lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A pessoa vira o laço e mostra o avesso de perto, com a costura da fita bem visível.",
+    "fala": "Agora o avesso. Costura fechada, sem fio solto.",
+    "textoNaTela": "Avesso: costura fechada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do elástico preso atrás do laço. A pessoa estica o elástico entre os dedos e solta.",
+    "fala": "Atrás fica o elástico. Estica, solta, e ele volta sem apertar.",
+    "textoNaTela": "Elástico sem aperto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A pessoa com um kit de laços aberto na mesa, com as cores lado a lado.",
+    "fala": "Para revenda, o kit vem com [quantidade] peças.",
+    "textoNaTela": "Kit: [quantidade] peças"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A pessoa de frente para a câmera, com um laço na mão.",
+    "fala": "Me responde aqui no grupo qual cor você quer.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "O avesso mostra como a peça foi costurada. Qual cor você quer ver? Responde aqui no grupo.",
+  "dica": "Grave o avesso perto de uma janela, sem flash, para a costura aparecer; com luz de lâmpada a fita fica amarelada.",
+  "nota": 7.4
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Dúvidas na mão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Sem rosto. Close de duas mãos com uma presilha de pressão presa numa mecha de cabelo liso, sobre uma mesa clara. A mão puxa a mecha para o lado.",
+    "fala": "Cabelo liso é o teste da presilha. Olha a mão.",
+    "textoNaTela": "Presilha no cabelo liso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da presilha fechando na mecha. Depois a mão puxa a mecha duas vezes e solta.",
+    "fala": "Fecha com esse clique. Agora puxa e repara se ela anda.",
+    "textoNaTela": "Puxa e repara se anda"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close de dois dedos esticando um elástico de cabelo, depois soltando sobre a mesa.",
+    "fala": "Esse é o elástico que a gente testa: estica e vê se aperta o cabelo.",
+    "textoNaTela": "Estica e vê se aperta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close de uma fita de [largura] sendo cortada na ponta por uma tesoura. A borda aparece de perto.",
+    "fala": "Fita que desfia dá dor de cabeça. Corta a ponta e olha a borda.",
+    "textoNaTela": "Olha a borda depois do corte"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Kit aberto na mesa com as cores lado a lado. Uma mão passa por elas, sem rosto.",
+    "fala": "Cores lado a lado, para você ver antes de pedir.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão aponta as cores do kit, sem rosto.",
+    "fala": "Quer ver as outras cores? Me chama no WhatsApp.",
+    "textoNaTela": "WhatsApp: [seu número]"
+   }
+  ],
+  "legenda": "Dúvida sobre presilha, elástico ou fita? Manda a foto da peça no WhatsApp [seu número] que a gente responde.",
+  "dica": "Apoie o celular numa caixa e grave só as mãos; a fala entra depois, gravada num canto quieto da loja.",
+  "nota": 7.3
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho sem chute",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "A pessoa de lado, com uma tiara no cabelo liso, gira a cabeça devagar para a câmera.",
+    "fala": "Tiara que escorrega no cabelo liso. Olha se ela desce.",
+    "textoNaTela": "Escorrega no cabelo liso?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A pessoa de frente, com a tiara no cabelo. Ela gira a cabeça para os dois lados devagar.",
+    "fala": "Gira a cabeça para os dois lados. Repara se ela sai do lugar.",
+    "textoNaTela": "Repara se sai do lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close de uma fita métrica dando a volta na cabeça, logo acima da orelha. A mão da pessoa segura a ponta.",
+    "fala": "Meça a volta da cabeça, logo acima da orelha.",
+    "textoNaTela": "Meça logo acima da orelha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A pessoa anota a medida num papel e depois mostra o papel de perto.",
+    "fala": "Anota a medida. Depois compara com [tabela da loja].",
+    "textoNaTela": "Compara com [tabela da loja]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "De lado, a pessoa abaixa a cabeça, levanta e dá alguns passos curtos.",
+    "fala": "Abaixa, levanta, anda. Repara se ela sai do lugar.",
+    "textoNaTela": "Testado em movimento"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A pessoa olhando para a câmera, com a tiara na mão.",
+    "fala": "Me manda a medida da sua cabeça no WhatsApp.",
+    "textoNaTela": "Manda a medida no WhatsApp"
+   }
+  ],
+  "legenda": "Não sabe o tamanho? Meça a volta da cabeça logo acima da orelha e manda no WhatsApp [seu número].",
+  "dica": "Apoie o celular numa caixa de sapato e grave sozinha, de lado, para a fita aparecer; se a câmera balançar, a cena de girar a cabeça perde o detalhe.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Dúvida real de cliente no cabelo liso",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Lojista de frente para a câmera, segurando uma folha impressa com o print da conversa, olhando direto para a lente.",
+    "fala": "Essa dúvida chegou no meu WhatsApp: [dúvida real da cliente].",
+    "textoNaTela": "Dúvida real de cliente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na folha impressa mostrando a resposta do lojista, com o nome da cliente coberto por fita.",
+    "fala": "E foi isso que eu respondi.",
+    "textoNaTela": "Nome coberto, resposta real"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão prende a presilha de pressão numa mecha de cabelo liso de manequim e clica.",
+    "fala": "Aqui no cabelo liso, que é onde ela escorrega.",
+    "textoNaTela": "Cabelo liso, presilha de pressão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão puxando o laço para os lados, a presilha continua no lugar.",
+    "fala": "Puxo para os lados. Ela continua no lugar.",
+    "textoNaTela": "Puxou e ficou no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na borda da fita recém cortada com tesoura, borda reta e sem fiapos.",
+    "fala": "E a borda da fita, cortada agora, sem desfiar.",
+    "textoNaTela": "Cortada agora, sem desfiar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Lojista volta para a câmera segurando a presilha, sem cortar o rosto.",
+    "fala": "Manda no WhatsApp o modelo de presilha que você usa.",
+    "textoNaTela": "Manda o modelo no WhatsApp"
+   }
+  ],
+  "legenda": "Dúvida real de cliente sobre presilha no cabelo liso, com a resposta e o teste na mesma gravação. Manda no WhatsApp o modelo de presilha que você usa.",
+  "dica": "Imprima o print da conversa, cubra o nome da cliente com fita e grave com o celular apoiado numa caixa, sem tentar filmar a tela do próprio celular.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Kit e pedido saindo da mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mesa de envio, kit de presilhas aberto com as cores lado a lado, mão passando por cima das cores.",
+    "fala": "Olha quantas cores cabem num kit só.",
+    "textoNaTela": "Kit com cores lado a lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos separando laços e xuxinhas em cima da mesa, filmadas de cima, com o nome da caixa coberto por fita.",
+    "fala": "Cada peça vem separada na mesa, uma por uma.",
+    "textoNaTela": "Separado peça por peça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita dobrada e colocada no saco plástico, close na borda da fita mostrando o corte reto, sem fiapos.",
+    "fala": "Antes de fechar, olho a borda da fita.",
+    "textoNaTela": "Borda conferida antes de fechar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caixa fechada em cima da mesa, etiqueta de envio aparecendo com o nome tapado.",
+    "fala": "Sai daqui em [prazo de envio].",
+    "textoNaTela": "Prazo: [prazo de envio]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Caixa fechada ao lado da pilha de caixas, câmera parada, depois a mão empurra a caixa até a saída.",
+    "fala": "Caixa fechada, pronta para a transportadora.",
+    "textoNaTela": "Pronta para a transportadora"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Lojista de frente para a câmera, segurando uma caixa fechada, sem cortar o rosto.",
+    "fala": "Chama no WhatsApp e me diz a cor que você quer.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Kit com as cores lado a lado e pedido saindo da mesa de envio. Prazo: [prazo de envio]. Chama no WhatsApp e me diz a cor que você quer.",
+  "dica": "Grave só em dia de envio real, com pedido de verdade na mesa e nome e endereço tapados, e apoie o celular numa caixa para filmar de cima sem ajuda de ninguém.",
+  "nota": 6.1
+ }
+]

@@ -1,0 +1,864 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Duas peças na mão, um óculos e um relógio, uma em cada lado do quadro.",
+    "fala": "Dessas duas, qual você levava pro seu cliente?",
+    "textoNaTela": "Direita ou esquerda?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão direita levanta o óculos de acetato preto com a haste aberta.",
+    "fala": "Esta da direita, a haste você vê abrindo aqui.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da dobradiça da armação da direita, abrindo e fechando.",
+    "fala": "Dobradiça assim você testa na mão antes de levar.",
+    "textoNaTela": "Teste a dobradiça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão esquerda levanta o relógio de couro, a tela voltada para a câmera.",
+    "fala": "Esse da esquerda é o relógio de couro, confere o fecho.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do fecho da pulseira sendo fechado no último furo.",
+    "fala": "Fecha firme no último furo, sem apertar a pele.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "As duas peças lado a lado, as mãos soltam as duas na mesa.",
+    "fala": "A condição vale para as duas: [condição da oferta].",
+    "textoNaTela": "Vale para as duas"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Close no rosto de quem fala, com as duas peças na mão.",
+    "fala": "No grupo, responde: a da direita ou a da esquerda?",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Duas peças, um óculos e um relógio. Vale a condição: [condição da oferta]. No grupo, vota: direita ou esquerda?",
+  "dica": "Apoie o celular num suporte ou numa caixa. Se alguém te ajudar, a pessoa só passa as peças e não aparece no quadro.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido montado na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mesa com a caixa aberta. Uma mão pousa um óculos de acetato no centro da mesa.",
+    "fala": "Revendedor de óculos e relógio, olha o que cabe nesse pedido.",
+    "textoNaTela": "Pedido montado na mesa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão pega o óculos de acetato e gira na luz da janela.",
+    "fala": "Esse de acetato tem cara de rua e de praia.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão põe o relógio de silicone na mesa e fecha a pulseira no último furo.",
+    "fala": "Pulseira de silicone, fecha firme no último furo.",
+    "textoNaTela": "Pulseira que fecha firme"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da dobradiça de metal leve abrindo e fechando.",
+    "fala": "Metal leve, haste que abre e fecha sem força.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peças enfileiradas na mesa, a mão toca em cada uma.",
+    "fala": "Cada uma com um motivo para girar na revenda.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caixa fechada, mesa cheia, a mão coloca a última peça.",
+    "fala": "O pedido fecha com [quantidade mínima] peças e [condição da oferta].",
+    "textoNaTela": "Condição: [condição da oferta]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular apoiado ao lado da caixa, a mão aponta para a tela.",
+    "fala": "Chama no WhatsApp e fala quais peças entram.",
+    "textoNaTela": "WhatsApp: [seu número]"
+   }
+  ],
+  "legenda": "Pedido de óculos e relógio montado na mesa. Pedido mínimo de [quantidade mínima] peças. Condição: [condição da oferta]. Chama no WhatsApp: [seu número].",
+  "dica": "Apoie o celular numa caixa na altura da mesa, sem mexer, e grave com as duas mãos em cena. Não precisa de ninguém segurando a câmera.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Armação com preço no fim",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma mão segurando a armação de acetato contra a luz da janela, sem rosto.",
+    "fala": "Antes do preço, olha essas três coisas da armação.",
+    "textoNaTela": "Três coisas antes do preço"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da dobradiça da armação, abrindo e fechando devagar.",
+    "fala": "A dobradiça abre e fecha sem folga, esse é o teste.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A haste apoiada no dedo, com a ponte da armação sobre a mesa.",
+    "fala": "A haste é leve na mão e fica firme no rosto.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Lente de frente, segurada contra a janela, a luz passa por ela.",
+    "fala": "Lente contra a luz, é isso que você vê na loja.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Papel escrito a preço sobre a mesa, a mão aponta para ele.",
+    "fala": "O preço é [seu preço], e a condição: [condição da oferta].",
+    "textoNaTela": "Preço: [seu preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão ao lado do celular, a tela mostra o contato.",
+    "fala": "Chama no WhatsApp e fala o modelo e o tamanho.",
+    "textoNaTela": "Modelo e tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Armação de acetato, dobradiça, haste e lente, olhe antes de pedir. Preço: [seu preço]. Condição: [condição da oferta]. Fala o modelo e o tamanho no WhatsApp.",
+  "dica": "Grave só com as mãos e a peça, sem rosto, e narre depois em lugar silencioso. Só mostre a dobradiça e a lente se você testou essa peça na mão antes.",
+  "nota": 5.8
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Óculos na cabeça, procurando o óculos",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio dentro de casa, de frente para o espelho do corredor. Óculos de sol empurrado para cima da cabeça. A pessoa vira para os lados com a mão no bolso, com cara de quem procura alguma coisa.",
+    "fala": "Cadê meu óculos? Ele está na minha cabeça.",
+    "textoNaTela": "Cadê meu óculos?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesmo plano. Pega a bolsa no sofá e revira tudo em cima da mesa. Só sai a chave.",
+    "fala": "Tentativa um: procurar na bolsa. Só achei a chave.",
+    "textoNaTela": "Tentativa um: a bolsa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Corte. Sobe a mão até a testa, olha para o espelho e tira o óculos da cabeça para ver se estava ali o tempo todo.",
+    "fala": "Tentativa dois, no carro. Ah, está na cabeça.",
+    "textoNaTela": "Tentativa dois: o carro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close no rosto. A armação de acetato assenta sem apertar, a pessoa ajusta no nariz e fica parada olhando para a câmera.",
+    "fala": "Tentativa três: essa armação de [modelo], leve no nariz. Achei.",
+    "textoNaTela": "Armação leve, achei"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mostra o óculos na mão, com close na lente. Depois a tela muda para o fundo neutro com o texto.",
+    "fala": "Me chama no WhatsApp. Te mando o [preço].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Já procurou o óculos que estava na cabeça? Este é o [modelo], leve no nariz. Chama no WhatsApp para saber o [preço].",
+  "dica": "Apoie o celular num suporte ou numa caixa para ficar parado, porque só você aparece. Na hora de trocar de óculos, corte antes de tirar e depois de colocar, sem cortar a fala.",
+  "nota": 7.2
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim olhar, no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio no balcão. A pessoa de boné segura um óculos de sol na frente do rosto e olha de lado.",
+    "fala": "Só vim ver a lente. Não vou levar nada.",
+    "textoNaTela": "CLIENTE"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Boné virado para trás. Pega o óculos da mão do cliente e puxa a lente para a luz da janela, com a grade do balcão atrás.",
+    "fala": "Olha a lente, não distorce a grade do balcão.",
+    "textoNaTela": "VENDEDOR"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Boné de volta, de frente. Coloca o óculos, olha para a câmera e depois para a janela.",
+    "fala": "Então fico com ele. Pra dirigir com sol, não pode distorcer.",
+    "textoNaTela": "CLIENTE"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Boné virado para o lado. Pega o relógio do display e leva ao sol da janela, com a tela acesa.",
+    "fala": "E esse relógio, a hora aparece no sol?",
+    "textoNaTela": "VENDEDOR"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Boné de volta. Mostra a tela do relógio na luz do sol, com a hora legível, e depois coloca no pulso.",
+    "fala": "Aparece sim. É pro meu pai, que não lê display pequeno.",
+    "textoNaTela": "CLIENTE"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Boné virado para o lado. Aponta para a pulseira de silicone no display.",
+    "fala": "E essa pulseira, fecha firme?",
+    "textoNaTela": "VENDEDOR"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Boné de volta. Close das mãos fechando a pulseira no último furo e puxando para testar.",
+    "fala": "Essa é pra minha mãe, que solta pulseira no meio do dia.",
+    "textoNaTela": "CLIENTE"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Vendedor de frente para a câmera, sacola cheia no chão atrás dele. Puxa a sacola para o enquadramento.",
+    "fala": "Óculos ou relógio, qual você quer ver primeiro? Responde no grupo.",
+    "textoNaTela": "Óculos ou relógio?"
+   }
+  ],
+  "legenda": "Quem vende no grupo já ouviu o só vim olhar. Escolhe aqui: óculos ou relógio, e eu separo o modelo que você pediu. Preço: [preço].",
+  "dica": "Uma pessoa só: troque o boné para virar de cliente para vendedor, com o celular parado numa caixa ou tripé de mesa. Escreva CLIENTE ou VENDEDOR na tela em cada fala, porque sem isso quem assiste se perde.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Relógio narrando o próprio dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos segurando o relógio, com a tela acesa na luz da janela. Nenhum rosto aparece.",
+    "fala": "Passo o dia no pulso de quem tem pressa.",
+    "textoNaTela": "[modelo] no seu pulso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Dedos fecham a pulseira no último furo, em close. Sem corte.",
+    "fala": "Me apertam no último furo toda manhã.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Bolsa aberta vista de cima. O relógio cai no fundo, entre a chave e o celular.",
+    "fala": "Fico no fundo da bolsa, com chave e celular.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Sol forte sobre a mesa. A mão levanta o pulso e a tela acende na luz.",
+    "fala": "Quando o sol bate, alguém já me pergunta a hora.",
+    "textoNaTela": "A hora na luz do sol"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão trocando a pulseira de silicone pela de couro, sobre a mesa.",
+    "fala": "Hoje sou de silicone, amanhã de couro, e nem reclamo.",
+    "textoNaTela": "Silicone ou couro"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Relógio parado sobre a mesa, com a tela acesa. Sem mão, só o objeto.",
+    "fala": "Me chama no WhatsApp com o tamanho e a cor.",
+    "textoNaTela": "[preço] no WhatsApp"
+   }
+  ],
+  "legenda": "Sou o [modelo] e passo o dia no pulso de quem tem pressa. Chama no WhatsApp com o tamanho e a cor. Valor: [preço].",
+  "dica": "Ninguém aparece: grave só as mãos e o relógio. A narração entra depois, gravada com o celular bem perto da boca, num cômodo sem eco.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia do [modelo]",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close no rosto de quem grava, com os óculos [modelo] colocados, olhando para a câmera.",
+    "fala": "Vou vestir, sentar e andar com esse [modelo].",
+    "textoNaTela": "Vestir, sentar e andar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano único na altura do rosto. A pessoa coloca os óculos, ajusta a ponte com o dedo e olha para o lado.",
+    "fala": "Coloco, ajusto a ponte e olho para o lado. Não escorrega.",
+    "textoNaTela": "Não escorrega no rosto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano único de frente, a pessoa sentada numa cadeira, inclina a cabeça para frente, volta e se levanta sem tocar na haste.",
+    "fala": "Sento, me inclino pra frente e levanto. A haste não sai do lugar.",
+    "textoNaTela": "Haste não sai do lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano único na altura do rosto. A pessoa anda até a esquina com o sol de frente e olha uma placa ao fundo.",
+    "fala": "Ando até a esquina com o sol de frente e leio a placa de longe.",
+    "textoNaTela": "Lê a placa do sol"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A pessoa volta para a câmera com os óculos no rosto.",
+    "fala": "Responde aqui com o tamanho que você usa.",
+    "textoNaTela": "Responde com seu tamanho"
+   }
+  ],
+  "legenda": "Teste do dia a dia do [modelo]: ajuste no rosto, sentar e andar na rua. Responde aqui com o tamanho que você usa.",
+  "dica": "Apoie o celular no encosto de uma cadeira, na altura do rosto, e faça cada ação de uma vez, sem parar a gravação, para o resultado aparecer sem corte.",
+  "nota": 6.8
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "O que eu olho antes de vender",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close no rosto de quem grava, segurando os óculos na frente da câmera e olhando direto para a lente.",
+    "fala": "Eu não vendo óculos com haste que balança.",
+    "textoNaTela": "Não vendo haste que balança"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close na dobradiça. A pessoa abre e fecha a haste três vezes seguidas e a câmera acompanha até ela voltar alinhada.",
+    "fala": "Primeiro, a haste. Abro e fecho sem parar, e ela volta no lugar sem folga.",
+    "textoNaTela": "Volta no lugar, sem folga"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na ponte. A pessoa segura a armação pelos dois lados, puxa de leve e solta. A armação volta reta.",
+    "fala": "Segundo, a ponte. Seguro pelos dois lados e puxo, e a armação volta reta.",
+    "textoNaTela": "Volta reta, sem empenar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Óculos virados para o sol, com a lente em close. Atrás da lente, uma folha quadriculada de papel aparece com as linhas retas.",
+    "fala": "Terceiro, a lente. Olho uma grade de papel pela lente e as linhas ficam retas.",
+    "textoNaTela": "Linhas continuam retas"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A pessoa volta para a câmera com os óculos na mão, sorrindo de leve.",
+    "fala": "Chama no WhatsApp que eu te mando o modelo que você quer ver.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de vender óculos, eu testo haste, ponte e lente. Chama no WhatsApp que eu te mando o modelo que você quer ver.",
+  "dica": "Apoie o celular numa caixa na altura da mão, sem tremer, e faça cada teste sem cortar, para o resultado aparecer inteiro na tela.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Mãos abrindo a caixa de papelão em cima da mesa do estoque e tirando um relógio de dentro.",
+    "fala": "Antes de embalar, eu confiro tudo de novo.",
+    "textoNaTela": "Confiro antes de embalar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta colada na caixa e, em seguida, no modelo do relógio. As mãos comparam os dois lados da tela.",
+    "fala": "Confiro o modelo com a etiqueta e com o pedido.",
+    "textoNaTela": "Modelo bate com o pedido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close na pulseira. A pessoa abre o fecho, encaixa no último furo e puxa os dois lados para testar.",
+    "fala": "Fecho a pulseira no último furo e puxo. Ela tem que segurar firme, sem soltar.",
+    "textoNaTela": "Fecha firme no último furo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Óculos virados do avesso sobre a mesa, com close na dobradiça e no pino da haste.",
+    "fala": "Viro do avesso e olho o pino. Está firme, sem folga.",
+    "textoNaTela": "Pino firme, sem folga"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Óculos dobrado dentro do estojo. A mão fecha a tampa sem forçar e a câmera fica no close da tampa fechada.",
+    "fala": "Dobro e guardo no estojo. Fecha sem forçar, e a haste não empena.",
+    "textoNaTela": "Fecha sem forçar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A pessoa olha para a câmera com a caixa fechada nas mãos.",
+    "fala": "Responde aqui no grupo com o modelo que você quer.",
+    "textoNaTela": "Responde aqui com o modelo"
+   }
+  ],
+  "legenda": "Do pedido à caixa, cada peça passa pelos mesmos passos. Responde aqui no grupo com o modelo que você quer.",
+  "dica": "Filme de cima da mesa, com o celular preso numa pilha de caixas, e deixe a mão entrar no quadro, para a conferência aparecer sem cortes.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Medida do aro sem chute",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma fita métrica encostada na lente de um óculos velho, sem mostrar o rosto.",
+    "fala": "Esse aro está certo? Olha a medida.",
+    "textoNaTela": "Aro está certo?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da fita métrica de uma ponta da lente à outra, no óculos que a pessoa já usa.",
+    "fala": "Meça a lente do óculos que você usa.",
+    "textoNaTela": "Lente de ponta a ponta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesmo plano, com a fita encostada na lente de um modelo da vitrine, mostrando o número da fita.",
+    "fala": "No modelo da vitrine, o aro mede [medida do aro].",
+    "textoNaTela": "Medida do modelo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Eu de lado, óculos no rosto. Viro a cabeça, abaixo e levanto. A haste não sai do lugar.",
+    "fala": "Vira, abaixa, levanta. Não sai do lugar, serve.",
+    "textoNaTela": "Não sai do lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na ponte no nariz. O dedo mostra a folga e a armação desce.",
+    "fala": "Se sobra folga na ponte, ele desce no nariz.",
+    "textoNaTela": "Folga na ponte desce"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Óculos na luz da janela, depois na luz da loja, com a lente virada para a câmera.",
+    "fala": "A cor muda com a luz. Essa é [cor da armação].",
+    "textoNaTela": "Cor muda com a luz"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Eu de frente, óculos no rosto, mão apontando para a câmera.",
+    "fala": "Me manda a medida do seu óculos atual.",
+    "textoNaTela": "Manda a medida do aro"
+   }
+  ],
+  "legenda": "Antes de escolher, meça o óculos que você usa hoje. Mostrei a fita no aro, a haste e a folga na ponte. Me manda a medida do seu óculos atual que eu indico o modelo.",
+  "dica": "Prenda a fita métrica numa mesa com fita adesiva e grave a medida com o celular apoiado num livro, sem mexer no zoom. Para as cenas no rosto, apoie o celular no espelho, na altura dos olhos.",
+  "nota": 7.4
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Óculos: pesa atrás da orelha?",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão de fora do quadro encaixa os óculos no rosto. Eu olho para a câmera de frente.",
+    "fala": "Pesa atrás da orelha? Olha a haste.",
+    "textoNaTela": "Pesa atrás da orelha?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da ponta da haste atrás da orelha. Mexo a ponta e ela fica no lugar.",
+    "fala": "Mexo a ponta. Ela encaixa atrás da orelha e fica.",
+    "textoNaTela": "Ponta não sai do lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de frente da ponte no nariz. O dedo empurra os óculos de leve e eles voltam ao lugar.",
+    "fala": "Empurro a ponte. Ela volta no lugar, sem escorregar.",
+    "textoNaTela": "Volta no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Eu olho pela lente de frente para a grade de uma janela. A grade aparece reta.",
+    "fala": "Pela lente, a grade da janela continua reta.",
+    "textoNaTela": "Grade continua reta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Óculos dobrados sobre a mesa. Close das duas hastes, que se fecham juntas.",
+    "fala": "Dobro as duas hastes e fecham juntas.",
+    "textoNaTela": "Hastes fecham juntas"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Eu de frente, óculos no rosto, aponto para a câmera.",
+    "fala": "Manda no grupo o formato do seu rosto. Eu indico.",
+    "textoNaTela": "Manda o formato do rosto"
+   }
+  ],
+  "legenda": "Pesa atrás da orelha? Mostrei a ponta da haste, a ponte e as hastes com a peça na mão. Manda no grupo o formato do seu rosto que eu indico.",
+  "dica": "Grave sozinho com o celular num suporte na altura dos olhos. Para os closes, deixe o celular parado e mexa só na peça, com a janela de lado para não fazer sombra no rosto.",
+  "nota": 7.3
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Óculos e relógio: a mão responde",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mão com o relógio no pulso. O braço balança de leve e a pulseira fica presa no lugar.",
+    "fala": "Pulseira solta no meio do dia?",
+    "textoNaTela": "Pulseira solta?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do fecho. O dedo encaixa a pulseira no último furo e puxa de leve.",
+    "fala": "Encaixo no último furo e puxo. Ela não sai.",
+    "textoNaTela": "Fecho no último furo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do pino da pulseira. A ponta do dedo puxa o pino e ele fica preso na peça.",
+    "fala": "Puxo o pino e ele fica preso.",
+    "textoNaTela": "Pino fica preso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Relógio com o pulso na luz do sol. A tela acende e mostra a hora.",
+    "fala": "Na luz do sol, a hora aparece na tela.",
+    "textoNaTela": "Hora na luz do sol"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Óculos na mão com a haste aberta. A haste fecha e, sem o dedo, volta reta.",
+    "fala": "Abro a haste, fecho, ela volta reta.",
+    "textoNaTela": "Haste volta reta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A mão segura o relógio e os óculos juntos, virados para a câmera. O rosto fica fora do quadro.",
+    "fala": "Me manda a medida do seu pulso no WhatsApp.",
+    "textoNaTela": "Manda a medida do pulso"
+   }
+  ],
+  "legenda": "Pulseira solta no meio do dia? Mostrei o fecho e o pino com a peça na mão, e a haste dos óculos. Manda a medida do seu pulso no WhatsApp: [seu WhatsApp].",
+  "dica": "Sem equipe, apoie o celular num suporte ou numa pilha de livros, na altura da mão, e grave cada close sem mexer na luz. Se a narração for gravada depois, faça no mesmo lugar e com a mesma luz.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Foto que chegou no celular",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão segura o celular na altura do rosto. A tela mostra a foto de um óculos num rosto cortado logo abaixo do nariz.",
+    "fala": "Essa foto chegou no meu celular, eu não tirei.",
+    "textoNaTela": "Foto enviada pela cliente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da tela do celular. Dedo amplia a foto só na altura da haste e da ponte da armação.",
+    "fala": "Olha onde a haste pousa.",
+    "textoNaTela": "Haste e ponte de perto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesma armação da foto, agora na mão do lojista, colocada na mesma posição. Câmera parada, dois quadros lado a lado.",
+    "fala": "Esse é o modelo da foto. Mesma armação na minha mão.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da lente escura contra a luz, com a grade de uma janela ou mural atrás, reta do outro lado.",
+    "fala": "Olha a grade atrás da lente. Ela não entorta.",
+    "textoNaTela": "Grade reta atrás da lente"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 6,
+    "imagem": "Lojista de frente para a câmera, com o óculos na mão e o celular ao lado.",
+    "fala": "Me fala o modelo que você quer.",
+    "textoNaTela": "Me fala o modelo"
+   }
+  ],
+  "legenda": "Foto que a cliente mandou, do jeito que chegou. Olha a haste e a grade atrás da lente. Me fala o modelo que você quer.",
+  "dica": "Só use a foto se a cliente autorizou por escrito e o rosto estiver cortado; sem autorização, troque por foto só da armação na sua mão.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Lista de envio com nome coberto",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mesa de envio. Mão passa a caneta por uma lista impressa de pedidos, com os nomes cobertos por fita. Câmera fixa, luz da janela.",
+    "fala": "Você já vendeu pulseira que solta no meio do dia?",
+    "textoNaTela": "Pulseira que solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da pulseira de silicone. Duas mãos puxam o fecho para os lados e soltam. O fecho continua travado.",
+    "fala": "Puxo assim. Segurou, foi para a caixa.",
+    "textoNaTela": "Puxou, segurou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera desce devagar pela mesa com as caixas fechadas, uma ao lado da outra, com etiqueta de pedido visível.",
+    "fala": "Esse envio tem [quantidade] pedidos de revendedora.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de uma caixa com o nome e a cidade cobertos por fita.",
+    "fala": "Cada etiqueta é um pedido de verdade.",
+    "textoNaTela": "Pedido de verdade"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Estojo de óculos entra na caixa e a tampa fecha. Close só nas mãos e na caixa.",
+    "fala": "O estojo vai junto. Nada solto no fundo da caixa.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Close da tela do celular com a conversa do WhatsApp aberta, dedo digitando.",
+    "fala": "Me chama no WhatsApp: [número do WhatsApp].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedidos de revendedora saindo, com nome coberto. Me chama no WhatsApp: [número do WhatsApp].",
+  "dica": "Grave só com pedidos reais saindo no dia; se a mão que aparece na tela for de outra pessoa, filme só a sua.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "A peça já usada",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de duas mãos segurando um relógio com pulseira de couro gasta, ao lado de um igual novo.",
+    "fala": "Esse aqui é [modelo da peça], usado há [tempo de uso].",
+    "textoNaTela": "Mesma peça, uso diferente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da pulseira de couro no furo do fecho, mostrando o desgaste de uso ao lado da pulseira nova.",
+    "fala": "A pulseira costuma gastar aqui, no furo do fecho.",
+    "textoNaTela": "Fecho é onde gasta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do pino da pulseira, dedo passando por ele de um lado ao outro.",
+    "fala": "E aqui, no pino, o ponto que costuma soltar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Relógio no sol, close no mostrador com a tela acesa, sem sombra cobrindo.",
+    "fala": "Na luz do sol, a hora continua legível.",
+    "textoNaTela": "Hora legível no sol"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Os dois relógios lado a lado, na mesma mão, câmera parada.",
+    "fala": "Compara. Agora você decide.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Close da tela do celular com a conversa aberta, mão digitando.",
+    "fala": "Me fala o tamanho, a cor e quantas você quer.",
+    "textoNaTela": "Tamanho, cor e quantidade"
+   }
+  ],
+  "legenda": "Mesma peça, uso diferente. Compara as duas. Me fala o tamanho, a cor e quantas você quer.",
+  "dica": "Use uma peça que alguém da loja usou de verdade; se a peça estiver parada e só para foto, a comparação do desgaste não se sustenta.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos sobre uma caixa aberta, tirando um óculos de sol de dentro, com a etiqueta do pedido com nome tapado.",
+    "fala": "Esse óculos sai daqui hoje, pro pedido de alguém.",
+    "textoNaTela": "Sai daqui hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio de cima da mesa. Mãos abrem e fecham a haste do óculos duas vezes, depois dobram a peça no estojo.",
+    "fala": "Abro e fecho a haste antes de guardar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no pino da pulseira de um relógio, dedo puxando a pulseira até o pino firmar no furo, depois o relógio entra na caixa.",
+    "fala": "Puxo a pulseira no pino, se solta, não vai.",
+    "textoNaTela": "Se solta, não vai"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera no celular da loja mostrando a lista de pedidos da semana, nomes e endereços tapados com a mão, rolando devagar.",
+    "fala": "Essa é a lista de pedidos desta semana, nome tapado.",
+    "textoNaTela": "[quantidade de pedidos]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Pacote fechado com fita, etiqueta com nome tapado, colocado em uma pilha de outras caixas fechadas.",
+    "fala": "Essas caixas saem assim, uma por uma.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no estojo dentro da caixa, mão passando a fita e apertando a tampa.",
+    "fala": "Estojo dentro, fita passada, caixa pronta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular na mão mostrando o WhatsApp da loja em foco, sobre a pilha de caixas.",
+    "fala": "Manda no WhatsApp o modelo que você quer.",
+    "textoNaTela": "Manda o modelo no WhatsApp"
+   }
+  ],
+  "legenda": "Mesa de envio de hoje, pedido de verdade com nome tapado. Óculos e relógio para uso ou revenda. Manda o modelo no WhatsApp: [seu WhatsApp].",
+  "dica": "Filme só em dia de envio real, tape nome e endereço antes de postar e mostre só as peças que a loja de fato confere no pino e na haste.",
+  "nota": 6
+ }
+]

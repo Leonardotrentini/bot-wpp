@@ -1,297 +1,845 @@
 [
-  {
-    "tipo": "oferta",
-    "destino": "anuncio",
-    "titulo": "O kit da segunda troca",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Mão joga um body manchado num cesto que já tem um conjuntinho sujo. Relógio de parede no fundo, ainda de manhã.",
-        "fala": "Nem deu meio-dia e já foi a segunda troca.",
-        "textoNaTela": "Placar do dia: molho de tomate na frente"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mão abre a gaveta: quase vazia, só uma roupinha de festa dobrada no canto.",
-        "fala": "Aí você abre a gaveta: sobrou a roupa de festa.",
-        "textoNaTela": "E agora?"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "De cima, a mão solta os conjuntos do kit na cama, um do lado do outro.",
-        "fala": "Por isso eu montei kit: [quantidade] conjuntos de brincar por [preço do kit].",
-        "textoNaTela": "Kit pra sujar sem dó"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 6,
-        "imagem": "Sem cortar, troque as blusas de lugar entre os shorts, mostrando que as cores combinam.",
-        "fala": "A blusa de um vai com o short do outro. Sujou em cima, troca só em cima.",
-        "textoNaTela": "Misture as peças"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Dois dedos abrem o elástico da cintura e soltam, bem de perto.",
-        "fala": "Elástico na cintura, sem botão pra brigar.",
-        "textoNaTela": "Veste rápido"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Vire uma blusa do avesso e passe o dedo ao longo da costura lateral, bem de perto.",
-        "fala": "Por dentro, a costura é baixinha, não fica raspando na barriga.",
-        "textoNaTela": "O lado que encosta na pele"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "Você segura um kit dobrado numa mão e o celular gravando na outra.",
-        "fala": "Me manda o tamanho no WhatsApp que eu filmo os kits daqui.",
-        "textoNaTela": "Toque e mande o tamanho"
-      }
-    ],
-    "legenda": "Roupa de brincar é pra sujar mesmo. O kit sai por [preço do kit] e as peças combinam entre si. Me manda o tamanho.",
-    "dica": "Monte o kit com cores que combinem de verdade, senão a cena da troca não funciona. Escolha uma peça de costura baixa por dentro. A mancha pode ser molho numa peça velha.",
-    "nota": 9
-  },
-  {
-    "tipo": "humor",
-    "destino": "grupo",
-    "titulo": "A mesma roupa, só que não",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Gaveta aberta, cheia de roupa dobrada. A câmera vira rápido para um conjuntinho pingando no varal.",
-        "fala": "Gaveta cheia. E ela quer justo o que tá no varal.",
-        "textoNaTela": "Ela: a criança. Eu: a refém"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Adulto de cabelo bagunçado seca o conjuntinho com secador. Xícara de café esquecida na frente.",
-        "fala": "Café esfriando, e eu aqui, de secador na mão.",
-        "textoNaTela": "Modo turbo"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mão mostra para a câmera um conjunto, depois um vestidinho de festa, e larga os dois na cama.",
-        "fala": "Ofereci outro. Ofereci o de festa. Reunião encerrada.",
-        "textoNaTela": "Proposta recusada"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mão tira de uma sacola um conjunto idêntico ao do varal.",
-        "fala": "Aí eu tomei uma atitude adulta: comprei outro igual.",
-        "textoNaTela": "Plano secreto"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Coloque o conjunto novo por cima do antigo na mesa: mesma estampa, barra maior.",
-        "fala": "Só que um tamanho maior. Cresceu, trocou, ela nem viu.",
-        "textoNaTela": "Repara na barra"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "O pequeno sai do varal e vai para uma caixa. O maior entra no lugar dele, no mesmo pregador.",
-        "fala": "Até hoje ela jura que é a mesma roupa.",
-        "textoNaTela": "Não contem pra ela"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "Você segura os dois conjuntos iguais, um em cada mão, falando baixinho.",
-        "fala": "Me fala o tamanho de hoje que eu mostro os conjuntos do tamanho seguinte.",
-        "textoNaTela": "Segredo de gente grande"
-      }
-    ],
-    "legenda": "A roupa preferida cresce junto, e ninguém precisa saber. Qual tamanho está servendo hoje aí na sua casa?",
-    "dica": "Use um modelo que você tenha mesmo em dois tamanhos. Fale sério, como quem conta um segredo. Criança não aparece.",
-    "nota": 9.3
-  },
-  {
-    "tipo": "diferenciais",
-    "destino": "anuncio",
-    "titulo": "A calça velha escolhe o tamanho",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Uma toalha enrolada faz o papel da cintura. A mão tenta fechar nela o botão de uma calça infantil e não consegue.",
-        "fala": "Você comprou pela idade, e a calça não fechou.",
-        "textoNaTela": "Roupa infantil pelo celular"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "De perto, a mão gira a etiqueta de tamanho da calça e deixa ela cair.",
-        "fala": "Tem criança comprida, tem criança miúda, e a etiqueta só sabe o aniversário.",
-        "textoNaTela": "Mesma idade, outra calça"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Estique na mesa uma calça infantil já usada, de joelho gasto.",
-        "fala": "Aqui a gente começa pela calça que já serve hoje.",
-        "textoNaTela": "A velha é o molde"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Ponha a calça nova por cima, com as cinturas alinhadas. Dois dedos marcam a diferença na barra.",
-        "fala": "Ponho a nova em cima. Esse tanto na barra sobra pra crescer.",
-        "textoNaTela": "Espaço pra espichar"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Fita métrica no cós: o dedo aponta o número parado, estica o elástico e aponta o número novo.",
-        "fala": "Parada, dá isto. Esticada, vem até aqui. É a folga pra barriga crescer.",
-        "textoNaTela": "Leia os dois números"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Com este mesmo celular, aproxime da fita até o número da cintura encher a tela.",
-        "fala": "Eu filmo assim, de perto, a medida da sua, antes de você pagar.",
-        "textoNaTela": "Sem surpresa no pacote"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "A mão mede a cintura da calça usada e aponta para o número na fita.",
-        "fala": "Mede a cintura da calça que serve hoje e me manda no WhatsApp.",
-        "textoNaTela": "É só essa medida"
-      }
-    ],
-    "legenda": "Pega a calça que está servendo agora, mede a cintura e me manda. A gente escolhe o tamanho pela medida.",
-    "dica": "Só prometa filmar a medida se for cumprir. Escolha uma calça nova que sobre um pouco na barra. Um celular só resolve: a última demonstração é o próprio zoom na fita.",
-    "nota": 9.1
-  },
-  {
-    "tipo": "detalhes",
-    "destino": "produto",
-    "titulo": "O body de uma mão só",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 3,
-        "imagem": "Uma toalha enrolada, feito bebê, deitada num braço. A mão livre entra no quadro e pega a barra do body.",
-        "fala": "Com bebê no colo, te sobra esta mão.",
-        "textoNaTela": "A outra tá ocupada"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "De perto, a mão abre os botões de pressão do body puxando de um lado só.",
-        "fala": "Então o botão tem que abrir assim, num puxão só.",
-        "textoNaTela": "Escuta o estalo"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Dois dedos abrem o transpasse do ombro até a gola ficar larga.",
-        "fala": "Esse ombro cruzado estica, e a gola vira uma passagem.",
-        "textoNaTela": "Pra que serve essa dobra?"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 6,
-        "imagem": "Com o body vestido na toalha, puxe a gola aberta para baixo até sair pela outra ponta.",
-        "fala": "Vazou a fralda? O body sai por baixo, sem passar sujeira no rosto.",
-        "textoNaTela": "Agora fez sentido"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Body do avesso. O dedo vai e volta em cima da etiqueta e depois corre pela costura lateral.",
-        "fala": "Por dentro, passei o dedo na etiqueta e na costura. Nada espetou.",
-        "textoNaTela": "Teste da etiqueta"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Fita métrica do ombro até os botões, com a etiqueta de tamanho aparecendo.",
-        "fala": "Do ombro ao botão, este mede [comprimento] no tamanho [tamanho].",
-        "textoNaTela": "Compare com o que serve aí"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "Abra em leque as cores do mesmo body na mesa.",
-        "fala": "Me diz o tamanho que serve hoje e eu te mando as cores.",
-        "textoNaTela": "Qual tamanho?"
-      }
-    ],
-    "legenda": "Abre com uma mão e sai por baixo quando a fralda vaza. Me diz o tamanho que serve hoje.",
-    "dica": "O body precisa ter ombro transpassado. Passe o dedo na etiqueta antes de gravar: se espetar, escolha outra peça. Treine a retirada na toalha para sair sem corte.",
-    "nota": 9.2
-  },
-  {
-    "tipo": "prova",
-    "destino": "grupo",
-    "titulo": "Do RN ao tamanho de agora",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Um body RN na mesa. A mão deita por cima o conjunto bem maior do pedido novo, com a etiqueta à vista.",
-        "fala": "Essa cliente começou no RN. Olha o tamanho de hoje.",
-        "textoNaTela": "Mesma cliente"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "No celular, a mensagem do primeiro pedido. Nome, foto e telefone cobertos.",
-        "fala": "Lá atrás, ela me pediu [peças do primeiro pedido].",
-        "textoNaTela": "Mostrado com autorização"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Alinhe os ombros do body RN com os da blusa nova e aponte a diferença embaixo.",
-        "fala": "Põe um em cima do outro: olha quanto espichou.",
-        "textoNaTela": "Ontem mesmo era esse"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Coloque as peças do pedido novo lado a lado, junto do papel de separação.",
-        "fala": "E agora voltou pra buscar [peças do pedido novo].",
-        "textoNaTela": "Pedido de agora"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A mão abre a gola, fecha um botão e estica o elástico, uma peça de cada vez.",
-        "fala": "Confiro gola, botão e elástico, que essa fase não fica parada.",
-        "textoNaTela": "Antes de fechar"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "O pacote fecha na mesa, com o endereço virado para baixo.",
-        "fala": "Fechei. Mais um tamanho saindo pra mesma casa.",
-        "textoNaTela": "Até o próximo"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "Tamanhos do RN ao maior em fila na mesa. A mão passeia por cima deles.",
-        "fala": "E aí na sua casa, já passou pra qual tamanho? Responde aqui.",
-        "textoNaTela": "RN, P, M, G..."
-      }
-    ],
-    "legenda": "Começou no RN e continua comprando aqui. E na sua casa, já está em qual tamanho?",
-    "dica": "Procure no seu WhatsApp uma cliente que voltou em tamanho maior e peça autorização. Se nenhuma começou no RN, troque pelo primeiro tamanho real.",
-    "nota": 9
-  }
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "titulo": "O kit da segunda troca",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão joga um body manchado num cesto que já tem um conjuntinho sujo. Relógio de parede no fundo, ainda de manhã.",
+    "fala": "Nem deu meio-dia e já foi a segunda troca.",
+    "textoNaTela": "Placar do dia: molho de tomate na frente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão abre a gaveta: quase vazia, só uma roupinha de festa dobrada no canto.",
+    "fala": "Aí você abre a gaveta: sobrou a roupa de festa.",
+    "textoNaTela": "E agora?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "De cima, a mão solta os conjuntos do kit na cama, um do lado do outro.",
+    "fala": "Por isso eu montei kit: [quantidade] conjuntos de brincar por [preço do kit].",
+    "textoNaTela": "Kit pra sujar sem dó"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Sem cortar, troque as blusas de lugar entre os shorts, mostrando que as cores combinam.",
+    "fala": "A blusa de um vai com o short do outro. Sujou em cima, troca só em cima.",
+    "textoNaTela": "Misture as peças"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Dois dedos abrem o elástico da cintura e soltam, bem de perto.",
+    "fala": "Elástico na cintura, sem botão pra brigar.",
+    "textoNaTela": "Veste rápido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Vire uma blusa do avesso e passe o dedo ao longo da costura lateral, bem de perto.",
+    "fala": "Por dentro, a costura é baixinha, não fica raspando na barriga.",
+    "textoNaTela": "O lado que encosta na pele"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Você segura um kit dobrado numa mão e o celular gravando na outra.",
+    "fala": "Me manda o tamanho no WhatsApp que eu filmo os kits daqui.",
+    "textoNaTela": "Toque e mande o tamanho"
+   }
+  ],
+  "legenda": "Roupa de brincar é pra sujar mesmo. O kit sai por [preço do kit] e as peças combinam entre si. Me manda o tamanho.",
+  "dica": "Monte o kit com cores que combinem de verdade, senão a cena da troca não funciona. Escolha uma peça de costura baixa por dentro. A mancha pode ser molho numa peça velha.",
+  "nota": 9
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "titulo": "A mesma roupa, só que não",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Gaveta aberta, cheia de roupa dobrada. A câmera vira rápido para um conjuntinho pingando no varal.",
+    "fala": "Gaveta cheia. E ela quer justo o que tá no varal.",
+    "textoNaTela": "Ela: a criança. Eu: a refém"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Adulto de cabelo bagunçado seca o conjuntinho com secador. Xícara de café esquecida na frente.",
+    "fala": "Café esfriando, e eu aqui, de secador na mão.",
+    "textoNaTela": "Modo turbo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão mostra para a câmera um conjunto, depois um vestidinho de festa, e larga os dois na cama.",
+    "fala": "Ofereci outro. Ofereci o de festa. Reunião encerrada.",
+    "textoNaTela": "Proposta recusada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão tira de uma sacola um conjunto idêntico ao do varal.",
+    "fala": "Aí eu tomei uma atitude adulta: comprei outro igual.",
+    "textoNaTela": "Plano secreto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Coloque o conjunto novo por cima do antigo na mesa: mesma estampa, barra maior.",
+    "fala": "Só que um tamanho maior. Cresceu, trocou, ela nem viu.",
+    "textoNaTela": "Repara na barra"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "O pequeno sai do varal e vai para uma caixa. O maior entra no lugar dele, no mesmo pregador.",
+    "fala": "Até hoje ela jura que é a mesma roupa.",
+    "textoNaTela": "Não contem pra ela"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Você segura os dois conjuntos iguais, um em cada mão, falando baixinho.",
+    "fala": "Me fala o tamanho de hoje que eu mostro os conjuntos do tamanho seguinte.",
+    "textoNaTela": "Segredo de gente grande"
+   }
+  ],
+  "legenda": "A roupa preferida cresce junto, e ninguém precisa saber. Qual tamanho está servendo hoje aí na sua casa?",
+  "dica": "Use um modelo que você tenha mesmo em dois tamanhos. Fale sério, como quem conta um segredo. Criança não aparece.",
+  "nota": 9.3
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "titulo": "A calça velha escolhe o tamanho",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Uma toalha enrolada faz o papel da cintura. A mão tenta fechar nela o botão de uma calça infantil e não consegue.",
+    "fala": "Você comprou pela idade, e a calça não fechou.",
+    "textoNaTela": "Roupa infantil pelo celular"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "De perto, a mão gira a etiqueta de tamanho da calça e deixa ela cair.",
+    "fala": "Tem criança comprida, tem criança miúda, e a etiqueta só sabe o aniversário.",
+    "textoNaTela": "Mesma idade, outra calça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Estique na mesa uma calça infantil já usada, de joelho gasto.",
+    "fala": "Aqui a gente começa pela calça que já serve hoje.",
+    "textoNaTela": "A velha é o molde"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Ponha a calça nova por cima, com as cinturas alinhadas. Dois dedos marcam a diferença na barra.",
+    "fala": "Ponho a nova em cima. Esse tanto na barra sobra pra crescer.",
+    "textoNaTela": "Espaço pra espichar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Fita métrica no cós: o dedo aponta o número parado, estica o elástico e aponta o número novo.",
+    "fala": "Parada, dá isto. Esticada, vem até aqui. É a folga pra barriga crescer.",
+    "textoNaTela": "Leia os dois números"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Com este mesmo celular, aproxime da fita até o número da cintura encher a tela.",
+    "fala": "Eu filmo assim, de perto, a medida da sua, antes de você pagar.",
+    "textoNaTela": "Sem surpresa no pacote"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A mão mede a cintura da calça usada e aponta para o número na fita.",
+    "fala": "Mede a cintura da calça que serve hoje e me manda no WhatsApp.",
+    "textoNaTela": "É só essa medida"
+   }
+  ],
+  "legenda": "Pega a calça que está servendo agora, mede a cintura e me manda. A gente escolhe o tamanho pela medida.",
+  "dica": "Só prometa filmar a medida se for cumprir. Escolha uma calça nova que sobre um pouco na barra. Um celular só resolve: a última demonstração é o próprio zoom na fita.",
+  "nota": 9.1
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "titulo": "O body de uma mão só",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Uma toalha enrolada, feito bebê, deitada num braço. A mão livre entra no quadro e pega a barra do body.",
+    "fala": "Com bebê no colo, te sobra esta mão.",
+    "textoNaTela": "A outra tá ocupada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "De perto, a mão abre os botões de pressão do body puxando de um lado só.",
+    "fala": "Então o botão tem que abrir assim, num puxão só.",
+    "textoNaTela": "Escuta o estalo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Dois dedos abrem o transpasse do ombro até a gola ficar larga.",
+    "fala": "Esse ombro cruzado estica, e a gola vira uma passagem.",
+    "textoNaTela": "Pra que serve essa dobra?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Com o body vestido na toalha, puxe a gola aberta para baixo até sair pela outra ponta.",
+    "fala": "Vazou a fralda? O body sai por baixo, sem passar sujeira no rosto.",
+    "textoNaTela": "Agora fez sentido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Body do avesso. O dedo vai e volta em cima da etiqueta e depois corre pela costura lateral.",
+    "fala": "Por dentro, passei o dedo na etiqueta e na costura. Nada espetou.",
+    "textoNaTela": "Teste da etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita métrica do ombro até os botões, com a etiqueta de tamanho aparecendo.",
+    "fala": "Do ombro ao botão, este mede [comprimento] no tamanho [tamanho].",
+    "textoNaTela": "Compare com o que serve aí"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Abra em leque as cores do mesmo body na mesa.",
+    "fala": "Me diz o tamanho que serve hoje e eu te mando as cores.",
+    "textoNaTela": "Qual tamanho?"
+   }
+  ],
+  "legenda": "Abre com uma mão e sai por baixo quando a fralda vaza. Me diz o tamanho que serve hoje.",
+  "dica": "O body precisa ter ombro transpassado. Passe o dedo na etiqueta antes de gravar: se espetar, escolha outra peça. Treine a retirada na toalha para sair sem corte.",
+  "nota": 9.2
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "titulo": "Do RN ao tamanho de agora",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Um body RN na mesa. A mão deita por cima o conjunto bem maior do pedido novo, com a etiqueta à vista.",
+    "fala": "Essa cliente começou no RN. Olha o tamanho de hoje.",
+    "textoNaTela": "Mesma cliente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "No celular, a mensagem do primeiro pedido. Nome, foto e telefone cobertos.",
+    "fala": "Lá atrás, ela me pediu [peças do primeiro pedido].",
+    "textoNaTela": "Mostrado com autorização"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Alinhe os ombros do body RN com os da blusa nova e aponte a diferença embaixo.",
+    "fala": "Põe um em cima do outro: olha quanto espichou.",
+    "textoNaTela": "Ontem mesmo era esse"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Coloque as peças do pedido novo lado a lado, junto do papel de separação.",
+    "fala": "E agora voltou pra buscar [peças do pedido novo].",
+    "textoNaTela": "Pedido de agora"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão abre a gola, fecha um botão e estica o elástico, uma peça de cada vez.",
+    "fala": "Confiro gola, botão e elástico, que essa fase não fica parada.",
+    "textoNaTela": "Antes de fechar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "O pacote fecha na mesa, com o endereço virado para baixo.",
+    "fala": "Fechei. Mais um tamanho saindo pra mesma casa.",
+    "textoNaTela": "Até o próximo"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Tamanhos do RN ao maior em fila na mesa. A mão passeia por cima deles.",
+    "fala": "E aí na sua casa, já passou pra qual tamanho? Responde aqui.",
+    "textoNaTela": "RN, P, M, G..."
+   }
+  ],
+  "legenda": "Começou no RN e continua comprando aqui. E na sua casa, já está em qual tamanho?",
+  "dica": "Procure no seu WhatsApp uma cliente que voltou em tamanho maior e peça autorização. Se nenhuma começou no RN, troque pelo primeiro tamanho real.",
+  "nota": 9
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido de revenda na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Mão solta um body branco sobre a mesa de madeira, ao lado de uma caixa aberta. Close no tecido.",
+    "fala": "Pedido de infantil começa com uma peça só.",
+    "textoNaTela": "Pedido de infantil"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão dobra um moletinho cinza em três dobras rápidas e depois aponta o elástico da barra.",
+    "fala": "Moletinho pra escola. Elástico que volta.",
+    "textoNaTela": "Moletinho pra escola"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close em um conjunto de menina. A mão puxa a gola para o lado e ela volta ao lugar.",
+    "fala": "A gola volta sozinha. Quem compra vê na hora.",
+    "textoNaTela": "A gola volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Na caixa aberta, a mão tira três modelos de tamanhos diferentes e coloca um do lado do outro na mesa.",
+    "fala": "Cada modelo entra com um motivo pra girar.",
+    "textoNaTela": "Um motivo pra girar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera sobe devagar e mostra a mesa cheia, com as peças dobradas e empilhadas.",
+    "fala": "Mínimo de [quantidade mínima] peças pra fechar.",
+    "textoNaTela": "Mínimo: [quantidade mínima]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segura o celular com o WhatsApp aberto na tela, perto da mesa montada.",
+    "fala": "Me chama no WhatsApp e eu monto o seu pedido.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de infantil montado peça por peça. Mínimo de [quantidade mínima] peças, [seu preço] cada. Chama no WhatsApp.",
+  "dica": "Grave com a mesa já arrumada e sem mais ninguém na cena. Se precisar segurar a peça, use só as suas mãos e deixe a câmera fora do rosto.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Tamanho certo, semana errada",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de cima numa calça de moletom curta, pendurada numa vara de loja. Só aparece a peça e uma mão, sem rosto.",
+    "fala": "Comprei o tamanho da etiqueta. Ela cresceu na semana.",
+    "textoNaTela": "Tamanho certo, semana errada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mão dobra a barra da calça duas vezes, câmera de cima, sacola de papel ao lado.",
+    "fala": "Primeira ideia: dobrar a barra. Ficou feio.",
+    "textoNaTela": "Primeira tentativa: dobrar a barra"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mão aperta o elástico da cintura e solta, a peça volta com folga.",
+    "fala": "Segunda: apertar o elástico. Não segurou.",
+    "textoNaTela": "Segunda: apertar o elástico"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão vira a calça do avesso e passa a mão no tecido, close na costura.",
+    "fala": "Terceira vez: vi o avesso macio. Tá em [composição].",
+    "textoNaTela": "Terceira: olhar o avesso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Calça estendida na bancada, câmera fixa, caimento inteiro visível.",
+    "fala": "Aqui a calça inteira. Olha o caimento.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão segura a etiqueta de preço e a faixa de tamanhos, close.",
+    "fala": "Sai por [seu preço]. Vai de [tamanhos].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão guarda a calça dobrada na sacola, câmera fixa.",
+    "fala": "Manda tamanho no WhatsApp que eu te passo a cor.",
+    "textoNaTela": "Manda tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Comprou o tamanho da etiqueta e a criança cresceu antes da semana acabar. Calça de moletom para usar todo dia. Manda tamanho no WhatsApp que a gente separa.",
+  "dica": "Grave a calça na vara e na bancada com a luz da janela, sem flash, e apoie o celular numa caixa para não depender de outra pessoa segurando.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Moletinho não perde a forma",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da manga de um moletinho apertada forte na mão, em plano fechado sobre a mesa.",
+    "fala": "Depois de amassar, a manga ainda volta?",
+    "textoNaTela": "Amassa forte e solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano médio: a mão aperta a manga, solta e deixa a peça esticada sobre a mesa.",
+    "fala": "Aperto a manga na mão, solto e deixo sobre a mesa.",
+    "textoNaTela": "Aperta, solta, deixa na mesa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano fechado da manga sobre a mesa, sem ninguém tocar, enquanto a câmera fica parada.",
+    "fala": "Esperei um minuto sem tocar. Ela voltou assim.",
+    "textoNaTela": "Um minuto sem tocar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da cintura do moletinho. A mão estica o elástico até a metade e solta; a faixa volta ao lugar.",
+    "fala": "Agora o elástico da cintura. Estico e solto.",
+    "textoNaTela": "Elástico volta no lugar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Plano médio, a pessoa olha para a câmera segurando o moletinho dobrado.",
+    "fala": "Chama no WhatsApp [seu número] e manda o tamanho.",
+    "textoNaTela": "WhatsApp [seu número]"
+   }
+  ],
+  "legenda": "Aperto a manga, solto e espero um minuto sem tocar. Ela volta sozinha. O elástico da cintura também. Quer o moletinho? Chama no WhatsApp [seu número] e manda o tamanho.",
+  "dica": "Filme com a peça na sua mão ou no seu balcão. Se usar criança, só com autorização dos responsáveis, e nunca mostre o rosto sem essa autorização.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Costura, elástico e etiqueta",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da gola de um body bebê sendo esticada pela mão, em cima do balcão com luz natural.",
+    "fala": "Gola esticada depois da lavagem? Olha isso.",
+    "textoNaTela": "Gola: puxa e confere"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da costura da lateral do body. A mão puxa o tecido para os dois lados e solta; a costura continua inteira, sem fio saindo.",
+    "fala": "Puxo a costura dos dois lados. Ela aguenta.",
+    "textoNaTela": "Puxa dos dois lados, costura inteira"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da faixa do elástico da cintura. A mão estica até a metade e solta; a faixa volta ao tamanho original.",
+    "fala": "Agora o elástico. Estico até a metade e ele volta sozinho.",
+    "textoNaTela": "Estica e volta sozinho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da etiqueta interna costurada na gola. Um dedo passa devagar por ela, de um lado ao outro.",
+    "fala": "Passo o dedo na etiqueta. Sente alguma aresta?",
+    "textoNaTela": "Passa o dedo na etiqueta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Plano médio, a pessoa olha para a câmera segurando o body dobrado.",
+    "fala": "Quer ver o body de perto? Chama no WhatsApp [seu número].",
+    "textoNaTela": "WhatsApp [seu número]"
+   }
+  ],
+  "legenda": "Antes de entregar cada body, eu puxo a costura, estico o elástico e passo o dedo na etiqueta. Quer ver de perto? Chama no WhatsApp [seu número].",
+  "dica": "Apoie o celular numa caixa e grave cada gesto inteiro, sem cortar no meio. Se alguém aparecer no quadro, corte esse trecho ou deixe a pessoa fora do enquadramento.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Medida, avesso e caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano fechado de uma etiqueta de tamanho presa numa peça dobrada, com uma fita métrica ao lado sobre o balcão.",
+    "fala": "A etiqueta diz dois anos. Será que bate?",
+    "textoNaTela": "Etiqueta diz dois anos"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano médio da fita métrica medindo a largura do peito da peça estendida sobre o balcão. A mão anota o valor num papel.",
+    "fala": "Meço a peça com fita antes de anotar o tamanho.",
+    "textoNaTela": "Mede com fita, não só o número"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A peça é virada do avesso sobre o balcão, em plano fechado na costura da lateral.",
+    "fala": "Viro do avesso e olho a costura por dentro.",
+    "textoNaTela": "Costura vista por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mãos dobram a peça, colocam no saco plástico e prendem um papel com o tamanho escrito por fora.",
+    "fala": "Embalo e deixo o tamanho escrito por fora, sem precisar abrir.",
+    "textoNaTela": "Tamanho escrito por fora"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Plano médio, a pessoa olha para a câmera com o pacote fechado ao lado.",
+    "fala": "Manda o tamanho que você quer no grupo.",
+    "textoNaTela": "Manda o tamanho no grupo"
+   }
+  ],
+  "legenda": "Medida com fita, peça virada do avesso e tamanho escrito por fora da embalagem. Manda no grupo o tamanho que você quer.",
+  "dica": "Grave só o que você faz de verdade na sua rotina, sem cortar cada gesto. Se alguém aparecer no quadro, corte esse trecho ou deixe a pessoa fora do enquadramento.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho sem chute",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de fita métrica sobre um body estendido em cima da cama, com a ponta da fita na costura do ombro.",
+    "fala": "Tamanho pela idade costuma errar. Mede a peça.",
+    "textoNaTela": "Mede antes de comprar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "A fita passa de axila a axila por dentro de um body estendido, e a mão segura a ponta com o dedo.",
+    "fala": "De axila a axila, por dentro, e anota a medida.",
+    "textoNaTela": "Axila a axila: [medida em cm]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Duas peças lado a lado, uma que a criança já usa e a nova, com a mesma fita passando nas duas.",
+    "fala": "Pega uma roupa que já serve e mede igual. Compara as duas.",
+    "textoNaTela": "Compara com uma que serve"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Peça vestida num manequim infantil de corpo inteiro. O manequim senta, abaixa e volta, e a câmera acompanha o tecido.",
+    "fala": "Sentado e abaixado, o tecido segue. Volta ao lugar quando levanta.",
+    "textoNaTela": "Senta, abaixa, volta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Close da tela do celular com o WhatsApp aberto, com a mão segurando a fita métrica ao lado.",
+    "fala": "Me manda a idade e a medida da criança no WhatsApp [seu WhatsApp].",
+    "textoNaTela": "Manda a medida"
+   }
+  ],
+  "legenda": "Antes de comprar, mede a peça de axila a axila e compara com uma que já serve. Manda a medida no WhatsApp.",
+  "dica": "Sem criança em cena: use um manequim de tamanho parecido e deixe escrito na tela que é manequim.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Com mãos e tela de dúvidas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de mão segurando a gola de um conjunto infantil de malha. A mão vira a gola de dentro para fora e fica no avesso, com a costura lisa à vista. Sem rosto.",
+    "fala": "Gola de criança pinica? Vira e olha.",
+    "textoNaTela": "A costura fica para dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close no punho de um body sobre fundo neutro de loja. A mão puxa o punho para fora, estica e solta.",
+    "fala": "Puxa o punho e solta. Volta no lugar.",
+    "textoNaTela": "Encolhe na lavagem?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close de uma calça de moletom segurada contra a janela, com a luz de fora atravessando o tecido.",
+    "fala": "Contra a janela. Aqui você vê o que a luz deixa passar.",
+    "textoNaTela": "Transparente?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Fita métrica passando de axila a axila sobre um conjunto estendido na cama, com a ponta da fita na costura do ombro.",
+    "fala": "Essa peça tem [medida em cm] de peito. Mede a sua antes de pedir.",
+    "textoNaTela": "Tamanho por idade não bate?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão ao lado da tela do celular com o WhatsApp aberto, dedo apontando para a caixa de mensagem.",
+    "fala": "Manda a sua dúvida no WhatsApp [seu WhatsApp].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Dúvida de tecido, costura e tamanho, respondida com a peça na mão. Chama no WhatsApp e pergunta.",
+  "dica": "Grave só mãos e peças, sem rosto, e grave a narração depois, cuidando para que o texto na tela apareça no mesmo ritmo das cenas.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "De frente para o avesso",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio de uma pessoa de pé em frente à prateleira, segurando um moletom pela gola e olhando para a câmera.",
+    "fala": "Esse moletinho parece igual ao de todo mundo. Vira ele.",
+    "textoNaTela": "Vira o moletinho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da frente da peça pendurada num gancho. A mão solta o tecido e ele cai até a barra.",
+    "fala": "Esse é o caimento de frente. Confere vestido, não no cabide.",
+    "textoNaTela": "Caimento de frente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da lateral da peça. A mão vira a peça do avesso e mostra a costura por dentro.",
+    "fala": "Agora o avesso. Passa a mão e sente se a costura pega.",
+    "textoNaTela": "Passa a mão na costura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do punho de um moletom. A mão puxa o punho para fora e solta, e o punho volta.",
+    "fala": "Puxa o punho e solta. Você vê na hora se ele volta.",
+    "textoNaTela": "Punho volta ao lugar?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Pessoa segura a peça na porta da loja, de costas para a luz, e depois vira para a luz do dia.",
+    "fala": "A cor da foto e a da loja nem sempre batem. Olha na luz do dia.",
+    "textoNaTela": "Cor pode mudar na loja"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A pessoa volta para a câmera com a peça dobrada na mão.",
+    "fala": "Qual peça você quer ver de perto? Me manda no privado.",
+    "textoNaTela": "Manda no privado"
+   }
+  ],
+  "legenda": "Frente, avesso, punho e cor, nessa ordem. Cada detalhe mostra o que você vê na hora de vestir. Qual peça você quer ver de perto? Me manda no privado.",
+  "dica": "Apoie o celular numa prateleira, com a pessoa a um braço de distância. Grave os closes separados e corte por cima da fala, para ela não precisar segurar a peça e falar ao mesmo tempo.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio hoje",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos dobrando um conjunto de moletom sobre a mesa de envio. Sem rosto, câmera parada em cima da mesa.",
+    "fala": "Se você revende infantil, este pedido é de hoje.",
+    "textoNaTela": "Pedido de hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Vista de cima da mesa com caixas abertas e peças separadas por tamanho.",
+    "fala": "Hoje saem [quantidade de pedidos] pedidos daqui.",
+    "textoNaTela": "Mesa de envio, hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão pega uma peça de outra cor, dobra e coloca na sacola ao lado.",
+    "fala": "Cada peça passa pela mão antes de entrar na caixa.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caixa fechada com fita passando pela borda. Etiqueta com nome e endereço tapados.",
+    "fala": "Quem revende precisa de caixa que chega inteira.",
+    "textoNaTela": "Caixa fechada, nome tapado"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão deixa a caixa de lado e fica sobre ela, olhando para a câmera.",
+    "fala": "Quer revender? Chama no WhatsApp [seu número de WhatsApp].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedidos saindo da mesa hoje. Quer revender? Chama no WhatsApp.",
+  "dica": "Grave só em dia de envio real. Se alguém ajudar na mesa, peça que fique fora do quadro e tape nomes e endereços nas etiquetas antes de filmar.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Caderno de encomendas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close em um caderno de encomendas com letra à mão. A mão vira as páginas rápido, com os nomes cobertos por tarja preta.",
+    "fala": "Olha quantas encomendas caem nesta página.",
+    "textoNaTela": "Encomendas anotadas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Dedo aponta uma linha do caderno, com a letra de tamanho, cor e idade bem visível.",
+    "fala": "Cada linha tem tamanho, cor e idade da criança.",
+    "textoNaTela": "Tamanho, cor e idade"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão pega um body e encosta na linha anotada do caderno, na mesma altura da câmera.",
+    "fala": "Antes de fechar, confiro a linha com a peça.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta interna de um body, com a mão mostrando o lado de dentro.",
+    "fala": "Se a etiqueta incomoda, pergunta antes de comprar.",
+    "textoNaTela": "Etiqueta de dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Volta ao caderno e mostra a última linha anotada, com o nome tapado.",
+    "fala": "Essa linha é a última que eu anotei.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Caderno fechado sobre a mesa, com a mão encostada na capa, olhando para a câmera.",
+    "fala": "Manda sua encomenda no WhatsApp [seu número].",
+    "textoNaTela": "Manda no WhatsApp"
+   }
+  ],
+  "legenda": "Caderno de encomendas, com o nome tapado. Manda sua encomenda no WhatsApp [seu número].",
+  "dica": "Use um caderno seu, de verdade, com nome e telefone tapados com fita antes de gravar. Apoie o celular numa pilha de caixas para não precisar de ninguém filmando.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Mede antes de escolher",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Câmera fixa em cima da mesa. Mão pega uma fita métrica sobre um moletom dobrado.",
+    "fala": "Antes de escolher o tamanho, mede a peça comigo.",
+    "textoNaTela": "Mede antes de escolher"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita passa pela largura do peito da peça aberta sobre a mesa.",
+    "fala": "Aqui na largura, de axila a axila.",
+    "textoNaTela": "Largura do peito"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de tamanho da peça, com a mão apontando para a medida impressa.",
+    "fala": "Essa é a medida da peça: [medida da peça].",
+    "textoNaTela": "Medida na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na fita sobre o tecido, com a mão segurando um papel com as medidas da criança.",
+    "fala": "A idade nem sempre bate com o tamanho.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão alisa o moletom sobre a mesa, sem esticar o tecido, enquanto a câmera fecha no tecido.",
+    "fala": "Se a medida ficar entre dois tamanhos, me conta a idade.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Peça dobrada na mão, em close, com a fita enrolada ao lado.",
+    "fala": "Manda a medida da criança no WhatsApp [seu número].",
+    "textoNaTela": "Manda a medida no WhatsApp"
+   }
+  ],
+  "legenda": "Mede antes de escolher o tamanho. Manda a medida da criança no WhatsApp [seu número].",
+  "dica": "Use uma fita métrica de verdade sobre uma peça que você vende, sem esticar o tecido. Grave com o celular apoiado numa caixa, sem ninguém segurando.",
+  "nota": 5.9
+ }
 ]

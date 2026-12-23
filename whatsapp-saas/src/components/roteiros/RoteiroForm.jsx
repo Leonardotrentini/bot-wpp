@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Check } from 'lucide-react'
 import { Button } from '../common/Button.jsx'
 import { Input } from '../common/Input.jsx'
 import { FieldError, FieldLabel } from '../common/Field.jsx'
@@ -7,6 +6,7 @@ import { Select } from '../common/Select.jsx'
 import { Segmented } from '../common/Tabs.jsx'
 import { Textarea } from '../common/Textarea.jsx'
 import { Referencia } from './Referencia.jsx'
+import { Chip } from './Chip.jsx'
 import { FORMATO, destinosDe, pedidoProblems } from './roteiroText.js'
 
 const MAX_NICHOS = 3
@@ -20,14 +20,26 @@ const PRODUTO = [
 
 const options = (map) => Object.entries(map).map(([value, label]) => ({ value, label }))
 
-/** Opção de marcar, em forma de botão. */
-function Chip({ on, off, type = 'checkbox', name, title, onChange, children }) {
+const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const FEW = 16
+/** Sessenta segmentos não cabem de uma vez: mostra os mais comuns, os escolhidos e o que a busca achar. */
+function Segmentos({ nichos, escolhidos, full, onFlip }) {
+  const [busca, setBusca] = useState('')
+  const [all, setAll] = useState(false)
+  const q = plain(busca.trim())
+  const list = q ? nichos.filter((x) => plain(`${x.nome} ${x.exemplo}`).includes(q)) : nichos.filter((x, i) => all || i < FEW || escolhidos.includes(x.id))
   return (
-    <label title={title} className={`relative inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-go max-lg:h-11 ${on ? 'border-go bg-sel font-semibold' : 'border-line bg-s1 text-ink2 hover:text-ink'} ${off ? 'cursor-not-allowed opacity-45' : ''}`}>
-      <input type={type} name={name} className="sr-only" checked={on} disabled={off} onChange={onChange} />
-      {on ? <Check size={15} strokeWidth={2.2} className="text-go" aria-hidden /> : null}
-      {children}
-    </label>
+    <>
+      <Input aria-label="Buscar segmento" value={busca} placeholder="Buscar: legging, boné, noiva" onChange={(e) => setBusca(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} className="mb-2.5 lg:max-w-[300px]" />
+      <div className="flex flex-wrap gap-2">
+        {list.map((x) => {
+          const on = escolhidos.includes(x.id)
+          return <Chip key={x.id} title={x.exemplo} on={on} off={full && !on} onChange={() => onFlip(x.id)}>{x.nome}</Chip>
+        })}
+        {!q && nichos.length > FEW ? <Button type="button" variant="ghost" onClick={() => setAll(!all)}>{all ? 'Mostrar menos' : `Ver todos os ${nichos.length}`}</Button> : null}
+      </div>
+      {list.length ? null : <p role="status" className="text-sm text-ink2">Nenhum segmento com esse nome.</p>}
+    </>
   )
 }
 
@@ -97,12 +109,7 @@ export function RoteiroForm({ opcoes, pedido, onChange, onSubmit, busy, disabled
         <legend className="mb-1.5 text-sm font-semibold">
           Segmento <span className="ml-1 font-normal text-ink3">até {MAX_NICHOS}</span>
         </legend>
-        <div className="flex flex-wrap gap-2">
-          {nichos.map((x) => {
-            const on = pedido.nichos.includes(x.id)
-            return <Chip key={x.id} title={x.exemplo} on={on} off={full && !on} onChange={() => flip('nichos', x.id)}>{x.nome}</Chip>
-          })}
-        </div>
+        <Segmentos nichos={nichos} escolhidos={pedido.nichos} full={full} onFlip={(id) => flip('nichos', id)} />
         <FieldError>{tried ? bad.nichos : ''}</FieldError>
       </fieldset>
       {pedido.destino === 'produto' ? (

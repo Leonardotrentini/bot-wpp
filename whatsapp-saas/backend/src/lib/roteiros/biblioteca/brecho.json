@@ -1,0 +1,765 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Específico com narração",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma peça de malha na mão, com a luz de lado sobre a manga, mostrando um ponto de perto.",
+    "fala": "Essa peça tem um ponto que a foto não mostra.",
+    "textoNaTela": "Ponto que a foto não mostra"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita métrica sobre o peito da peça estendida na cama.",
+    "fala": "Esse é o tamanho medido no peito, não o da etiqueta.",
+    "textoNaTela": "Medido no peito"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão passa o tecido perto do nariz e depois encosta a peça no ombro.",
+    "fala": "Se tiver cheiro de armário, eu falo antes de você pedir.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na manga com luz de lado, mostrando o ponto de fio com o dedo apontando.",
+    "fala": "Esse é o ponto. Olha o que a luz mostra.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça vestida no corpo em frente ao espelho, câmera de baixo para cima.",
+    "fala": "Ele combina com calça reta e bota.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão aponta um papel escrito com o preço, sobre a cama.",
+    "fala": "O preço é [preço]. Me fala o tamanho e a cor que você quer.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular na mão mostrando o WhatsApp aberto.",
+    "fala": "Me manda o tamanho no WhatsApp.",
+    "textoNaTela": "Manda o tamanho"
+   }
+  ],
+  "legenda": "Peça com tamanho medido no peito. Preço: [preço]. Manda o tamanho no WhatsApp.",
+  "dica": "Filme sem rosto, só mãos e a peça; grave a fala depois, num canto sem barulho, para o som ficar limpo.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Atacado revenda mesa de pedido",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Câmera de cima. Mão puxa uma blusa dobrada sobre a mesa de madeira, vira a barra e aponta uma marca pequena com luz de lado.",
+    "fala": "Mancha que a foto não mostra vira reclamação.",
+    "textoNaTela": "Marca vista de perto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na marca da barra com luz de lado, o dedo indicando o ponto sem tirar a peça da mesa.",
+    "fala": "Essa marca aparece aqui de perto, na luz de lado.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão vira uma calça pelo avesso e mostra a costura e o forro.",
+    "fala": "Mostro o avesso e a etiqueta antes de você fechar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Câmera abre na mesa com as peças. Mão aponta um papel escrito à mão com o pedido mínimo e o preço por peça.",
+    "fala": "O pedido mínimo é [pedido mínimo] e cada peça sai por [preço].",
+    "textoNaTela": "Pedido mínimo e preço por peça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão pega peças uma por uma e vai colocando na pilha da mesa, de modelos diferentes.",
+    "fala": "Vou montando a mesa até fechar o pedido.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular na mão com a tela do WhatsApp aberta. Rosto fora do quadro.",
+    "fala": "Manda a palavra pedido no WhatsApp.",
+    "textoNaTela": "Manda pedido no WhatsApp"
+   }
+  ],
+  "legenda": "Mancha que a foto não mostra vira reclamação. Por isso mostro o avesso e a etiqueta antes de fechar. Pedido mínimo [pedido mínimo], cada peça por [preço]. Manda a palavra pedido no WhatsApp.",
+  "dica": "Apoie o celular numa caixa virada para cima, com a mesa inteira no quadro, e grave as mãos de cima para não precisar de ninguém filmando.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na altura do peito. Duas blusas parecidas seguradas, uma em cada mão, de frente para a câmera.",
+    "fala": "Duas blusas parecidas e só uma pode ficar comigo.",
+    "textoNaTela": "Fica ou vai?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da mão esquerda passando o tecido da primeira blusa, que volta ao lugar sozinho.",
+    "fala": "Esta aqui, passa a mão e vê, o tecido volta sozinho.",
+    "textoNaTela": "Esquerda: tecido que volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão direita com a segunda blusa, luz de lado sobre a barra.",
+    "fala": "Esta tem um ponto pequeno na barra, olha de perto.",
+    "textoNaTela": "Direita: ponto na barra"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de tamanho da blusa, sem mão atrapalhando.",
+    "fala": "Confere o tamanho que está escrito na etiqueta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera abre, as duas blusas lado a lado sobre a mesa.",
+    "fala": "As duas estão por [preço].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close no celular com a tela do grupo aberta.",
+    "fala": "Vota no grupo: a da direita ou a da esquerda.",
+    "textoNaTela": "Vota no grupo"
+   }
+  ],
+  "legenda": "Duas peças parecidas e um voto só. Qual você leva? As duas estão por [preço].",
+  "dica": "Grave os closes primeiro, com a peça na mão, e só depois a fala olhando para a câmera, assim você não precisa de ninguém para filmar.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Garimpo três horas e saí com uma blusa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão tirando uma blusa de um cabide cheio de peças. A outra mão segura uma sacola de papel vazia.",
+    "fala": "Três horas garimpando e saí com uma blusa só.",
+    "textoNaTela": "Três horas. Uma blusa."
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio em frente ao espelho do quarto. A pessoa veste a blusa, puxa a manga e olha de lado com cara de dúvida.",
+    "fala": "Primeira tentativa: ela parece de outra pessoa.",
+    "textoNaTela": "Tentativa um"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio. A pessoa senta na beira da cama, a blusa sobe na barriga, ela puxa a barra para baixo e para de novo.",
+    "fala": "Segunda: eu sento, ela sobe, eu puxo.",
+    "textoNaTela": "Tentativa dois"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano inteiro, de pé, de frente para o espelho. A pessoa gira devagar e a barra cai reta ao redor do corpo.",
+    "fala": "Terceira: giro e ela cai reta. Essa vai comigo.",
+    "textoNaTela": "Essa vai comigo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close com a blusa estendida na cama, uma régua de costura encostada no peito da peça, e a etiqueta de tamanho em foco.",
+    "fala": "Tamanho [tamanho], preço [preço]. Medida real, com régua.",
+    "textoNaTela": "Medida real com régua"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segurando o celular na altura do peito, com a tela mostrando uma conversa de WhatsApp aberta, sem rosto.",
+    "fala": "Chama no WhatsApp e diz o seu tamanho.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Três horas garimpando e saí com uma blusa só. Essa foi a que ficou no corpo. Tamanho [tamanho], preço [preço]. Chama no WhatsApp e diz o seu tamanho.",
+  "dica": "Apoie o celular numa pilha de livros no canto do espelho e use o temporizador, para não depender de ninguém segurando a câmera.",
+  "nota": 7.1
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "A peça narrando o próprio dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de mãos enfiando uma peça dobrada dentro de uma mochila aberta, depois puxando a peça de volta para fora.",
+    "fala": "Me enfiaram numa mochila. Olha como eu tô.",
+    "textoNaTela": "Olha como eu tô"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de uma mão passando a palma sobre a peça, depois virando a costura do avesso para a câmera.",
+    "fala": "A costura tá virada do avesso. Pode olhar.",
+    "textoNaTela": "Costura do avesso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na gola com a luz vindo de lado, com a mão girando a peça devagar para a luz passar pelo tecido.",
+    "fala": "Com a luz de lado, qualquer fio puxado aparece. Olha a gola.",
+    "textoNaTela": "Luz de lado na gola"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça estendida na cama, uma régua ao lado, e a etiqueta de tamanho em foco.",
+    "fala": "Tamanho [tamanho] na etiqueta. Medida real com régua.",
+    "textoNaTela": "Medida real com régua"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça vestida em frente ao espelho, com a pessoa ajeitando a manga e saindo do quadro.",
+    "fala": "Vou pro trabalho e pro fim de semana.",
+    "textoNaTela": "Trabalho e fim de semana"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segurando a etiqueta de preço perto da câmera, com o celular apoiado no fundo, sem rosto.",
+    "fala": "Preço [preço]. Chama no WhatsApp com o tamanho.",
+    "textoNaTela": "Preço [preço]"
+   }
+  ],
+  "legenda": "Fui enfiada numa mochila e continuo aqui. Peça para quem usa no trabalho e no fim de semana. Tamanho [tamanho], preço [preço]. Chama no WhatsApp com o tamanho.",
+  "dica": "Filme só as mãos e a peça, sem rosto, e grave a narração depois com o celular apoiado num pote. Só mostre a gola com luz de lado se ela estiver mesmo sem fio puxado.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim olhar, o grupo que decide",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Pessoa de costas, com uma sacola de papel já cheia pendurada no braço, virando a cabeça por cima do ombro.",
+    "fala": "Só vim olhar.",
+    "textoNaTela": "Cliente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mesma pessoa vira de frente e estende um suéter em uma das mãos, oferecendo o tecido para quem está do outro lado.",
+    "fala": "Passa a mão e sente o tecido.",
+    "textoNaTela": "Vendedora"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa volta para o lado do cliente, pega o suéter e dobra no braço, ao lado da sacola.",
+    "fala": "Só vou olhar esse.",
+    "textoNaTela": "Cliente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa vai até o outro lado, pega uma sacola maior e abre a boca para o cliente, com cara de quem já sabe o resultado.",
+    "fala": "Vou pegar uma sacola maior.",
+    "textoNaTela": "Vendedora"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio. A pessoa mostra uma peça de cada vez, segurando contra o corpo, e troca de lado para falar de cada uma.",
+    "fala": "Esse é pro trabalho. Esse, pro fim de semana.",
+    "textoNaTela": "Pra quem é cada peça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de tamanho da peça com a mão virando a etiqueta para a câmera.",
+    "fala": "Tamanho [tamanho]. Medida na etiqueta, de perto.",
+    "textoNaTela": "Medida de perto"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa olhando para a câmera, com o celular na mão, e a sacola cheia apoiada no balcão.",
+    "fala": "Manda no grupo o que você quer ver de perto.",
+    "textoNaTela": "Manda no grupo"
+   }
+  ],
+  "legenda": "Só vim olhar, dizem todos. Cada peça tem o seu uso: trabalho, fim de semana, festa. Tamanho [tamanho], preço [preço]. Manda no grupo o que você quer ver de perto.",
+  "dica": "Use uma fita no chão para marcar onde fica a vendedora e onde fica o cliente, e vire o corpo para o outro lado a cada troca de fala, para a mesma pessoa parecer dois.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Cheiro, luz e fita",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close no nariz e na gola de uma blusa dobrada, em luz de janela. A pessoa cheira o tecido e afasta a peça devagar.",
+    "fala": "Esse cheiro de armário eu sinto antes de fotografar.",
+    "textoNaTela": "Sinto antes de fotografar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça esticada na mesa com luz rasante de lado. O dedo aponta a mancha, que aparece como sombra no tecido.",
+    "fala": "Luz de lado mostra mancha e fio puxado.",
+    "textoNaTela": "Luz de lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na etiqueta de tamanho. Uma fita métrica passa pela largura da peça e a etiqueta e a fita ficam no mesmo quadro.",
+    "fala": "A etiqueta diz o tamanho. A fita mostra a medida real.",
+    "textoNaTela": "Fita na medida"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça dobrada na mesa. A câmera fecha no tecido sob a luz da janela, sem nenhum corte.",
+    "fala": "Foto de perto, do jeito que a peça está.",
+    "textoNaTela": "Foto de perto"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segura o celular com a conversa do WhatsApp aberta, close na tela.",
+    "fala": "Pede a foto de perto no WhatsApp [seu WhatsApp].",
+    "textoNaTela": "Pede a foto de perto"
+   }
+  ],
+  "legenda": "Cheiro, mancha com luz de lado e medida com fita. Pede a foto de perto no WhatsApp [seu WhatsApp].",
+  "dica": "Se você não confere cheiro de verdade, tire o hook e mantenha só a luz de lado e a fita; apoie o celular numa caixa, sem trocar de mão.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mesa com uma pilha de peças e a mão tirando uma etiqueta de uma delas.",
+    "fala": "Esse pedido eu confiro antes de dobrar.",
+    "textoNaTela": "Confiro antes de dobrar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão segura a peça com a fita métrica passando pela largura. A fita fica visível sobre o tecido.",
+    "fala": "A etiqueta diz o tamanho. A fita diz o que a peça tem de verdade.",
+    "textoNaTela": "Etiqueta x fita"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça virada do avesso, a mão passa pela costura e pelo forro, e um fio solto é mostrado em close.",
+    "fala": "Viro do avesso pra ver forro e costura. Se tiver fio solto, eu separo.",
+    "textoNaTela": "Forro e costura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça dobrada na mesa, papel de seda sendo colocado por cima e a sacola sendo fechada.",
+    "fala": "Dobro, embalo e fecho. A peça vai do jeito que eu olhei.",
+    "textoNaTela": "Dobra e embala"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Caixa aberta com a sacola dentro, a tampa fechando em plano médio, de cima.",
+    "fala": "A caixa fecha com a peça que você escolheu.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão no celular digitando na conversa do WhatsApp, a tela aparece em close.",
+    "fala": "Me manda o pedido no WhatsApp [seu WhatsApp].",
+    "textoNaTela": "Manda seu pedido"
+   }
+  ],
+  "legenda": "Um pedido por vez: confere a medida, vira do avesso, dobra e embala. Manda o seu no WhatsApp [seu WhatsApp].",
+  "dica": "Filme de cima com o celular apoiado numa caixa, sem outra pessoa, porque a câmera precisa ficar parada enquanto você separa, dobra e fecha a caixa.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano aberto de corpo inteiro, a pessoa de pé em frente ao espelho vestindo a [nome da peça].",
+    "fala": "Essa peça vai pro uso de verdade.",
+    "textoNaTela": "Uso de verdade"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano de corpo inteiro: a pessoa senta numa cadeira e levanta, sem corte. Depois a câmera mostra o joelho da peça.",
+    "fala": "Sento, levanto. Olha a dobra do joelho: ela volta sozinha.",
+    "textoNaTela": "Sentar e levantar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close no braço da peça. A mão passa devagar pelo tecido e a superfície fica lisa, sem bolinhas.",
+    "fala": "Passo a mão no braço. Se formar bolinha, aparece agora.",
+    "textoNaTela": "Passa a mão no braço"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano de corpo inteiro: a pessoa levanta o braço e anda pela sala, a câmera acompanha sem cortar.",
+    "fala": "Levanto o braço e ando. Vê se o ombro segura e a costura fica no lugar.",
+    "textoNaTela": "Braço e passo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close no tecido perto da janela, com a luz batendo de lado e a mão afastando a peça para o lado.",
+    "fala": "Olha de perto. Se tiver fio puxado, dá para ver.",
+    "textoNaTela": "Olha de perto"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Peça dobrada na cama, a mão pega o celular e a conversa do WhatsApp aparece em close.",
+    "fala": "Me fala o tamanho e a cor no WhatsApp [seu WhatsApp].",
+    "textoNaTela": "Me fala tamanho e cor"
+   }
+  ],
+  "legenda": "[nome da peça] testada no uso: sentar, passar a mão, levantar o braço. Tamanho e cor no WhatsApp [seu WhatsApp].",
+  "dica": "Filme cada ação sem cortar, com o celular apoiado num lugar fixo; a fala só diz onde olhar, sem explicar o resultado, que a imagem já mostra.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fio puxado de perto",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de quem vende com a manga da blusa na mão, passando o dedo devagar pelo tecido. Câmera parada, sem rosto.",
+    "fala": "Fio puxado some na foto. Olha comigo.",
+    "textoNaTela": "Fio puxado some na foto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma manga com a luz vindo de lado. Close no tecido mostrando a superfície com sombra.",
+    "fala": "Com a luz de lado, fio solto aparece.",
+    "textoNaTela": "Luz de lado mostra o fio"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da frente da blusa, a palma da mão passa uma vez no tecido e a câmera fecha na superfície.",
+    "fala": "Passa a mão assim. Se tiver bolinha, ela aparece agora.",
+    "textoNaTela": "Bolinha aparece agora"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da gola com a peça levada até um ponto fora do quadro, para o cheiro ser sentido sem mostrar rosto.",
+    "fala": "Cheiro de armário sente de perto. Cheira antes.",
+    "textoNaTela": "Cheira antes de levar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Quem vende segura a peça na frente da câmera sob luz do dia, a cor visível no quadro.",
+    "fala": "Na luz do dia, a cor é [cor].",
+    "textoNaTela": "Cor na luz do dia"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Quem vende volta para a frente da câmera com a peça dobrada no colo, sem rosto cortado.",
+    "fala": "Quer ver outra de perto? Chama no privado.",
+    "textoNaTela": "Chama no privado"
+   }
+  ],
+  "legenda": "Fio puxado some na foto, então mostramos de perto: luz de lado, pilling, cheiro e cor na luz do dia. Quer ver outra de perto? Chama no privado.",
+  "dica": "Grave a fala olhando para a câmera e depois os closes na mesma posição; com um celular só, mantenha o aparelho numa caixa e intercale as partes na edição.",
+  "nota": 7.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Fio e luz antes da compra",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da manga da blusa com a luz de fora atravessando o tecido perto da janela. A mão segura a peça sem rosto na tela.",
+    "fala": "A foto não mostra fio puxado. Olha de perto comigo.",
+    "textoNaTela": "Fio puxado, de perto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma blusa contra a janela. A mão afasta o tecido e a câmera fecha na luz passando por ele.",
+    "fala": "Contra a janela, a luz [passa ou não passa].",
+    "textoNaTela": "Luz atravessa o tecido?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da barra com a mão puxando o tecido de um lado e soltando na frente da câmera.",
+    "fala": "Puxa e solta. Repara se ele volta.",
+    "textoNaTela": "Puxa e solta: volta?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da costura da lateral com a luz vindo de lado. A mão aponta a linha de perto.",
+    "fala": "Com a luz de lado, linha solta aparece.",
+    "textoNaTela": "Linha solta aparece"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Blusa vestida no corpo, câmera na altura da cintura, sem rosto. A pessoa anda dois passos devagar.",
+    "fala": "No corpo, ela cai assim, sem puxar na cintura.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Blusa estendida na cama com uma fita métrica passando na largura do peito. A etiqueta de tamanho aparece no canto do quadro.",
+    "fala": "A etiqueta diz [tamanho]. A fita mede [largura] no peito.",
+    "textoNaTela": "Etiqueta x fita"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segurando o celular com o WhatsApp aberto. Sem rosto na tela.",
+    "fala": "Quer medida de outra peça? Chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Fio puxado que a foto não mostra é um medo comum de quem garimpa. Mostramos o tecido de perto, o caimento no corpo e a medida com fita antes de você decidir. Chama no WhatsApp para medir outra peça.",
+  "dica": "Antes de gravar, teste a luz com a peça real e escreva na fala só o que você viu; com um celular só, apoie o aparelho numa caixa para os closes ficarem parados.",
+  "nota": 7
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Social vídeo para o grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa olhando para a câmera, com a peça na mão perto da janela aberta, sem apresentação da loja",
+    "fala": "Cheiro de armário? Olha como eu checo.",
+    "textoNaTela": "Cheiro de armário"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close das mãos abrindo a peça perto da janela, o tecido levado ao nariz de perto",
+    "fala": "Abro na janela e cheiro de perto antes de mandar.",
+    "textoNaTela": "Cheiro checado de perto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no punho e na gola da peça com luz de lado, mostrando a superfície do tecido",
+    "fala": "Pilling aparece no punho e na gola, então olho ali.",
+    "textoNaTela": "Punho e gola de perto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na tela do celular mostrando a mensagem real da cliente com o nome coberto",
+    "fala": "Mensagem real, nome coberto: [mensagem da cliente].",
+    "textoNaTela": "Mensagem real, nome coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça esticada na mão com a etiqueta de tamanho à vista, de perto",
+    "fala": "E a etiqueta de tamanho fica à vista antes de tudo.",
+    "textoNaTela": "Etiqueta de tamanho à vista"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa olhando para a câmera, peça dobrada na mão",
+    "fala": "Dúvida de cheiro ou pilling? Manda no privado.",
+    "textoNaTela": "Manda sua dúvida no privado"
+   }
+  ],
+  "legenda": "Cheiro de armário e pilling, olhados de perto antes de qualquer peça sair. Dúvida? Manda no privado.",
+  "dica": "Use o print só com autorização da cliente e com o nome coberto; se não tiver autorização, troque a cena da mensagem por você lendo a dúvida dela em voz alta.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Social mesa de envio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de perto numa blusa dobrada sobre a mesa, luz rasante vinda da janela, mão puxando um fio solto na manga e soltando",
+    "fala": "Esse fio puxado não aparece na foto de longe.",
+    "textoNaTela": "Fio puxado com luz de lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera de cima: peça estendida na mesa com a régua encostada do ombro até a barra",
+    "fala": "Medida na régua, do ombro até a barra.",
+    "textoNaTela": "Medida na régua"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de tamanho e depois na régua, as duas no mesmo quadro",
+    "fala": "Tamanho da etiqueta e medida da régua, as duas juntas.",
+    "textoNaTela": "Etiqueta e régua juntas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na costura e no forro virados do avesso, a mão passa o dedo pela costura",
+    "fala": "Costura e forro, do avesso também.",
+    "textoNaTela": "Costura e forro do avesso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão colocando a peça dobrada dentro da caixa, etiqueta do pedido com o nome do cliente coberto por fita",
+    "fala": "Peça conferida fecha na caixa, nome coberto.",
+    "textoNaTela": "Nome do cliente coberto"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segurando o celular da loja com a conversa do WhatsApp aberta, de perto",
+    "fala": "Quer ver de perto? Chama no WhatsApp: [seu número].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Fio, costura e medida conferidos antes de fechar a caixa. Quer ver de perto? Chama no WhatsApp: [seu número].",
+  "dica": "Grave com a luz da janela entrando de lado, porque luz de teto apaga o fio puxado que a cena mostra.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça já usada",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Duas peças lado a lado sobre a cama, uma nova e uma usada, close nas mãos",
+    "fala": "Uma nova, outra usada há [tempo de uso].",
+    "textoNaTela": "Nova e usada, lado a lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão passando pelo tecido da peça usada, câmera de lado com luz rasante",
+    "fala": "Passa a mão no tecido e olha a luz de lado.",
+    "textoNaTela": "Luz de lado, fio à vista"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no cós das duas peças, lado a lado",
+    "fala": "Agora o cós, nas duas, lado a lado.",
+    "textoNaTela": "Cós das duas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Etiqueta de composição de perto na peça usada",
+    "fala": "Composição na etiqueta. Compara com a sua.",
+    "textoNaTela": "Composição na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Régua na cama, medindo a peça usada de ombro a barra",
+    "fala": "Medida com régua, sem confiar só na etiqueta.",
+    "textoNaTela": "Medida com régua"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça usada no corpo, em frente ao espelho, sem rosto em cena",
+    "fala": "",
+    "textoNaTela": "No corpo, o caimento aparece"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mãos dobrando as duas peças juntas",
+    "fala": "Me fala o tamanho que você usa.",
+    "textoNaTela": "Me fala seu tamanho"
+   }
+  ],
+  "legenda": "Uma nova, outra usada há [tempo de uso]. Cós, composição e medida na régua, tudo na tela. Me fala o tamanho que você usa.",
+  "dica": "Grave só com uma peça que alguém da loja usa de fato; sem ela, não grave este roteiro, porque a fala diz que a peça foi usada.",
+  "nota": 5.8
+ }
+]

@@ -1,0 +1,762 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido de academia na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano fechado da mesa de estoque. A mão empilha regatas pretas e cinzas, uma sobre a outra.",
+    "fala": "Peça que encalha na prateleira vira dinheiro parado.",
+    "textoNaTela": "Peça parada não paga a conta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na regata clara. A mão pinga água em cima do tecido e a câmera fecha no ponto molhado, para o espectador ver o que acontece.",
+    "fala": "Aluno pergunta se fica transparente quando molha. Pinga água e vê.",
+    "textoNaTela": "Molhou, o que acontece?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Short dobrado sobre a mesa. A mão abre o cós, puxa para o lado, solta e o cós volta no lugar.",
+    "fala": "E o cós desce no agachamento? Puxa e solta.",
+    "textoNaTela": "Cós puxado e solto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesa com peças de modelos diferentes. A mão pega uma peça de cada vez e coloca na caixa do pedido, com um papel escrito à mão ao lado de cada uma.",
+    "fala": "Essa entra pela cor nova. Esse short entra pelo cós.",
+    "textoNaTela": "Cada peça, um motivo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Papel escrito à mão colado na caixa do pedido. A câmera fecha no papel.",
+    "fala": "Pedido mínimo de [pedido mínimo], modelos misturados. A condição é [condição da oferta].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A mão segura o celular com a conversa do WhatsApp aberta. A câmera fecha na tela.",
+    "fala": "Me manda o modelo que você quer no WhatsApp.",
+    "textoNaTela": "Manda o modelo no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de academia com modelos misturados. Mínimo de [pedido mínimo]. Condição: [condição da oferta]. Chama no WhatsApp com o modelo que você quer.",
+  "dica": "Prenda o celular numa pilha de caixas em cima da mesa e grave o teste da água no próprio estoque, deixando o resultado aparecer na tela sem cortar.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Duas regatas parecidas, uma em cada mão, levantadas em close no busto, em frente à câmera.",
+    "fala": "Qual dessas duas você testaria no agachamento?",
+    "textoNaTela": "Qual você testaria no agachamento?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão esquerda levanta a primeira regata e a câmera fecha no cós alto dela.",
+    "fala": "Esta tem o cós mais alto, puxa e solta.",
+    "textoNaTela": "Cós mais alto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão direita levanta a segunda regata e a câmera fecha no ombro e na alça.",
+    "fala": "Esta tem a alça mais larga no ombro.",
+    "textoNaTela": "Alça mais larga no ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A pessoa encosta as duas regatas no próprio corpo, olhando para a câmera.",
+    "fala": "Cós que desce no agachamento é o medo de muita gente.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano geral com as duas peças lado a lado sobre a mesa.",
+    "fala": "A condição vale para as duas: [condição da oferta].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A pessoa aponta para a câmera com as duas peças nas mãos.",
+    "fala": "Responde no grupo: primeira ou segunda?",
+    "textoNaTela": "Responde no grupo: primeira ou segunda"
+   }
+  ],
+  "legenda": "Duas regatas parecidas. Qual você testaria no agachamento? Responde no grupo: primeira ou segunda. Condição: [condição da oferta].",
+  "dica": "Grave o plano geral com o celular parado numa posição fixa e os closes do mesmo lugar, usando zoom. Não grave agachamento com o celular na mão, porque a imagem treme e o cós não aparece.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Mãos e costura, preço no fim",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na parte de dentro da regata, sem rosto. A mão passa a costura interna do tecido.",
+    "fala": "Costura que pinica na pele tira qualquer um do treino.",
+    "textoNaTela": "Olha a costura por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A palma da mão passa devagar sobre a costura interna, sem apertar, e depois a peça vira para a câmera.",
+    "fala": "Passa a mão por dentro, devagar, e vê se pega ou marca.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão segura o cós do short, puxa para o lado e solta. A câmera fecha no cós.",
+    "fala": "Pergunta do aluno: esse cós desce no agachamento? Puxa e vê.",
+    "textoNaTela": "Esse cós desce no agachamento?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Papel com o preço escrito à mão colado na peça, a câmera fecha no papel.",
+    "fala": "Preço: [seu preço]. Só depois de ver o tecido e o cós.",
+    "textoNaTela": "Preço: [seu preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A mão segura o celular com a conversa do WhatsApp aberta. A câmera fecha na tela.",
+    "fala": "Me manda tamanho e cor no WhatsApp.",
+    "textoNaTela": "Manda tamanho e cor"
+   }
+  ],
+  "legenda": "Peça de academia com costura por dentro e cós puxado na mão. Preço: [seu preço]. Me chama no WhatsApp com tamanho e cor.",
+  "dica": "Narre depois, em lugar silencioso, com o celular perto da boca, e filme só as mãos num plano fixo, sem trocar o enquadramento.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Regata e a água no tecido",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos derramando um copo d'água sobre a regata preta estendida na mesa de madeira; a água escorre pelo tecido.",
+    "fala": "Me jogam água pra ver se eu fico transparente.",
+    "textoNaTela": "Água no tecido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close das mãos levantando o tecido molhado contra a luz da janela; a cor fica igual em toda a peça.",
+    "fala": "Olha de perto. Continuo preta.",
+    "textoNaTela": "Continua opaca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close das mãos segurando os ombros da regata, puxando para os lados e soltando; a costura volta para o mesmo lugar.",
+    "fala": "Me puxam pelo ombro. Não saio do lugar.",
+    "textoNaTela": "Ombro volta no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da etiqueta costurada no pescoço da regata; o dedo aponta para a composição impressa.",
+    "fala": "Na etiqueta tá escrito [composição]. Confere antes de pagar.",
+    "textoNaTela": "Confere antes de pagar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Plano médio na bancada da loja: a regata dobrada ao lado das etiquetas de tamanho, mão apontando para o celular com o WhatsApp aberto.",
+    "fala": "Qual o seu tamanho? Manda no WhatsApp.",
+    "textoNaTela": "Manda o seu no WhatsApp"
+   }
+  ],
+  "legenda": "Regata molhada, tecido testado no vídeo. Composição: [composição]. Chama no WhatsApp com o seu tamanho.",
+  "dica": "Como não há rosto, filme só as mãos e a peça em cada cena e grave a voz depois num cômodo sem eco; o puxão do ombro e a água no tecido precisam aparecer com a câmera parada.",
+  "nota": 7
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Segunda eu começo - três tentativas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mão ajeitando o cós do short diante do espelho do quarto, celular apoiado na cama. Corte seco para o homem de costas para a câmera, ainda de tênis na mão.",
+    "fala": "Segunda eu começo. Já é a terceira segunda seguida.",
+    "textoNaTela": "Segunda eu começo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Homem de frente, vestindo a regata nova diante do espelho, sorrindo para o próprio reflexo. Ele faz um gesto de quem já está pronto e a imagem corta.",
+    "fala": "Regata nova. Hoje eu vou.",
+    "textoNaTela": "Tentativa um"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesmo espelho, short de outra loja. Ele agacha para amarrar o tênis e o cós desce na cintura. Ele puxa de volta com as duas mãos.",
+    "fala": "Agachei e o short desceu até aqui.",
+    "textoNaTela": "Tentativa dois"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesmo espelho, agora com o short de cós firme. Ele agacha devagar, sem olhar para baixo, e levanta. O cós continua na cintura.",
+    "fala": "Agachei e ele ficou no lugar.",
+    "textoNaTela": "Tentativa três: ficou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão puxando a barra do cós para baixo e soltando. O elástico volta à cintura sem marca na pele.",
+    "fala": "Esse eu uso mesmo.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Homem sentado na beira da cama com o celular na mão, digitando. Corte para a tela do WhatsApp com a mensagem de pedido.",
+    "fala": "Me chama no WhatsApp, [seu número], e fala o tamanho.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Segunda eu começo. Sempre tem uma segunda. Me chama no WhatsApp [seu número] e fala o tamanho que você usa.",
+  "dica": "Se o agachamento aparecer, filme de lado com o celular apoiado numa caixa e use um short da própria loja, sem mostrar outra marca.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Provei o short e agachei",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio no espelho do provador da loja: homem de regata cinza faz um agachamento com as mãos no cós do short preto.",
+    "fala": "Provei o short e agachei. Olha o que acontece.",
+    "textoNaTela": "Provei e agachei"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano fechado, de lado, da cintura até o joelho: o cós do short de malha velho desce até a metade do quadril quando ele agacha.",
+    "fala": "Esse aqui desce assim.",
+    "textoNaTela": "Cós desce no agachamento"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesmo enquadramento: ele tira o short de malha, pega o short preto da arara, veste de frente para o espelho, agacha e o cós fica na cintura.",
+    "fala": "Esse agora. Agacha de novo.",
+    "textoNaTela": "Cós fica no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano médio de frente: ele agacha três vezes seguidas, e o cós continua na mesma altura nas três.",
+    "fala": "Três agachamentos. Cós no mesmo lugar.",
+    "textoNaTela": "Três agachamentos"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão segurando o short preto dobrado na bancada da loja, etiqueta visível, celular com o WhatsApp aberto ao lado.",
+    "fala": "Short por [preço]. Manda seu tamanho no WhatsApp.",
+    "textoNaTela": "Manda seu tamanho"
+   }
+  ],
+  "legenda": "Provei o short e agachei. O cós ficou no lugar. Short por [preço], manda seu tamanho no WhatsApp.",
+  "dica": "Apoie o celular numa caixa de papelão na altura da cintura, sem ninguém por perto, e grave cada agachamento inteiro, do início ao fim, para o cós aparecer na mesma posição em todos os cortes.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Esse short desce?",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio: pessoa de boné na frente da arara segura um short cinza no braço e olha para fora do quadro, onde ficaria o vendedor. Tarja na tela: encenação.",
+    "fala": "Esse short desce quando agacha, né?",
+    "textoNaTela": "CLIENTE (encenação)"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Corte: a mesma pessoa, sem boné, de frente para o espelho do provador, veste o short cinza e agacha; o cós fica na cintura.",
+    "fala": "Agacha aí e olha o cós.",
+    "textoNaTela": "VENDEDOR"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Corte: de volta ao cliente, ele pega uma regata preta da arara e mostra a etiqueta com o dedo.",
+    "fala": "Confere a composição na etiqueta: [composição].",
+    "textoNaTela": "Confere a etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Corte: vendedor mostra o short dobrado e puxa a barra com as duas mãos; o tecido volta sem marcar.",
+    "fala": "Puxa aí. Volta sem marca.",
+    "textoNaTela": "VENDEDOR"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Cliente segura o short cinza na mão e sorri para a câmera; a tela do grupo está aberta no celular sobre a bancada.",
+    "fala": "Me responde aqui no grupo com o seu tamanho.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Esse short desce quando agacha? Mostramos no vídeo. Tamanhos [tamanhos], responde aqui no grupo com o seu.",
+  "dica": "Se estiver sozinho, use tripé no ponto marcado no chão e troque de lado andando; deixe a tarja de encenação na tela em todas as falas, para ninguém tomar a cena por cliente real.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tomada única do dia a dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close: copo de água escorre sobre o peito da peça vestida, a câmera fica no tecido.",
+    "fala": "Molhei o peito da [nome da peça]. Olha se a cor aparece por trás.",
+    "textoNaTela": "Molhou, a cor aparece?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano aberto perto da janela: a pessoa agacha devagar, em uma tomada só, câmera na altura do quadril.",
+    "fala": "Agacho. O tecido molhado segue fechado e o cós fica no lugar.",
+    "textoNaTela": "Agachou, cós no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Sentado num banco, na mesma tomada, puxa o cós e solta.",
+    "fala": "Sento, puxo o cós e solto. Ele volta sem ajuda.",
+    "textoNaTela": "Cós volta sem ajuda"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close: mão puxa o tecido molhado na costela e solta.",
+    "fala": "Molhado, o tecido volta igual, sem marcar a cor.",
+    "textoNaTela": "Molhado, volta igual"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa olha para a câmera com a peça na mão.",
+    "fala": "Pede o seu tamanho no WhatsApp [seu número].",
+    "textoNaTela": "Tamanho e cor no WhatsApp"
+   }
+  ],
+  "legenda": "[nome da peça] no corpo, em uma tomada só: molhada, agachada e sentada. Escolhe tamanho e cor no WhatsApp [seu número].",
+  "dica": "Apoie o celular na prateleira na altura do quadril e use o timer para começar a tomada sozinho; se a peça não ficar fechada molhada, grave outra vez com a mesma peça ou troque a fala.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "O que eu olho antes de vender",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close: mão molha a regata com água de copo, tecido virado para a câmera.",
+    "fala": "Molhei essa regata antes de te vender.",
+    "textoNaTela": "Antes de vender, eu testo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close: mão estica a malha contra a luz da janela, a câmera acompanha o tecido.",
+    "fala": "Se a luz passa pelo tecido, ele não sai daqui.",
+    "textoNaTela": "Luz passou? Não sai daqui"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close: dedo puxa o cós do short para baixo e solta. O cós tem que voltar sozinho.",
+    "fala": "Puxo o cós e solto. Tem que voltar sozinho.",
+    "textoNaTela": "Cós volta sozinho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close: dedo passa por dentro da costura da gola.",
+    "fala": "Costura que pinica eu sinto com o dedo antes.",
+    "textoNaTela": "Se pinica, não segue"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa de frente com a peça na mão, celular apoiado numa caixa.",
+    "fala": "Esse mesmo teste você faz em casa.",
+    "textoNaTela": "Faz em casa também"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa olha para a câmera com a peça dobrada na mão.",
+    "fala": "Me chama no WhatsApp [seu número] e pede o seu tamanho.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de vender eu faço o teste na peça: molho, esticho, puxo o cós e passo o dedo na costura. Quer ver na sua? Me chama no WhatsApp [seu número].",
+  "dica": "Apoie o celular numa caixa de sapato na altura do peito e grave perto de uma janela, com a luz de frente para o tecido, para o teste da luz aparecer com clareza.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Costura e pedido misto",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close: mão vira uma camiseta escura do avesso sobre a mesa e deixa a costura do ombro na frente da câmera.",
+    "fala": "Camiseta escura: é por dentro que o problema aparece.",
+    "textoNaTela": "Por dentro, a costura fala"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close: dedo passa devagar pela costura do ombro por dentro, sem pressa.",
+    "fala": "Costura do ombro, reta e sem linha solta. Esse ponto eu checo.",
+    "textoNaTela": "Sem linha solta no ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Caixa aberta na mesa com três pilhas de camisetas, P, M e G, câmera de cima.",
+    "fala": "Pedido misto a partir de [quantidade mínima] peças, cada tamanho separado.",
+    "textoNaTela": "Mistura, tamanho separado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close: mão tira uma camiseta da pilha e mostra a etiqueta de tamanho na gola.",
+    "fala": "Etiqueta de tamanho na gola, à vista quando você abre a caixa.",
+    "textoNaTela": "Tamanho na gola, à vista"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 6,
+    "imagem": "Pessoa olha para a câmera, caixa na mão.",
+    "fala": "Manda o tamanho no privado que eu separo.",
+    "textoNaTela": "Manda o tamanho no privado"
+   }
+  ],
+  "legenda": "Costura por dentro, pedido misto com cada tamanho separado e etiqueta de tamanho à vista. Pedido misto a partir de [quantidade mínima] peças. Manda o tamanho no privado que eu separo.",
+  "dica": "Antes de gravar, passe a mão por dentro da peça escolhida; se tiver linha solta ou ponto falho, troque a peça no vídeo, senão a cena de costura contradiz a fala.",
+  "nota": 5.8
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Por dentro, para o grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mão de uma pessoa segurando a regata pela barra, de fora, pendurada no cabide. Sem rosto.",
+    "fala": "Essa costura pinica? Vira que eu te mostro.",
+    "textoNaTela": "Essa costura pinica?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A pessoa vira a regata do avesso com as duas mãos e passa o dedo nas costuras de dentro.",
+    "fala": "Passa o dedo por dentro. Se tiver saliência, dá para sentir antes de comprar.",
+    "textoNaTela": "Por dentro: costura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A pessoa veste a regata e levanta o braço na frente da câmera, com a alça à vista.",
+    "fala": "Levanta o braço. É isso que a costura sente quando você treina.",
+    "textoNaTela": "Braço levantado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do cós do short. A mão puxa o cós e solta.",
+    "fala": "Cós puxa e solta. Você decide se ele fica no lugar do agachamento.",
+    "textoNaTela": "Cós: puxa e solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A pessoa agacha de frente para a câmera, com o short vestido.",
+    "fala": "Agacha, e olha se o cós sobe ou desce com você.",
+    "textoNaTela": "Agachar e olhar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A pessoa olha para a câmera com a regata na mão.",
+    "fala": "Qual dessas você quer ver no corpo, shorts ou regata? Responde no grupo.",
+    "textoNaTela": "Shorts ou regata?"
+   }
+  ],
+  "legenda": "Costura que pinica na regata? Vira e mostra por dentro, depois veste e levanta o braço. Shorts ou regata: qual você quer ver no corpo? Responde no grupo.",
+  "dica": "Sem segundo celular, apoie o aparelho num pote do estoque e grave as cenas do corpo com a câmera parada; grave a fala depois, olhando para a lente.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho com fita, sem chute",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma mão passando uma fita métrica em volta do peito, sem rosto.",
+    "fala": "Veio apertada? Mede antes de pedir.",
+    "textoNaTela": "Mede antes de pedir"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Fita passada por baixo dos braços, na parte mais larga do peito, com a mão anotando num papel.",
+    "fala": "Passa a fita na parte mais larga do peito e anota o número.",
+    "textoNaTela": "Parte mais larga do peito"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Sem fita: um pedaço de barbante esticado em volta do peito, depois a mesma linha encostada numa régua de papel.",
+    "fala": "Sem fita? Usa barbante e mede a linha na régua.",
+    "textoNaTela": "Sem fita: barbante e régua"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão mostra a tabela de medidas impressa ao lado da peça dobrada.",
+    "fala": "Confere a medida na tabela: [tabela de medidas].",
+    "textoNaTela": "Tabela: [tabela de medidas]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A pessoa veste a regata na frente da câmera e levanta o braço, com o tecido esticado.",
+    "fala": "Veste e levanta o braço. Se apertar aqui, não é a sua medida.",
+    "textoNaTela": "Levanta o braço"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão segura o celular com a tela do WhatsApp aberta, a fita enrolada no pulso.",
+    "fala": "Manda sua medida do peito no WhatsApp: [número da loja].",
+    "textoNaTela": "Manda a medida do peito"
+   }
+  ],
+  "legenda": "Veio apertada ou larga? Mede o peito com fita, ou com barbante e régua. Confere na tabela [tabela de medidas] e manda sua medida no WhatsApp [número da loja].",
+  "dica": "Grave a cena do barbante com um barbante de verdade e com a sua própria mão; se não tiver régua à mão, use a fita e corte a cena do barbante.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Com as dúvidas da regata",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de mãos segurando uma regata escura contra a luz da janela, sem rosto. A peça fica esticada entre os dedos.",
+    "fala": "É tudo poliéster? Olha a luz passando pelo tecido.",
+    "textoNaTela": "É tudo poliéster?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da mão puxando o tecido da regata de um lado e do outro, devagar, com a luz da janela atrás.",
+    "fala": "Puxa de um lado, depois do outro. Você olha e decide.",
+    "textoNaTela": "Puxa e olha a luz"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da etiqueta costurada dentro da regata, com a mão apontando para ela.",
+    "fala": "A composição fica na etiqueta: [composição da peça].",
+    "textoNaTela": "Composição: [composição da peça]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do cós do short. A mão puxa o cós elástico para baixo e solta.",
+    "fala": "Puxa o cós e solta. Você vê se ele volta sozinho.",
+    "textoNaTela": "Cós: volta ou desce?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da costura interna da regata. O dedo passa devagar por cima dela do lado de dentro.",
+    "fala": "Costura por dentro. Se ela encosta na pele e pinica, o treino inteiro incomoda.",
+    "textoNaTela": "Costura pinica?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão segura o celular com a tela do WhatsApp aberta, a regata dobrada ao lado.",
+    "fala": "Manda foto do cós do short no WhatsApp: [número da loja].",
+    "textoNaTela": "Manda foto do cós"
+   }
+  ],
+  "legenda": "Três dúvidas da regata: transparência, cós e costura. Mostramos na peça. Composição: [composição da peça]. WhatsApp [número da loja].",
+  "dica": "Grave a cena do tecido com a própria peça que você vende, na luz que tem na loja; se a cor ficar diferente no vídeo, diga isso na fala.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão empilhando regatas dobradas na mesa de envio, câmera no nível da bancada.",
+    "fala": "Olha o que sai dessa mesa hoje.",
+    "textoNaTela": "Mesa de envio, pedidos reais"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close na mão passando fita na caixa fechada e colocando a caixa na pilha de saída.",
+    "fala": "Fecha, etiqueta e vai pra pilha de saída.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera de cima, regatas de dry fit dobradas com a etiqueta de tamanho virada para cima.",
+    "fala": "Regata dry fit, etiqueta de tamanho virada pra cima.",
+    "textoNaTela": "Regata dry fit"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão molha um pedaço do tecido branco com água e segura contra a janela, câmera bem perto.",
+    "fala": "Molhei um pedaço do tecido. Olha o que ficou.",
+    "textoNaTela": "Molhado, contra a janela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na ficha de pedido com o tamanho escrito, mão apontando para o campo do tamanho.",
+    "fala": "Antes de fechar, a gente confere o tamanho do pedido.",
+    "textoNaTela": "Confere o tamanho antes"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Caixa com etiqueta de envio sendo carimbada com a data, mão firme sobre a caixa.",
+    "fala": "Essa já tem etiqueta e data.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular na mão com a conversa do WhatsApp aberta, dedo apontando para a tela.",
+    "fala": "Dúvida de tamanho? Chama no WhatsApp: [seu número].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedidos da mesa de envio, com os nomes cobertos. Dúvida de tamanho, chama no WhatsApp.",
+  "dica": "Grave só em dia de envio real, cubra os nomes com fita e, se o tecido molhado ficar transparente na câmera, tire esse trecho antes de publicar.",
+  "nota": 6
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio com pedidos reais",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Close na mesa de envio. Uma mão tira uma peça dobrada da caixa e a põe sobre a pilha de sacolas já fechadas.",
+    "fala": "Esse pedido sai hoje, e esse também.",
+    "textoNaTela": "Pedido saindo hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão passa fita na caixa e cola a etiqueta. O nome do cliente está coberto com fita preta antes de a câmera chegar.",
+    "fala": "Cada caixa tem nome de cliente, tapado aqui. É pedido de verdade.",
+    "textoNaTela": "Nome tapado, pedido real"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano aberto da prateleira com regatas, shorts e compressões separados por tamanho. A mão passa devagar da esquerda para a direita.",
+    "fala": "Regata, short e compressão, tudo no mesmo dia de envio.",
+    "textoNaTela": "Variedade de peças"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa o tecido de uma regata dobrada e solta. O tecido volta para a forma sozinho.",
+    "fala": "Pode puxar o tecido, ele volta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera parada na mesa. Um caderno ou tela com a contagem do dia fica visível por dois segundos.",
+    "fala": "Esta semana saíram [quantidade de pedidos] pedidos.",
+    "textoNaTela": "Pedidos da semana"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close na mão segurando o celular, a tela mostra o WhatsApp aberto.",
+    "fala": "Chama no WhatsApp e escolhe o seu.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de hoje saindo da nossa mesa. Chama no WhatsApp e escolhe o seu.",
+  "dica": "Grave só em dia de envio real e tampe os nomes com fita antes de começar a gravar.",
+  "nota": 6
+ }
+]

@@ -1,0 +1,758 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Coturno apertado, medida com meia grossa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Mão puxa um coturno preto de dentro da caixa, a sola virada para a câmera.",
+    "fala": "Coturno apertado no show, você volta de tênis.",
+    "textoNaTela": "Apertado no show?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Fita métrica encostada no pé calçado com meia grossa, filmada de lado.",
+    "fala": "Medida com meia grossa, do jeito que você usa.",
+    "textoNaTela": "Tamanho: [tamanho]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no couro do cano, a mão passa a palma devagar.",
+    "fala": "Cano e couro de perto, pra você ver antes de pedir.",
+    "textoNaTela": "Couro de perto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Papel com o prazo escrito à mão preso na caixa, a câmera foca no número.",
+    "fala": "Envio em [prazo] depois que o pedido fecha.",
+    "textoNaTela": "Envio: [prazo]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Papel com a condição escrita, a mão aponta para a linha.",
+    "fala": "Condição: [condição da oferta e o motivo dela].",
+    "textoNaTela": "[condição da oferta]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Celular com a conversa do WhatsApp aberta, a pessoa aponta para a tela.",
+    "fala": "Manda o tamanho e a meia que você usa no WhatsApp.",
+    "textoNaTela": "Manda tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Coturno apertado no show, você volta de tênis. Medida com meia grossa, do jeito que você usa. Envio em [prazo]. Condição: [condição da oferta e o motivo dela]. Manda o tamanho e a meia que você usa no WhatsApp.",
+  "dica": "Grave de lado com o celular apoiado num caixote, mostrando o pé calçado com a meia grossa para a fita métrica aparecer no quadro sem precisar de outra pessoa.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Preto que vira cinza, condição no começo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Camiseta preta levantada pela mão em frente a uma janela, a luz de dia batendo no tecido.",
+    "fala": "Preto que vira cinza na lavagem é a pior compra.",
+    "textoNaTela": "Preto que vira cinza?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da camiseta preta na luz da janela, a mão gira o tecido para a cor aparecer.",
+    "fala": "Mostro a cor na luz da janela antes de você pedir.",
+    "textoNaTela": "Vê a cor na luz"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão vira a etiqueta da peça e aponta para a linha de composição.",
+    "fala": "Composição da peça: [composição].",
+    "textoNaTela": "[composição]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Dedo passa sobre a tachinha e depois sobre a corrente, de perto, na mesa de madeira.",
+    "fala": "Tachinha e corrente, você pede pra ver antes de fechar.",
+    "textoNaTela": "Pede pra ver antes"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Papel escrito à mão preso na caixa aberta, a câmera foca no texto.",
+    "fala": "Pedido com a condição: [condição da oferta, com o motivo dela].",
+    "textoNaTela": "[condição da oferta]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão segura o celular com a conversa do WhatsApp aberta e aponta para a tela.",
+    "fala": "Manda o tamanho e a cor que você quer no WhatsApp.",
+    "textoNaTela": "Manda tamanho e cor"
+   }
+  ],
+  "legenda": "Preto que vira cinza na lavagem é a pior compra. Mostro a cor na luz da janela antes de você pedir. Composição: [composição]. Condição: [condição da oferta, com o motivo dela]. Manda o tamanho e a cor que você quer no WhatsApp.",
+  "dica": "Grave perto da janela com o celular apoiado numa caixa, sem ninguém segurando, porque a cor só aparece bem com luz do dia.",
+  "nota": 5.8
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Coturno do show em três tentativas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nos pés de um coturno preto descendo um degrau de cimento num corredor de estoque. A pessoa faz careta a cada passo.",
+    "fala": "Quem compra coturno pra show volta de tênis.",
+    "textoNaTela": "Volta de tênis do show"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio, a pessoa caminha devagar no corredor com a perna levemente travada, de coturno.",
+    "fala": "Disse que era só um pouco apertado.",
+    "textoNaTela": "Tentativa um: apertado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A pessoa sentada numa caixa de papelão, tirando o coturno com as duas mãos e soltando o cadarço.",
+    "fala": "Na segunda, tirou o pé no meio do show.",
+    "textoNaTela": "Tentativa dois: pé de fora"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close das mãos enfiando o pé numa meia grossa, depois no coturno, puxando o cadarço até o fim.",
+    "fala": "Terceira vez, meia grossa e o número [seu tamanho].",
+    "textoNaTela": "Tentativa três: meia grossa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pés de coturno batendo a sola no chão de cimento, depois a pessoa andando até a porta sem parar.",
+    "fala": "Dessa vez foi e voltou de coturno.",
+    "textoNaTela": "Foi e voltou de coturno"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close no celular na mão, com o WhatsApp aberto e a mensagem digitada pedindo tamanho e cor.",
+    "fala": "Me chama no WhatsApp com seu tamanho.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Quem já foi ao show de tênis sabe o que é isso. Me chama no WhatsApp com seu tamanho e a cor que você quer. Preço [seu preço].",
+  "dica": "Apoie o celular numa caixa e use o temporizador, filmando o pé de frente e de lado no mesmo plano, sem cortar a sola.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Pilha preta depois da lavagem",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos separando uma pilha de camisetas pretas em cima da cama, com a luz da janela batendo.",
+    "fala": "Separei a roupa pra lavar e só sobrou preto.",
+    "textoNaTela": "Só sobrou preto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Duas camisetas pretas lado a lado na mesa, uma mais acinzentada e outra mais escura, com as mãos apontando.",
+    "fala": "Essa já virou cinza. Essa ainda é preta.",
+    "textoNaTela": "Qual é o preto de verdade?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos dobrando a camiseta mais escura e esticando o tecido em frente à janela.",
+    "fala": "Esta é a nova, depois de [quantas] lavagens.",
+    "textoNaTela": "Depois de [quantas] lavagens"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "As duas camisetas empilhadas junto na janela, a mão puxando a mais escura para perto da câmera.",
+    "fala": "Na luz da janela dá pra ver a diferença.",
+    "textoNaTela": "Lado a lado, na luz"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close das mãos guardando as camisetas pretas numa gaveta, uma por cima da outra.",
+    "fala": "Agora a pilha é toda preta mesmo.",
+    "textoNaTela": "Pilha toda preta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular na mão com o WhatsApp aberto, dedo digitando a mensagem com tamanho e cor da camiseta.",
+    "fala": "Manda no WhatsApp o tamanho que você usa.",
+    "textoNaTela": "Manda tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Separei a roupa pra lavar e só sobrou preto. Olha lado a lado o que muda depois de [quantas] lavagens. Manda no WhatsApp o tamanho que você usa. Preço [seu preço].",
+  "dica": "Lave as duas camisetas de verdade, na mesma máquina e com o mesmo sabão, antes de gravar, e só mostre a comparação se ela tiver acontecido.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça narrando a própria vida",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close em mãos tirando uma camiseta preta de um cabide de arame e jogando na cama, com a luz da janela batendo.",
+    "fala": "Pendurar de novo num cabide de arame, não.",
+    "textoNaTela": "Cabide de arame não"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos abrindo uma sacola plástica apertada e puxando a peça para fora, devagar.",
+    "fala": "Passo o dia dentro de uma sacola apertada.",
+    "textoNaTela": "Sacola apertada o dia todo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mochila aberta no chão, com a peça dobrada lá dentro, sendo tirada e esticada na mão.",
+    "fala": "Fico dobrada na mochila e ainda saio lisa.",
+    "textoNaTela": "Dobrada na mochila"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça dentro da máquina de lavar, virada do avesso, com a tampa sendo fechada.",
+    "fala": "Vou pra máquina do avesso, junto com a pilha de preto.",
+    "textoNaTela": "Do avesso, pilha de preto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça pendurada na janela, com a luz batendo, a cor preta aparecendo inteira.",
+    "fala": "Pendurada na janela, o preto aparece inteiro.",
+    "textoNaTela": "Preto na luz da janela"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular em cima do balcão, mão digitando no WhatsApp e mandando a mensagem.",
+    "fala": "Me chama no WhatsApp com o tamanho e a cor.",
+    "textoNaTela": "Manda tamanho e cor"
+   }
+  ],
+  "legenda": "Eu passo o dia dentro da sacola e ainda assim saio do jeito certo. Me chama no WhatsApp com tamanho e cor. Preço [seu preço].",
+  "dica": "Grave cada peça sozinha sobre superfície clara, com luz de janela, e grave a fala depois com voz gravada, para não aparecer ninguém no vídeo.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Três testes no preto e no xadrez",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão puxando a manga de uma peça preta perto da janela, com a luz batendo no tecido",
+    "fala": "Preto que vira cinza. Vou mostrar o teste.",
+    "textoNaTela": "Preto que vira cinza"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pano branco seco esfregado com força sobre a área preta da peça, depois o pano mostrado para a câmera",
+    "fala": "Pano branco, esfrego forte. Olha: sujou, tem cor solta.",
+    "textoNaTela": "Pano branco, cor solta?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do dedo puxando uma tachinha com força, a tachinha continua presa na peça",
+    "fala": "Tachinha. Puxo com força e ela fica presa.",
+    "textoNaTela": "Tachinha puxada, presa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Xadrez esticado entre as duas mãos, close na trama, depois a peça solta e volta ao formato",
+    "fala": "Xadrez esticado. A trama fecha e volta ao lugar.",
+    "textoNaTela": "Trama fechada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça preta molhada sendo torcida na pia, depois pendurada à sombra perto da janela, close na cor",
+    "fala": "Lavo do avesso e seco à sombra. Olha a cor.",
+    "textoNaTela": "Cor depois de lavar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa olhando para a câmera, segurando a peça preta na altura do peito",
+    "fala": "Me fala seu tamanho no WhatsApp.",
+    "textoNaTela": "Manda seu tamanho"
+   }
+  ],
+  "legenda": "Preto que vira cinza, tachinha que solta, xadrez que desbota. Mostro o teste antes de você levar. Me fala seu tamanho no WhatsApp.",
+  "dica": "Apoie o celular numa caixa na altura das mãos, sem ninguém segurando, e faça cada teste sem cortar a gravação.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Mãos separando uma peça de uma pilha na mesa do estoque, câmera parada no alto",
+    "fala": "Olha o que acontece com a peça antes da caixa.",
+    "textoNaTela": "Do pedido até a caixa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Dedo passando na etiqueta de tamanho da peça, depois a peça encostada no corpo de quem separa",
+    "fala": "Primeiro eu confiro o tamanho na etiqueta, não de cabeça.",
+    "textoNaTela": "Tamanho conferido na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Calça virada do avesso sobre a mesa, close na costura e na cintura, dedo correndo pelo fio",
+    "fala": "Viro do avesso pra ver a costura. Se tiver fio solto, separo.",
+    "textoNaTela": "Costura do avesso conferida"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça de xadrez dobrada, desdobrada na mesa e a trama voltando ao lugar",
+    "fala": "Dobro e desdobro. O xadrez voltou ao lugar.",
+    "textoNaTela": "Dobra, desdobra, confere"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Peça dentro de saco plástico, fechada com fita na bancada, caixa aberta ao lado",
+    "fala": "Embalo fechado, do jeito que conferi.",
+    "textoNaTela": "Embalado do jeito conferido"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa olhando para a câmera, com a caixa fechada na frente",
+    "fala": "Qual peça você quer ver na próxima? Responde aqui no grupo.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Um pedido do jeito que eu confiro antes de embalar. Qual peça você quer ver na próxima? Responde aqui no grupo.",
+  "dica": "Apoie o celular numa caixa na bancada, em ângulo alto, e não peça para ninguém segurar a câmera enquanto você separa.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste de uso com a peça",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Pessoa de pé, de frente para a câmera, vestindo a [nome da peça] com o celular apoiado num banco",
+    "fala": "Isso aguenta o seu rolê? Vou testar.",
+    "textoNaTela": "Teste de uso, sem corte"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa senta num banquinho, levanta devagar, sem cortar, câmera mostrando a cintura e a barra",
+    "fala": "Sento, levanto. Olha, a cintura volta ao lugar.",
+    "textoNaTela": "Sentou, levantou, voltou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa anda no chão de cimento, sobe três degraus de escada, sem cortar, câmera acompanha de lado",
+    "fala": "Agora ando e subo a escada. Nenhum ponto soltou.",
+    "textoNaTela": "Andou, subiu, nada soltou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa se abaixa, vira de costas, volta a ficar de frente, close na costura e na barra",
+    "fala": "Abaixo e viro. A costura segura e a barra não desfia.",
+    "textoNaTela": "Costura firme, barra inteira"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa parada de frente, peça no corpo, mão ajeitando a gola e a barra",
+    "fala": "Essa é a [nome da peça] depois das ações. Ela está do jeito que entrou.",
+    "textoNaTela": "Do jeito que entrou"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa olhando para a câmera, mostrando a tela do celular com o WhatsApp aberto",
+    "fala": "Me manda seu tamanho no WhatsApp que eu separo.",
+    "textoNaTela": "Manda seu tamanho"
+   }
+  ],
+  "legenda": "Sentei, levantei, andei na escada e virei. A peça voltou do jeito que entrou. Manda o tamanho que você usa no WhatsApp.",
+  "dica": "Apoie o celular numa caixa a um passo de você, sem ninguém segurando, e faça cada ação numa tomada só, sem parar a gravação.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho do coturno com fita",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de pé no cimento com um coturno calçado. Corte rápido para a caixa de sapato aberta ao lado.",
+    "fala": "Comprou coturno pro show e voltou de tênis.",
+    "textoNaTela": "Coturno pro show, tênis na volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de uma fita métrica indo do calcanhar até a ponta do pé de meia grossa, sobre o chão de cimento.",
+    "fala": "Mede o pé com meia grossa, do calcanhar até a ponta.",
+    "textoNaTela": "Meia grossa, do calcanhar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa anda uns passos no cimento com o coturno calçado, câmera de lado, mostrando a frente do pé.",
+    "fala": "Anda uns passos no cimento. Se a ponta aperta, não fica.",
+    "textoNaTela": "Se a ponta aperta, não fica"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita métrica medindo por dentro de um tênis que a pessoa já usa, em close, sobre a mesa.",
+    "fala": "Mede um tênis seu por dentro e guarda a medida.",
+    "textoNaTela": "Compara com tênis seu"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa de corpo inteiro com a calça xadrez e meia grossa, sentando e levantando devagar, câmera à altura da cintura.",
+    "fala": "Senta, levanta devagar. Repuxou na coxa, não é a medida.",
+    "textoNaTela": "Repuxou, não é a medida"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do pé dentro do coturno com meia grossa. O dedo encosta na frente do bico e não sente aperto.",
+    "fala": "Com meia grossa e sem aperto no bico, a medida serve.",
+    "textoNaTela": "Sem aperto no bico"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa segurando o celular na frente do corpo, com a fita métrica enrolada na outra mão.",
+    "fala": "Me manda a medida do pé no WhatsApp: [seu número].",
+    "textoNaTela": "Me manda a medida do pé"
+   }
+  ],
+  "legenda": "Coturno apertado no show não dá. Mede o pé com meia grossa, compara com um tênis seu e manda a medida no WhatsApp: [seu número].",
+  "dica": "Sem equipe, apoie o celular numa caixa na altura do pé e grave a medição em um plano só. Calce a meia grossa de verdade na gravação e não mostre a fita se ela não estiver encostada no calcanhar.",
+  "nota": 7
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "De fora para dentro, no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa olhando para a câmera, segurando a calça xadrez na altura do peito e virando a barra para o avesso.",
+    "fala": "Todo mundo olha a frente. Eu viro e olho o avesso.",
+    "textoNaTela": "Eu olho o avesso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da frente da calça xadrez, com a mão alinhando o quadriculado na coxa.",
+    "fala": "Na frente, o xadrez tem que bater certinho na costura lateral.",
+    "textoNaTela": "Xadrez alinhado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Calça virada do avesso na mão. Close da costura interna, com a câmera passando devagar sobre ela.",
+    "fala": "No avesso, passa o dedo na costura. Está presa, não sai.",
+    "textoNaTela": "Puxa a costura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de uma corrente presa na passagem do cinto. A mão puxa a corrente de leve.",
+    "fala": "Corrente no cinto: puxa de leve, ela não sai do lugar.",
+    "textoNaTela": "Puxa de leve"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close de uma tachinha em um colete preto. O dedo empurra a tachinha e ela não se solta.",
+    "fala": "Tachinha que solta estraga a peça. Passa o dedo e sente.",
+    "textoNaTela": "Passa o dedo e sente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da barra rasgada virada para cima. A mão separa o fio da borda e volta a soltar.",
+    "fala": "Desfia na barra? Vira e olha: o fio fica preso.",
+    "textoNaTela": "Desfia na barra?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa com a calça dobrada no braço e o celular apoiado numa caixa ao lado.",
+    "fala": "Manda o modelo que você quer no WhatsApp: [seu número].",
+    "textoNaTela": "Manda o modelo no WhatsApp"
+   }
+  ],
+  "legenda": "Vira do avesso, olha a costura e passa o dedo na tachinha. Desfia na barra? Mostra o fio antes de comprar. Manda o modelo que você quer no WhatsApp: [seu número].",
+  "dica": "Sem equipe, faça a fala em pé com o celular apoiado numa caixa e grave cada close separado depois, para encaixar por cima. Só mostre o avesso se a peça estiver virada na sua mão no dia da gravação.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Dúvidas em close, pilha preta",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma calça preta dobrada no balcão. A mão puxa a dobra de cima para perto da janela e a luz bate na coxa.",
+    "fala": "Essa preta lavou uma vez e ficou cinza.",
+    "textoNaTela": "Lavou uma vez, ficou cinza"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma calça na luz da janela, câmera parada, a cor da coxa ocupando o quadro inteiro.",
+    "fala": "Na janela, a cor aparece. Essa ainda está preta.",
+    "textoNaTela": "Olha a cor na janela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da trama de uma calça xadrez. A mão puxa o tecido de leve na direção oposta e solta.",
+    "fala": "Puxa a trama e solta. Se volta, o tecido está firme.",
+    "textoNaTela": "Puxa e solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de uma tachinha em um colete preto. O dedo pressiona a tachinha com firmeza e ela não se mexe.",
+    "fala": "Tachinha: passa o dedo e aperta. Se não mexe, está presa.",
+    "textoNaTela": "Aperta, não mexe"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da barra de uma calça rasgada. A mão passa o dedo pela borda do rasgo e o fio fica preso.",
+    "fala": "Rasgo na barra desfia? Aqui o fio fica preso na borda.",
+    "textoNaTela": "A borda desfia?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segurando o celular com o WhatsApp aberto, ao lado de uma peça dobrada no balcão.",
+    "fala": "Manda o modelo no WhatsApp: [seu número].",
+    "textoNaTela": "Manda o modelo no WhatsApp"
+   }
+  ],
+  "legenda": "Pilha preta que virou cinza na lavagem é dúvida de todo mundo. Antes de comprar, mostra a cor na janela, puxa a trama e aperta a tachinha. Manda o modelo no WhatsApp: [seu número].",
+  "dica": "Sem equipe, apoie o celular numa caixa e grave só as mãos no quadro. Na cena da janela, use uma peça que esteja mesmo preta na hora da gravação, e não fale de cor se a peça estiver desbotada.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Esse xadrez solta fio?",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na peça de xadrez segurada na altura do peito, a dona olhando direto para a câmera.",
+    "fala": "Esse xadrez solta fio? Te respondo com a peça.",
+    "textoNaTela": "Xadrez solta fio?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na borda da manga do xadrez, com luz forte de perto.",
+    "fala": "Olha a borda com a luz forte.",
+    "textoNaTela": "Borda com luz forte"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa a trama do xadrez entre os dedos e depois solta o tecido.",
+    "fala": "Puxei, a trama esticou e voltou ao lugar.",
+    "textoNaTela": "Esticou e voltou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na barra da peça, com o dedo passando devagar pela ponta do tecido.",
+    "fala": "Passa o dedo na barra, sem fio saindo.",
+    "textoNaTela": "Sem fio na barra"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça pendurada num cabide, com a etiqueta de tamanho em foco.",
+    "fala": "Tamanhos: [tamanhos disponíveis].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Dona de frente para a câmera com a peça nas mãos, sorrindo de canto.",
+    "fala": "Ficou com dúvida? Manda no grupo.",
+    "textoNaTela": "Manda no grupo"
+   }
+  ],
+  "legenda": "Pergunta que chega no grupo: o xadrez solta fio? Mostrei a borda e a trama. Tamanhos: [tamanhos disponíveis]. Manda no grupo se tiver dúvida.",
+  "dica": "Filme a borda e a trama com luz de janela, sem flash, usando a peça que a loja tem de verdade; se outra pessoa aparecer, corte o quadro só nas mãos.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Mesma cor, uso diferente",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Duas calças pretas lado a lado sobre a mesa. Uma tem o joelho e a barra gastos. Mão aponta para o joelho gasto.",
+    "fala": "Essas duas são pretas. Uma tem [tempo de uso].",
+    "textoNaTela": "Mesma cor, uso diferente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Luz da janela. Mão posiciona o joelho da calça usada ao lado do joelho da nova, no mesmo ângulo.",
+    "fala": "Mesma luz, mesmo ponto: joelho de uma e de outra.",
+    "textoNaTela": "Joelho, mesma luz"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão puxa a barra da calça usada e depois a da calça nova, uma após a outra.",
+    "fala": "Agora a barra. Puxa e vê as pontas.",
+    "textoNaTela": "Barra nas duas peças"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de composição costurada na calça nova.",
+    "fala": "Composição na etiqueta: [composição].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos dobram a calça usada e a nova na mesma pilha, lado a lado, com a luz da janela.",
+    "fala": "Pode comparar com a sua preta que já está em casa.",
+    "textoNaTela": "Compara com a sua"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Só mãos. A calça nova dobrada sobre a mesa, com a etiqueta visível.",
+    "fala": "Diz o tamanho e a cor que você procura.",
+    "textoNaTela": "Manda tamanho e cor"
+   }
+  ],
+  "legenda": "Mesma cor, uso diferente. Joelho e barra das duas, na mesma luz. Composição: [composição]. Manda tamanho e cor no WhatsApp.",
+  "dica": "Use uma peça que a loja usou de verdade e grave sem cortar a barra; se filmar mais de uma vez, use a mesma janela e a mesma hora do dia para a luz não mudar.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio, pedido saindo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na calça preta esticada contra a janela, com a luz batendo no tecido.",
+    "fala": "Preto que vira cinza é o medo de quem revende.",
+    "textoNaTela": "Preto na janela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão dobra a calça e encaixa na caixa, ao lado de outras peças já etiquetadas.",
+    "fala": "Essa calça já tem destino, nome tapado.",
+    "textoNaTela": "Pedido saindo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita passando sobre a caixa fechada, com a etiqueta de endereço coberta.",
+    "fala": "Caixa lacrada, etiqueta colada, fita por cima.",
+    "textoNaTela": "Lacrada e etiquetada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Câmera passa devagar pela mesa com a pilha de caixas lacradas, sem pessoas no quadro.",
+    "fala": "Olha quantas caixas saíram dessa mesa hoje.",
+    "textoNaTela": "Caixas da mesa hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na costura e na etiqueta de composição da calça preta.",
+    "fala": "Composição na etiqueta: [composição].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista de pé com a calça dobrada na altura do peito, olhando para a câmera.",
+    "fala": "Quer essa cor? Manda o tamanho no WhatsApp.",
+    "textoNaTela": "Manda o tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido saindo da mesa. Calça preta, composição: [composição]. Manda o tamanho no WhatsApp.",
+  "dica": "Grave só em dia de envio real e cubra nome e endereço das etiquetas com fita antes de filmar; se outra pessoa entrar no quadro, peça que saia ou filme só as mãos.",
+  "nota": 6
+ }
+]
