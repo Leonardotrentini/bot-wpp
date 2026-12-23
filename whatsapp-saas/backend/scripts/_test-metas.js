@@ -27,7 +27,7 @@ require("../src/lib/metaAds").fetchMetaAdsDailySpend = async (_i, { since }) => 
 }
 const { prisma } = require("../src/lib/prisma")
 const { dayKeyInSp } = require("../src/lib/messageMetrics")
-const { processarVenda } = require("../src/lib/gamificacao")
+const { processarVenda, FRASES, CORPOS, preencher, escolherMarco } = require("../src/lib/gamificacao")
 const { limparCache } = require("../src/lib/metasRealizado")
 const { confirmContactPurchase, saveContactQuote } = require("../src/lib/crmContactActivity")
 
@@ -79,6 +79,21 @@ function contas() {
   ])
   assert.deepEqual(r.map((l) => [l.nome, l.posicao]), [["Ana", 1], ["Edu", 1], ["Bia", 3]])
   ok("ranking por % da própria meta, com empate")
+
+  const dados = { nome: "Maximiliano", lider: "Maximiliano", vendas: 12, pct: 100, posicao: 12 }
+  for (const [grupo, lista] of [...Object.entries(FRASES), ...Object.entries(CORPOS)]) {
+    assert.equal(new Set(lista).size, lista.length, grupo)
+    for (const x of lista) {
+      const pronta = preencher(x, dados)
+      assert.ok(!/[{}]/.test(pronta), pronta)
+      assert.match(pronta, /\p{Extended_Pictographic}/u, pronta)
+      assert.ok(pronta.length <= 80, pronta)
+    }
+  }
+  const marcoDe = (n) => escolherMarco({ mes: "2026-12", dia: "2026-12-01", antes: 10, depois: 20, vendasHoje: n }).frases
+  assert.equal(marcoDe(4), FRASES.embalo)
+  assert.equal(marcoDe(5), FRASES.imparavel)
+  ok("todas as frases preenchidas, com emoji, sem repetição e curtas")
 }
 
 async function main() {
@@ -181,7 +196,7 @@ async function main() {
   assert.equal(de(beto, "venda").length, 1)
   assert.match(de(beto, "venda")[0].body, /2\.000,00 · cliente novo · Cliente 3/)
   assert.equal(de(dono, "venda").length, 1)
-  assert.match(de(dono, "venda")[0].body, /^Beto · /)
+  assert.match(de(dono, "venda")[0].body, /^🙌 Beto · 💸 R\$/)
   assert.equal(de(ana, "venda").length, 0)
   assert.equal(de(beto, "incentivo").length, 1)
   ok("aviso de venda para quem vendeu e para o dono")
@@ -214,7 +229,8 @@ async function main() {
   ok("à noite não tem corrida, mas a venda avisa")
 
   e = await venda(ana, c1, 40_000, noMeio)
-  assert.match(e.find((x) => x.tipo === "incentivo").titulo, /100%|META BATIDA/)
+  const cem = e.find((x) => x.tipo === "incentivo").titulo
+  assert.ok(FRASES.meta100.some((x) => preencher(x, { nome: "Ana" }) === cem), cem)
   await prisma.crmGamificacaoEnvio.deleteMany({ where: { tipo: "incentivo" } })
   let incentivos = 0
   for (let i = 0; i < 5; i++) incentivos += (await venda(beto, c3, 1, noMeio)).filter((x) => x.tipo === "incentivo").length
