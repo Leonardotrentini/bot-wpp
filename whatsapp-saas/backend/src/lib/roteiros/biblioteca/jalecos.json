@@ -1,0 +1,804 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de frente, uma peça em cada mão, a pessoa olhando para a câmera.",
+    "fala": "Duas peças quase iguais, e eu não consigo escolher.",
+    "textoNaTela": "Essa ou essa?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da peça da esquerda com o bolso de peito aberto e vazio para a câmera.",
+    "fala": "Essa da esquerda tem bolso de peito. Cabe caneta e tesoura.",
+    "textoNaTela": "Esquerda: bolso de peito"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da peça da direita, mostrando a gola em V de perto.",
+    "fala": "A da direita tem gola em V, olha.",
+    "textoNaTela": "Direita: gola em V"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão passando o dedo pelo punho e depois pela costura da peça.",
+    "fala": "Passa o dedo no punho e na costura, sente o acabamento.",
+    "textoNaTela": "Acabamento na mão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A pessoa volta a olhar para a câmera com as duas peças ao lado do corpo.",
+    "fala": "Vale pras duas: [condição da oferta], até [prazo].",
+    "textoNaTela": "Vale pras duas"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "As duas peças lado a lado, a pessoa aponta para cada uma.",
+    "fala": "Vota no grupo: a da direita ou a da esquerda?",
+    "textoNaTela": "Vota no grupo"
+   }
+  ],
+  "legenda": "Duas peças, uma escolha. Vota no grupo: a da direita ou a da esquerda.",
+  "dica": "Com um celular só, grave as peças paradas numa mesa e faça os closes em tomadas separadas; na edição, corte com a fala por cima, sem pedir a ninguém que segure a peça.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido montado na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da caixa aberta, mão tirando um jaleco branco dobrado de dentro dela.",
+    "fala": "Jaleco branco que amarela não entra no meu pedido.",
+    "textoNaTela": "Sem jaleco que amarela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesa com luz da janela. A mão puxa o gabardine branco, solta, e o tecido volta sozinho.",
+    "fala": "Puxa o gabardine e solta: ele volta sozinho.",
+    "textoNaTela": "Gabardine branco"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da gola V e do punho, o dedo passa pela borda sem achar fio solto.",
+    "fala": "Gola V e punho: passa o dedo, não tem fio solto.",
+    "textoNaTela": "Gola V e punho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Papel escrito à mão sobre a mesa, a mão aponta para ele.",
+    "fala": "Pedido mínimo de [pedido mínimo] peças, [motivo da condição]. [condição da oferta].",
+    "textoNaTela": "Pedido mínimo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesa cheia com as peças dobradas, a mão ajeita a última peça ao lado do papel.",
+    "fala": "Cada peça aqui entra pela cor e pelo uso no turno.",
+    "textoNaTela": "Peças de turno"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão ao lado do celular apoiado na mesa, em close.",
+    "fala": "Manda a cor e a quantidade no WhatsApp.",
+    "textoNaTela": "Manda no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de jaleco pra revenda, montado peça por peça. Manda a cor e a quantidade no WhatsApp e pergunta a condição.",
+  "dica": "Monte a mesa antes de gravar e filme de cima com o celular preso numa caixa, para só a mão aparecer no quadro.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Com preço no fim",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de mãos virando a peça do avesso, costuras à mostra.",
+    "fala": "Vira a peça do avesso comigo, olha o que aparece.",
+    "textoNaTela": "Olha o avesso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão puxando a costura do ombro da peça e soltando.",
+    "fala": "Primeiro, a costura do ombro. Puxa e vê como ela responde.",
+    "textoNaTela": "Costura do ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do punho e da gola, o dedo passando pela borda.",
+    "fala": "Segundo, o punho. Passa o dedo e sente o acabamento.",
+    "textoNaTela": "Punho e acabamento"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Bolso aberto com caneta e tesoura dentro, a mão fecha o bolso.",
+    "fala": "Terceiro, o bolso. Caneta e tesoura cabem, e você sente o tamanho.",
+    "textoNaTela": "Bolso para caneta e tesoura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Papel escrito à mão sobre a mesa, a mão aponta para ele.",
+    "fala": "O preço é [preço da peça], [condição da oferta].",
+    "textoNaTela": "Preço no papel"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "A peça dobrada sobre a mesa, a mão ao lado do celular.",
+    "fala": "Manda o tamanho e a cor no WhatsApp.",
+    "textoNaTela": "Tamanho e cor no WhatsApp"
+   }
+  ],
+  "legenda": "Peça de jaleco, três detalhes antes do preço. Manda o tamanho e a cor no WhatsApp.",
+  "dica": "Não mostre o rosto. Filme só mãos e peça com o celular apoiado, e grave a narração depois, em lugar silencioso, lendo devagar as falas deste roteiro.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Caneta que vaza no bolso",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close no bolso de peito de um jaleco branco. Uma caneta esferográfica está dentro com a tampa aberta, e a tinta azul já escorre pela costura do bolso.",
+    "fala": "Caneta no bolso e já tá azul.",
+    "textoNaTela": "Caneta vazou no bolso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mesma pessoa, com um jaleco de pano comum. Ela abre o bolso, a mancha azul aparece e ela olha para a câmera.",
+    "fala": "Pano comum. Vazou.",
+    "textoNaTela": "Pano comum: mancha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Outro jaleco, mesma caneta. Ela enfia a caneta no bolso e bate o bolso na mesa; a tinta espalha pelo bolso e sobe até a gola.",
+    "fala": "Outro jaleco. Agora a tinta chegou na gola.",
+    "textoNaTela": "Tinta chegou na gola"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Plano curto da pessoa olhando o bolso manchado. Ela dá um suspiro e encolhe os ombros.",
+    "fala": "Não dá.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Jaleco de [tecido] pendurado. A caneta entra no bolso de peito, a pessoa vira o jaleco de cabeça para baixo e sacode; a caneta fica no lugar e nada escorre.",
+    "fala": "Esse é de [tecido]. De cabeça pra baixo, nada escorre.",
+    "textoNaTela": "Caneta de cabeça pra baixo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no bolso de peito. A mão puxa o bolso para fora e solta, e ele volta ao lugar.",
+    "fala": "O bolso fica no lugar.",
+    "textoNaTela": "Bolso no lugar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Jaleco pendurado no cabide. A pessoa aponta para a tela do celular com o WhatsApp da loja.",
+    "fala": "Manda o tamanho no WhatsApp.",
+    "textoNaTela": "WhatsApp [seu número]"
+   }
+  ],
+  "legenda": "Caneta esquecida no bolso do jaleco já deu mancha? Jaleco de [tecido] com bolso para caneta e tesoura. Manda o tamanho no WhatsApp [seu número].",
+  "dica": "Use a caneta que você realmente usa no balcão e grave a cena de cabeça para baixo só se o jaleco segurar a tinta de verdade; se não segurar, troque essa cena por outra demonstração.",
+  "nota": 6
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Jaleco que lista o que sabe fazer",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na gola de um jaleco branco pendurado num cabide. Uma mão puxa a gola para frente e solta.",
+    "fala": "Todo mundo pergunta se eu encolho.",
+    "textoNaTela": "Todo mundo pergunta isso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de composição, perto da janela. A mão segura a etiqueta para a câmera ler.",
+    "fala": "Minha composição tá aqui: [composição].",
+    "textoNaTela": "Composição: [composição]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no punho e na gola, com a mão passando o dedo pela costura do punho.",
+    "fala": "Gola e punho. Olha a costura antes de levar.",
+    "textoNaTela": "Costura de perto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no bolso de peito. Uma caneta e uma tesoura entram no bolso, a mão solta e o bolso fica reto.",
+    "fala": "Enfia caneta e tesoura. Confere o bolso.",
+    "textoNaTela": "Bolso com caneta e tesoura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Tabela de medidas colada na parede, em close. A mão aponta para a linha do tamanho, com a tabela legível.",
+    "fala": "Tabela aqui. Pensa no que você veste por baixo.",
+    "textoNaTela": "Tamanhos: [tamanhos]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Jaleco pendurado no cabide, com a tela do WhatsApp aberta ao lado mostrando o número da loja.",
+    "fala": "Me manda o tamanho no WhatsApp.",
+    "textoNaTela": "WhatsApp [seu número]"
+   }
+  ],
+  "legenda": "Todo mundo pergunta se jaleco encolhe. Composição: [composição], tamanhos em [tamanhos]. Me manda o tamanho no WhatsApp [seu número].",
+  "dica": "Grave com o celular parado e use a etiqueta de composição real da sua peça; se a peça não tiver etiqueta legível, não grave a cena da composição.",
+  "nota": 6
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Vai encolher? Só vim perguntar",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Cliente de jaleco branco com uma sacola já pendurada no braço, encostada no balcão. Ela segura dois scrubs dobrados e fala olhando para a câmera.",
+    "fala": "Vim só perguntar uma coisa. Já tô com três.",
+    "textoNaTela": "Cliente (mesma pessoa)"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Troca de lado: a mesma pessoa, agora atrás do balcão, pega um jaleco branco pendurado e olha para a câmera.",
+    "fala": "Pergunta então. Vai encolher?",
+    "textoNaTela": "Vendedor (mesma pessoa)"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de composição costurada no jaleco, perto da janela. A mão vira a etiqueta para a câmera para a escrita ficar legível.",
+    "fala": "Tá na etiqueta: [composição]. Lê aí.",
+    "textoNaTela": "Composição: [composição]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Volta para o lado do cliente, que pega um pijama cirúrgico da prateleira e olha para a câmera.",
+    "fala": "Então eu levo o pijama também.",
+    "textoNaTela": "Cliente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Troca de lado: o vendedor aponta para a tabela de medidas colada na parede, com a linha dos tamanhos em close e legível.",
+    "fala": "Confere a tabela, a linha do seu tamanho.",
+    "textoNaTela": "Tabela: [tamanhos]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cliente com a sacola cheia no braço, de frente para a câmera, mostrando o jaleco e o pijama um por um.",
+    "fala": "Um pro plantão, um pro laboratório. Já tá cheio.",
+    "textoNaTela": "Sacola cheia. Ninguém veio só olhar."
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa encostada no balcão, olha para a câmera e aponta para o celular com o grupo aberto.",
+    "fala": "Me fala o tamanho no grupo.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Quem veio só perguntar e saiu com três peças sabe como é. A composição tá na etiqueta: [composição]. Me fala o tamanho no grupo.",
+  "dica": "Use a tabela real da sua loja e grave a etiqueta perto da janela, para a composição aparecer nítida; se a tabela não for a sua, não grave essa cena.",
+  "nota": 5.8
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Jaleco: testo antes de vender",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de um jaleco branco segurado contra a janela, a luz natural atravessa o tecido na tela e a câmera fica parada no branco.",
+    "fala": "Seguro o branco contra a janela antes de vender.",
+    "textoNaTela": "Luz contra o branco"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesmo jaleco contra a janela, a câmera aproxima e mostra a área do peito sem brilho de luz passando.",
+    "fala": "Se a luz atravessa, aparece aqui. Não tem como esconder.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão segurando a manga do jaleco esticada na altura do braço, solta e a câmera acompanha o tecido voltando ao lugar.",
+    "fala": "Puxo a manga e solto. Se ela volta sozinha, o tecido voltou ao lugar.",
+    "textoNaTela": "Puxo a manga e solto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caneta e tesoura dentro do bolso de peito, close no bolso enquanto a mão levanta o jaleco pela gola.",
+    "fala": "Caneta e tesoura no bolso. Se entorta, eu vejo.",
+    "textoNaTela": "Bolso com caneta e tesoura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Etiqueta de composição do jaleco em close perto da janela, a câmera foca na letra da etiqueta.",
+    "fala": "A composição tá na etiqueta: [composição do tecido].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Jaleco pendurado num cabide, celular na mão mostrando a tela com a conversa do WhatsApp aberta.",
+    "fala": "Me chama no WhatsApp com o modelo que você procura.",
+    "textoNaTela": "Me chama no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de vender jaleco eu testo o branco na janela, puxo a manga e confiro o bolso. Quer o modelo testado? Chama no WhatsApp: [seu WhatsApp].",
+  "dica": "Filme a janela de frente, com a luz vindo do lado do celular: se o sol bater de costas para a câmera, o branco aparece cinza e o teste da luz não se vê.",
+  "nota": 7
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia de quem usa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Pessoa de pé com a [nome da peça] vestida, de frente para a câmera, braço já começando a subir.",
+    "fala": "Vou vestir e fazer o que você faz no plantão.",
+    "textoNaTela": "Mesmo teste de quem usa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Braço levantado até o alto sem corte, a câmera fica no ombro e mostra a manga sem subir.",
+    "fala": "Levanto o braço até o alto. O ombro não puxa e a manga não sobe.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa senta numa cadeira e se curva para a frente, câmera de lado mostrando o caimento.",
+    "fala": "Sento e me curvo. Olha se a costura do ombro abre.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa vira de costas e anda devagar pelo corredor, mostrando o bolso com caneta dentro.",
+    "fala": "Viro de costas e ando. A caneta fica no bolso.",
+    "textoNaTela": "Caneta não cai"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa volta a ficar de frente e encolhe os ombros, câmera mostra a peça parada no corpo.",
+    "fala": "Se a peça segurou tudo isso, ela serve para o seu turno.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Peça pendurada numa cadeira, celular mostrando a tela com a conversa do direct aberta.",
+    "fala": "Me fala o tamanho e a cor no direct.",
+    "textoNaTela": "Me fala tamanho e cor"
+   }
+  ],
+  "legenda": "Teste de quem usa no plantão: [nome da peça], vestido e movido como no dia a dia. Me chama no direct para tamanho e cor.",
+  "dica": "Sem outra pessoa: apoie o celular num tripé ou numa pilha de caixas à altura do corpo, dê play, entre na cena e só corte depois da última ação.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa: costura e gola",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão puxando um jaleco por cima da mesa do estoque, a câmera começa perto do ombro da peça.",
+    "fala": "Esse ombro eu abro antes de qualquer caixa.",
+    "textoNaTela": "Olho o ombro antes"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close na costura do ombro de um jaleco virado do avesso, a mão passa o dedo sobre o fio da costura.",
+    "fala": "Costura do ombro eu olho de perto, antes de embalar.",
+    "textoNaTela": "Costura do ombro de perto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Dedo passando pela gola e depois pelo punho do jaleco, puxando de leve a borda para mostrar o fio.",
+    "fala": "Passo o dedo na gola e no punho, puxo e olho o fio.",
+    "textoNaTela": "Gola e punho, puxo aqui"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Papel com a tabela de medidas sobre a mesa ao lado do jaleco, dedo apontando para a linha do tamanho.",
+    "fala": "Confiro o tamanho na tabela [medidas da loja] antes de embalar.",
+    "textoNaTela": "Tamanho confere na tabela"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Jaleco dobrado em cima da caixa aberta, celular na mão mostrando o grupo com a mensagem pronta.",
+    "fala": "Manda aqui no grupo o tamanho que você usa.",
+    "textoNaTela": "Manda o tamanho aqui"
+   }
+  ],
+  "legenda": "Do pedido à caixa: costura do ombro, gola e punho e tamanho conferido na tabela [medidas da loja]. Manda aqui no grupo o tamanho que você usa.",
+  "dica": "Filme a costura com a mesa perto de uma janela ou de uma lâmpada forte, porque no close escuro o fio some e a cena perde a prova.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Medida pela tabela do hospital",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de mão segurando uma fita métrica sobre a mesa, ao lado de um jaleco que a pessoa já tem em casa.",
+    "fala": "Tabela do hospital não é sempre a daqui.",
+    "textoNaTela": "Mede antes de pedir"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita métrica medindo a largura do peito de um jaleco aberto sobre a mesa, de axila a axila.",
+    "fala": "Mede de axila a axila, no jaleco que já serve.",
+    "textoNaTela": "Axila a axila"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Peça nova colocada lado a lado com o jaleco que já serve, a fita métrica esticada sobre as duas.",
+    "fala": "Põe a peça nova ao lado da sua. A diferença de largura aparece na fita.",
+    "textoNaTela": "Compara com a sua"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa veste o jaleco por cima de uma camiseta e vira de lado, devagar.",
+    "fala": "A folga muda com camiseta por baixo. Confere antes de pedir.",
+    "textoNaTela": "Camiseta por baixo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Tela do celular mostrando a tabela de medidas, com a mão rolando a tela.",
+    "fala": "Confere na tabela: [tabela de medidas].",
+    "textoNaTela": "Tabela de medidas"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segurando o celular com a conversa aberta no WhatsApp.",
+    "fala": "Manda a medida no WhatsApp: [seu WhatsApp].",
+    "textoNaTela": "Manda a medida"
+   }
+  ],
+  "legenda": "A tabela do hospital nem sempre é a daqui. Mede antes e manda a medida no WhatsApp: [seu WhatsApp].",
+  "dica": "Use fita métrica de costura e grave na mesma altura da fita, com a luz da janela, para os números ficarem legíveis na tela.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Etiqueta e bolso",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de mão segurando a gola de um jaleco branco pendurado perto da janela da loja. Sem rosto.",
+    "fala": "Encolher na primeira lavagem é o pior susto do plantão.",
+    "textoNaTela": "Medo da primeira lavagem"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de composição costurada no jaleco, perto da janela, com a letra legível.",
+    "fala": "Primeiro, a etiqueta. Composição: [composição].",
+    "textoNaTela": "Composição na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de instrução de lavagem, com a mão virando a etiqueta para a câmera.",
+    "fala": "Lavagem: [instrução de lavagem]. Siga antes da primeira lavagem.",
+    "textoNaTela": "Lavagem na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do bolso de peito com caneta e tesoura dentro, a mão apenas segurando a peça parada.",
+    "fala": "Bolso de peito. Caneta e tesoura cabem aqui.",
+    "textoNaTela": "Caneta e tesoura cabem"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão abrindo o jaleco e mostrando o forro e a costura por dentro, perto da janela.",
+    "fala": "Por dentro, o forro. Olha você mesmo.",
+    "textoNaTela": "Forro e costura por dentro"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Tela do celular com a conversa do WhatsApp da loja aberta, apoiada sobre a bancada.",
+    "fala": "Quer saber mais? Chama no WhatsApp: [seu WhatsApp].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Encolhe na primeira lavagem? Antes de comprar, veja a etiqueta de composição e de lavagem. Chama no WhatsApp: [seu WhatsApp].",
+  "dica": "Apoie o celular num pote de frente para a janela: a luz natural deixa a etiqueta e a costura legíveis sem você precisar de outra pessoa.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Café e plantão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de jaleco de frente para a câmera, mostrando a manga do jaleco para a lente.",
+    "fala": "Café no branco, cinco minutos antes da visita.",
+    "textoNaTela": "Café no branco na hora H"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do bolso de peito com caneta e tesoura dentro, a mão encostando na borda do bolso.",
+    "fala": "Caneta e tesoura no bolso de peito. Cabem juntas.",
+    "textoNaTela": "Caneta e tesoura juntas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do ombro do jaleco, a mão apontando a costura desse ponto.",
+    "fala": "O ombro é onde o braço força. Olha a costura desse ponto.",
+    "textoNaTela": "Costura do ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão vira a barra do bolso do avesso e mostra a costura por dentro.",
+    "fala": "Vira o bolso do avesso. A costura aparece por dentro.",
+    "textoNaTela": "Por dentro do bolso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa levanta o braço como se fosse atender, com o celular apoiado num tripé, e o tecido sobe junto.",
+    "fala": "Levanto o braço como no atendimento. O caimento aparece aqui.",
+    "textoNaTela": "Braço para cima"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa olha para a câmera e aponta para o celular.",
+    "fala": "Me diz no grupo o tamanho que você procura.",
+    "textoNaTela": "Diz o tamanho no grupo"
+   }
+  ],
+  "legenda": "Café no branco cinco minutos antes da visita: já aconteceu com você? Fala o tamanho que procura no grupo ou no privado: [seu contato].",
+  "dica": "Use tripé ou apoio fixo: a câmera fica parada enquanto você fala e você troca o enquadramento só com a mão, sem outra pessoa.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio hoje",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Câmera de cima, mãos dobrando um jaleco branco sobre a mesa de envio, com a caixa aberta ao lado.",
+    "fala": "Esse pedido sai hoje, do jeito que está na mesa.",
+    "textoNaTela": "Sai hoje da mesa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano aberto da mesa com pilhas de jalecos e scrubs separadas em caixas diferentes, sem rosto na tela.",
+    "fala": "Cada caixa aqui tem a peça de uma pessoa diferente.",
+    "textoNaTela": "Caixas de clientes diferentes"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de uma mão virando a etiqueta de composição de um jaleco perto da janela.",
+    "fala": "Antes de fechar, eu confiro composição e tamanho.",
+    "textoNaTela": "Conferido antes de fechar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da caixa fechada com fita, a etiqueta de endereço coberta por uma tarja preta.",
+    "fala": "O nome do cliente fica coberto, o resto aparece.",
+    "textoNaTela": "Pedido real, nome coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio das caixas prontas empilhadas ao lado da fita e da tesoura sobre a mesa.",
+    "fala": "Hoje saem [quantidade de pedidos] pedidos daqui.",
+    "textoNaTela": "[quantidade de pedidos] pedidos hoje"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão em close sobre o celular mostrando a tela do WhatsApp com o campo de mensagem aberto.",
+    "fala": "Manda o tamanho e a quantidade que você precisa no WhatsApp.",
+    "textoNaTela": "Manda no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de hoje na mesa de envio, com nome do cliente coberto. Peça conferida antes de fechar a caixa. Chama no WhatsApp com tamanho e quantidade.",
+  "dica": "Grave só em dia de envio real, com as caixas que já estão prontas para sair. Se alguma pessoa da equipe aparecer nas mãos, corte esse trecho ou peça para ela sair do enquadramento.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Ela mandou, eu mostro",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "A dona da loja olha para a câmera, segurando um jaleco branco pelo colarinho com a outra mão livre.",
+    "fala": "Olha o que uma cliente me mandou.",
+    "textoNaTela": "Mensagem real, nome coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da tela do celular com a mensagem da cliente aparecendo, nome coberto por tarja.",
+    "fala": "Ela escreveu: [mensagem da cliente].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do bolso de peito do jaleco com caneta e tesoura dentro, sem entortar o bolso.",
+    "fala": "Ela falou do bolso, então eu mostro ele aqui.",
+    "textoNaTela": "O bolso que ela falou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da dona levantando o braço com o jaleco vestido, o tecido acompanhando o movimento.",
+    "fala": "Levanta o braço e o tecido acompanha, sem repuxar.",
+    "textoNaTela": "Sobe sem repuxar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da peça dobrada na mesa com o forro aparecendo na parte de dentro.",
+    "fala": "O forro fica na parte de dentro, dá para ver aqui.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Plano médio da dona olhando para a câmera, com o celular apoiado na mesa ao lado do jaleco.",
+    "fala": "Responde aqui no grupo com a sua dúvida.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Mensagem real de cliente, com nome coberto. Mostrei o bolso, o braço e o forro, tudo filmado aqui. Responde no grupo se quiser ver outra peça.",
+  "dica": "Use só mensagem que a cliente autorizou, com nome coberto. Se outra pessoa aparecer na tela, peça para ela sair do enquadramento ou grave de outro ângulo.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio, branco na luz",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão segurando um jaleco branco contra a janela. Mesa de envio ao fundo, celular apoiado numa caixa.",
+    "fala": "Antes de fechar a caixa, seguro o branco contra a luz.",
+    "textoNaTela": "Branco contra a luz"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa a etiqueta de um pedido e cobre o nome do cliente com fita. Câmera parada no celular apoiado na caixa.",
+    "fala": "O nome do cliente eu tapo antes de gravar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caixas fechadas em fila sobre a mesa. Câmera anda devagar pela fila.",
+    "fala": "Essa fila tem [quantidade de pedidos] caixas hoje.",
+    "textoNaTela": "Fila de hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão confere a peça contra a lista do pedido, dedo passando pela etiqueta de tamanho.",
+    "fala": "Cada peça é conferida contra o pedido antes de fechar.",
+    "textoNaTela": "Conferida antes de fechar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita passada na caixa, etiqueta colada, câmera sobe e mostra a caixa no topo da pilha.",
+    "fala": "Fechada e etiquetada, essa caixa segue para o envio.",
+    "textoNaTela": "Fechada e etiquetada"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão aponta para a caixa com a etiqueta da loja, celular apoiado ao lado. Olha direto para a câmera.",
+    "fala": "Manda seu tamanho no WhatsApp [número do WhatsApp].",
+    "textoNaTela": "Manda o tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de fechar a caixa, confiro o branco contra a luz. Manda seu tamanho no WhatsApp [número do WhatsApp].",
+  "dica": "Grave só em dia de envio real, apoie o celular numa caixa e cubra o nome do cliente em toda etiqueta que aparecer.",
+  "nota": 5.8
+ }
+]

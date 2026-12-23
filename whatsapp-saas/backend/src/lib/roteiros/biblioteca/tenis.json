@@ -1,0 +1,624 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Três coisas antes do preço, tênis",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão segura um tênis de frente, o polegar encostado na sola.",
+    "fala": "Antes do preço, olha três coisas nesse tênis.",
+    "textoNaTela": "Três coisas antes do preço"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da sola, dedo puxando a borracha do solado.",
+    "fala": "Primeiro a sola: dobra o tênis e veja a borracha aqui.",
+    "textoNaTela": "Primeiro, a sola"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da tela do cabedal, mão puxando o cadarço para testar.",
+    "fala": "Segundo, o cabedal: puxa o cadarço e vê ele voltar ao lugar.",
+    "textoNaTela": "Puxa o cadarço"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Tênis no chão com a meia branca, pisada na luz da janela.",
+    "fala": "Terceiro, o número: calça com a meia que você usa.",
+    "textoNaTela": "Número com a meia"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão segura um papel escrito a lápis e mostra para a câmera.",
+    "fala": "O preço desse tênis é [seu preço].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Papel com lista de números e cores, mão escreve um número a lápis.",
+    "fala": "Me fala o número e a cor que você quer.",
+    "textoNaTela": "Número e cor"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Papel dobrado ao lado do celular com o WhatsApp aberto.",
+    "fala": "Chama no WhatsApp com o número que você calça.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Tênis por [seu preço]. Antes do preço, olha a sola, o cabedal e o número com a meia. Me chama no WhatsApp com o número que você calça.",
+  "dica": "Como não aparece rosto, grave só mãos e peça e depois grave a narração no mesmo celular, lendo no ritmo das cenas; cada cena dura quatro segundos, então leia devagar e corte junto.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido montado na mesa para revenda",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mesa de madeira, câmera de cima. Mão empilha caixas de tênis uma por uma, cada caixa cai com um barulho seco.",
+    "fala": "Esse pedido de revenda eu monto peça por peça, olha.",
+    "textoNaTela": "Pedido montado peça por peça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão pegando um tênis cinza e passando o dedo na sola para mostrar a borracha.",
+    "fala": "Esse cinza combina com jeans e moletom, sai fácil.",
+    "textoNaTela": "Combina com jeans e moletom"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão dobra um tênis de cano alto preto na altura do bico e solta devagar.",
+    "fala": "Esse cano alto eu coloco junto com o cinza.",
+    "textoNaTela": "Cano alto para completar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesa cheia de caixas, mão conta os pares e separa em pilhas.",
+    "fala": "Quando fecha o pedido mínimo, eu separo e embalo.",
+    "textoNaTela": "Mínimo: [quantidade mínima] pares"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão cola uma etiqueta na caixa, close na etiqueta.",
+    "fala": "Cada par sai por [seu preço] na revenda.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caixas fechadas lado a lado na mesa, mão ajeita a última caixa.",
+    "fala": "Caixa fechada, pedido pronto para sair.",
+    "textoNaTela": "Pedido fechado"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular na mão com a conversa do WhatsApp aberta, tela virada para a câmera.",
+    "fala": "Me chama no WhatsApp e eu te mando o pedido.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de revenda montado peça por peça. Mínimo de [quantidade mínima] pares, cada par por [seu preço]. Me chama no WhatsApp para receber a lista.",
+  "dica": "Apoie o celular numa pilha de caixas com a câmera de cima para a mesa aparecer inteira, e filme todas as cenas sem trocar o enquadramento, porque quem monta o pedido é quem filma.",
+  "nota": 5.8
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só olhar a caixa de cima",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Close na mão puxando uma caixa de tênis da prateleira do balcão, em frente à câmera.",
+    "fala": "Só vou olhar a caixa de cima.",
+    "textoNaTela": "Só olhar a de cima"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas mãos: a caixa aberta, o tênis branco virado para a câmera, um dedo apontando para dentro do bico com espaço sobrando.",
+    "fala": "Vê o dedo? Ainda sobra espaço no bico.",
+    "textoNaTela": "Sobra espaço no bico"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão esfrega a lateral branca do tênis com um pano molhado, depois mostra o pano limpo para a câmera.",
+    "fala": "Branco que amarela? Passa o pano e sai.",
+    "textoNaTela": "Pano e sai"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Segundo tênis na mão, a pessoa abre o cabedal com dois dedos, solta, e o tecido volta. Ela encaixa o pé de mentira na frente da câmera.",
+    "fala": "Cabedal abre e volta. Pé entra sem briga.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Terceira caixa na mão, close na etiqueta de número de criança colada na lateral da caixa.",
+    "fala": "Número de criança. Me pergunta o tamanho.",
+    "textoNaTela": "Número de criança"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Plano fechado na caixa empilhada na mão, a pessoa olha para a câmera e encosta o dedo no celular.",
+    "fala": "Manda o número do calçado no grupo.",
+    "textoNaTela": "Manda no grupo"
+   }
+  ],
+  "legenda": "Só vou olhar a caixa de cima. Dedo com espaço no bico, branco que sai com pano, cabedal que volta e número de criança. Manda o número do calçado no grupo. Contato: [número da loja].",
+  "dica": "Use uma pessoa só, parada na frente da prateleira, trocando apenas a caixa na mão; não troque de lado nem de casaco, e apoie o celular numa caixa de sapato na altura das mãos.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Tênis na cadeira da sala",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão colocando um tênis branco sobre a cadeira da sala, com a meia jogada no encosto ao lado. Celular apoiado no encosto da cadeira, sem ninguém mais no quadro.",
+    "fala": "Comprei tênis para correr. Ele está na cadeira.",
+    "textoNaTela": "Comprou para correr"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ela senta no chão da sala, calça o tênis e amarra o cadarço. Corte seco quando ela se levanta.",
+    "fala": "Primeira vez. Vou ver se aperta o dedo.",
+    "textoNaTela": "Tentativa um"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma sala. Agora ela está no sofá com o tênis na mão e um moletom de casa. Olha para a janela e volta a sentar.",
+    "fala": "Segunda vez. Vou só sentar um pouco antes.",
+    "textoNaTela": "Tentativa dois"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ela calça o tênis em pé, dá três passos até a porta e sai. Celular fixo, plano aberto mostrando a rua.",
+    "fala": "Terceira vez. Esse eu calço e saio.",
+    "textoNaTela": "Tentativa três"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Ela volta para a porta já com o tênis calçado, sem sentar, e fecha a porta atrás de si.",
+    "fala": "Esse é o certo. Calço, saio e não sento mais.",
+    "textoNaTela": "A peça certa"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Ela para em pé na sala, de frente para a câmera, com o tênis calçado.",
+    "fala": "Tem no [tamanhos disponíveis]. Chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Comprou para correr e ele ficou na cadeira da sala? Chama no WhatsApp e pergunta o número. Tem no [tamanhos disponíveis].",
+  "dica": "Você está sozinho com um celular, então apoie o aparelho no encosto da cadeira, sem cortar a pessoa, e troque de roupa entre as tentativas para o público ver que é outro momento.",
+  "nota": 6
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Tênis para correr que fica na cadeira",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio de uma pessoa sentada no sofá, tênis novo calçado, pés apoiados na mesinha, olhando para a câmera. Celular apoiado num livro na altura do sofá.",
+    "fala": "Comprei pra correr amanhã.",
+    "textoNaTela": "Amanhã eu começo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma pessoa, ainda sentada, aponta para os pés com a mão e depois encosta de volta no sofá.",
+    "fala": "Amanhã eu começo. Hoje tô na cadeira.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Corte para a sala: o tênis aparece no braço do sofá, ao lado de um controle remoto e de um copo.",
+    "fala": "Ele nem saiu da sala ainda.",
+    "textoNaTela": "Ainda na sala"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A pessoa tenta amarrar o cadarço com a perna esticada no tapete, se inclina e desiste. Câmera fixa no mesmo enquadramento.",
+    "fala": "Amarrar sentado também não dá.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Ela se levanta, segura o cabedal com dois dedos e abre a boca do tênis, solta e o tecido volta. Ela enfia o pé e dá três passos até a porta.",
+    "fala": "Abre o cabedal, volta sozinho. Calço em pé e saio.",
+    "textoNaTela": "Volta sozinho"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Plano fechado no tênis calçado na porta de casa, a pessoa sorri e aponta para a câmera.",
+    "fala": "Manda teu número de calçado no WhatsApp.",
+    "textoNaTela": "Manda o número do calçado"
+   }
+  ],
+  "legenda": "Comprei pra correr amanhã. Hoje ele ainda está na cadeira. Abre o cabedal, volta sozinho, e dá pra calçar em pé. Manda teu número de calçado no WhatsApp: [número da loja]. Preço: [preço].",
+  "dica": "Apoie o celular num livro na altura do sofá e grave tudo com a mesma pessoa, sem outro celular nem ninguém filmando; se a sala tiver gente por perto, regrave sozinho.",
+  "nota": 5.8
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Mostrando diferenciais grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mãos viram um tênis do avesso sobre a bancada, com o forro e a costura ocupando o quadro.",
+    "fala": "Antes de fechar a caixa, viro do avesso.",
+    "textoNaTela": "Costura e forro primeiro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão enfia a meia do pedido dentro do tênis e confere se sobra espaço no bico.",
+    "fala": "Meia do pedido dentro. Vejo se sobra espaço no bico.",
+    "textoNaTela": "Meia do pedido, sem sobra"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close em um papel com o pedido escrito à mão. O dedo aponta a etiqueta do tênis, com a cor batendo.",
+    "fala": "Pedido escrito, etiqueta do lado. Cor batendo.",
+    "textoNaTela": "Número e cor conferidos"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "O tênis é dobrado na altura do bico sobre a bancada e depois envolto em papel de seda.",
+    "fala": "Dobro no bico e vejo se volta sem vinco.",
+    "textoNaTela": "Volta sem vinco, vai no papel"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Celular na altura do rosto, mostrando a tela do grupo, com a mão digitando.",
+    "fala": "Me responde aqui com o tamanho e a cor.",
+    "textoNaTela": "Responde aqui: tamanho e cor"
+   }
+  ],
+  "legenda": "Antes de fechar a caixa, eu viro do avesso, confiro a meia e a etiqueta contra o pedido. Me responde aqui no grupo com o tamanho e a cor.",
+  "dica": "Grave na bancada com a janela do lado e sem flash, para o branco do tênis aparecer sem amarelar na tela.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Mostrando diferenciais anúncio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos segurando um tênis branco de frente para a câmera, com a sola perto da lente.",
+    "fala": "Tênis branco eu testo antes de vender.",
+    "textoNaTela": "Teste antes de vender"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no bico do tênis. As mãos dobram na altura do bico e soltam, e a dobra some.",
+    "fala": "Dobro na altura do bico. Olha: a dobra some.",
+    "textoNaTela": "A dobra some sozinha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na sola. O dedo puxa a borracha da lateral, solta, e ela volta grudada no cabedal.",
+    "fala": "Puxo a sola. Ela volta grudada, sem descolar.",
+    "textoNaTela": "Puxo a sola: volta grudada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cadarço amarrado no tênis. A mão puxa o cadarço para o lado e o cabedal acompanha e volta ao lugar.",
+    "fala": "Puxo o cadarço. O cabedal acompanha e volta.",
+    "textoNaTela": "Cabedal acompanha o puxão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Tênis apoiado no chão perto da janela. Um pano molhado passa na lateral branca e a marca sai.",
+    "fala": "Passo pano molhado. A marca sai.",
+    "textoNaTela": "Marca sai com pano molhado"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Tênis erguido na mão, olhando para a câmera, enquadramento do peito para cima.",
+    "fala": "Me chama no WhatsApp e fala o tamanho.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de vender tênis branco, testo dobra, sola, cabedal e pano molhado. Quer o seu? Me chama no WhatsApp: [seu WhatsApp]",
+  "dica": "Apoie o celular numa caixa de sapato, na altura do tênis, e grave cada teste em close sem precisar de outra pessoa.",
+  "nota": 6
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Mostrando diferenciais teste do dia a dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano baixo, pés descendo um degrau de escada com o [modelo] calçado, a câmera acompanha a descida.",
+    "fala": "Esse [modelo] desce escada comigo.",
+    "textoNaTela": "Teste: escada, chão e agachar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano contínuo dos pés andando pelo chão liso da loja, viram, param e voltam a andar, sem corte.",
+    "fala": "Ando, viro, paro. Não escorrega no piso liso.",
+    "textoNaTela": "Não escorrega no piso liso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano contínuo da pessoa agachando e levantando, o tênis em primeiro plano no chão.",
+    "fala": "Agacho e levanto. O cabedal não marca o pé.",
+    "textoNaTela": "Cabedal dobra sem marcar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano contínuo da pessoa sentando e cruzando uma perna sobre a outra, a câmera focada no bico do tênis.",
+    "fala": "Sento, cruzo a perna. O dedo não aperta.",
+    "textoNaTela": "Dedo sem aperto"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Tênis erguido na frente da câmera, com a outra mão indicando a tela do celular.",
+    "fala": "Quer o seu? Me chama no WhatsApp e fala o tamanho.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "O [modelo] na cor [cor disponível], testado do jeito que você usa no dia a dia. Quer o seu? Me chama no WhatsApp.",
+  "dica": "Grave cada ação em um único plano, sem parar a câmera, e apoie o celular numa cadeira ou caixa para não depender de outra pessoa.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho sem chute",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma fita métrica encostando no calcanhar de um pé descalço, sobre o chão claro.",
+    "fala": "Tamanho certo não é chute. Mede comigo.",
+    "textoNaTela": "Tamanho certo não é chute"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Fita métrica correndo do calcanhar até a ponta do dedo maior, com o pé parado.",
+    "fala": "Mede o pé em centímetros e confere na tabela da loja: [tabela de medidas].",
+    "textoNaTela": "Tabela: [tabela de medidas]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa calçando o tênis com a meia que usa no dia a dia, close no dedo maior encostando na frente.",
+    "fala": "Com a meia que você usa, o dedo ainda fica livre na frente.",
+    "textoNaTela": "Com a meia que você usa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Pessoa andando alguns passos, sentando e voltando a levantar, com close no calcanhar a cada movimento.",
+    "fala": "Anda, senta, levanta. Se o calcanhar sobe, o número não é esse.",
+    "textoNaTela": "Calcanhar sobe? Número errado"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa com o tênis calçado, sentada, olhando para a câmera e apontando para a tela do celular.",
+    "fala": "Me manda o número do seu pé no WhatsApp: [seu WhatsApp].",
+    "textoNaTela": "Número do pé no WhatsApp"
+   }
+  ],
+  "legenda": "Tamanho sem chute: mede o pé e confere na tabela [tabela de medidas]. Manda o número do seu pé no WhatsApp [seu WhatsApp].",
+  "dica": "Use um tripé ou apoie o celular numa caixa para filmar o pé e a fita de cima, sem precisar de outra pessoa segurando a câmera.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Tênis: as três dúvidas na mão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de duas mãos segurando um tênis branco de lado, com luz da janela. Sem rosto.",
+    "fala": "Tênis branco que amarela. Sola que descola. Pego na mão.",
+    "textoNaTela": "Amarela? Descola? Olha na mão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close da mão puxando a borda da sola com o dedo, na altura da emenda. Sem rosto.",
+    "fala": "Descola pela emenda, então puxo a borda com o dedo e olho se ela levanta.",
+    "textoNaTela": "Olha a borda da sola"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do cabedal branco com um pano molhado passando devagar, depois a mão mostrando o pano.",
+    "fala": "Sujou no chão? Passa pano molhado e vê o resultado.",
+    "textoNaTela": "Sujou no chão? Pano molhado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close do interior do tênis com a tela aberta, dedo apontando a frente do pé.",
+    "fala": "Pé inchado no fim do dia? Confere se sobra espaço na frente.",
+    "textoNaTela": "Espaço para o pé inchar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Tênis na mão, celular parado no balcão, fundo da loja desfocado. Sem rosto.",
+    "fala": "Manda o número do seu pé no WhatsApp [seu WhatsApp].",
+    "textoNaTela": "Número do pé no WhatsApp"
+   }
+  ],
+  "legenda": "Branco que amarela, sola que descola, folga na frente: mostro na peça antes de você comprar. Manda o número do seu pé no WhatsApp [seu WhatsApp].",
+  "dica": "Apoie o celular numa caixa de frente para a janela e grave com uma mão só, sem precisar de ajudante.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Tênis de fora para dentro",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa segurando o tênis na altura do peito, olhando para a câmera, com a sola virada para cima.",
+    "fala": "Passo o dia de pé. Olho a sola primeiro.",
+    "textoNaTela": "Olho a sola primeiro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da sola no chão, com a pessoa pisando devagar numa parte lisa, depois mostrando o desenho do solado.",
+    "fala": "O solado é [tipo de solado]. É ele que encosta no chão a cada passo.",
+    "textoNaTela": "Solado: [tipo de solado]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da mão abrindo o tênis pela boca e mostrando a entressola por dentro, dedo passando sobre ela.",
+    "fala": "Entressola é a camada entre a sola e o pé. Quem anda muito repara nela.",
+    "textoNaTela": "Entressola fica entre sola e pé"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close do interior do tênis com a tela aberta, dedo apontando a frente do pé.",
+    "fala": "Pé inchado no fim do dia? Confere a folga na frente, onde ficam os dedos.",
+    "textoNaTela": "Folga para o pé inchar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa de frente para a câmera com o tênis no colo, sem mover a mão.",
+    "fala": "Sola, entressola ou folga? Escolhe uma e eu mostro de perto.",
+    "textoNaTela": "Sola, entressola ou folga?"
+   }
+  ],
+  "legenda": "Sola, entressola e folga, mostrado na mão antes de você comprar. Sola, entressola ou folga? Responde no grupo.",
+  "dica": "Grave cada close separado, com o celular apoiado numa prateleira na altura do rosto, e junte tudo no corte depois.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio hoje",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Câmera de cima numa mesa de envio. Mão pega uma caixa já fechada, com etiqueta colada e nome do cliente tapado com fita. Caixas abertas e papel de seda ao redor.",
+    "fala": "Comprar de loja nova dá medo. Olha a caixa saindo.",
+    "textoNaTela": "Caixa saindo hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mão separa um pedido da pilha, confere o número escrito na etiqueta e passa o dedo na lista impressa.",
+    "fala": "Pedido separado, número conferido na lista.",
+    "textoNaTela": "Número conferido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas mãos dobrando uma peça em papel de seda e encaixando na caixa, depois fechando a tampa.",
+    "fala": "Dobra no papel, encaixa e fecha a caixa.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close na mão colando a etiqueta de envio na lateral da caixa. A câmera fecha no local da etiqueta com o nome tapado.",
+    "fala": "Etiqueta colada, nome do cliente tapado.",
+    "textoNaTela": "Nome tapado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera passa devagar pela pilha de caixas prontas, mostrando as etiquetas uma a uma.",
+    "fala": "Essa pilha é a de hoje, cada caixa com destino.",
+    "textoNaTela": "Pilha de hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mão abre uma caixa de mercadoria recebida, tira um tênis e mostra o número impresso na etiqueta interna.",
+    "fala": "Confere o número na etiqueta antes de embalar.",
+    "textoNaTela": "Número na etiqueta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Tela fixa de close numa mão segurando o celular com o WhatsApp da loja aberto, sem rosto.",
+    "fala": "Quer tabela para lote? Chama no WhatsApp.",
+    "textoNaTela": "Tabela para lote, [seu número]"
+   }
+  ],
+  "legenda": "Mesa de envio hoje, pedido por pedido. Quer tabela para lote? WhatsApp: [seu número].",
+  "dica": "Grave só em dia de envio real, com as caixas que saem hoje, e tape o nome do cliente antes de começar. Se outra pessoa aparecer na mesa, peça para sair do quadro ou filme só as suas mãos.",
+  "nota": 5.8
+ }
+]

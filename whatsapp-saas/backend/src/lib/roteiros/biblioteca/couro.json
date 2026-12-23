@@ -1,0 +1,641 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das duas mãos, uma jaqueta em cada mão, olhando para a câmera.",
+    "fala": "Vai levar jaqueta de moto? Pergunta do forro primeiro.",
+    "textoNaTela": "Pergunta do forro primeiro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "As duas jaquetas em pé na mesa. Um papel escrito com a condição fica entre elas.",
+    "fala": "Duas peças, mesma condição: [condição da oferta].",
+    "textoNaTela": "Condição para as duas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão esquerda levanta a jaqueta da esquerda e mostra o forro por dentro.",
+    "fala": "Esse forro. Vê se cabe o casaco por cima.",
+    "textoNaTela": "Forro: vestir por cima"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão direita puxa o zíper da jaqueta da direita de baixo para cima, até o fim.",
+    "fala": "Puxa o zíper até o fim. Corre liso.",
+    "textoNaTela": "Zíper corre liso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no ombro da jaqueta da direita. A mão aperta a costura do ombro.",
+    "fala": "Costura do ombro. Aperta e vê se ela abre.",
+    "textoNaTela": "Costura do ombro"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "As duas jaquetas em pé na mesa. O dedo aponta primeiro para a da esquerda, depois para a da direita.",
+    "fala": "Responde no grupo: a da esquerda ou a da direita.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Duas peças parecidas, cada uma com um detalhe que pesa na escolha. Condição para as duas: [condição da oferta]. Responde no grupo: a da esquerda ou a da direita.",
+  "dica": "Grave a fala com o celular parado num tripé ou apoiado numa caixa, e faça os closes depois com o mesmo ângulo, sem precisar de outra pessoa.",
+  "nota": 6.8
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido de revenda na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Vista de cima de uma mesa de estoque. Uma mão larga uma jaqueta de couro sobre a mesa, com a etiqueta virada para a câmera.",
+    "fala": "Loja de moto, olha essa antes de fechar o pedido.",
+    "textoNaTela": "Antes de fechar o pedido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio. Uma mão ao lado da jaqueta segura um papel escrito com o pedido mínimo e a condição.",
+    "fala": "Pedido mínimo é [pedido mínimo]. A condição é [condição da oferta].",
+    "textoNaTela": "Mínimo: [pedido mínimo]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no zíper da jaqueta. A mão puxa o zíper de baixo para cima até o fim.",
+    "fala": "Puxa o zíper até o fim. Corre liso.",
+    "textoNaTela": "Zíper corre sem prender"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no cotovelo de uma jaqueta dobrada na mesa. A mão dobra o couro e solta, e o couro volta ao lugar.",
+    "fala": "Dobra no cotovelo. Quem tem medo de descascar, olha.",
+    "textoNaTela": "Dobra e volta ao lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Carteira aberta sobre a mesa com um cartão dentro. A mão fecha a carteira e a coloca na pilha.",
+    "fala": "Carteira cabe no bolso de trás da calça.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão contando as peças na pilha, uma por uma, até a pilha ficar cheia na mesa.",
+    "fala": "A mesa fecha o pedido quando chega no mínimo.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Papel escrito com a condição colocado do lado da pilha. A mão aponta para o papel.",
+    "fala": "Manda no WhatsApp o que você quer no pedido.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de revenda de couro e moto. Mínimo: [pedido mínimo]. Condição: [condição da oferta]. Chama no WhatsApp.",
+  "dica": "Apoie o celular numa caixa de frente para a mesa, sem ninguém segurando, e trave o foco antes de começar.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça que narra o próprio dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mãos penduram uma jaqueta num cabide sobre o balcão da loja. Câmera fechada nas mãos e na peça, sem rosto, prateleira desfocada ao fundo.",
+    "fala": "Passo o dia no cabide e ninguém me leva.",
+    "textoNaTela": "A jaqueta fala"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão tira a jaqueta do cabide e a enfia numa mochila aberta, junto com uma garrafa de água. Câmera de cima, sem mostrar rosto.",
+    "fala": "Aí me enfiam na mochila junto com a garrafa.",
+    "textoNaTela": "Mochila, garrafa, a jaqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão puxa a jaqueta de dentro da mochila, amassada, e sacode duas vezes. A superfície volta sozinha e fica lisa.",
+    "fala": "Saio toda amassada e só preciso de uma sacudida.",
+    "textoNaTela": "Amassa, sacode, volta ao normal"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na frente da jaqueta. A mão sobe o zíper de baixo até a gola, o zíper corre sem prender e para no pescoço.",
+    "fala": "O zíper sobe até em cima sem prender.",
+    "textoNaTela": "Zíper sobe sem prender"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no cotovelo. A mão dobra a manga e aperta a parte dobrada com os dedos, depois solta e mostra a textura de perto.",
+    "fala": "Dobram meu cotovelo na sua frente. Olha a textura.",
+    "textoNaTela": "Olha a textura de perto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na mão vestindo a jaqueta sobre um casaco grosso e fechando o zíper até a gola.",
+    "fala": "Me vestem por cima do casaco e ainda fecho.",
+    "textoNaTela": "Por cima do casaco, fecha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Jaqueta pendurada de volta no cabide, na prateleira, com a manga ajeitada para a câmera.",
+    "fala": "Só falta alguém me experimentar.",
+    "textoNaTela": "Só falta você me experimentar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão ajeita a gola da jaqueta na prateleira, câmera fixa.",
+    "fala": "Manda o tamanho no WhatsApp e eu chego aí.",
+    "textoNaTela": "Manda o tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Passo o dia no cabide e ninguém me leva. Sacudiu, voltou ao normal. Manda o tamanho no WhatsApp: [seu WhatsApp].",
+  "dica": "Grave só mãos e peças, sem rosto, e grave a narração depois em lugar silencioso, medindo cada fala no tempo da cena. Se a voz passar do tempo, corte a frase em vez de acelerar o áudio.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Corpo inteiro. A pessoa veste a [nome da peça] por cima de um moletom, ajeitando os ombros de frente para a câmera.",
+    "fala": "Por cima do moletom, assim eu saio de moto.",
+    "textoNaTela": "Por cima do moletom"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano do busto. A pessoa fecha o zíper inteiro até a gola, com o moletom por baixo, sem parar no meio.",
+    "fala": "Zíper sobe até a gola, com o moletom por baixo.",
+    "textoNaTela": "Zíper até a gola"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Plano do busto com o zíper fechado até a gola. A pessoa encosta a mão na frente da peça.",
+    "fala": "Olha, fechado do começo ao fim.",
+    "textoNaTela": "Fechado do começo ao fim"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano do corpo todo. A pessoa senta numa cadeira e inclina o tronco para frente com os braços estendidos.",
+    "fala": "Sentada e inclinada, como na pilotagem.",
+    "textoNaTela": "Sentada e inclinada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close no ombro enquanto a pessoa segue inclinada. A câmera mostra a manga e a ombreira no lugar.",
+    "fala": "A ombreira continua no lugar.",
+    "textoNaTela": "Ombreira no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano do corpo todo. A pessoa gira o tronco para um lado e levanta o braço até a altura do ombro, sem cortes.",
+    "fala": "Gira, levanta o braço e a jaqueta acompanha.",
+    "textoNaTela": "Gira e levanta o braço"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A pessoa para de frente para a câmera com a peça vestida.",
+    "fala": "Manda seu tamanho no WhatsApp [seu número].",
+    "textoNaTela": "Manda seu tamanho"
+   }
+  ],
+  "legenda": "[nome da peça] em [cor]. Vestida por cima de moletom, zíper até a gola, sentada inclinada e girando o tronco, tudo sem corte. Manda seu tamanho no WhatsApp [seu número].",
+  "dica": "Use um tripé ou apoie o celular numa cadeira com plano fixo; posicione-se antes de começar e grave cada ação inteira, sem parar até o gesto terminar.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "O que eu olho antes de vender",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mão segurando a manga de uma jaqueta de couro, com parede clara ao fundo.",
+    "fala": "Antes de vender jaqueta de moto, eu faço esse teste.",
+    "textoNaTela": "Teste antes de vender"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na dobra do cotovelo. Os dedos dobram o braço da jaqueta com a superfície de couro à mostra.",
+    "fala": "Dobro no cotovelo, o lugar que mais trabalha.",
+    "textoNaTela": "Dobra no cotovelo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mesmo close. A mão solta a dobra e a câmera fica parada na superfície por três segundos.",
+    "fala": "Olha a superfície depois de soltar.",
+    "textoNaTela": "Depois de soltar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na frente da jaqueta. O dedo puxa o zíper de baixo para cima até a gola, sem parar.",
+    "fala": "Zíper que trava estraga a estrada. Subo até a gola.",
+    "textoNaTela": "Sobe até a gola"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close no zíper já fechado na gola, com a corrediça encaixada no centro da câmera.",
+    "fala": "Fechado, do jeito que vai pilotar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no ombro. Dois dedos passam pela linha de costura de frente para trás, devagar.",
+    "fala": "No ombro, o dedo passa na costura. Ali que solta.",
+    "textoNaTela": "Costura do ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close na linha da costura inteira, com o dedo afastado e a câmera parada sobre ela.",
+    "fala": "Olha a linha inteira antes de pagar.",
+    "textoNaTela": "Linha inteira"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa olha para a câmera segurando a jaqueta pelo colarinho.",
+    "fala": "Manda o modelo no WhatsApp [seu número].",
+    "textoNaTela": "Manda o modelo"
+   }
+  ],
+  "legenda": "Antes de vender jaqueta de moto, eu testo a dobra no cotovelo, o zíper e a costura do ombro. Manda o modelo no WhatsApp [seu número].",
+  "dica": "Apoie o celular numa caixa de sapato com a câmera virada para a mesa e deixe a mão entrar e sair do quadro; o close já cobre cada gesto, então ninguém precisa segurar o aparelho.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Couro e moto - Virar a peça (grupo)",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Lojista de frente para a câmera, segurando a jaqueta aberta pela gola, a frente virada para a lente.",
+    "fala": "Todo mundo olha o couro. Ninguém vira a peça.",
+    "textoNaTela": "O que ninguém olha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da frente da jaqueta. A mão passa a palma sobre o couro e sente a textura.",
+    "fala": "Essa é a frente. Passa a mão e sente o couro.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A jaqueta é virada do avesso e a câmera mostra o forro por dentro, bem perto.",
+    "fala": "Vira. O forro encosta na camisa e no casaco.",
+    "textoNaTela": "Forro por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da costura interna do ombro. A mão puxa a costura com cuidado e a câmera fica no ponto.",
+    "fala": "No ombro a costura trabalha. Puxa aqui e olha o ponto.",
+    "textoNaTela": "Costura do ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close do zíper da jaqueta do avesso, a mão percorre o zíper de baixo para cima.",
+    "fala": "Zíper: sobe e desce inteiro, sem travar no meio.",
+    "textoNaTela": "Zíper sem prender"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista volta para a frente da câmera, com a jaqueta no braço.",
+    "fala": "Qual parte você quer ver melhor? Responde aqui no grupo.",
+    "textoNaTela": "Responde aqui no grupo"
+   }
+  ],
+  "legenda": "Antes de comprar, vira a peça. Mostramos o avesso aqui no grupo, qual parte você quer ver?",
+  "dica": "Grave de frente com o celular apoiado numa caixa e não troque de câmera. Para os closes, aproxime o aparelho sem mudar a altura e corte depois.",
+  "nota": 7.3
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Couro e moto - Perguntas na mão (anúncio frio)",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Close de uma mão passando o dedo na costura do ombro de uma jaqueta de couro pendurada na arara da loja. Fundo desfocado.",
+    "fala": "Tem dúvida antes de vestir? Então olha isso.",
+    "textoNaTela": "Você perguntou, a mão responde"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da manga na altura do cotovelo. A mão dobra o couro, deixa dobrado um instante e solta, em close da textura.",
+    "fala": "Primeira dúvida: racha com chuva? Dobra e olha a textura de perto.",
+    "textoNaTela": "Racha depois da chuva?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do zíper da frente da jaqueta. A mão sobe e desce o zíper devagar, do começo ao fim.",
+    "fala": "Segunda: o zíper prende? Sobe e desce aqui, do começo ao fim.",
+    "textoNaTela": "Zíper trava?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da costura interna do ombro. A mão puxa o ombro da jaqueta de leve e segura a costura à vista.",
+    "fala": "Terceira: costura solta no ombro? Puxa aqui e olha a costura.",
+    "textoNaTela": "Costura solta no ombro?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da etiqueta costurada no forro. A mão aponta a etiqueta com o dedo.",
+    "fala": "Composição e tamanho ficam na etiqueta: [composição da peça].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Jaqueta pendurada na arara, a mão solta a manga e se afasta, sobra só a peça em foco.",
+    "fala": "Tem outra dúvida? Chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Dúvida de couro, zíper ou costura antes de comprar? Manda no WhatsApp que a gente mostra na peça.",
+  "dica": "Apoie o celular na arara ou numa caixa e faça os closes sem segurar o aparelho, para não depender de outra pessoa gravando.",
+  "nota": 7.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Couro e moto - Tamanho sem chute",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Peça vestida no corpo de quem grava. A pessoa fecha o zíper enquanto ajusta o ombro, de frente para a câmera.",
+    "fala": "Tamanho sem chute. Mede antes de pedir.",
+    "textoNaTela": "Tamanho sem chute"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da fita métrica passando no peito, por cima da camiseta, a fita marca o ponto.",
+    "fala": "Mede o peito com fita, por cima da camiseta.",
+    "textoNaTela": "Mede o peito"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Jaqueta que já serve pendurada na porta, com a fita aberta sobre o ombro e a manga, depois a peça da loja ao lado.",
+    "fala": "Sem fita? Mede uma jaqueta que já serve em você.",
+    "textoNaTela": "Sem fita? Use uma que serve"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça no corpo, a pessoa senta numa cadeira e levanta o braço. A câmera fecha no ombro.",
+    "fala": "Sentada, a jaqueta sobe no ombro? Olha aqui.",
+    "textoNaTela": "Sentada, ombro e caimento"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Corpo inteiro andando de um lado para o outro da loja, a peça se mexe de acordo com o passo.",
+    "fala": "Este é a peça andando, como você vai usar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close da etiqueta com as medidas, a mão aponta a tabela.",
+    "fala": "As medidas estão na etiqueta: [tabela de medidas].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Peça no corpo de quem grava, olhando para a câmera, com a mão apontando para a tela.",
+    "fala": "Manda a sua medida do peito aqui e a gente indica o tamanho.",
+    "textoNaTela": "Manda a medida do peito"
+   }
+  ],
+  "legenda": "Não sabe seu tamanho? Manda a medida do peito no WhatsApp que a gente indica o tamanho.",
+  "dica": "Grave com o celular apoiado na arara ou na estante e faça a fita com a mão livre. Se não tiver fita, use uma jaqueta que já serve em você e meça nela antes de gravar.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça usada ao lado da nova",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mãos seguram duas jaquetas iguais lado a lado, a da esquerda com marca de uso no cotovelo.",
+    "fala": "Esquerda usada, direita nova. Olha o cotovelo.",
+    "textoNaTela": "Usada e nova, lado a lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no cotovelo da jaqueta usada, depois no cotovelo da nova, na mesma luz.",
+    "fala": "Couro dobrado no cotovelo mostra se racha.",
+    "textoNaTela": "Dobra no cotovelo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Zíper da jaqueta usada correndo, depois o da nova, com a mesma pegada.",
+    "fala": "Agora o zíper, nas duas, até o final.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão apertando o ombro da jaqueta usada, depois o da nova.",
+    "fala": "A costura do ombro, aperta e compara.",
+    "textoNaTela": "Compara o ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Palma da mão passando sobre o couro da usada, depois sobre o da nova.",
+    "fala": "Passa a mão e vê se o couro mudou.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão segura a jaqueta nova em cima da caixa, parada, olhando para a câmera.",
+    "fala": "Me diz o tamanho e a cor que você procura.",
+    "textoNaTela": "Manda tamanho e cor"
+   }
+  ],
+  "legenda": "Peça usada há [tempo de uso] ao lado de uma nova. Compara o cotovelo, o zíper e o ombro, e me diz o tamanho que você procura.",
+  "dica": "Use uma peça que a pessoa da loja usou de verdade, e grave as duas na mesma luz, sem editar a cor.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio com pedidos reais",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mesa de envio: mão puxa o zíper de uma jaqueta de couro preta até a metade, com a caixa aberta ao lado.",
+    "fala": "Zíper que trava não sai daqui.",
+    "textoNaTela": "Zíper testado antes do envio"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na frente da jaqueta dobrada: a mão corre o zíper até o fim e depois volta até o início, em um só movimento.",
+    "fala": "Corre até o fim, sem prender, e volta.",
+    "textoNaTela": "Correu liso, sem prender"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta interna da jaqueta com o tipo de couro visível, depois a mão dobra o cotovelo da peça sobre a mesa.",
+    "fala": "Couro [tipo de couro], o que está escrito na etiqueta.",
+    "textoNaTela": "Couro [tipo de couro]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano aberto da mesa com as caixas fechadas, etiquetas viradas para cima e nomes cobertos por fita.",
+    "fala": "Essas caixas são de gente diferente, com o nome tapado.",
+    "textoNaTela": "Nomes tapados nas caixas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na fivela de um cinto sendo fechada e depois puxada para testar a trava.",
+    "fala": "Fivela fecha e eu puxo para ver se trava.",
+    "textoNaTela": "Fivela trava firme"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segura a caixa fechada em direção à câmera, parada, sem texto no fundo.",
+    "fala": "Manda o tamanho que você usa no WhatsApp.",
+    "textoNaTela": "Manda tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Zíper testado antes de embalar, fivela também. Manda o tamanho que você usa no WhatsApp: [seu WhatsApp].",
+  "dica": "Grave só num dia de envio real, com as caixas que já estão na mesa. Sozinho, apoie o celular numa caixa e filme de cima; se travar algum zíper, não embale e tire a cena.",
+  "nota": 6
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Mensagem de cliente no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de perfil segura uma jaqueta pela gola, olhando para a câmera, sem apresentar a loja.",
+    "fala": "Ela me mandou uma mensagem sobre essa jaqueta.",
+    "textoNaTela": "Mensagem de cliente, nome coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Tela do celular do lojista em close, a mensagem da cliente aparecendo, com o nome coberto por tarja.",
+    "fala": "Aqui ela escreveu: [mensagem da cliente].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close curto na costura do ombro da jaqueta, a mão apertando o tecido.",
+    "fala": "O detalhe que ela citou é [detalhe citado].",
+    "textoNaTela": "Detalhe citado na mensagem"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxando o forro da jaqueta para fora e soltando, o tecido volta.",
+    "fala": "Puxa o forro e ele volta.",
+    "textoNaTela": "Forro volta ao lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Carteira no bolso de trás da calça, vista de lado, sem a pessoa aparecer.",
+    "fala": "Cabe no bolso de trás sem incomodar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Zíper correndo na frente da jaqueta, do início ao fim.",
+    "fala": "Corre o zíper até o final, sem prender.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segurando o celular na frente da câmera, com o grupo aberto na tela.",
+    "fala": "Responde aqui no grupo qual tamanho você usa.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Mensagem de cliente, com o nome coberto. Responde aqui no grupo qual tamanho você usa.",
+  "dica": "Se a mensagem estiver no seu celular, grave a tela do próprio aparelho com o nome coberto. Se outra pessoa segurar o aparelho, filme só a tela, sem mostrar o rosto dela.",
+  "nota": 5.9
+ }
+]

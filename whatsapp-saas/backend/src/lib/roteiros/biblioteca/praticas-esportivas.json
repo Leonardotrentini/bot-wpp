@@ -1,0 +1,691 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido de revenda com motivo em cada peça",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos sobre a mesa: camisa dry fit dobrada, a mão puxa o tecido entre dois dedos e solta.",
+    "fala": "Corredor desiste da camisa que fica pesada.",
+    "textoNaTela": "Pesada depois do treino"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão pega a camisa raglan e encosta a costura do ombro na alça de uma mochila sobre a mesa.",
+    "fala": "No ombro, o corredor olha a costura contra a mochila.",
+    "textoNaTela": "Costura do ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Bermuda dobrada na mesa, a mão abre o bolso com zíper, coloca um celular dentro e fecha.",
+    "fala": "Celular e chave cabem no bolso com zíper.",
+    "textoNaTela": "Bolso com zíper"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão coloca a viseira com velcro em cima da pilha e ajusta a tira.",
+    "fala": "Viseira no velcro, para a bike sem ela voar.",
+    "textoNaTela": "Velcro no ajuste"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Folha escrita à mão ao lado das peças, a mão aponta para a linha do pedido mínimo e para a linha do preço.",
+    "fala": "Pedido mínimo é [quantidade mínima] peças, cada uma sai por [seu preço].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close no celular com o WhatsApp aberto, dedo digitando sobre a mesa cheia de peças ao fundo.",
+    "fala": "Manda no WhatsApp a quantidade e o tamanho.",
+    "textoNaTela": "Quantidade e tamanho"
+   }
+  ],
+  "legenda": "Pedido de revenda para corrida e beach tennis, montado peça por peça. Manda quantidade e tamanho no WhatsApp.",
+  "dica": "Grave a mesa de cima, com o celular apoiado numa caixa, para as mãos ficarem no quadro. Se o ângulo não ficar bom, refaça o take sozinho, sem pedir para outra pessoa segurar o celular.",
+  "nota": 6.8
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Bermuda com celular no bolso",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Só as mãos: a bermuda segurada sobre o balcão, a mão passa pelo bolso com zíper fechado.",
+    "fala": "Celular que cai no sprint, esse é o problema.",
+    "textoNaTela": "Celular no sprint"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão abre o bolso com zíper, põe o celular dentro, fecha e puxa o bolso de leve.",
+    "fala": "Bolso com zíper pra celular e chave. Fecha e fica.",
+    "textoNaTela": "Bolso com zíper"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no cós: a mão puxa o elástico e solta, a câmera mostra o cós voltando ao lugar.",
+    "fala": "Puxa o cós e solta: ele volta no lugar.",
+    "textoNaTela": "Cós volta no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no tecido: a mão estica uma ponta entre dois dedos e solta.",
+    "fala": "Tecido de [composição do tecido]. Estica e solta, você vê.",
+    "textoNaTela": "Estica e solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Folha escrita à mão ao lado da bermuda dobrada, a mão aponta para a linha do preço.",
+    "fala": "Sai por [seu preço] e o tamanho você escolhe.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close na tela do celular com o WhatsApp aberto, a mão digitando ao lado da bermuda.",
+    "fala": "Manda o tamanho no WhatsApp.",
+    "textoNaTela": "Manda o tamanho"
+   }
+  ],
+  "legenda": "Bermuda com bolso com zíper pra celular e chave. Manda o tamanho no WhatsApp.",
+  "dica": "Grave só as mãos, com a peça sobre fundo claro e luz da janela. Apoie o celular numa caixa, sem ninguém segurando, e não grave o rosto.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Quadra ou corrida no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Quem grava olha para a câmera, uma camisa clara na mão direita e uma escura na esquerda, braços abertos.",
+    "fala": "Essa camisa é pra quadra, essa é pra corrida.",
+    "textoNaTela": "Quadra ou corrida"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão levanta a camisa clara, close no tecido e na manga puxada.",
+    "fala": "A clara é a escolha pra quem joga no sol da quadra.",
+    "textoNaTela": "Clara para o sol"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão levanta a camisa escura, close no tecido entre dois dedos.",
+    "fala": "A escura é pra quem corre e sua muito.",
+    "textoNaTela": "Escura para o treino"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "As duas camisas juntas na altura do peito, a pessoa gira as duas para a câmera.",
+    "fala": "Tecido de [composição do tecido] nas duas, e a condição é [condição da oferta].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na pessoa, as duas camisas ainda nas mãos.",
+    "fala": "Escolhe a sua, a clara ou a escura.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close nas duas mãos com uma camisa em cada uma, a câmera fica parada.",
+    "fala": "Manda o tamanho da escolhida no WhatsApp.",
+    "textoNaTela": "Manda o tamanho"
+   }
+  ],
+  "legenda": "Clara pra quadra, escura pra corrida. Escolhe a sua e manda o tamanho no WhatsApp.",
+  "dica": "Apoie o celular numa caixa na altura do peito e grave a pessoa sozinha. Se não der para gravar o rosto sozinho, grave só as mãos com as camisas, sem rosto e sem outra pessoa.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Celular no sprint",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano fixo, celular apoiado num banco. Pessoa de bermuda e camisa de corrida faz um sprint curto em direção à câmera e para com a mão no bolso da bermuda.",
+    "fala": "No sprint, o celular sempre quer sair do bolso.",
+    "textoNaTela": "Sprint no parque"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma câmera. Pessoa corre até o fim da calçada com a mão no bolso sem zíper. O celular escorrega e cai no chão. A pessoa para e olha para o celular no chão.",
+    "fala": "Bolso sem zíper, celular no chão.",
+    "textoNaTela": "Bolso sem zíper"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma câmera. Pessoa veste a bermuda com bolso com zíper, coloca o celular dentro, fecha o zíper e dá dois tapinhas no bolso.",
+    "fala": "Agora com zíper, o celular fica dentro.",
+    "textoNaTela": "Bolso com zíper"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesma câmera. Pessoa corre o mesmo trecho e depois pula duas vezes no lugar. A mão aperta o bolso fechado no final, com o celular ainda lá dentro.",
+    "fala": "Mesmo trecho, pulo, e o celular continua.",
+    "textoNaTela": "Mesmo trecho, celular no bolso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio de frente, pessoa de pé. A mão abre o zíper do bolso e tira o celular de dentro, com a tela acesa virada para a câmera.",
+    "fala": "Abre o zíper e tira o celular de dentro.",
+    "textoNaTela": "Zíper aberto, celular na mão"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Plano fechado na pessoa segurando o celular com a tela virada para a câmera, WhatsApp aberto. Aponta para a tela com o dedo.",
+    "fala": "Me chama no WhatsApp com seu tamanho e a cor.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Bermuda de corrida com bolso com zíper para o celular. Preço [seu preço]. Me chama no WhatsApp.",
+  "dica": "Apoie o celular num banco ou caixa, sem mexer no enquadramento, e use o timer para o sprint. Sem outra pessoa: a pessoa corre, para e pega o celular do mesmo lugar do quadro.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Bermuda que narra o treino",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos de quem grava enfiando uma bermuda dobrada numa mochila aberta, em cima de uma cadeira. Nenhum rosto aparece.",
+    "fala": "Eu vou de manhã pro parque e à tarde pra quadra.",
+    "textoNaTela": "Corrida e beach tennis"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos puxam a cintura da bermuda pendurada num cabide, para cima e para baixo, e soltam. A peça volta ao lugar.",
+    "fala": "Ninguém quer me puxar a cada passo.",
+    "textoNaTela": "Cintura: puxa e confere"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão puxa o tecido da coxa entre dois dedos, segura um segundo e solta. O tecido volta sozinho.",
+    "fala": "Puxa meu tecido aqui. Eu volto sozinha.",
+    "textoNaTela": "Tecido: puxa e solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão abre o bolso com zíper, coloca um celular dentro, fecha o zíper e dá dois tapinhas no bolso.",
+    "fala": "Bolso com zíper para o celular.",
+    "textoNaTela": "Bolso com zíper"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Bermuda vestida em quem está de costas numa quadra de areia. A pessoa dá um passo para frente.",
+    "fala": "Mesma bermuda para o parque e para a quadra.",
+    "textoNaTela": "Parque ou quadra"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Bermuda pendurada no cabide, ao lado da tela do celular com o WhatsApp aberto. Uma mão aponta para a tela.",
+    "fala": "Me pede no WhatsApp com seu tamanho e a cor.",
+    "textoNaTela": "Pede no WhatsApp"
+   }
+  ],
+  "legenda": "Bermuda de corrida e beach tennis, com bolso com zíper para o celular. Preço [seu preço]. Me chama no WhatsApp com seu tamanho.",
+  "dica": "Grave só mãos e a peça, com o celular em tripé ou numa caixa no estoque, e grave a voz depois no mesmo lugar, sem outra pessoa. Se a voz ficar mais alta que o puxão do tecido, regrave só o trecho do puxão.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim olhar no balcão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio no balcão. Pessoa de boné segura uma camisa dobrada na frente do corpo, olhando para o lado, como quem só olha.",
+    "fala": "Só vim olhar. Mas e a camisa colada depois do treino?",
+    "textoNaTela": "Cliente: só vim olhar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma pessoa, agora de avental. Pega a frente da camisa com dois dedos, puxa e solta, olhando para a câmera.",
+    "fala": "Pega aqui na frente e puxa. Gruda na pele?",
+    "textoNaTela": "Vendedor: puxa e vê"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Volta para o lado do cliente, de boné. Pega um short e encosta na própria virilha, olhando para a câmera.",
+    "fala": "E a bermuda assa na virilha?",
+    "textoNaTela": "Cliente: e a virilha?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "De avental de novo. Vira a barra da bermuda do avesso, mostra a costura e passa o dedo nela.",
+    "fala": "Passa a mão aqui e confere a costura.",
+    "textoNaTela": "Vendedor: costura à vista"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Sacola de loja em cima do balcão, com camisa, bermuda e viseira dentro. O cliente pega a viseira e a coloca por cima da sacola.",
+    "fala": "Então leva a camisa, a bermuda e a viseira.",
+    "textoNaTela": "Sacola cheia"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Plano fechado, celular na mão com o WhatsApp aberto. A mão coloca o aparelho em cima do balcão com a tela virada para a câmera.",
+    "fala": "Me chama no WhatsApp com seu tamanho e a cor.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Só vim olhar? Camisa para corrida, bermuda para treino e viseira para bike. Preço [seu preço]. Me chama no WhatsApp com seu tamanho.",
+  "dica": "Use a mesma pessoa nos dois lados: troque avental e boné entre os cortes e escreva na tela quem fala. Com celular só, grave de um mesmo ponto do balcão, com o celular em tripé, sem gravar outra pessoa.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste de agachar e subir",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "A própria pessoa já agachada no primeiro quadro, de frente para a câmera, vestindo a bermuda. Celular apoiado numa estante na altura do peito.",
+    "fala": "Bermuda que sobe no agachamento. Veja essa.",
+    "textoNaTela": "Barra não sobe"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano aberto sem corte: a pessoa agacha até o fundo e levanta de volta, a barra da bermuda fica visível o tempo todo.",
+    "fala": "Agachei até o fundo e a barra ficou no lugar.",
+    "textoNaTela": "Barra no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano sem corte: a pessoa puxa o tecido da barriga entre dois dedos, solta e deixa a câmera parada até o tecido voltar.",
+    "fala": "Puxo o tecido e solto. Ele volta.",
+    "textoNaTela": "Puxou, voltou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano sem corte: a pessoa sobe num degrau com o celular no bolso da bermuda, e o celular fica lá durante toda a subida.",
+    "fala": "Subo no degrau com o celular no bolso. Não cai.",
+    "textoNaTela": "Celular não cai"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa segura a etiqueta de tamanho com um dedo apontando para o texto, olhando para a câmera.",
+    "fala": "Me fala tamanho e cor no WhatsApp [seu número].",
+    "textoNaTela": "Tamanho e cor no WhatsApp"
+   }
+  ],
+  "legenda": "[nome da peça] testada no corpo: agacho e a barra não sobe, puxo o tecido e ele volta, subo um degrau com o celular no bolso. Tamanho e cor no WhatsApp [seu número].",
+  "dica": "Grave cada ação do começo ao fim sem parar; se errar, recomece a ação do zero para não ter corte no meio do movimento.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Teste de tecido, costura e bolso",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de duas mãos puxando a camiseta na altura do peito, sem rosto. Celular apoiado numa prateleira na altura da peça.",
+    "fala": "Camisa colada depois do treino, eu testo antes.",
+    "textoNaTela": "Antes de vender"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close do tecido entre dois dedos. Puxa e solta, e a câmera fica parada até o tecido voltar à forma.",
+    "fala": "Puxo o tecido entre dois dedos e solto. Ele volta sozinho.",
+    "textoNaTela": "Puxou, voltou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Alça de mochila passa por cima da costura do ombro por dentro da peça. A mão puxa a alça devagar e a costura não enrola.",
+    "fala": "Costura por dentro. A alça passa lisa, sem enrolar.",
+    "textoNaTela": "Alça passa lisa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Bolso com zíper da bermuda com o celular dentro. A mão segura pela borda e sacode de leve, o celular fica no lugar.",
+    "fala": "Bolso com zíper, celular dentro, sacudo e ele fica.",
+    "textoNaTela": "Celular fica no bolso"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa olha para a câmera com a camiseta dobrada na mão, sem falar até o final.",
+    "fala": "Quer ver a sua? Chama no WhatsApp [seu número].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de vender eu testo a peça: puxo o tecido, passo a alça da mochila pela costura e sacudo o bolso com celular. Quer ver a sua? Chama no WhatsApp [seu número].",
+  "dica": "Apoie o celular numa pilha de caixas na altura da mão e grave os três testes sem cortar, para mostrar a peça reagindo de verdade.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Dúvidas na camiseta de treino",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na manga de uma camiseta de treino. A mão puxa o tecido entre dois dedos e solta, sem rosto na tela.",
+    "fala": "Corredor pergunta: essa camisa gruda no suor?",
+    "textoNaTela": "Gruda no suor?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no tecido contra a luz da janela. A mão estica um pedaço e solta, e o tecido volta ao lugar.",
+    "fala": "Esse tecido é [composição]. Estica e volta.",
+    "textoNaTela": "[composição do tecido]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na barra da camiseta enquanto a mão levanta o braço da pessoa. A barra fica onde está.",
+    "fala": "Levanta o braço. A barra fica no lugar ou sobe?",
+    "textoNaTela": "A barra sobe?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na costura lateral encostando na alça de uma mochila. A mão passa a alça por cima da costura devagar.",
+    "fala": "Passa a alça por cima. Olha a costura, ela fica lisa.",
+    "textoNaTela": "Passa a alça na costura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de tamanho presa na gola. O dedo aponta para ela.",
+    "fala": "Grade: [grade da peça]. Confere antes de pedir.",
+    "textoNaTela": "Confere a grade"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão mostra o celular com a tela do WhatsApp aberta e aponta para a camiseta.",
+    "fala": "Dúvida sobre tecido ou costura? Manda no WhatsApp.",
+    "textoNaTela": "Manda sua dúvida"
+   }
+  ],
+  "legenda": "Gruda no suor? Vê o tecido na mão antes de comprar. Dúvida de tecido, costura ou grade: [seu WhatsApp].",
+  "dica": "Grave encostado numa janela com luz do dia, com o celular apoiado numa caixa, para as duas mãos ficarem livres.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Bermuda que sobe ou não",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de costas, agachando de lado diante de um espelho, com a bermuda vestida. Corte para o close da cintura.",
+    "fala": "Bermuda de corrida sobe quando agacha?",
+    "textoNaTela": "Sobe quando agacha?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na cintura da bermuda. A mão puxa o cós para cima e solta, e o cós fica onde está.",
+    "fala": "Puxa o cós. Ele fica no lugar quando solta.",
+    "textoNaTela": "Cós no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa de lado faz um agachamento e depois anda um passo, com a câmera apoiada numa caixa à frente.",
+    "fala": "Agacha e anda. A perna tem espaço e a bermuda não sobe.",
+    "textoNaTela": "Agachar e andar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no bolso da bermuda. A mão abre o bolso, coloca o celular dentro e tira de novo.",
+    "fala": "Bolso pro celular. Mete e tira, ele fica no lugar.",
+    "textoNaTela": "Bolso pro celular"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na etiqueta de tamanho presa na cintura. Ao lado, uma fita passa pela cintura da própria pessoa.",
+    "fala": "A grade é [grade da peça]. Compara com a bermuda que você já usa.",
+    "textoNaTela": "Compara com a sua"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa mostra o celular com a tela do WhatsApp aberta e segura a fita na outra mão.",
+    "fala": "Manda sua medida de cintura no WhatsApp: [seu WhatsApp].",
+    "textoNaTela": "Manda a medida de cintura"
+   }
+  ],
+  "legenda": "Sobe quando agacha? Mostra no vídeo como fica. Manda a medida de cintura no WhatsApp: [seu WhatsApp].",
+  "dica": "Apoie o celular numa caixa em pé, de forma que o corpo apareça inteiro. Sem ajudante, grave a fala depois dos closes, com a bermuda numa cadeira ao lado para não tirar a peça do corpo.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Cor clara no sol da quadra",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de frente para a câmera, com a camiseta clara vestida, olhando para a lente.",
+    "fala": "Cor clara no sol da quadra transparece?",
+    "textoNaTela": "Transparece no sol?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na frente da camiseta contra a luz da janela. A pessoa segura o tecido e a luz passa por ele.",
+    "fala": "Segura contra a luz. Se a mão aparece, transparece.",
+    "textoNaTela": "Segura contra a luz"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa de lado, levanta o braço até a altura do ombro e baixa, com a câmera parada à frente.",
+    "fala": "Levanta o braço. Veja se a manga sobe.",
+    "textoNaTela": "A manga sobe?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa mostra a camiseta na luz do sol lá fora e depois dentro da loja, a mesma peça nas duas cenas.",
+    "fala": "A cor muda com a luz. Olha ela aqui fora, no sol.",
+    "textoNaTela": "Luz de fora"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta da gola. O dedo aponta para as instruções de lavagem.",
+    "fala": "Cor que desbota no cloro? Lê a etiqueta antes.",
+    "textoNaTela": "Lê a etiqueta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa olha para a câmera e segura a peça dobrada.",
+    "fala": "Qual cor você quer ver? Responde no grupo.",
+    "textoNaTela": "Qual cor? No grupo"
+   }
+  ],
+  "legenda": "Cor clara transparece no sol? Segura contra a luz e vê. Qual cor você quer ver? Responde no grupo.",
+  "dica": "Se for você mesmo na fala, grave a fala primeiro com o celular apoiado numa caixa, depois filme os closes sem fala para entrarem por cima.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio com pedidos reais",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos dobrando uma camisa de corrida sobre a mesa de envio, caixa aberta ao lado e etiqueta do cliente coberta por fita",
+    "fala": "Essa camisa de corrida sai hoje, desse jeito.",
+    "textoNaTela": "Pedido saindo hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mão conferindo a etiqueta de endereço e depois fechando o saco plástico",
+    "fala": "Conferido, caixa fechada.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera no alto varrendo devagar a pilha de pedidos prontos da esquerda para a direita, com nomes cobertos",
+    "fala": "Bermuda, viseira, camisa. Tudo de pedido real.",
+    "textoNaTela": "Pedidos reais, nome coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no bolso com zíper da bermuda sendo fechado com a mão",
+    "fala": "Bolso com zíper, pro celular e a chave.",
+    "textoNaTela": "Bolso com zíper"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Viseira presa no velcro e dobrada dentro do saco de envio",
+    "fala": "A viseira vai no velcro, sem apertar a cabeça.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close na caixa sendo lacrada com fita dupla",
+    "fala": "Fita dupla pra não abrir no caminho.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Caixa fechada colocada na pilha, a mão recua e sai do quadro",
+    "fala": "Me chama no WhatsApp e pede a grade.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedidos de hoje saindo da mesa de envio. Grade completa no WhatsApp, envio em [prazo de envio].",
+  "dica": "Grave só em dia de envio real e cubra o nome de cada cliente com fita antes de ligar a câmera. Se outra pessoa passar pela mesa, peça para ficar fora do quadro ou corte esse trecho na edição.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Ela mandou, eu mostro",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Lojista de frente para a câmera, camisa pendurada no ombro, fundo da loja desfocado",
+    "fala": "Uma cliente me mandou essa mensagem.",
+    "textoNaTela": "Mensagem real de cliente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na tela do celular com a mensagem, nome da cliente coberto por tarja, a mão segurando o aparelho",
+    "fala": "Ela escreveu: [mensagem da cliente].",
+    "textoNaTela": "Nome coberto, com autorização"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close da peça na mão, tecido puxado entre dois dedos e voltando ao lugar",
+    "fala": "Olha o tecido voltando ao lugar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da viseira, a mão fecha o velcro e solta devagar",
+    "fala": "O velcro fecha e solta sem puxar a cabeça.",
+    "textoNaTela": "Velcro sem apertar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Peça dobrada na mesa, a mão alisando o tecido",
+    "fala": "Peça dobrada, pronta pra sair.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da costura do ombro encostada na alça de uma mochila",
+    "fala": "A costura do ombro encosta na mochila e não marca.",
+    "textoNaTela": "Costura do ombro na mochila"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Lojista volta para a câmera e aponta para baixo, em direção ao grupo",
+    "fala": "Responde no grupo com o seu tamanho.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Mensagem de cliente, com autorização e nome coberto. Responde no grupo com o seu tamanho.",
+  "dica": "Peça autorização por escrito antes de mostrar a mensagem e cubra o nome com tarja. Grave apoiando o celular numa caixa ou numa pilha de sacolas para não precisar de ninguém segurando.",
+  "nota": 5.9
+ }
+]

@@ -1,0 +1,599 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Silk ou DTF, voto no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa segura uma camiseta em cada mão, na altura do peito, olhando para a câmera.",
+    "fala": "Silk ou DTF pra revenda? Vota no grupo.",
+    "textoNaTela": "Silk ou DTF? Vota no grupo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão direita levanta a camiseta de silk e aproxima a estampa da câmera na luz da janela.",
+    "fala": "Essa da direita é silk, a estampa fica por cima do tecido.",
+    "textoNaTela": "Direita: silk"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão esquerda levanta a camiseta de DTF e mostra a estampa de perto.",
+    "fala": "Essa da esquerda é DTF, com a estampa mais lisa.",
+    "textoNaTela": "Esquerda: DTF"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Camiseta de silk estendida no varal depois de lavada, a mão mostra a estampa de perto.",
+    "fala": "Esta de silk foi lavada. Olha a estampa.",
+    "textoNaTela": "Silk depois da lavagem"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Camiseta de DTF estendida ao lado, a mão mostra a estampa de perto na mesma luz.",
+    "fala": "Esta de DTF também. Condição das duas: [condição da oferta].",
+    "textoNaTela": "Condição: [condição da oferta]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa com as duas peças na frente do corpo, aponta com a cabeça para a direita e depois para a esquerda.",
+    "fala": "Responde no grupo: silk ou DTF.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Silk ou DTF pra revenda? Vota no grupo. Gramatura: [gramatura]. Condição das duas: [condição da oferta].",
+  "dica": "Apoie o celular numa estante, na altura dos olhos, e mostre a lavagem só se ela aconteceu de verdade. Se não der para lavar agora, tire as cenas do varal e fique só com as duas peças.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça específica, pergunta antes de pedir",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão vira a camiseta na luz da janela e aproxima a câmera da frase da estampa.",
+    "fala": "Silk craquela depois de lavar? Pergunta antes de pedir.",
+    "textoNaTela": "Pergunta antes de pedir"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa a estampa de perto com o dedo, deixando a frase na luz.",
+    "fala": "Essa é silk, tecido de [tecido]. Condição: [condição da oferta].",
+    "textoNaTela": "Silk, tecido de [tecido]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão segura a gola e puxa de leve. A gola volta no lugar.",
+    "fala": "A gola puxa e volta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Camiseta dobrada na mesa. A mão abre a dobra e a frase aparece inteira.",
+    "fala": "Dobrada, a frase continua lendo bem.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Papel com o preço escrito ao lado da camiseta dobrada, em close.",
+    "fala": "Preço: [preço da peça].",
+    "textoNaTela": "[preço da peça]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular na mão com a tela do WhatsApp aberta e a camiseta dobrada ao lado.",
+    "fala": "Manda o tamanho no WhatsApp.",
+    "textoNaTela": "Manda o tamanho"
+   }
+  ],
+  "legenda": "Silk craquela depois de lavar? Pergunta antes de pedir. Tecido: [tecido]. Preço: [preço da peça]. Condição: [condição da oferta]. Manda o tamanho no WhatsApp.",
+  "dica": "Grave só as mãos com o celular apoiado num pote, e depois grave a narração no mesmo celular em lugar quieto. Só fale de craquelar se você tiver lavado essa peça de verdade.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido de revenda montado na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mesa de madeira vazia. A mão solta uma camiseta dobrada e a frase da estampa aparece de frente.",
+    "fala": "Olha o pedido de revenda saindo dessa mesa.",
+    "textoNaTela": "Pedido de revenda na mesa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão pega a primeira camiseta, de frase curta, e vira para mostrar a estampa de perto na luz da janela.",
+    "fala": "Frase curta, a turma lê de longe.",
+    "textoNaTela": "Frase que a turma lê"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa a barra de uma camiseta de malha esticando o tecido e solta. O tecido volta ao lugar.",
+    "fala": "Malha de algodão, puxa e volta.",
+    "textoNaTela": "Puxa e volta ao lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Camiseta de outro modelo entra na pilha da mesa, dobrada, com a estampa virada para cima.",
+    "fala": "Essa gira no fim de semana, todo mundo quer igual.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caixa aberta ao lado da mesa. A mão confere as peças e encaixa uma a uma.",
+    "fala": "Conferido e embalado antes de sair.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Afasta o celular: a mesa cheia de peças dobradas e uma etiqueta de pedido na frente.",
+    "fala": "Mesa cheia, pedido fechado com [quantidade mínima] peças.",
+    "textoNaTela": "Mínimo: [quantidade mínima] peças"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão ao lado da mesa cheia, com o celular na altura do peito mostrando a tela do WhatsApp.",
+    "fala": "Chama no WhatsApp e pede [condição da oferta].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de revenda montado aqui, peça por peça. Condição: [condição da oferta]. Chama no WhatsApp.",
+  "dica": "Apoie o celular numa pilha de caixas, na altura da mesa, para a câmera ficar parada; sem ninguém para segurar, use a pilha.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Etiqueta antes da frase",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Close da mão segurando uma camiseta dobrada sobre a bancada, com a frase virada para baixo.",
+    "fala": "Antes de pedir, eu viro a camiseta do avesso.",
+    "textoNaTela": "Do avesso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão vira a camiseta do avesso sob a luz da janela e aponta a etiqueta de composição com o dedo.",
+    "fala": "Aqui tá escrito o tecido: [composição da peça].",
+    "textoNaTela": "Tecido na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma mão, agora de frente. Passa o dedo devagar pela estampa, sentindo se ela está lisa ou com relevo.",
+    "fala": "Depois passo o dedo na estampa, pra sentir o relevo.",
+    "textoNaTela": "Lisa ou com relevo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Balcão com duas camisetas lado a lado. Ele aponta a etiqueta de cada uma com o dedo, uma de cada vez.",
+    "fala": "Duas peças, duas etiquetas. Cada uma pede um cuidado.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Celular apoiado na bancada mostrando o WhatsApp com [seu WhatsApp] escrito, ao lado das duas camisetas dobradas.",
+    "fala": "Me manda o tamanho que você veste no WhatsApp.",
+    "textoNaTela": "Manda o tamanho"
+   }
+  ],
+  "legenda": "Antes de escolher a frase, vale ler a etiqueta. Me manda o tamanho no WhatsApp: [seu WhatsApp].",
+  "dica": "Grave a etiqueta antes de tudo e só mostre o tecido se ela estiver legível na luz da janela, senão a cena perde a prova.",
+  "nota": 5.7
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Silk ou sublimação",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Duas camisetas sobre a mesa, câmera no nível da mesa, mão apontando para as duas",
+    "fala": "Silk e sublimação parecem iguais na prateleira.",
+    "textoNaTela": "Silk ou sublimação?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da estampa silk, dedo passando e sentindo o relevo da camada por cima",
+    "fala": "Essa é silk. Fica por cima, dá para sentir.",
+    "textoNaTela": "Silk fica por cima"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da estampa de sublimação, dedo passando e a superfície ficando lisa",
+    "fala": "Essa é sublimação. A cor entra na fibra do poliéster.",
+    "textoNaTela": "Cor entra na fibra"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão dobra as duas peças e mostra lado a lado na mesma luz da janela",
+    "fala": "Silk pode craquelar depois de algumas lavagens.",
+    "textoNaTela": "Silk pode craquelar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da etiqueta de composição da camiseta de sublimação",
+    "fala": "Sublimação pede poliéster. Vale olhar a etiqueta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa segura as duas camisetas e olha para a câmera",
+    "fala": "Responde no grupo qual estampa você quer.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Silk e sublimação parecem iguais, mas não são. Mostro a diferença na mesma luz. Responde no grupo qual estampa você quer.",
+  "dica": "Grave as duas peças lado a lado no mesmo enquadramento, com o celular apoiado na mesa e a janela na frente; sem a luz igual, o relevo da silk não aparece.",
+  "nota": 7.2
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Eu de pé na frente do espelho, camiseta vestida, luz de frente",
+    "fala": "Vou usar essa camiseta do jeito que você usa.",
+    "textoNaTela": "[nome da peça]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano aberto, eu vestindo a peça e puxando a gola para baixo",
+    "fala": "Visto e a frase fica inteira no peito.",
+    "textoNaTela": "Frase inteira no peito"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Eu sentada numa cadeira, sento e levanto, câmera parada e aberta mostrando a barra",
+    "fala": "Sento e levanto. Repara se a barra subiu.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Eu de costas para a câmera, mostrando a estampa das costas",
+    "fala": "Agora de costas. A estampa de trás também aparece.",
+    "textoNaTela": "Costas da estampa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Dedo puxa a gola para baixo e solta, a gola volta sozinha",
+    "fala": "Puxo a gola e ela volta sozinha.",
+    "textoNaTela": "Gola volta ao lugar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Eu olhando para a câmera, celular na mão mostrando a tela",
+    "fala": "Me fala seu tamanho no WhatsApp.",
+    "textoNaTela": "Manda seu tamanho"
+   }
+  ],
+  "legenda": "Veja a peça no dia a dia: vestir, sentar, virar. Me manda seu tamanho no WhatsApp: [seu número].",
+  "dica": "Cada ação precisa de take longo, sem corte: apoie o celular na prateleira no plano aberto e, se tiver espelho, grave a frente e as costas no mesmo take.",
+  "nota": 6
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Dúvidas na mão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma mão segurando a gola de uma camiseta de frase contra a luz da janela. Celular apoiado numa pilha de peças, sem rosto.",
+    "fala": "Descasca na lavagem? Respondo com a peça na mão.",
+    "textoNaTela": "Descasca na lavagem?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão esticando a estampa com dois dedos e soltando. A estampa volta ao lugar.",
+    "fala": "Puxa a estampa. Ela volta para o lugar.",
+    "textoNaTela": "Volta para o lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão virando a camiseta do avesso e mostrando a costura da gola de perto.",
+    "fala": "Do avesso, a costura da gola fica fechada, sem fio solto.",
+    "textoNaTela": "Costura sem fio solto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Camiseta colorida na frente da janela, a mão segurando a peça ao lado da etiqueta.",
+    "fala": "Na luz da janela, a cor é essa mesma.",
+    "textoNaTela": "Desbota na máquina?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça vestida num torso sem rosto, de lado, com a mão puxando a barra para baixo.",
+    "fala": "Veste no corpo e olha a barra e os ombros.",
+    "textoNaTela": "Cai bem no corpo?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Camiseta deitada sobre uma cama, com fita métrica passando pela largura do peito.",
+    "fala": "Mede a peça deitada. A grade é [tamanho da grade].",
+    "textoNaTela": "Qual é o meu tamanho?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Mão segurando o celular com a conversa do WhatsApp aberta, ao lado de uma pilha de camisetas.",
+    "fala": "Manda sua medida e a cor no WhatsApp.",
+    "textoNaTela": "Manda a medida no WhatsApp"
+   }
+  ],
+  "legenda": "Dúvida antes de comprar camiseta estampada? Respondo com a peça na mão. Me chama no WhatsApp com a medida e a cor.",
+  "dica": "Ninguém aparece: grave só mãos e peças, com o celular apoiado em alguma coisa, e grave a narração depois, sozinho, com a sua voz.",
+  "nota": 7.1
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Frente e avesso pro grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Lojista de frente, com a camiseta no corpo, olhando para a câmera. Celular apoiado em pilha de peças, na altura do rosto.",
+    "fala": "Todo mundo olha a frente. Eu mostro o avesso.",
+    "textoNaTela": "Frente e avesso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão puxando a gola com o polegar e soltando. A gola volta ao formato.",
+    "fala": "A gola é o que mais sofre. Puxa e olha ela voltar.",
+    "textoNaTela": "Gola volta ao formato"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da costura pelo avesso, com a luz da janela batendo de lado.",
+    "fala": "No avesso, costura reta e sem fio solto.",
+    "textoNaTela": "Costura reta, sem fio solto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da peça esticada contra a janela, a luz passando pelo tecido.",
+    "fala": "Contra a janela, você vê se o tecido deixa passar luz.",
+    "textoNaTela": "Deixa passar luz?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Lojista de lado com a camiseta no corpo, virando devagar para a câmera.",
+    "fala": "Veste e vira de lado. Me diz sua medida.",
+    "textoNaTela": "Cai bem? Me diz sua medida"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista olhando para a câmera, celular na mão, com a conversa do grupo aberta na tela.",
+    "fala": "Responde no grupo ou no privado com a sua medida.",
+    "textoNaTela": "Responde no grupo ou no privado"
+   }
+  ],
+  "legenda": "Frente todo mundo vê. O avesso eu mostro. Tem dúvida de tecido, cor ou caimento? Responde aqui no grupo com a sua medida.",
+  "dica": "Com um celular só, apoie em cima de uma pilha de peças ou de uma caixa, na altura do rosto. Se outra pessoa da casa for filmar, peça para ficar só com as mãos e o avesso em cena.",
+  "nota": 7.1
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho sem chute",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Camiseta vestida num corpo sem rosto, de corte na altura do pescoço, andando devagar até a câmera.",
+    "fala": "Antes de pedir a sua, veja ela se mexendo.",
+    "textoNaTela": "Veja ela em movimento"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close de uma fita métrica sobre uma camiseta sua que já serve, deitada sobre a cama.",
+    "fala": "Pega uma camiseta sua que já serve.",
+    "textoNaTela": "Mede uma que já serve"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita métrica esticada sobre a camiseta da loja deitada, medindo a largura na axila.",
+    "fala": "Mede na axila e do ombro até a barra.",
+    "textoNaTela": "Axila e ombro até a barra"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça vestida num torso sem rosto, com a mão ajeitando o ombro e a manga.",
+    "fala": "Vestida, o ombro e a manga ficam no lugar.",
+    "textoNaTela": "Ombro e manga no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça vestida sentando numa cadeira e depois virando de lado, sem rosto na cena.",
+    "fala": "Sentando, a barra não sobe. Virando, a frente não puxa.",
+    "textoNaTela": "Sentar e virar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Camiseta da loja dobrada ao lado de uma camiseta de casa, no mesmo ângulo, sobre a cama.",
+    "fala": "Ponha do lado de uma que você já usa.",
+    "textoNaTela": "Compara com uma sua"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular na mão com a conversa do WhatsApp aberta, ao lado de uma camiseta dobrada.",
+    "fala": "Me manda a medida que eu confirmo o tamanho.",
+    "textoNaTela": "Me manda a medida"
+   }
+  ],
+  "legenda": "Tamanho sem chute: mede uma peça sua que já serve e compara com a medida da camiseta. Me manda a medida que eu confirmo.",
+  "dica": "Filme com o celular apoiado em uma cadeira ou numa pilha de roupa, de lado, para a peça e a fita aparecerem juntas. Quem mede é você, sozinho, e a fita tem que estar reta na foto.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Lista de pedidos, nome tapado",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na lista de pedidos escrita à mão num caderno, com o dedo cobrindo os nomes.",
+    "fala": "Essa é a lista de hoje, com o nome coberto.",
+    "textoNaTela": "Lista de hoje, nome coberto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A câmera desliza pelas linhas da lista, parando em tamanho e cor.",
+    "fala": "Cada linha é uma camiseta, com tamanho e cor.",
+    "textoNaTela": "Tamanho e cor em cada linha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão pega uma camiseta da pilha e encosta no tamanho escrito na linha.",
+    "fala": "Confere a linha com a camiseta antes de separar.",
+    "textoNaTela": "Confere antes de separar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da estampa DTF na luz da janela, a câmera sobe para mostrar a frase inteira.",
+    "fala": "Essa estampa é DTF. Olha a frase de perto.",
+    "textoNaTela": "DTF, frase inteira"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Camiseta dobrada entrando na caixa, a câmera mostra a etiqueta de pedido colada por fora.",
+    "fala": "Depois a caixa fecha com o pedido dentro.",
+    "textoNaTela": "Caixa fechada, pedido dentro"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão segura a camiseta com a frase virada para a câmera, sem rosto.",
+    "fala": "Manda a frase e o tamanho no WhatsApp.",
+    "textoNaTela": "Frase e tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Lista de pedidos de hoje, com nome tapado. Manda a frase e o tamanho no WhatsApp [seu número].",
+  "dica": "Grave a lista de um dia real, com nomes e telefones tapados antes de começar; sem pedido de verdade no caderno, não diga que é de hoje.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão fechando a fita de uma caixa de envio, com a câmera parada na altura da mesa.",
+    "fala": "Esse pacote sai hoje pra alguém que revende.",
+    "textoNaTela": "Sai hoje daqui"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesa de envio com pilha de pedidos e etiquetas com o nome do cliente tapado com fita.",
+    "fala": "Cada etiqueta aqui é um pedido de verdade.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A câmera passa pela mesa mostrando camisetas dobradas por cor e grade.",
+    "fala": "Separado por cor e tamanho, do jeito que sai.",
+    "textoNaTela": "Separado por cor e tamanho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão conferindo a frase da estampa com a lista do pedido impressa.",
+    "fala": "Confere a frase com o pedido antes de fechar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Caixas fechadas empilhadas perto da porta, com a etiqueta virada para a câmera sem nome.",
+    "fala": "Isso aqui já está indo pra quem comprou.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular apoiado na mesa com a conversa do WhatsApp aberta, tela virada para a câmera.",
+    "fala": "Manda o que você revende no WhatsApp [número da loja].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedidos de hoje saindo daqui. Quer revender? Chama no WhatsApp: [número da loja].",
+  "dica": "Grave só em dia de envio real, com nome e endereço tapados por fita. Se alguém embalar na câmera, grave só as mãos, sem rosto, ou faça as duas partes você mesmo.",
+  "nota": 5.9
+ }
+]

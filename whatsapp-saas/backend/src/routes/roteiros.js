@@ -12,7 +12,7 @@ const { BIBLIOTECA } = require("../lib/roteiros/biblioteca")
 const { gerarRoteiros } = require("../lib/roteiros/gerador")
 const { temasDaConta } = require("../lib/roteiros/temas")
 
-const POR_DIA = Math.max(1, Number(process.env.ROTEIRO_POR_DIA || 15))
+const POR_DIA = Math.max(1, Number(process.env.ROTEIRO_POR_DIA || 20))
 /** Sem sinal de vida por este tempo: o servidor reiniciou no meio. */
 const PARADO_MS = 12 * 60_000
 

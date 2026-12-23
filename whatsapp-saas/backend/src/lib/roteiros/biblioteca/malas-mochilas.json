@@ -1,0 +1,631 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido mínimo na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mesa de estoque, mão empilhando mochilas de nylon uma sobre a outra.",
+    "fala": "Pedido mínimo de [seu mínimo] peças pra revenda. Condição: [sua condição].",
+    "textoNaTela": "Mínimo: [seu mínimo]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão puxando o zíper de uma mochila escolar, correndo devagar até o fim.",
+    "fala": "Zíper corre até o fim. A escola testa isso primeiro.",
+    "textoNaTela": "Zíper corre até o fim"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mochila aberta na mesa, capa de notebook entrando no compartimento acolchoado até fechar.",
+    "fala": "Compartimento para notebook. A capa entra e fecha sem forçar.",
+    "textoNaTela": "Notebook entra e fecha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mochila cheia de livros pendurada pela alça de ombro, a mão segura só a alça e o peso fica firme.",
+    "fala": "Cheia de livro, a alça segura. Não solta do ombro.",
+    "textoNaTela": "Cheia, a alça segura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesa com peças dobradas, a mão empilha as últimas até a pilha ficar pronta.",
+    "fala": "Cada peça tem motivo pra girar. Fecha no mínimo.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da etiqueta de pedido presa na pilha, mão marcando a quantidade com caneta.",
+    "fala": "Bateu o mínimo, entra na condição: [sua condição].",
+    "textoNaTela": "Bateu o mínimo, entra"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão apontando para a mesa cheia, a câmera fecha na pilha pronta.",
+    "fala": "Quer fechar o seu? Me chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de revenda: mínimo de [seu mínimo] peças, condição [sua condição]. Me chama no WhatsApp.",
+  "dica": "Monte a mesa com as peças já dobradas antes de ligar a câmera e grave de cima, com o celular preso numa caixa ou em suporte, para não precisar de ninguém segurando.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Duas mochilas, uma condição",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio, a pessoa segura uma mochila em cada mão, olhando para a câmera.",
+    "fala": "Duas mochilas na condição de [sua condição]. Qual fica?",
+    "textoNaTela": "Condição: [sua condição]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão puxando a alça de ombro da mochila da direita, cheia de livros.",
+    "fala": "Com livro dentro, a alça da direita segura.",
+    "textoNaTela": "Direita: alça segura com peso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão passando o zíper da mochila da esquerda até o fim, com ela cheia.",
+    "fala": "Zíper da esquerda corre até o fim, mesmo cheia.",
+    "textoNaTela": "Esquerda: zíper corre até o fim"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão enchendo as duas mochilas com o mesmo material de escola, uma de cada vez.",
+    "fala": "Mesmo teste nas duas, mesmo peso de livro.",
+    "textoNaTela": "Mesmo teste nas duas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Duas mochilas lado a lado sobre a mesa, câmera parada, zíperes fechados.",
+    "fala": "As duas fecharam sem forçar.",
+    "textoNaTela": "As duas fecharam sem forçar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mochila escolhida ao lado da outra, a mão aponta para um papel com a condição escrita.",
+    "fala": "A condição vale para as duas: [sua condição].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Rosto de frente, mãos abertas segurando as duas mochilas.",
+    "fala": "Vota no grupo: direita ou esquerda.",
+    "textoNaTela": "Vota no grupo"
+   }
+  ],
+  "legenda": "Duas mochilas, uma condição: [sua condição]. Vota no grupo, direita ou esquerda.",
+  "dica": "Grave a fala de frente com o celular apoiado no balcão. Filme os closes separados com o mesmo celular e na mesma luz, e encaixe por cima da fala na edição, sem pedir ajuda a ninguém.",
+  "nota": 6
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Zíper não fecha, três tentativas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos puxando o zíper de uma mochila estufada em cima do balcão. O zíper para no meio e a mão solta.",
+    "fala": "Mochila da escola. Enfiei tudo e o zíper nem sobe.",
+    "textoNaTela": "Zíper parou no meio"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano médio. A pessoa senta em cima da mochila e puxa o zíper com as duas mãos. Ele anda um pouco e trava.",
+    "fala": "Tentei sentar em cima. Trava.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Tira o estojo e a garrafa de dentro, joga na mesa e enfia de novo. O zíper trava no mesmo lugar.",
+    "fala": "Tirei o estojo e a garrafa. Mesmo assim trava.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mochila nova sobre o balcão, com o estojo, a garrafa e o livro dentro. A mão desliza o zíper de um lado ao outro, devagar, e ele corre até o fim.",
+    "fala": "De [capacidade] litros, as mesmas coisas dentro, e o zíper corre até o fim.",
+    "textoNaTela": "Fecha com tudo dentro"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A pessoa põe a mochila nova nas costas e olha para a câmera.",
+    "fala": "Me chama no WhatsApp e me diz a cor.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Zíper parou no meio e você força com as duas mãos. Mochila que fecha com tudo dentro: [seu preço], envio em [prazo]. Chama no WhatsApp e escolhe a cor.",
+  "dica": "Você só tem um celular: apoie num copo na prateleira e grave a mão de perto. Entre uma tentativa e outra, pare a gravação e volte no mesmo lugar, sem mexer na mochila.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Medi a mala de mão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão abrindo uma fita métrica em cima de uma mala de mão no balcão.",
+    "fala": "Essa mala passa na cabine? Medi antes de vender.",
+    "textoNaTela": "Mala de mão, medida real"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano médio. A fita passa pela altura da mala de casa e a mão marca o valor no balcão.",
+    "fala": "Essa de casa tem [medida] de altura.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mesma fita na mala do estoque, do mesmo lado. A mão segura a fita esticada e mostra o valor.",
+    "fala": "Essa do estoque tem [medida]. Confere com a sua antes de levar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa mostra a mala do estoque de lado e depois a de casa de lado, sem falar nada no meio.",
+    "fala": "Mede a sua antes de comprar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mala de mão no balcão, a pessoa olha para a câmera e encosta a fita na lateral.",
+    "fala": "Me chama no WhatsApp com a medida da sua.",
+    "textoNaTela": "Manda a medida no WhatsApp"
+   }
+  ],
+  "legenda": "Medi a mala de casa e a do estoque com fita. Antes de comprar mala de mão, mede a sua. Preço: [seu preço]. Me chama no WhatsApp com a medida.",
+  "dica": "Um celular só: apoie na caixa ou na prateleira, com a fita aparecendo inteira na tela. Se a fita sair do quadro, a medida não se lê, então grave de novo.",
+  "nota": 5.8
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Três testes antes de vender mochila",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão do lojista puxando o zíper de uma mochila em cima do balcão, câmera de frente, luz da janela ao lado.",
+    "fala": "Esse é o teste que eu faço antes de vender.",
+    "textoNaTela": "Teste antes de vender"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão pendura a mochila cheia só pela alça, levanta e balança devagar. Close na costura da alça no ombro do lojista.",
+    "fala": "Primeiro a alça. Eu seguro a mochila só por ela.",
+    "textoNaTela": "Alça segura o peso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close lateral do zíper correndo devagar de uma ponta a outra, sem a mão forçar.",
+    "fala": "Depois o zíper. Corro devagar, da ponta até a outra.",
+    "textoNaTela": "Zíper correndo sem travar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Notebook entrando no compartimento acolchoado, a mão encaixa e fecha o zíper do bolso.",
+    "fala": "Por último, o notebook. Encaixo um de [tamanho do notebook] no compartimento.",
+    "textoNaTela": "Compartimento para notebook"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Lojista de frente para a câmera com a mochila nas mãos, olhando para a lente.",
+    "fala": "Esse teste leva um minuto. Faz igual antes de comprar, de qualquer loja.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista sorri de leve, mochila apoiada no balcão atrás dele.",
+    "fala": "Quer uma dessas? Me chama no WhatsApp [número do WhatsApp].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de vender uma mochila, eu testo alça, zíper e compartimento de notebook. Mostro cada um no vídeo. Quer uma peça? Chama no WhatsApp [número do WhatsApp].",
+  "dica": "Apoie o celular numa caixa ou numa pilha de livros para os closes ficarem parados, e grave a alça e o zíper de lado para o movimento aparecer. Se não tiver ninguém para filmar, faça tudo com o celular preso ao suporte e fale olhando para a lente.",
+  "nota": 7
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia, [nome da peça]",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas costas de quem veste a peça, alça no ombro, em pé na calçada.",
+    "fala": "Essa é a [nome da peça] com tudo dentro.",
+    "textoNaTela": "Usando, sem corte"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Pessoa senta num banco de ônibus com a peça nas costas, sem tirar. Câmera parada de frente mostrando a alça.",
+    "fala": "Sento com ela nas costas. Vê como a alça fica no lugar.",
+    "textoNaTela": "Alça fica no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa anda na calçada com a mão no zíper frontal, que abre e fecha enquanto ela caminha.",
+    "fala": "Olha o zíper enquanto eu ando.",
+    "textoNaTela": "Zíper abre com a mão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Pessoa tira o notebook de uma bolsa, encaixa no compartimento e fecha o zíper sem forçar.",
+    "fala": "Agora o notebook. Entra e fecha sem forçar.",
+    "textoNaTela": "Notebook no compartimento"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa de frente para a câmera com a peça nas costas, sorrindo de leve.",
+    "fala": "Me fala a cor e a quantidade. Preço: [preço].",
+    "textoNaTela": "Cor e quantidade"
+   }
+  ],
+  "legenda": "Veja a [nome da peça] sendo usada: sentada, andando e com notebook dentro. Me fala a cor e a quantidade. Preço: [preço].",
+  "dica": "Se você mesmo vestir a peça, grave com o celular apoiado num banco à sua frente, sem cortar nenhuma ação. Sem outra pessoa, use um suporte de mesa ou encoste o celular numa caixa.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão pega uma mochila da prateleira e começa a virar a alça para fora, câmera na altura da bancada.",
+    "fala": "Olha o que eu faço antes de embalar cada pedido.",
+    "textoNaTela": "Antes de embalar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de tamanho virada para a câmera, a mão confere com o papel do pedido ao lado.",
+    "fala": "Primeiro, eu confiro o tamanho na etiqueta com o pedido.",
+    "textoNaTela": "Confere tamanho e cor"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mochila virada do avesso, close na costura onde a alça prende no corpo da peça.",
+    "fala": "Viro do avesso e olho a costura das alças.",
+    "textoNaTela": "Costura das alças"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Zíper percorrido do início ao fim em close, com a mão puxando devagar.",
+    "fala": "Passo o zíper até o fim, duas vezes, sem forçar.",
+    "textoNaTela": "Zíper até o fim"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mochila dobrada, entra num saco plástico e a fita fecha a caixa.",
+    "fala": "Dobro, ponho no saco e fecho a caixa.",
+    "textoNaTela": "Embalagem fechada na hora"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista olha para a câmera com uma caixa fechada atrás dele na bancada.",
+    "fala": "Quer um desses? Responde aqui no grupo.",
+    "textoNaTela": "Responde aqui no grupo"
+   }
+  ],
+  "legenda": "Esse é o caminho de um pedido, do tamanho na etiqueta até a caixa fechada. Quer um desses? Responde aqui no grupo.",
+  "dica": "Grave em pé, na bancada, com o celular na altura da mão, sem cortar entre a etiqueta e o zíper, porque a pessoa precisa ver a peça sendo mexida. Sem ajuda, apoie o celular numa caixa de frente para a bancada.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Dúvidas que a mão responde",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma mão puxando o zíper de uma mochila cheia em cima do balcão. O zíper para no meio e a mão força um pouco. Sem rosto.",
+    "fala": "Zíper preso no meio com a mochila cheia.",
+    "textoNaTela": "Zíper preso com mochila cheia"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mesma mochila. A mão destrava o zíper e corre ele devagar até a outra ponta, sem forçar.",
+    "fala": "O zíper abre e fecha aqui, até o fim.",
+    "textoNaTela": "Abre e fecha até o fim"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão segurando a alça de uma mochila cheia pendurada. Close na costura onde a alça prende na mochila.",
+    "fala": "Essa alça aguenta [peso] de peso.",
+    "textoNaTela": "Alça: quantos quilos?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Notebook entrando no compartimento acolchoado da mochila. A mão fecha o zíper por cima do notebook.",
+    "fala": "O bolso do notebook vai até [tamanho] polegadas, com o zíper fechado.",
+    "textoNaTela": "Notebook: o bolso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mochila azul apoiada no balcão ao lado de uma régua. A mão encosta a régua na altura da mochila.",
+    "fala": "Cabe na cabine? Confira a medida: [medida] cm.",
+    "textoNaTela": "Cabe na cabine?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mochila azul aberta no balcão. A mão aponta para a tela com o contato da loja.",
+    "fala": "Chama no WhatsApp e pergunta pelo modelo.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Zíper, alça, notebook e cabine: as dúvidas que aparecem antes de comprar. Chama no WhatsApp e pergunta pelo modelo.",
+  "dica": "Ninguém aparece, então grave só mãos e peças com o celular apoiado e grave a narração depois. Fale o peso e a medida só com os valores que você confirmou.",
+  "nota": 7.4
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Vazia engana",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de pé, olhando para a câmera, segurando uma mochila vazia pela alça e balançando ela de leve.",
+    "fala": "Vazia, toda mochila parece leve.",
+    "textoNaTela": "Vazia engana"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close das mãos colocando um livro e um notebook dentro da mochila aberta.",
+    "fala": "Com livro e notebook dentro, o peso muda na hora.",
+    "textoNaTela": "Peso de verdade"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão passando pela alça e pela costura onde ela prende na mochila.",
+    "fala": "Antes de levar, olha a alça e a costura.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Pessoa de lado, vestindo a mochila já cheia e ajustando a alça no ombro.",
+    "fala": "Põe nas costas e ajusta a alça no ombro.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa abre a mochila e aponta com a mão para o bolso do notebook por dentro.",
+    "fala": "O bolso do notebook vai até [tamanho] polegadas.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa olhando para a câmera, com a mochila na frente do corpo.",
+    "fala": "Me responde no grupo: escola ou trabalho?",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Vazia, toda mochila parece leve. Cheia, o que conta é a alça e o bolso. Me responde no grupo: escola ou trabalho?",
+  "dica": "Se você for a pessoa que aparece, grave a fala com o celular apoiado e a câmera na altura do rosto. Os closes entram depois, na edição, sem mudar a luz.",
+  "nota": 7.3
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Mala de mão: medida antes de levar",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma mala de mão rolando no piso liso em direção à câmera. A rodinha aparece em destaque.",
+    "fala": "Passou na conferência ou voltou para o balcão?",
+    "textoNaTela": "Passou ou voltou?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mala de mão no chão com uma fita métrica esticada ao lado, marcando a altura da mala.",
+    "fala": "Mede altura, largura e profundidade antes de levar.",
+    "textoNaTela": "Mede as três medidas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da fita métrica marcando a altura da mala, com a mão segurando a ponta da fita.",
+    "fala": "Esta mala tem [medida] cm de altura.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão puxando a mala pela alça pelo piso, com a câmera seguindo as rodinhas de perto.",
+    "fala": "Puxa pela alça e vê se a rodinha vai reta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mala aberta no chão, a mão abre o bolso frontal e mostra o espaço dentro.",
+    "fala": "Abre e vê se o bolso cabe o que você leva.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mala de mão de pé ao lado do balcão, com a mão apontando para a tela de contato.",
+    "fala": "Me manda o tamanho que você quer no WhatsApp.",
+    "textoNaTela": "Manda o tamanho no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de comprar mala de mão, mede altura, largura e profundidade. Me manda o tamanho que você quer no WhatsApp.",
+  "dica": "Grave a fita de perfil com o celular apoiado numa caixa, na altura da mala. Assim a medida aparece reta na tela, sem você segurar o aparelho.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mão puxando devagar o zíper de uma mochila escolar em cima da mesa de envio. Ao fundo, a etiqueta da caixa com o nome do cliente coberto por um dedo.",
+    "fala": "Olha esse zíper correr antes de embalar.",
+    "textoNaTela": "Zíper antes do envio"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Panorâmica lenta pelas caixas empilhadas na mesa, cada uma com etiqueta colada e nome tapado.",
+    "fala": "Saíram hoje [quantidade de pedidos hoje] pedidos daqui.",
+    "textoNaTela": "[quantidade de pedidos hoje] pedidos"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão encaixa uma mala de rodinha dentro do plástico da embalagem, sobre a mesa.",
+    "fala": "Mala de rodinha também sai pela mesma mesa.",
+    "textoNaTela": "Mala também sai daqui"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Vista de cima da mesa com uma mochila escolar e uma térmica lado a lado.",
+    "fala": "Nessa mesa tem mochila escolar e térmica.",
+    "textoNaTela": "Escolar e térmica"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na alça acolchoada dobrada sobre a mochila, a mão aperta a costura com o dedo.",
+    "fala": "Alça acolchoada. Aperta aqui e vê a costura.",
+    "textoNaTela": "Costura da alça"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close na caixa fechada com fita, a mão cola uma etiqueta por cima.",
+    "fala": "Quer o modelo? Manda no WhatsApp: [seu WhatsApp].",
+    "textoNaTela": "Manda no WhatsApp"
+   }
+  ],
+  "legenda": "Saíram da mesa hoje: [quantidade de pedidos hoje] pedidos. Mochila escolar, viagem e térmica. Quer o modelo? Manda no WhatsApp: [seu WhatsApp].",
+  "dica": "Grave só em dia de envio real e tape o nome de cada cliente antes de filmar a etiqueta.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio com pedido real",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mesa de envio. Uma mão puxa o zíper de uma mochila cheia e a outra passa fita na caixa ao lado.",
+    "fala": "Zíper que quebra na primeira semana assusta quem revende.",
+    "textoNaTela": "Pedido saindo hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera parada em plano aberto da mesa de envio, com várias caixas fechadas e etiquetas com o nome tapado.",
+    "fala": "Essa é a mesa de envio. Pedido de hoje, nome tapado.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na caixa sendo fechada com fita. Uma etiqueta fica visível, com o endereço tapado.",
+    "fala": "Cada caixa dessa sai com a mochila já conferida.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Câmera anda devagar pela prateleira com mochilas escolares, de viagem e de notebook, em cores diferentes.",
+    "fala": "Escolar, viagem e notebook, tudo sai daqui pelo mesmo caminho.",
+    "textoNaTela": "Escolar, viagem e notebook"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close na mão puxando o zíper de uma mochila devagar, até o fim do trilho.",
+    "fala": "Zíper correndo devagar antes de embalar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão do lojista ao lado da caixa pronta, com o celular mostrando a tela do WhatsApp.",
+    "fala": "Chama no WhatsApp [seu número] e pede o modelo que quer.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de hoje saindo da mesa de envio. Zíper correndo, caixa fechada. Chama no WhatsApp [seu número].",
+  "dica": "Grave só em dia de envio real, com a mesa do jeito que está, e tampe nome e endereço de cada etiqueta antes de filmar.",
+  "nota": 6
+ }
+]

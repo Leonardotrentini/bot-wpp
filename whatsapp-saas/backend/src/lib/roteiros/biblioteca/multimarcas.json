@@ -1,0 +1,755 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Mesmo número marcas diferentes no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Lojista de frente segurando dois cabides, uma camiseta de marca diferente em cada mão, olhando para a câmera.",
+    "fala": "Duas marcas, mesmo número escrito. Você pediria qual?",
+    "textoNaTela": "Mesmo número, marcas diferentes"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da camiseta da primeira marca vestida no manequim de costas, mostrando o caimento no ombro e nas costas.",
+    "fala": "Esta é a primeira. Vejo o caimento no manequim de costas.",
+    "textoNaTela": "Caimento no manequim"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da camiseta da segunda marca vestida no manequim, ao lado da primeira, com a fita métrica no ombro das duas.",
+    "fala": "Essa segunda eu coloco do lado e comparo a largura no ombro.",
+    "textoNaTela": "Largura no ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Lojista segura um papel com as condições escritas à mão, a câmera fecha no papel.",
+    "fala": "Pedido mínimo de [quantidade mínima] peças. Condição: [condição da oferta].",
+    "textoNaTela": "Pedido mínimo: [quantidade mínima]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista olha para a câmera e aponta para o celular na mão, com o grupo aberto na tela.",
+    "fala": "Responde no grupo: qual marca você pediria primeiro?",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Mesmo número escrito, duas marcas. Pedido mínimo de [quantidade mínima] peças, condição: [condição da oferta]. Responde no grupo qual marca você pediria primeiro.",
+  "dica": "Como você é a única pessoa em cena, grave a fala primeiro com o celular apoiado numa pilha de caixas; depois grave os closes das peças no manequim sem cortar a mesa, e encaixe tudo na edição.",
+  "nota": 6.6
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Revenda mesa de pedido",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos colocando duas etiquetas de tamanho lado a lado sobre a mesa de madeira, sem rosto, luz da loja.",
+    "fala": "Revendedor, pedido de [quantidade mínima] peças sai com [condição da oferta].",
+    "textoNaTela": "Pedido de revenda"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Câmera no alto da mesa. Duas peças de marcas diferentes, uma ao lado da outra, a mão aponta a etiqueta de cada uma.",
+    "fala": "Etiqueta de uma marca não é igual à outra, por isso eu confiro.",
+    "textoNaTela": "Etiqueta muda de marca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da fita métrica passando pelo ombro de uma camiseta dobrada e aberta. Logo depois, a mão anota a marcação num papel do pedido.",
+    "fala": "Passo a fita no ombro e anoto a medida no pedido.",
+    "textoNaTela": "Mede o ombro e anota"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesa cheia. Uma calça de modelo diferente entra na caixa, encaixada ao lado das outras peças.",
+    "fala": "Modelo mais solto também entra, pra completar o sortido.",
+    "textoNaTela": "Entra no sortido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Caixa aberta na mesa. A mão tampa a caixa devagar e fita a lateral com o pedido anotado por cima.",
+    "fala": "Caixa só fecha depois de conferir cada etiqueta.",
+    "textoNaTela": "Caixa só depois de conferir"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista de frente, celular na mão com a tela do WhatsApp aberta.",
+    "fala": "Me manda no WhatsApp o que você revende.",
+    "textoNaTela": "Manda no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de revenda: mínimo de [quantidade mínima] peças, condição: [condição da oferta]. Etiqueta muda de marca, então a gente confere cada uma antes de fechar. Manda no WhatsApp o que você revende.",
+  "dica": "Você é a única pessoa em cena: apoie o celular numa caixa cheia de peças, no alto da mesa, e grave tudo numa tomada só, com a mão montando o pedido e a fita entrando no quadro sem ninguém segurando a câmera.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Pedi o mesmo número",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Plano fechado: a mão puxa uma calça jeans de dentro de uma gaveta e vira a etiqueta de tamanho para a câmera.",
+    "fala": "Pedi o mesmo número e veio outra marca.",
+    "textoNaTela": "Mesmo número, marca diferente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano médio de uma pessoa sentada num banco da loja, tentando subir a calça. Ela para na altura do joelho.",
+    "fala": "Essa marca veio curta na perna, mesmo número.",
+    "textoNaTela": "Etiqueta igual, caimento diferente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close nas duas etiquetas de tamanho lado a lado. Depois a mão abre a tabela de medidas da marca no celular e uma fita métrica mede a cintura da calça.",
+    "fala": "Confiro a tabela da marca e meço a cintura antes de vestir.",
+    "textoNaTela": "Tabela da marca, antes de vestir"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "A mesma pessoa veste a calça da marca da tabela e anda até o espelho. A barra para no tornozelo.",
+    "fala": "Bateu na cintura, subiu e chegou no tornozelo.",
+    "textoNaTela": "Chegou no tornozelo"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Close na etiqueta de tamanho, depois a câmera sobe até o rosto de quem fala, sorrindo de canto.",
+    "fala": "Me manda sua cintura e o comprimento no WhatsApp.",
+    "textoNaTela": "Manda cintura e comprimento"
+   }
+  ],
+  "legenda": "Pediu o mesmo número e veio outra marca? Mesmo número não garante o mesmo caimento. Antes de vestir, confere a tabela da marca e manda a sua medida da cintura e do comprimento no WhatsApp.",
+  "dica": "Apoie o celular numa caixa fechada e grave de frente, sem cortar as duas etiquetas, para o close ficar claro sem precisar segurar a câmera.",
+  "nota": 7.1
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Mesma camisa, outra marca",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close em duas camisas brancas penduradas lado a lado numa arara, uma de cada marca.",
+    "fala": "Essa é a mesma camisa da outra marca?",
+    "textoNaTela": "Mesma peça, outra marca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mão puxa a etiqueta de tamanho das duas camisas e mostra as duas para a câmera, uma ao lado da outra.",
+    "fala": "Mesmo tamanho escrito nas duas.",
+    "textoNaTela": "Mesmo tamanho escrito"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano aberto: fita métrica mede a largura do ombro de cada camisa, uma depois da outra, sobre o balcão.",
+    "fala": "Essa tem o ombro mais largo. A outra cai mais justa.",
+    "textoNaTela": "Ombro mais largo nesta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "A camisa da primeira marca está vestida num manequim de costas. A pessoa puxa os lados da camisa para os lados, e o tecido fica folgado no ombro.",
+    "fala": "Por isso eu não troco uma pela outra sem medir.",
+    "textoNaTela": "Medir antes de trocar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Plano fechado das duas etiquetas de tamanho, depois a mão aponta para a tela.",
+    "fala": "Responde aqui no grupo com a marca que você usa e o tamanho.",
+    "textoNaTela": "Responde no grupo: marca e tamanho"
+   }
+  ],
+  "legenda": "Mesmo tamanho escrito não quer dizer mesmo ombro. Antes de trocar uma marca pela outra, mede a peça. Responde no grupo com a marca e o tamanho que você usa.",
+  "dica": "Deixe as duas camisas juntas no mesmo quadro, com a arara desfocada atrás. A diferença de ombro só aparece se as duas estiverem lado a lado.",
+  "nota": 7
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Na prateleira de baixo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano de cima: a pessoa agachada no estoque abre uma caixa de papelão na prateleira de baixo.",
+    "fala": "Achei a calça, na prateleira de baixo.",
+    "textoNaTela": "Na prateleira de baixo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "A mão tira a calça de dentro da caixa e mostra a etiqueta de tamanho para a câmera. A etiqueta é de outra marca.",
+    "fala": "Mas o número é de outra marca. Eu não sabia.",
+    "textoNaTela": "Mesmo número, outra marca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Calça da marca que a loja já tem, lado a lado com a calça da caixa. Fita métrica mede a cintura das duas.",
+    "fala": "Medi as duas na cintura. Uma era mais estreita.",
+    "textoNaTela": "Medir antes de pegar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "A calça da caixa de baixo vestida num manequim de costas, com a mão puxando a cintura para mostrar que ela segura.",
+    "fala": "Essa da caixa de baixo bateu na cintura. A de cima, não.",
+    "textoNaTela": "A de baixo era a certa"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Close na etiqueta de tamanho, depois a mão aponta para a câmera.",
+    "fala": "Me manda sua medida da cintura no WhatsApp.",
+    "textoNaTela": "Manda a cintura no WhatsApp"
+   }
+  ],
+  "legenda": "Achou a calça na prateleira de baixo e o número não era o da sua marca? Mede a cintura antes de pegar. Manda sua medida no WhatsApp e a gente confere com você.",
+  "dica": "Apoie o celular no chão da prateleira, de frente para a caixa, para o espectador ver o agachar e a etiqueta sem você segurar a câmera.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Pedi quarenta e dois e veio outro",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Lojista no estoque segura duas calças jeans iguais, de marcas diferentes, uma em cada mão, e vira as etiquetas de tamanho para a câmera.",
+    "fala": "Pedi quarenta e dois. Veio quarenta.",
+    "textoNaTela": "Pedi quarenta e dois. Veio quarenta."
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Veste a calça de quarenta e dois em frente ao espelho e força o zíper com as duas mãos, com cara de esforço.",
+    "fala": "Primeira vez, eu forço o zíper.",
+    "textoNaTela": "Fecha, mas não senta."
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pede a mesma marca de novo. Abre a caixa nova, tira a calça e segura a etiqueta de tamanho ao lado da que chegou antes.",
+    "fala": "Pedi de novo. Veio outra etiqueta.",
+    "textoNaTela": "Mesmo pedido, outra etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Para no balcão, pega a fita métrica e passa na própria cintura, olhando o número na fita.",
+    "fala": "Agora eu meço antes de pedir.",
+    "textoNaTela": "Mede antes de pedir"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Veste a calça medida, fecha o botão sem forçar, senta no banco da loja e levanta.",
+    "fala": "Medi, pedi, chegou. Fechou e sentei.",
+    "textoNaTela": "Medida na fita, serviu"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Pendura a calça errada e a calça medida lado a lado no balcão, com as etiquetas viradas para a câmera.",
+    "fala": "Uma veio errada. Essa veio certa.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Lojista de pé olha para a câmera e aponta para baixo, como quem indica o WhatsApp na tela.",
+    "fala": "Manda sua medida da cintura no WhatsApp.",
+    "textoNaTela": "Manda a medida da cintura"
+   }
+  ],
+  "legenda": "Pedi o número que eu uso e chegou outro. Por isso agora meço a cintura antes de pedir. Manda a sua medida no WhatsApp [seu número].",
+  "dica": "Apoie o celular numa caixa de sapato na altura da cintura e grave tudo de uma vez. Ninguém precisa filmar: a própria caixa segura o celular nas trocas de calça.",
+  "nota": 6
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Medida de cada marca",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio, a pessoa segura duas peças de marcas diferentes, uma em cada mão, olhando para a câmera.",
+    "fala": "Mesmo tamanho escrito, medida diferente de marca para marca.",
+    "textoNaTela": "Mesmo tamanho, medida diferente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close das duas etiquetas de tamanho lado a lado, ambas com a mesma letra. A mão aponta para a tabela impressa de cada marca.",
+    "fala": "As duas dizem M. A tabela de cada marca dá outra medida.",
+    "textoNaTela": "Mesma etiqueta, outra medida"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Peça estendida na mesa, fita métrica passada no ombro da peça. Depois a tabela da marca entra no quadro ao lado.",
+    "fala": "Passo a fita no ombro e leio a tabela. Esse é o tamanho.",
+    "textoNaTela": "Fita no ombro e tabela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close da peça virada do avesso, a costura do ombro à mostra. A mão passa o dedo pela linha.",
+    "fala": "E viro do avesso para ver o acabamento antes de vender.",
+    "textoNaTela": "Olha o avesso"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Plano médio, a pessoa segura a peça e aponta para a câmera.",
+    "fala": "Manda a marca e sua medida no WhatsApp [seu WhatsApp].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Mesmo tamanho escrito, medida diferente de marca para marca. Antes de vender, eu confiro a tabela de cada uma, passo a fita no ombro e viro a peça do avesso. Manda a marca e sua medida no WhatsApp [seu WhatsApp].",
+  "dica": "Grave com a janela às suas costas para a luz não estourar no rosto. Sem ajudante, apoie o celular numa caixa em plano médio e deixe as duas etiquetas na mesa antes de começar.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mesa com a caixa aberta. As mãos tiram duas peças de marcas diferentes de dentro e as colocam lado a lado.",
+    "fala": "Marcas diferentes, mesma caixa. Cada uma mede de um jeito.",
+    "textoNaTela": "Marcas diferentes, mesma caixa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close das duas etiquetas de tamanho encostadas na tabela impressa de cada marca. O dedo percorre a linha da medida.",
+    "fala": "Mesma letra nas duas. A tabela de cada marca dá outra medida.",
+    "textoNaTela": "Mesma letra, outra medida"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da peça virada do avesso, a costura à mostra. A mão passa o dedo pela linha e para na barra.",
+    "fala": "Viro do avesso e olho a costura. Essa vai para a caixa.",
+    "textoNaTela": "Vira do avesso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Gaveta aberta com calças dobradas, cada uma com etiqueta de número na frente. A mão pega uma e a mostra.",
+    "fala": "Calça fica em gaveta por número. Abro e acho o seu na hora.",
+    "textoNaTela": "Gaveta por número"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Plano médio, a pessoa segura a caixa fechada de frente para a câmera.",
+    "fala": "Responde aqui com a marca e o tamanho que procura.",
+    "textoNaTela": "Responde com marca e tamanho"
+   }
+  ],
+  "legenda": "Marcas diferentes na mesma caixa, e cada uma mede de um jeito. Antes de separar, confiro a tabela de cada marca, viro a peça do avesso e guardo calça por número. Responde aqui no grupo com a marca e o tamanho que você procura.",
+  "dica": "Na mesa perto da janela, deixe duas peças de marcas diferentes na caixa aberta e apoie o celular numa pilha de caixas para ficar com as duas mãos livres.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Medida, caimento e etiqueta da peça",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da etiqueta de tamanho costurada na peça, a mão segura a etiqueta na frente da câmera.",
+    "fala": "Medida na etiqueta não basta. Eu confiro na tabela.",
+    "textoNaTela": "Etiqueta não basta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Peça estendida numa mesa, fita métrica passada no ombro da peça. Depois a tabela impressa da marca entra no quadro ao lado.",
+    "fala": "Passo a fita no ombro e leio a tabela. Esse é o tamanho.",
+    "textoNaTela": "Fita no ombro e tabela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano médio de corpo inteiro. A pessoa vestida com a peça se vira de costas e a câmera mostra a barra até onde ela cai.",
+    "fala": "Agora de costas. A barra para na medida que a tabela indica.",
+    "textoNaTela": "De costas, a barra"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close da etiqueta de dentro da peça, com o nome da marca impresso. A mão vira a etiqueta para a câmera e mostra.",
+    "fala": "Essa etiqueta de dentro é da marca. Pode conferir.",
+    "textoNaTela": "Etiqueta da marca por dentro"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Plano médio, a pessoa para em pé com a peça e aponta para a câmera.",
+    "fala": "Me manda sua medida no WhatsApp [seu WhatsApp].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "[nome da peça]: a medida eu confiro na tabela da marca, não só na etiqueta. Mostro o caimento de costas e a etiqueta da marca por dentro. Me manda sua medida no WhatsApp [seu WhatsApp].",
+  "dica": "Sem ajudante, apoie o celular numa caixa em plano médio, estenda a peça numa mesa para a fita e grave o giro de costas em um take só, sem cortar.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Mãos dúvidas na tela",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de duas etiquetas de tamanho com o mesmo número, de marcas diferentes, seguradas lado a lado por uma mão sobre um balcão de loja.",
+    "fala": "Mesmo número, medida diferente.",
+    "textoNaTela": "Mesmo número, medida diferente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close da mão segurando a peça pelos ombros, em cabide, puxando de leve para baixo e soltando.",
+    "fala": "Como cai no corpo? Olha aqui.",
+    "textoNaTela": "Caimento"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da costura lateral da peça, com a mão puxando o tecido forte nos dois sentidos.",
+    "fala": "Essa é a costura. Puxa forte e vê se aguenta.",
+    "textoNaTela": "Costura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A peça contra a luz da janela, com a mão esticando o tecido para mostrar o que aparece por trás.",
+    "fala": "Contra a luz, dá pra ver se é transparente.",
+    "textoNaTela": "Transparência"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de uma fita métrica sobre o ombro da peça dobrada em cima de uma mesa.",
+    "fala": "Confere a tabela da marca antes de decidir.",
+    "textoNaTela": "Tabela de cada marca"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Loja ao fundo, a mão mostrando a tela do celular com a conversa aberta no WhatsApp.",
+    "fala": "Me chama no WhatsApp com o tamanho que você usa.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Caimento, costura, transparência e tamanho, uma dúvida por vez. Me chama no WhatsApp: [seu WhatsApp]",
+  "dica": "Grave a mão em close com luz de janela e narre a fala depois, no mesmo lugar, para não depender de outra pessoa.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho sem chute",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma fita métrica sobre o ombro de quem veste a peça, com a barra da peça aparecendo na lateral do quadro.",
+    "fala": "Antes de chutar o tamanho, mede isso.",
+    "textoNaTela": "Tamanho sem chute"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita métrica passando de ombro a ombro na peça vestida, com a câmera apoiada na altura do peito.",
+    "fala": "Mede de ombro a ombro. Depois compara com a tabela.",
+    "textoNaTela": "Ombro a ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Lojista vestindo a peça virando de costas, andando dois passos e sentando devagar numa cadeira.",
+    "fala": "Vira, anda, senta. Repuxou? Então não é essa medida.",
+    "textoNaTela": "Vira, anda, senta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Uma peça que já serve em casa, estendida sobre a cama, com a fita métrica passando por cima dela.",
+    "fala": "Sem fita? Mede uma peça sua que já serve.",
+    "textoNaTela": "Use uma peça sua"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da etiqueta de tamanho costurada na gola, com o dedo apontando para o número.",
+    "fala": "A etiqueta diz o número. A tabela diz a medida.",
+    "textoNaTela": "Número ou medida"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Loja ao fundo, a mão segurando o celular com a conversa do WhatsApp aberta na tela.",
+    "fala": "Me manda a sua medida no WhatsApp que a gente acerta.",
+    "textoNaTela": "Manda sua medida"
+   }
+  ],
+  "legenda": "Tamanho sem chute: mede ombro a ombro e compara com a tabela da marca. Manda sua medida no WhatsApp: [seu WhatsApp]",
+  "dica": "Apoie o celular numa caixa na altura do ombro para filmar a fita, e grave a volta da peça sem precisar de ajuda.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "De fora para dentro",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Lojista de frente para o celular, segurando a peça aberta na altura do peito, com a frente voltada para a câmera.",
+    "fala": "Olha por fora, que é o que todo mundo vê.",
+    "textoNaTela": "Por fora"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do tecido da frente, com a mão alisando a superfície para mostrar a cor e a trama.",
+    "fala": "Por fora, cor e tecido. É o que o cliente vê primeiro.",
+    "textoNaTela": "Cor e tecido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da peça virada do avesso, com a gola e a costura aparecendo por dentro.",
+    "fala": "Agora vira. Olha a costura da gola por dentro.",
+    "textoNaTela": "Por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão puxando a costura lateral do avesso e soltando, com a costura à vista.",
+    "fala": "Puxa a lateral. Se abrir, não serve pra revender.",
+    "textoNaTela": "Puxa a lateral"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Lojista vestindo a peça de frente para o celular, depois girando devagar para mostrar as costas.",
+    "fala": "No corpo, a peça mostra o caimento. Gira e confere.",
+    "textoNaTela": "No corpo"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Lojista de frente para o celular, com a peça dobrada numa das mãos e a outra mão apontando para baixo.",
+    "fala": "Quer outra peça? Responde no grupo com o tamanho.",
+    "textoNaTela": "Responde no grupo"
+   }
+  ],
+  "legenda": "Peça de [tipo de peça] vista por fora e por dentro. Quer ver outra? Responde no grupo.",
+  "dica": "Apoie o celular em algo firme para a fala sair sem tremer, grave os closes separados e encaixe depois.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Etiqueta antes de fechar",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mesa de envio. Duas peças de marcas diferentes, dobradas, com a etiqueta de tamanho virada para a câmera. Mão aponta de uma para a outra.",
+    "fala": "Essa etiqueta é igual a essa?",
+    "textoNaTela": "Duas marcas, mesmo número"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas duas etiquetas lado a lado. Dedo passa devagar sobre o número de cada uma.",
+    "fala": "Pode não ser. Cada marca faz a sua tabela.",
+    "textoNaTela": "Tabela muda de marca"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão pega o pedido impresso e confere, linha por linha, com a etiqueta da peça.",
+    "fala": "Por isso eu confiro cada etiqueta com o pedido.",
+    "textoNaTela": "Confere etiqueta com o pedido"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça conferida entra na caixa com a etiqueta virada para cima. Mão fecha a caixa e passa a fita.",
+    "fala": "Só fecha a caixa quando bate.",
+    "textoNaTela": "Só fecha quando bate"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Caixas fechadas empilhadas na prateleira, com nome e endereço tapados com fita. Câmera passa devagar pela pilha.",
+    "fala": "Essa semana já saíram [quantidade de pedidos] caixas assim.",
+    "textoNaTela": "Caixas conferidas na semana"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista olha para a câmera e aponta para a etiqueta de uma peça na mesa, sem pegar o celular.",
+    "fala": "Me fala a marca e o número que você veste.",
+    "textoNaTela": "Manda marca e número"
+   }
+  ],
+  "legenda": "Mesmo número na etiqueta, marcas diferentes. Conferimos cada peça com o pedido antes de fechar a caixa. Manda a marca e o número que você veste no WhatsApp.",
+  "dica": "Só grave a conferência se ela acontecer de verdade no seu envio; tape nome e endereço com fita e preencha a quantidade só com número real.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Mesmo número, duas marcas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mãos sobre mesa clara. Duas calças dobradas, com a etiqueta de cada uma visível: [marca A] de um lado, [marca B] do outro.",
+    "fala": "Mesmo número, marcas diferentes.",
+    "textoNaTela": "[marca A] e [marca B]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita métrica na cintura da primeira calça e depois na da segunda, mãos medindo com calma.",
+    "fala": "Mede a cintura de cada uma.",
+    "textoNaTela": "Medida da cintura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na etiqueta de cada calça. Dedo aponta para o número impresso em cada uma.",
+    "fala": "A etiqueta diz o mesmo número, mas a medida pode não bater.",
+    "textoNaTela": "Mesmo número na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close com a fita encostada na barra das duas calças, mostrando onde ela para em cada uma.",
+    "fala": "Olha onde a fita para em cada uma.",
+    "textoNaTela": "Onde a fita para"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos dobram as duas calças e guardam cada uma em uma caixa separada.",
+    "fala": "Por isso a sua medida decide a marca, não o número.",
+    "textoNaTela": "A medida decide a marca"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mãos com as duas calças dobradas. Câmera fecha no conteúdo da caixa.",
+    "fala": "Qual marca você veste? Me fala no WhatsApp.",
+    "textoNaTela": "Me fala a marca no WhatsApp"
+   }
+  ],
+  "legenda": "Mesmo número na etiqueta, medida que pode mudar de uma marca para outra. Mede antes de escolher. Qual marca você veste? Me fala no WhatsApp.",
+  "dica": "Grave com duas peças que você tem de verdade, do mesmo número, e mostre a fita só onde ela para; se as medidas baterem, troque o roteiro.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Print que ela mandou",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Lojista de frente, celular na mão com a tela virada para a câmera, olhando direto para a lente.",
+    "fala": "Ela perguntou isso, eu respondi aqui.",
+    "textoNaTela": "Pergunta de cliente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Celular apoiado em uma caixa, mostrando o print da mensagem com o nome coberto: [mensagem da cliente].",
+    "fala": "Leio como ela escreveu, sem mudar nada.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close curto na peça. Mão aponta para o ponto citado na mensagem: [detalhe que ela citou].",
+    "fala": "É esse ponto que ela perguntou.",
+    "textoNaTela": "O ponto da dúvida"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta de tamanho presa na peça, dedo sobre o número.",
+    "fala": "O número está aqui, pode conferir na mão.",
+    "textoNaTela": "Número à vista"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Lojista volta ao plano de frente, peça na mão, sem mostrar a tela.",
+    "fala": "Se sua dúvida for troca, me conta que eu explico [regra de troca].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista de frente, peça na mão, aponta para a tela do celular com o grupo aberto.",
+    "fala": "Manda sua dúvida no grupo ou no privado.",
+    "textoNaTela": "Dúvida no grupo ou privado"
+   }
+  ],
+  "legenda": "Print de cliente, com autorização dela e nome coberto. Manda sua dúvida no grupo ou no privado.",
+  "dica": "Só use o print se a cliente tiver autorizado por escrito e o nome estiver coberto; sem isso, troque a tela por uma peça no corpo e fale só do detalhe.",
+  "nota": 6.1
+ }
+]

@@ -1,0 +1,698 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido de revenda montado na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano de cima, mesa de madeira. Mão pega um collant preto dobrado e coloca na pilha. Câmera parada no centro da mesa.",
+    "fala": "Monta comigo esse pedido de collant para revenda.",
+    "textoNaTela": "Pedido para revenda"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na mão esticando a malha de um collant na luz da janela, depois soltando e vendo a malha voltar.",
+    "fala": "Puxa, estica, volta. A aluna olha isso antes de experimentar.",
+    "textoNaTela": "Estica e volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão pega uma meia de dança e mostra o elástico do pé em close, com a sapatilha ao lado.",
+    "fala": "Elástico do pé e cor da sapatilha. Esse motivo vende na aula.",
+    "textoNaTela": "Cor da sapatilha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão coloca uma saia de tule na pilha, ao lado de uma sapatilha de ponta, e ajeita a pilha.",
+    "fala": "Tule para ensaio e recital. Cada peça entra com um motivo curto.",
+    "textoNaTela": "Um motivo por peça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesa cheia. Câmera sobe devagar e mostra um papel com a condição escrita à mão.",
+    "fala": "O pedido mínimo é [quantidade mínima] peças. A condição é [condição].",
+    "textoNaTela": "Mínimo [quantidade mínima]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular apoiado na caixa, mão aponta para o papel com a condição.",
+    "fala": "Me chama no WhatsApp com a quantidade da sua turma.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido para revenda de dança: collant, meia, tule e sapatilha. Mínimo de [quantidade mínima] peças, condição: [condição]. Chama no WhatsApp.",
+  "dica": "Apoie o celular numa caixa de pedido e grave sozinha. Se alguém da loja aparecer no quadro, corte a cena e refaça só com as mãos.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão direita segura um collant rosa, mão esquerda segura um collant preto, os dois erguidos na frente da câmera.",
+    "fala": "Turma de quinta, rosa ou preto? Condição pras duas: [condição].",
+    "textoNaTela": "Rosa ou preto?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close do collant rosa encostado na sapatilha rosa da turma, sob luz da janela.",
+    "fala": "O rosa bate com a sapatilha da turma.",
+    "textoNaTela": "Bate com a sapatilha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na mão puxando a gola de helanca do collant preto e soltando, a gola volta no lugar.",
+    "fala": "Puxa a gola do preto. Volta na hora, segura a aula.",
+    "textoNaTela": "A gola volta na hora"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "As duas peças lado a lado sobre a mesa, a mão aponta a etiqueta de cada uma.",
+    "fala": "Rosa combina com a sapatilha. Preto segura a gola.",
+    "textoNaTela": "Rosa combina, preto segura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A pessoa ergue as duas peças alternando, uma em cada mão, olhando para a câmera.",
+    "fala": "Você escolhe: a direita ou a esquerda.",
+    "textoNaTela": "Direita ou esquerda"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A mão aponta para o celular apoiado, a tela mostra o grupo da turma.",
+    "fala": "Escreve no grupo: rosa ou preto?",
+    "textoNaTela": "Rosa ou preto no grupo"
+   }
+  ],
+  "legenda": "Rosa ou preto? Vota no grupo. Condição pras duas: [condição].",
+  "dica": "Apoie o celular numa pilha de caixas com a janela do lado, sem ninguém filmando, e deixe a sapatilha no quadro.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Preço depois das três coisas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano fechado, duas mãos seguram uma meia de dança esticada na frente da câmera.",
+    "fala": "Antes do preço, olha três coisas dessa meia de dança.",
+    "textoNaTela": "Três coisas antes do preço"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa o elástico do pé em close, depois solta.",
+    "fala": "Primeiro, o elástico do pé. É o que a aluna sente no alongamento.",
+    "textoNaTela": "Primeiro, o elástico"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão estica a malha do tecido em close e deixa voltar.",
+    "fala": "Segundo, a malha. Puxa e vê como ela volta.",
+    "textoNaTela": "Segundo, a malha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Meia ao lado de uma sapatilha em luz natural, mão aproxima as duas.",
+    "fala": "Terceiro, a cor. Põe ao lado da sapatilha da turma.",
+    "textoNaTela": "Terceiro, a cor"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Papel escrito à mão com o preço, colocado do lado da meia. Mão aponta para o papel.",
+    "fala": "Agora sim, o preço: [seu preço].",
+    "textoNaTela": "[seu preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Celular apoiado numa caixa, mão segura um papel com os tamanhos: [tamanhos disponíveis].",
+    "fala": "Me fala o tamanho e a cor no WhatsApp.",
+    "textoNaTela": "Tamanho e cor no WhatsApp"
+   }
+  ],
+  "legenda": "Meia de dança: elástico do pé, malha e cor da sapatilha. Preço: [seu preço]. Tamanhos: [tamanhos disponíveis]. Tamanho e cor no WhatsApp.",
+  "dica": "Não mostre rosto: grave só mãos e peças e grave a narração depois, em outro momento, longe do barulho da loja.",
+  "nota": 6
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Collant narrando a própria vida",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Mão tira um collant dobrado do fundo de uma mochila de aula, ao lado de uma sapatilha de cetim. Sem rosto.",
+    "fala": "Me guardaram no fundo da mochila, junto da sapatilha.",
+    "textoNaTela": "No fundo da mochila"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Collant esticado com as duas mãos contra a luz da janela, bem perto da câmera.",
+    "fala": "Toda aula me puxam no alongamento. Eu volto no lugar.",
+    "textoNaTela": "Puxa no alongamento"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa o tecido, estica e solta. A peça volta à forma e assenta sobre a mesa.",
+    "fala": "Puxa, solta, e fico do jeito que eu era.",
+    "textoNaTela": "Estica e volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta presa na costura. A mão gira a etiqueta para a câmera.",
+    "fala": "Eu saio por [seu preço]. Vale a aula.",
+    "textoNaTela": "[seu preço]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Collant dobrado volta para dentro da mochila, junto da sapatilha.",
+    "fala": "Amanhã eu volto nessa mochila, de propósito.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Collant encostado numa sapatilha de cetim sobre a mesa, para comparar a cor com a luz do dia.",
+    "fala": "Me chama no WhatsApp com a cor da sua sapatilha.",
+    "textoNaTela": "Manda a cor no WhatsApp"
+   }
+  ],
+  "legenda": "Collant de dança para a aula. Manda no WhatsApp a cor da sua sapatilha e a quantidade.",
+  "dica": "Grave só as mãos, a peça e a janela, sem rosto. A narração entra depois, gravada sozinho em lugar silencioso da loja, e encaixa sobre as imagens.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Meia de dança: três tentativas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nos pés de quem está sentado no chão da sala, com a meia de dança. Ao esticar a perna para o alongamento, a meia escorrega do calcanhar até a dobra do pé.",
+    "fala": "Meia que desce no meio da aula.",
+    "textoNaTela": "Meia que desce na aula"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pé dentro da sapatilha, close numa meia de algodão. Ela desce devagar pelo tornozelo até enrolar no calcanhar.",
+    "fala": "Tentativa um: a de algodão. Enrolou no calcanhar.",
+    "textoNaTela": "Tentativa um: algodão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Perna esticada na frente da câmera, meia grossa de elástico largo. Uma marca vermelha do elástico aparece na canela.",
+    "fala": "Tentativa dois: a grossa. Marcou a canela inteira.",
+    "textoNaTela": "Tentativa dois: grossa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa a malha fina de dança na altura do tornozelo, estica e solta. O tecido volta sozinho e assenta no pé.",
+    "fala": "Tentativa três: essa. Eu puxo, ela volta no lugar.",
+    "textoNaTela": "Puxa e volta no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "A perna sobe e desce duas vezes. A meia continua no pé.",
+    "fala": "Subiu, desceu, ficou no pé.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Meia dobrada na palma da mão, a câmera aproxima na etiqueta de preço.",
+    "fala": "Sai por [seu preço].",
+    "textoNaTela": "[seu preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista olha para a câmera com a meia na mão, sem cortar o rosto.",
+    "fala": "Me chama no WhatsApp com a cor da sua sapatilha.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Meia que desce na aula não ajuda ninguém. Esta é a que a gente mostra no vídeo. Chama no WhatsApp com a cor da sua sapatilha.",
+  "dica": "Grave com a própria perna sentada no chão, para não aparecer outra pessoa. Apoie o celular numa caixa de sapatilha e corte entre uma tentativa e outra, sem segundo aparelho.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia com a peça",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano fixo do corpo inteiro. A pessoa veste a peça e senta no chão de pernas cruzadas, depois levanta, sem corte. A gola fica no lugar.",
+    "fala": "Sento no chão e levanto com ela.",
+    "textoNaTela": "Sentar e levantar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesmo plano fixo. A pessoa vira de costas devagar e para. A câmera mostra a costura das costas plana, sem puxar.",
+    "fala": "Viro de costas. Ela não puxa nem marca a costura.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesmo plano fixo. A pessoa anda até a porta, volta e para perto do celular, sem corte.",
+    "fala": "Ando até a porta e volto. Ainda está no lugar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesmo plano fixo. A pessoa se agacha para pegar uma caixa do chão e levanta. A peça não aperta nem marca a barriga.",
+    "fala": "Agacho pra pegar a caixa do chão. Não aperta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mesmo plano fixo. A pessoa levanta o braço para pegar algo alto e volta a posição. A malha estica e volta, visível no quadro.",
+    "fala": "Levanto o braço pra pegar a caixa de cima. Ela volta.",
+    "textoNaTela": "Estica e volta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Ela sai do plano fixo, pega o celular e olha para a câmera, com a peça no corpo.",
+    "fala": "Me diz o tamanho e a cor no WhatsApp.",
+    "textoNaTela": "Tamanho e cor no WhatsApp"
+   }
+  ],
+  "legenda": "Teste do dia a dia com a [nome da peça]: sentar, virar, andar, agachar e levantar o braço, tudo sem corte. Quer saber tamanho e cor? Manda no WhatsApp.",
+  "dica": "Use um tripé ou uma pilha de livros para o celular, num plano que pegue o corpo inteiro, e mantenha o mesmo ângulo nas cinco ações. Se uma ação der errado, grave a ação inteira de novo, sem cortar no meio.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Malha, meia e tule em teste",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mão segurando o collant pela gola e puxando a malha devagar contra a janela. A luz do dia atrás do tecido aparece no quadro desde o primeiro frame.",
+    "fala": "Puxo a malha contra a luz antes de vender.",
+    "textoNaTela": "Contra a luz"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mesma janela, plano fechado na malha. A mão estica o tecido até o limite e segura. A luz não aparece do outro lado do tecido esticado.",
+    "fala": "Esticada assim, a luz não passa pela malha.",
+    "textoNaTela": "Luz não passa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Plano de cima sobre a mesa, com a meia de dança encostada na sapatilha na mesma luz da janela. A câmera fica parada e mostra as duas peças lado a lado.",
+    "fala": "Encosto a meia na sapatilha. Na luz do dia, o tom bate.",
+    "textoNaTela": "Mesmo tom na luz do dia"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Folha de papel branco sobre a mesa. A palma da mão passa pela borda do tule do figurino, depois a folha é levantada e mostrada limpa, sem pó e sem fios.",
+    "fala": "Passo a mão no tule em cima do papel. Nada solta.",
+    "textoNaTela": "Papel branco sem pó"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Ela segura a meia ao lado da sapatilha, olha para a câmera e fica parada, sem mexer nas mãos.",
+    "fala": "Me diz a cor da sua sapatilha no WhatsApp.",
+    "textoNaTela": "Cor da sapatilha no WhatsApp"
+   }
+  ],
+  "legenda": "Três testes que dá pra ver no vídeo: malha contra a luz, meia ao lado da sapatilha e tule sobre papel branco. Qual a cor da sua sapatilha? Manda no WhatsApp.",
+  "dica": "Apoie o celular numa caixa ou pote na altura da janela, sem ninguém segurando. Faça os três testes com a mesma peça que você vai vender, e se a malha ou o tule não passar no teste, não grave essa cena.",
+  "nota": 6.8
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Antes de vender: o teste da peça",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de cima, mão puxando o elástico de uma meia-calça esticada sobre a palma. A mão ocupa metade do quadro e a luz da janela entra de lado.",
+    "fala": "Antes de vender uma meia, eu faço isso.",
+    "textoNaTela": "Antes de vender, eu testo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio, a pessoa olha para a câmera segurando a meia pela ponta do elástico. Ela aponta com o dedo a parte que segura a barriga.",
+    "fala": "Primeiro o elástico. Tem que segurar sem marcar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do elástico esticado entre dois dedos. Ela solta e o elástico volta sozinho ao tamanho normal.",
+    "fala": "Estico, solto, e ele volta sem ficar frouxo.",
+    "textoNaTela": "Estica e volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da costura do collant. A peça é virada do avesso sobre a mesa e a câmera mostra a costura plana, sem ponta solta.",
+    "fala": "Depois a costura. Viro do avesso e olho ponta solta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa segura a malha de frente para a janela. A luz passa pelo tecido e o quadro mostra que ele não fica transparente.",
+    "fala": "Contra a luz. Se aparecer a mão do outro lado, não sai.",
+    "textoNaTela": "Contra a luz, sem transparência"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano do corpo inteiro, a pessoa veste a peça, agacha e levanta. Câmera fixa, sem corte no meio do movimento.",
+    "fala": "Agacho e levanto. Se a meia desce, eu não mando.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Ela volta para a câmera, com a peça dobrada na mão, e aponta para baixo, onde está escrito o contato.",
+    "fala": "Chama no WhatsApp e diz o tamanho.",
+    "textoNaTela": "Fala no WhatsApp: [seu número]"
+   }
+  ],
+  "legenda": "Antes de vender uma peça, eu testo elástico, costura e malha contra a luz. Quer saber o que eu olho? Chama no WhatsApp: [seu número].",
+  "dica": "Apoie o celular num livro na mesma altura da peça e deixe a luz da janela de lado. Grave cada close separado, sem outra pessoa: a mão que segura a peça é a sua, e o celular fica parado.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Dúvidas na mão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close das mãos puxando o elástico de uma meia de dança sobre uma mesa branca. Sem rosto, só mãos e a peça.",
+    "fala": "Vai puxar no alongamento. Vê o que acontece.",
+    "textoNaTela": "A meia desce na aula?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na frente de um collant com a luz da janela atrás. A mão puxa o tecido até esticar e mostra que a luz não atravessa.",
+    "fala": "Puxa até esticar. Com a luz atrás, não fica transparente.",
+    "textoNaTela": "O tecido transparece?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do avesso do collant. Um dedo passa devagar sobre a costura interna e ela fica lisa.",
+    "fala": "Avesso para cima. Passa o dedo na costura: ela fica lisa.",
+    "textoNaTela": "A costura marca?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Saia de tule sobre uma folha de papel branco. A mão sacode a saia e o que cai aparece no papel.",
+    "fala": "Sacode sobre o papel. O que cai, aparece aqui.",
+    "textoNaTela": "Solta pó?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Meia e sapatilha lado a lado sobre piso claro, com luz do dia. Close na cor das duas juntas.",
+    "fala": "Do lado da sapatilha, a cor aparece como é.",
+    "textoNaTela": "Mesma cor da sapatilha?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão fecha uma caixa sobre a mesa, depois para no quadro com a caixa na mão.",
+    "fala": "Manda no WhatsApp a peça que você quer ver na mão: [seu WhatsApp].",
+    "textoNaTela": "Manda no WhatsApp"
+   }
+  ],
+  "legenda": "Três dúvidas que todo mundo tem antes de comprar collant, meia ou saia de tule, respondidas com a peça na mão. Chama no WhatsApp para ver a peça.",
+  "dica": "Grave as mãos primeiro e a voz depois, sentado perto da mesa com o celular na mesma posição, para a fala bater com cada close sem precisar de outra pessoa.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "De fora para dentro",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio de frente. A pessoa veste um collant preto, com o celular apoiado numa caixa, e olha para a câmera.",
+    "fala": "Todo collant parece igual na foto. Vou mostrar o avesso.",
+    "textoNaTela": "Olha o avesso"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da lateral do collant. A mão puxa a lateral e solta.",
+    "fala": "Puxo a lateral. Ele volta na forma.",
+    "textoNaTela": "Puxa e volta?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A pessoa vira a peça do avesso e aproxima a câmera da costura interna.",
+    "fala": "Agora o avesso. A costura fica pra dentro.",
+    "textoNaTela": "Costura pra dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do pé com a meia no tornozelo. A mão aperta o elástico, solta e o elástico volta.",
+    "fala": "Aperta e solta. A meia volta pro lugar.",
+    "textoNaTela": "Elástico do pé"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Saia de tule sobre papel branco. A pessoa sacode a saia e a câmera mostra o papel.",
+    "fala": "Sacode em cima do papel. O que cai, aparece.",
+    "textoNaTela": "Tule solta pó?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A pessoa olha para a câmera com a peça na mão e abaixa a peça no fim.",
+    "fala": "Manda no grupo a peça que você quer ver por dentro.",
+    "textoNaTela": "Manda no grupo"
+   }
+  ],
+  "legenda": "Todo collant parece igual na foto. Mostrei o avesso, a lateral e o elástico. Manda no grupo a peça que você quer ver por dentro.",
+  "dica": "Você grava sozinho: apoie o celular numa caixa, faça o plano médio, depois encoste o celular no tecido para o close, sempre com a mesma luz de lado.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Tamanho sem chute",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Da cintura para baixo, de frente para o espelho, com o collant vestido. A mão puxa o quadril da peça.",
+    "fala": "A tabela não mostra como a peça senta. Olha.",
+    "textoNaTela": "Tabela não mostra tudo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita métrica passando por cima da peça na altura da cintura, a mão livre segura a ponta.",
+    "fala": "Fita na cintura, sem apertar.",
+    "textoNaTela": "Meça a cintura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita métrica na altura do quadril, na parte mais larga, com a câmera firme no espelho.",
+    "fala": "Agora o quadril, na parte mais larga.",
+    "textoNaTela": "Agora o quadril"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A pessoa agacha devagar e senta no chão em frente ao espelho. A peça acompanha o movimento.",
+    "fala": "Agora sento. Se a peça segura, o tamanho está certo.",
+    "textoNaTela": "Senta e a peça fica"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "De costas no espelho, a pessoa estica o braço para frente e o tecido acompanha sem repuxar.",
+    "fala": "Vira, estica o braço. Tecido que estica e volta.",
+    "textoNaTela": "Estica e volta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A mão guarda a fita e a pessoa para de frente para a câmera com a fita na mão.",
+    "fala": "Manda sua medida de cintura e quadril no WhatsApp: [seu WhatsApp].",
+    "textoNaTela": "Manda sua medida"
+   }
+  ],
+  "legenda": "Mede a cintura e o quadril antes de pedir. Manda sua medida no WhatsApp e a gente confere com você.",
+  "dica": "Como suas duas mãos vão estar ocupadas, apoie o celular numa caixa no chão, de frente para o espelho, e grave a medida e o movimento na mesma sessão, sem parar para ajustar a luz.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça já usada",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Câmera de cima. Duas mãos colocam um collant novo e um usado lado a lado sobre a mesa.",
+    "fala": "Uma delas já foi usada há [tempo de uso]. Adivinha qual.",
+    "textoNaTela": "Nova ou usada?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na gola do collant novo, depois na gola do usado, na mesma luz.",
+    "fala": "Olha a gola das duas, uma do lado da outra.",
+    "textoNaTela": "Gola lado a lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close no elástico do pé de uma meia de dança, dedo puxando e soltando.",
+    "fala": "Agora o elástico. Puxa e solta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na costura lateral do collant usado, depois do novo, com a mão virando a peça.",
+    "fala": "E a costura, na lateral, de perto.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos dobrando as duas peças juntas em cima da mesa.",
+    "fala": "O que ficou depois de [tempo de uso] está aqui, você compara.",
+    "textoNaTela": "Compara e decide"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 3,
+    "imagem": "Peça usada na mão, câmera parada na altura do peito.",
+    "fala": "Manda o tamanho e a cor que você usa.",
+    "textoNaTela": "Manda tamanho e cor"
+   }
+  ],
+  "legenda": "Duas peças lado a lado, uma usada há [tempo de uso]. Compara e manda o tamanho e a cor que você usa.",
+  "dica": "Use uma peça que você realmente usou na sua aula; a marca de uso aparece no close e não dá para fingir.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Câmera de cima, mesa de envio. Mão dobra um collant e encaixa na caixa, sem mostrar etiqueta com nome.",
+    "fala": "Esse collant sai daqui hoje para [cidade].",
+    "textoNaTela": "Pedido saindo hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Câmera passa devagar pela pilha de caixas fechadas e etiquetadas na mesa, com a mão tapando os nomes.",
+    "fala": "Hoje são [quantidade de pedidos] pedidos separados aqui.",
+    "textoNaTela": "Caixas fechadas hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na mão puxando uma meia de dança da caixa e esticando o elástico do pé contra a luz da janela.",
+    "fala": "Olha a cor da meia ao lado da sapatilha.",
+    "textoNaTela": "Cor confere com a sapatilha"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas mãos dobrando uma saia de tule em cima da mesa, depois colocando na caixa.",
+    "fala": "Tule dobrado com cuidado para não riscar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da fita sendo passada e cortada sobre a caixa, depois a etiqueta colada.",
+    "fala": "Fecha, etiqueta e vai para a sua turma.",
+    "textoNaTela": "Da mesa para a aula"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Câmera parada na caixa fechada, a mão deixa ela na pilha.",
+    "fala": "Manda o tamanho da sua turma no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido saindo hoje da mesa de envio. Manda o tamanho da sua turma no WhatsApp.",
+  "dica": "Grave só em dia de envio real e tape o nome e o endereço de cada etiqueta antes de a câmera passar por elas.",
+  "nota": 5.8
+ }
+]

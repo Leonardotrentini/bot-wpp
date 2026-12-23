@@ -1,318 +1,1067 @@
 [
-  {
-    "tipo": "oferta",
-    "destino": "anuncio",
-    "titulo": "Tricô com ventilador ligado",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Ventilador girando em primeiro plano. Atrás, você dobra um tricô e enxuga a testa com o braço.",
-        "fala": "Ventilador no máximo, e eu embalando tricô pra lojista.",
-        "textoNaTela": "Tá calor. É de propósito"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "A mão escreve o preço num papel e coloca em cima da pilha de tricôs.",
-        "fala": "É agora que eu fecho a lista do frio, por [preço antecipado] a peça.",
-        "textoNaTela": "Preço de quem adianta"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Um caderno com a lista de modelos e quantidades. A caneta risca uma linha.",
-        "fala": "Com o pedido na mão, eu sei quanto separar. Por isso faço mais barato.",
-        "textoNaTela": "O motivo do preço"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Você para com um cardigan na mão e encara a câmera.",
-        "fala": "E se não esfriar? Começa pelo cardigan.",
-        "textoNaTela": "O medo de todo lojista"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Cardigan aberto no manequim, por cima de uma regata.",
-        "fala": "Aberto, em cima de regata, serve até em dia morno.",
-        "textoNaTela": "Não depende de geada"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Ao lado da pilha de cardigans, coloque uma pilha menor de gola alta.",
-        "fala": "A gola alta entra depois, em pilha menor.",
-        "textoNaTela": "Risco menor"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Junte modelos diferentes numa caixa aberta, com um calendário do lado.",
-        "fala": "Mínimo de [quantidade], pode misturar, e entrego em [data].",
-        "textoNaTela": "Antes da estação"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "Você fecha a caixa com fita e aponta para o celular.",
-        "fala": "Chama no WhatsApp e escreve LISTA que eu te mando os modelos.",
-        "textoNaTela": "Escreva LISTA"
-      }
-    ],
-    "legenda": "Lojista: a lista do frio está aberta, por [preço antecipado] a peça. Escreve LISTA que eu mando os modelos.",
-    "dica": "Grave num dia quente de verdade. O motivo do preço, a mistura de modelos e a data precisam ser os da sua loja: se algum não for, troque a frase antes de gravar.",
-    "nota": 9.3
-  },
-  {
-    "tipo": "humor",
-    "destino": "grupo",
-    "titulo": "Virei arara",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Você entra pela porta da loja com gorro, cachecol e várias blusas, mal conseguindo baixar os braços.",
-        "fala": "Saí de casa às seis da manhã, pronta pra neve.",
-        "textoNaTela": "Fazia um ventinho"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Celular apoiado, você parada no mesmo lugar. A cada corte, uma peça sai do corpo e vai para o braço.",
-        "fala": "Às dez, já tinha tirado o casaco, o colete e o cachecol.",
-        "textoNaTela": "O sol chegou"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Você de camiseta, com o braço esticado, coberto por uma montanha de roupa.",
-        "fala": "Meio-dia, eu era um cabide com perna.",
-        "textoNaTela": "Cadê o frio?"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Você encosta ao lado de uma arara, com o braço na mesma altura dela, e fecha os olhos.",
-        "fala": "Encostei aqui só pra descansar.",
-        "textoNaTela": "Um minutinho"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "A mão de uma cliente puxa um casaco do seu braço e procura a etiqueta.",
-        "fala": "Moça, este aqui tem no M?",
-        "textoNaTela": "..."
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Mesma porta, outra roupa: você entra só de camiseta e cardigan da loja, com as mãos livres.",
-        "fala": "No outro dia, vim com um cardigan só.",
-        "textoNaTela": "Aprendi"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Você amarra o cardigan nos ombros, passa pela arara e pisca para ela.",
-        "fala": "Esquentou, foi pro ombro. Ninguém mais me pede tamanho.",
-        "textoNaTela": "Mãos livres"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 4,
-        "imagem": "Cardigans de várias cores na arara. Seu braço esticado aparece no meio deles.",
-        "fala": "Qual cor vai no seu ombro? Responde aqui que eu separo.",
-        "textoNaTela": "Sua cor?"
-      }
-    ],
-    "legenda": "Um cardigan no ombro ou o armário inteiro no braço. Qual cor eu separo pra você?",
-    "dica": "Tudo se grava na loja, com o celular apoiado no mesmo lugar. Exagere na montanha de roupa. Na pergunta do tamanho, fique imóvel um segundo olhando para a câmera. Uma colega faz a mão da cliente.",
-    "nota": 9.2
-  },
-  {
-    "tipo": "diferenciais",
-    "destino": "anuncio",
-    "titulo": "Se é acrílico, é acrílico",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 3,
-        "imagem": "A mão vira a gola do tricô e puxa a etiqueta interna até encher a tela.",
-        "fala": "Se for acrílico, eu vou te falar acrílico.",
-        "textoNaTela": "Comprando tricô pelo celular?"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "O dedo corre embaixo da linha da composição, com a etiqueta em foco.",
-        "fala": "Nesta aqui tá escrito [composição]. É isso que eu te vendo.",
-        "textoNaTela": "Pode ler comigo"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Encoste a peça na lateral do seu pescoço.",
-        "fala": "Agora no pescoço, que é onde tricô que pinica se entrega.",
-        "textoNaTela": "Pele sem nada por baixo"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Esfregue de leve, afaste a peça e mostre a pele de perto.",
-        "fala": "Esfreguei, e a pele não ficou marcada.",
-        "textoNaTela": "Sem filtro"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "A bolsa no ombro raspa na lateral do tricô. O dedo aponta o lugar.",
-        "fala": "Bolinha pode dar aqui, onde a bolsa raspa. Eu aviso antes.",
-        "textoNaTela": "Troque a bolsa de lado"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Passe a mão fechada por dentro do punho, vista a manga e mostre ele encostado no pulso.",
-        "fala": "O punho passou pela mão fechada e fechou de novo no pulso.",
-        "textoNaTela": "Sem sobrar"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "Vários tricôs na mesa, com as etiquetas viradas para fora.",
-        "fala": "Me chama no WhatsApp e pede a etiqueta da peça que você gostou.",
-        "textoNaTela": "Peça a etiqueta"
-      }
-    ],
-    "legenda": "Antes de comprar tricô, peça a etiqueta. Eu mando a da peça que você escolher.",
-    "dica": "Leia o que está na etiqueta, sem arredondar. Teste antes: se a pele marcar ou o punho ficar largo, escolha outra peça ou conte o que aconteceu.",
-    "nota": 9.1
-  },
-  {
-    "tipo": "detalhes",
-    "destino": "produto",
-    "titulo": "A manga que não embola",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "Braço com a jaqueta vestida, bem de perto: o cotovelo faz um calombo. A outra mão entra pelo punho da jaqueta, puxa a manga da blusa grossa e ela não desce.",
-        "fala": "Sabe a blusa que embola no cotovelo dentro da jaqueta?",
-        "textoNaTela": "Que agonia"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Agora com o tricô: o braço entra de uma vez na mesma jaqueta e a mão alisa a manga.",
-        "fala": "Com este tricô, o braço entrou e a manga ficou lisa.",
-        "textoNaTela": "Mesma jaqueta"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Feche a jaqueta e cruze os braços, de frente para a câmera.",
-        "fala": "Jaqueta fechada, e o braço continua livre.",
-        "textoNaTela": "Sem virar boneco de neve"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Tire a jaqueta. Close no punho do tricô: a mão estica bem e solta.",
-        "fala": "Punho de tricô costuma ficar frouxo. Este aqui, ó, volta. O fio é [composição].",
-        "textoNaTela": "Punho que não fica frouxo"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Dobre a gola, encoste no pescoço e vire a cabeça para os dois lados.",
-        "fala": "E a gola, direto na pele: não pinica.",
-        "textoNaTela": "Direto na pele"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 5,
-        "imagem": "Tire a peça do cabide, dobre e ponha na prateleira.",
-        "fala": "E guarda dobrado, porque no cabide o próprio peso puxa o ombro.",
-        "textoNaTela": "Pra não esticar"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "O tricô aberto na mesa. A mão estica a fita métrica de um lado ao outro do peito da peça.",
-        "fala": "Me fala seu tamanho que eu meço um igual e te mando a medida.",
-        "textoNaTela": "Qual tamanho?"
-      }
-    ],
-    "legenda": "Entra na jaqueta sem embolar. Me fala seu tamanho que eu meço um igual e te mando a medida.",
-    "dica": "Use a mesma jaqueta, do seu tamanho, nas duas cenas. Teste antes: se a manga embolar, a gola pinicar em você ou o punho ficar frouxo, escolha outro tricô.",
-    "nota": 9.1
-  },
-  {
-    "tipo": "prova",
-    "destino": "grupo",
-    "titulo": "Ela dizia que tricô pinica",
-    "cenas": [
-      {
-        "bloco": "HOOK",
-        "segundos": 4,
-        "imagem": "No balcão, a cliente tapa os olhos com a mão. Você chega perto dela com um tricô.",
-        "fala": "Essa cliente fala que tricô pinica. Fecha o olho aí.",
-        "textoNaTela": "Cliente de verdade, com autorização"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "De perto, passe o tricô na palma da outra mão dela.",
-        "fala": "Primeiro, na palma da mão.",
-        "textoNaTela": "Fácil"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Encoste o tricô no lado do pescoço dela e segure parado.",
-        "fala": "Agora no pescoço, que é onde ela não aguenta.",
-        "textoNaTela": "Hora da verdade"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 3,
-        "imagem": "Fique no rosto dela, ainda de olho tapado, sem cortar.",
-        "fala": "E aí, pinicou?",
-        "textoNaTela": "..."
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Ela responde do jeito dela. Deixe o som original.",
-        "fala": "[resposta da cliente, na voz dela]",
-        "textoNaTela": "Sem ensaio"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "Ela destapa os olhos. Você mostra a peça inteira e a etiqueta.",
-        "fala": "Pode abrir. Este é o [modelo], de [composição].",
-        "textoNaTela": "Era este aqui"
-      },
-      {
-        "bloco": "BODY",
-        "segundos": 4,
-        "imagem": "A cliente no caixa, com o tricô indo para a sacola.",
-        "fala": "E olha quem tá no caixa levando um.",
-        "textoNaTela": "Mudou de ideia"
-      },
-      {
-        "bloco": "CTA",
-        "segundos": 5,
-        "imagem": "Você segura o mesmo tricô em outra cor e estica na direção da câmera.",
-        "fala": "Você também foge de tricô? Responde a cor que eu separo pra testar.",
-        "textoNaTela": "Sua cor?"
-      }
-    ],
-    "legenda": "Ela dizia que tricô pinica e topou testar de olho fechado. Responde a cor que eu separo um pra você encostar também.",
-    "dica": "Espere uma cliente que reclame mesmo de tricô e peça autorização para mostrar o rosto. Grave uma vez, sem combinar a resposta. Se ela não levar, corte a cena do caixa; se pinicar, não publique como prova.",
-    "nota": 9.3
-  }
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "titulo": "Tricô com ventilador ligado",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Ventilador girando em primeiro plano. Atrás, você dobra um tricô e enxuga a testa com o braço.",
+    "fala": "Ventilador no máximo, e eu embalando tricô pra lojista.",
+    "textoNaTela": "Tá calor. É de propósito"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A mão escreve o preço num papel e coloca em cima da pilha de tricôs.",
+    "fala": "É agora que eu fecho a lista do frio, por [preço antecipado] a peça.",
+    "textoNaTela": "Preço de quem adianta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Um caderno com a lista de modelos e quantidades. A caneta risca uma linha.",
+    "fala": "Com o pedido na mão, eu sei quanto separar. Por isso faço mais barato.",
+    "textoNaTela": "O motivo do preço"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Você para com um cardigan na mão e encara a câmera.",
+    "fala": "E se não esfriar? Começa pelo cardigan.",
+    "textoNaTela": "O medo de todo lojista"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cardigan aberto no manequim, por cima de uma regata.",
+    "fala": "Aberto, em cima de regata, serve até em dia morno.",
+    "textoNaTela": "Não depende de geada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Ao lado da pilha de cardigans, coloque uma pilha menor de gola alta.",
+    "fala": "A gola alta entra depois, em pilha menor.",
+    "textoNaTela": "Risco menor"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Junte modelos diferentes numa caixa aberta, com um calendário do lado.",
+    "fala": "Mínimo de [quantidade], pode misturar, e entrego em [data].",
+    "textoNaTela": "Antes da estação"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Você fecha a caixa com fita e aponta para o celular.",
+    "fala": "Chama no WhatsApp e escreve LISTA que eu te mando os modelos.",
+    "textoNaTela": "Escreva LISTA"
+   }
+  ],
+  "legenda": "Lojista: a lista do frio está aberta, por [preço antecipado] a peça. Escreve LISTA que eu mando os modelos.",
+  "dica": "Grave num dia quente de verdade. O motivo do preço, a mistura de modelos e a data precisam ser os da sua loja: se algum não for, troque a frase antes de gravar.",
+  "nota": 9.3
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "titulo": "Virei arara",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Você entra pela porta da loja com gorro, cachecol e várias blusas, mal conseguindo baixar os braços.",
+    "fala": "Saí de casa às seis da manhã, pronta pra neve.",
+    "textoNaTela": "Fazia um ventinho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Celular apoiado, você parada no mesmo lugar. A cada corte, uma peça sai do corpo e vai para o braço.",
+    "fala": "Às dez, já tinha tirado o casaco, o colete e o cachecol.",
+    "textoNaTela": "O sol chegou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Você de camiseta, com o braço esticado, coberto por uma montanha de roupa.",
+    "fala": "Meio-dia, eu era um cabide com perna.",
+    "textoNaTela": "Cadê o frio?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Você encosta ao lado de uma arara, com o braço na mesma altura dela, e fecha os olhos.",
+    "fala": "Encostei aqui só pra descansar.",
+    "textoNaTela": "Um minutinho"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "A mão de uma cliente puxa um casaco do seu braço e procura a etiqueta.",
+    "fala": "Moça, este aqui tem no M?",
+    "textoNaTela": "..."
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma porta, outra roupa: você entra só de camiseta e cardigan da loja, com as mãos livres.",
+    "fala": "No outro dia, vim com um cardigan só.",
+    "textoNaTela": "Aprendi"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Você amarra o cardigan nos ombros, passa pela arara e pisca para ela.",
+    "fala": "Esquentou, foi pro ombro. Ninguém mais me pede tamanho.",
+    "textoNaTela": "Mãos livres"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Cardigans de várias cores na arara. Seu braço esticado aparece no meio deles.",
+    "fala": "Qual cor vai no seu ombro? Responde aqui que eu separo.",
+    "textoNaTela": "Sua cor?"
+   }
+  ],
+  "legenda": "Um cardigan no ombro ou o armário inteiro no braço. Qual cor eu separo pra você?",
+  "dica": "Tudo se grava na loja, com o celular apoiado no mesmo lugar. Exagere na montanha de roupa. Na pergunta do tamanho, fique imóvel um segundo olhando para a câmera. Uma colega faz a mão da cliente.",
+  "nota": 9.2
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "titulo": "Se é acrílico, é acrílico",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "A mão vira a gola do tricô e puxa a etiqueta interna até encher a tela.",
+    "fala": "Se for acrílico, eu vou te falar acrílico.",
+    "textoNaTela": "Comprando tricô pelo celular?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "O dedo corre embaixo da linha da composição, com a etiqueta em foco.",
+    "fala": "Nesta aqui tá escrito [composição]. É isso que eu te vendo.",
+    "textoNaTela": "Pode ler comigo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Encoste a peça na lateral do seu pescoço.",
+    "fala": "Agora no pescoço, que é onde tricô que pinica se entrega.",
+    "textoNaTela": "Pele sem nada por baixo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Esfregue de leve, afaste a peça e mostre a pele de perto.",
+    "fala": "Esfreguei, e a pele não ficou marcada.",
+    "textoNaTela": "Sem filtro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "A bolsa no ombro raspa na lateral do tricô. O dedo aponta o lugar.",
+    "fala": "Bolinha pode dar aqui, onde a bolsa raspa. Eu aviso antes.",
+    "textoNaTela": "Troque a bolsa de lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Passe a mão fechada por dentro do punho, vista a manga e mostre ele encostado no pulso.",
+    "fala": "O punho passou pela mão fechada e fechou de novo no pulso.",
+    "textoNaTela": "Sem sobrar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Vários tricôs na mesa, com as etiquetas viradas para fora.",
+    "fala": "Me chama no WhatsApp e pede a etiqueta da peça que você gostou.",
+    "textoNaTela": "Peça a etiqueta"
+   }
+  ],
+  "legenda": "Antes de comprar tricô, peça a etiqueta. Eu mando a da peça que você escolher.",
+  "dica": "Leia o que está na etiqueta, sem arredondar. Teste antes: se a pele marcar ou o punho ficar largo, escolha outra peça ou conte o que aconteceu.",
+  "nota": 9.1
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "titulo": "A manga que não embola",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Braço com a jaqueta vestida, bem de perto: o cotovelo faz um calombo. A outra mão entra pelo punho da jaqueta, puxa a manga da blusa grossa e ela não desce.",
+    "fala": "Sabe a blusa que embola no cotovelo dentro da jaqueta?",
+    "textoNaTela": "Que agonia"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Agora com o tricô: o braço entra de uma vez na mesma jaqueta e a mão alisa a manga.",
+    "fala": "Com este tricô, o braço entrou e a manga ficou lisa.",
+    "textoNaTela": "Mesma jaqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Feche a jaqueta e cruze os braços, de frente para a câmera.",
+    "fala": "Jaqueta fechada, e o braço continua livre.",
+    "textoNaTela": "Sem virar boneco de neve"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Tire a jaqueta. Close no punho do tricô: a mão estica bem e solta.",
+    "fala": "Punho de tricô costuma ficar frouxo. Este aqui, ó, volta. O fio é [composição].",
+    "textoNaTela": "Punho que não fica frouxo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Dobre a gola, encoste no pescoço e vire a cabeça para os dois lados.",
+    "fala": "E a gola, direto na pele: não pinica.",
+    "textoNaTela": "Direto na pele"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Tire a peça do cabide, dobre e ponha na prateleira.",
+    "fala": "E guarda dobrado, porque no cabide o próprio peso puxa o ombro.",
+    "textoNaTela": "Pra não esticar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "O tricô aberto na mesa. A mão estica a fita métrica de um lado ao outro do peito da peça.",
+    "fala": "Me fala seu tamanho que eu meço um igual e te mando a medida.",
+    "textoNaTela": "Qual tamanho?"
+   }
+  ],
+  "legenda": "Entra na jaqueta sem embolar. Me fala seu tamanho que eu meço um igual e te mando a medida.",
+  "dica": "Use a mesma jaqueta, do seu tamanho, nas duas cenas. Teste antes: se a manga embolar, a gola pinicar em você ou o punho ficar frouxo, escolha outro tricô.",
+  "nota": 9.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "titulo": "Ela dizia que tricô pinica",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "No balcão, a cliente tapa os olhos com a mão. Você chega perto dela com um tricô.",
+    "fala": "Essa cliente fala que tricô pinica. Fecha o olho aí.",
+    "textoNaTela": "Cliente de verdade, com autorização"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "De perto, passe o tricô na palma da outra mão dela.",
+    "fala": "Primeiro, na palma da mão.",
+    "textoNaTela": "Fácil"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Encoste o tricô no lado do pescoço dela e segure parado.",
+    "fala": "Agora no pescoço, que é onde ela não aguenta.",
+    "textoNaTela": "Hora da verdade"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Fique no rosto dela, ainda de olho tapado, sem cortar.",
+    "fala": "E aí, pinicou?",
+    "textoNaTela": "..."
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ela responde do jeito dela. Deixe o som original.",
+    "fala": "[resposta da cliente, na voz dela]",
+    "textoNaTela": "Sem ensaio"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Ela destapa os olhos. Você mostra a peça inteira e a etiqueta.",
+    "fala": "Pode abrir. Este é o [modelo], de [composição].",
+    "textoNaTela": "Era este aqui"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A cliente no caixa, com o tricô indo para a sacola.",
+    "fala": "E olha quem tá no caixa levando um.",
+    "textoNaTela": "Mudou de ideia"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Você segura o mesmo tricô em outra cor e estica na direção da câmera.",
+    "fala": "Você também foge de tricô? Responde a cor que eu separo pra testar.",
+    "textoNaTela": "Sua cor?"
+   }
+  ],
+  "legenda": "Ela dizia que tricô pinica e topou testar de olho fechado. Responde a cor que eu separo um pra você encostar também.",
+  "dica": "Espere uma cliente que reclame mesmo de tricô e peça autorização para mostrar o rosto. Grave uma vez, sem combinar a resposta. Se ela não levar, corte a cena do caixa; se pinicar, não publique como prova.",
+  "nota": 9.3
+ },
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Casaquinho no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Mão segura um casaquinho dobrado em cima de uma pilha de cabides, câmera de cima.",
+    "fala": "Frio chegou e ninguém leva só o casaquinho.",
+    "textoNaTela": "Frio chegou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Papel com a condição escrito sobre a mesa, a mão aponta para ele.",
+    "fala": "Pra quem é do grupo, a condição é [condição da oferta].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da gola alta encostada no pescoço do manequim, a mão ajeita a gola.",
+    "fala": "Gola alta por cima de qualquer camisa.",
+    "textoNaTela": "Gola alta por cima"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Punho de cardigan esticado pela mão, solta, e o punho volta sozinho.",
+    "fala": "Puxa o punho, solta, ele volta no lugar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do ponto de tricô de perto, com o fio aparecendo.",
+    "fala": "Pinica? A composição a gente manda no zap.",
+    "textoNaTela": "Pinica? Pergunta a composição"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peças dobradas numa caixa aberta, a mão fecha a tampa.",
+    "fala": "Cada uma sai dobrada e conferida antes de ir.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Duas peças lado a lado, câmera fixa, a mão aponta para a tela do grupo.",
+    "fala": "Responde no grupo com o tamanho que você veste.",
+    "textoNaTela": "Responde com seu tamanho"
+   }
+  ],
+  "legenda": "Frio chegou e a gente quer saber o que você leva. Responde no grupo com o seu tamanho.",
+  "dica": "Se o quadro tremer na hora do punho, regrave só essa cena com o celular apoiado num pote ou caixa.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pergunta da cliente no balcão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de mão pegando um cardigan dobrado da pilha em cima do balcão.",
+    "fala": "A primeira pergunta da cliente é: acrílico ou lã?",
+    "textoNaTela": "Acrílico ou lã?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Papel com a condição escrita, segurado sobre a pilha de peças, câmera parada.",
+    "fala": "A condição deste pedido é [condição da oferta].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Gola alta num cabide de madeira. A mão puxa a gola e solta, e ela volta à forma.",
+    "fala": "Gola alta: puxa, solta, ela volta no lugar.",
+    "textoNaTela": "Puxa, solta, volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close do ponto da trança, com a mão passando o dedo pelo relevo.",
+    "fala": "Trança de perto, pra ver o desenho do ponto.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da etiqueta do cardigan, com a mão apontando a composição escrita.",
+    "fala": "A composição a gente manda no zap, peça por peça.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mãos dobram e fecham as peças numa caixa aberta, uma de cada vez.",
+    "fala": "Pedido mínimo é [quantidade mínima] peças, cada uma dobrada.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Close do cardigan na mão, câmera parada, caixa desfocada atrás.",
+    "fala": "Manda no zap o modelo que você quer.",
+    "textoNaTela": "Manda o modelo no zap"
+   }
+  ],
+  "legenda": "Peça de tricô para revenda: gola alta, trança e cardigan. Dúvida de material? Fala no zap.",
+  "dica": "Grave o teste da gola com o celular apoiado numa caixa e sem cortar a peça, para o quadro mostrar a volta inteira.",
+  "nota": 6
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Casaquinho que não dá conta",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de costas saindo do portão de casa, só de casaquinho fino, braços cruzados, ombros encolhidos. Câmera no celular apoiado numa mala ou caixa, em plano médio.",
+    "fala": "Juro que esse casaquinho aguenta.",
+    "textoNaTela": "Casaquinho aguenta?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mesma pessoa no ponto de ônibus, esfregando as mãos e olhando para o lado da rua. Corte seco, sem transição.",
+    "fala": "Tá quentinho. Só é um casaquinho.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa já com duas blusas por baixo do casaquinho, puxando a gola para cima do pescoço. Enquadramento do busto para cima.",
+    "fala": "Duas blusas. Ainda assim não.",
+    "textoNaTela": "Duas blusas não bastam"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas mãos: a peça de tricô com gola alta é esticada pelo punho e solta. O tecido volta à forma sozinho.",
+    "fala": "Esse aqui eu puxo pelo punho e solto.",
+    "textoNaTela": "Puxa e volta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa vestindo a mesma peça por cima de uma blusa só, saindo do portão, sem encolher o corpo. Plano médio, mesma posição do gancho.",
+    "fala": "Só essa, e saio sem tremer.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa de frente para a câmera, segurando a peça dobrada na altura do peito, sorrindo de canto.",
+    "fala": "Me chama no WhatsApp e fala o seu tamanho.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Gola alta de tricô, [composição]. Me chama no WhatsApp: [número do WhatsApp]. Diga o seu tamanho e eu separo.",
+  "dica": "Você tem um celular só e ninguém para filmar: apoie o celular numa caixa, grave a tentativa com duas blusas virando de costas para a lente, e na cena do portão comece a gravar antes de sair, sem pedir que alguém segure.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Gola alta falando",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close nas mãos: uma mão puxa o punho de uma gola alta de tricô para baixo e solta. O tecido volta à forma.",
+    "fala": "Me puxam pelo punho o dia inteiro.",
+    "textoNaTela": "Olha como eu volto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A peça pendurada num cabide de madeira, em frente a uma prateleira de loja, com outras peças em volta. Plano fixo.",
+    "fala": "Passo o dia no cabide esperando alguém me levar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça dobrada e apertada dentro de uma sacola de papel, com a alça esticada pela mão de fora da sacola.",
+    "fala": "Quando me enfiam na sacola, eu fico amassada. Só que passa.",
+    "textoNaTela": "Amassa e passa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A peça sendo colocada numa mochila já cheia, ao lado de um estojo. A mão empurra a peça para dentro e fecha o zíper.",
+    "fala": "Na mochila eu sou a última a sair.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A peça numa bacia com água morna, mãos apertando de leve e deixando escorrer. Plano de cima.",
+    "fala": "Me lavam à mão e eu continuo a mesma.",
+    "textoNaTela": "Lavar à mão"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "A peça dobrada sobre uma caixa de loja, com a mão de fora ajeitando a etiqueta de tamanho virada para a câmera.",
+    "fala": "Escolhe o tamanho e chama no WhatsApp.",
+    "textoNaTela": "Tamanhos [tamanhos]"
+   }
+  ],
+  "legenda": "Gola alta de tricô, [composição]. Tamanhos [tamanhos]. Chama no WhatsApp: [número do WhatsApp].",
+  "dica": "Sem outra pessoa para segurar o celular, grave tudo apoiado numa caixa e grave a narração depois, em voz baixa, no estoque, usando o mesmo celular, para as cenas do balcão ficarem sem sombra.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Armário inteiro na rua",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Quarto, armário aberto, cabides de tricô empilhados sobre a cama. Celular apoiado na cômoda, plano médio, mostrando a pessoa de frente.",
+    "fala": "Eu só ia tirar um casaco.",
+    "textoNaTela": "Só um casaco"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A mesma pessoa pega um tricô atrás do outro no armário e joga sobre a cama, um por um. Plano médio, sem cortar.",
+    "fala": "Aí o frio chegou e o armário inteiro foi pra rua.",
+    "textoNaTela": "Armário inteiro na rua"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close nas mãos: gola alta de tricô puxada pelo punho e solta. O tecido volta à forma.",
+    "fala": "Puxo pelo punho e ele não fica esticado.",
+    "textoNaTela": "Não fica esticado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa de pé diante do espelho, enrolando a gola alta no pescoço por cima de uma blusa fina. Busto para cima.",
+    "fala": "Aquece, mas não fica com cara de colcha.",
+    "textoNaTela": "Aquece sem volume"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa saindo de casa, portão aberto, gola alta puxada até o queixo, céu cinza ao fundo. Celular apoiado no muro.",
+    "fala": "Saio de gola alta. O frio que tente.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa de frente para a câmera com um cabide de tricô na mão, sorrindo.",
+    "fala": "Manda seu tamanho no grupo.",
+    "textoNaTela": "Manda no grupo"
+   }
+  ],
+  "legenda": "Eu só ia tirar um casaco e saí com o armário inteiro na rua. Gola alta de tricô, [composição]. Manda seu tamanho no grupo que eu separo.",
+  "dica": "Você tem um celular só: apoie-o na cômoda para as cenas do quarto e no muro para a saída, grave cada cena parada e sem cortar o plano. Deixe os cabides já separados na cama antes de começar a gravar.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio, a pessoa veste a [nome da peça] e puxa a gola até o queixo, depois solta.",
+    "fala": "Olha a gola. Puxo até o queixo e solto.",
+    "textoNaTela": "[nome da peça]"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano inteiro, a pessoa senta numa cadeira e fica sentada sem corte.",
+    "fala": "Agora eu sento. Olha como ela acompanha o corpo.",
+    "textoNaTela": "Sentada, sem puxar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do punho, a pessoa estica e solta, com a peça de costas para a câmera.",
+    "fala": "Olha o punho. Estico e solto, sem corte no meio.",
+    "textoNaTela": "Punho: estica e solta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano inteiro, a pessoa anda dez passos em direção à câmera e para.",
+    "fala": "Agora ando. Olha se ela fica no lugar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Plano médio, a pessoa segura a peça e aponta para a tela.",
+    "fala": "Me fala o tamanho e a cor no WhatsApp: [seu WhatsApp].",
+    "textoNaTela": "Tamanho e cor no WhatsApp"
+   }
+  ],
+  "legenda": "Teste do dia a dia com a [nome da peça]: gola, sentar, punho e andar, sem corte. Me fala o tamanho e a cor no WhatsApp: [seu WhatsApp].",
+  "dica": "Grave em um único plano fixo, com a cadeira e o espaço para andar no quadro, e não pare a gravação entre as ações, para que o resultado de cada uma apareça sozinho.",
+  "nota": 6.7
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Teste antes da revenda",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close da mão esfregando a malha com a ponta dos dedos, em movimento curto e firme. Depois, a superfície aparece lisa, sem bolinha.",
+    "fala": "Essa malha faz bolinha? Olha o que eu faço antes.",
+    "textoNaTela": "Faz bolinha? Olha o teste"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da gola encostada no pescoço de quem grava, com o dedo passando pela borda. A pele fica sem marca de pinicada.",
+    "fala": "Gola: encosto no pescoço. Se pinica, não sai daqui.",
+    "textoNaTela": "Gola: sem pinicar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano médio, a peça no corpo. A pessoa estica o punho devagar e solta, e o punho volta ao tamanho certo.",
+    "fala": "Punho: estico e solto. Ele volta no lugar.",
+    "textoNaTela": "Punho volta no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Volta ao close da malha, a mão mostrando o tecido liso, sem bolinha e sem marca de esticado.",
+    "fala": "Passou nos três, essa peça está pronta pra você. Se falhar em um, não sai daqui.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Plano médio, a pessoa segura a peça e aponta para a tela com o número do WhatsApp.",
+    "fala": "Quer essa peça? Chama no WhatsApp: [seu WhatsApp].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de uma peça ir pra você, eu testo a gola, o punho e se ela faz bolinha. Quer essa peça? Chama no WhatsApp: [seu WhatsApp].",
+  "dica": "Apoie o celular numa cadeira em plano fixo e, nos closes, encoste a peça na própria mão, sem precisar de outra pessoa segurando a câmera.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Cabe numa mão",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma mão fechando sobre um cardigan dobrado em quadrado. A peça some dentro da palma.",
+    "fala": "Essa peça cabe numa mão só?",
+    "textoNaTela": "Cabe numa mão?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano médio, a pessoa dobra o cardigan sem força, fecha a mão em volta e mostra a palma fechada.",
+    "fala": "Dobrado assim, sem força. Fecho a mão e pronto.",
+    "textoNaTela": "Some na mão fechada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da mão abrindo, a peça sai e é sacudida de leve. Ela aparece lisa, sem vinco.",
+    "fala": "Abro a mão e ela sai sem vinco.",
+    "textoNaTela": "Abre e sai sem vinco"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Dois cabides lado a lado, um casaco grosso por cima e o cardigan por baixo. Close no ombro, sem volume aparente.",
+    "fala": "Por baixo do casaco, o ombro não estufa. Olha aqui.",
+    "textoNaTela": "Ombro sem volume"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Plano médio, a pessoa olhando para a câmera com o cardigan no braço.",
+    "fala": "Me fala a cor e o tamanho no grupo.",
+    "textoNaTela": "Cor e tamanho no grupo"
+   }
+  ],
+  "legenda": "Cabe numa mão fechada, sai sem vinco e fica por baixo do casaco sem estufar o ombro. Me fala a cor e o tamanho no grupo.",
+  "dica": "Pendure os dois casacos no mesmo cabide ou lado a lado numa parede do estoque, com o celular apoiado numa caixa em plano fixo; ninguém precisa segurar a câmera.",
+  "nota": 6.3
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Frio em camadas",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Lojista de camiseta olhando para a câmera, segurando um cardigan dobrado na frente do peito.",
+    "fala": "Frio sem ficar grossa. Eu visto em camadas, olha.",
+    "textoNaTela": "Frio sem volume"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Lojista de lado, vestindo uma camiseta lisa de manga longa, câmera na altura do busto.",
+    "fala": "Primeira camada: camiseta lisa por baixo.",
+    "textoNaTela": "Primeira: camiseta lisa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Cardigan vestido sobre a camiseta, a mão fecha o botão do meio e depois solta o tecido, câmera no busto.",
+    "fala": "Cardigan por cima. Fecha o botão, sem puxar.",
+    "textoNaTela": "Segunda: cardigan"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do desenho de trança na frente do cardigan, a mão percorrendo a trança de cima a baixo.",
+    "fala": "A trança aparece aqui. O desenho repete de cima a baixo.",
+    "textoNaTela": "Trança na frente"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Casaco vestido por cima das duas camadas, lojista de lado, câmera mostrando o encaixe nos ombros.",
+    "fala": "Terceira: casaco por cima. Cabe, ou sobra espaço?",
+    "textoNaTela": "Terceira: casaco"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da gola alta de um suéter puxada até o queixo e depois solta, a câmera parada na gola.",
+    "fala": "Gola alta puxada até o queixo, depois solta.",
+    "textoNaTela": "Gola alta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista com o cardigan dobrado sobre o braço, de pé ao lado da porta da loja, olhando para a câmera.",
+    "fala": "Me manda o tamanho no direct.",
+    "textoNaTela": "Manda o tamanho"
+   }
+  ],
+  "legenda": "Frio sem volume, em camadas: camiseta, cardigan e casaco. Quer ver a sua? Manda o tamanho no direct. Prazo de envio: [seu prazo].",
+  "dica": "Apoie o celular numa prateleira na altura do peito e deixe a câmera parada; se a roupa sair torta na troca de camada, grave aquela camada de novo.",
+  "nota": 7.3
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Pinica? Testa no pulso",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de duas mãos de lojista passando a gola de tricô na pele fina da parte de dentro do pulso, sobre o balcão, luz natural da porta.",
+    "fala": "Pinica no pescoço? Testo no pulso antes.",
+    "textoNaTela": "Pinica no pescoço?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da manga com luz de lado vindo da janela, a mão passa de leve pelo fio e a câmera fica parada mostrando a trama.",
+    "fala": "Olha a trama de perto, com a luz de lado.",
+    "textoNaTela": "Trama com luz de lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do punho puxado entre dois dedos até esticar e depois solto, a câmera parada no punho enquanto ele volta.",
+    "fala": "Puxo o punho e solto. Olha ele voltar.",
+    "textoNaTela": "Punho puxado e solto"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça vestida em um corpo de frente, vista da altura do balcão, a mão abre a frente e deixa o caimento aparecer.",
+    "fala": "Caimento: veja onde ela para no corpo.",
+    "textoNaTela": "Onde ela para no corpo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Peça segurada contra a janela, a luz passando pelo tecido em close, a mão girando devagar para a câmera ver.",
+    "fala": "Contra a janela, a luz mostra se o tecido é fino.",
+    "textoNaTela": "Contra a janela"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Peça dobrada no balcão, a lojista aponta para a câmera e olha direto para quem assiste.",
+    "fala": "Manda a cor no WhatsApp.",
+    "textoNaTela": "Manda a cor"
+   }
+  ],
+  "legenda": "Pinica, trama, punho, caimento e transparência, do jeito que você veria na loja. Pergunta o que quiser no WhatsApp: [seu WhatsApp].",
+  "dica": "Apoie o celular num livro no balcão e grave cada close separado; se a luz da janela mudar entre um close e outro, regrave aquele close.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Vira do avesso antes de levar",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Duas mãos viram uma blusa de tricô do avesso sobre o balcão, câmera fechada nas mãos.",
+    "fala": "Vira comigo antes de levar. O avesso conta mais.",
+    "textoNaTela": "O avesso conta mais"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da costura do ombro com luz de lado, um dedo passando devagar sobre a linha.",
+    "fala": "Costura do ombro. Olha se a linha está reta.",
+    "textoNaTela": "Costura do ombro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da barra da blusa, a mão puxando a barra de leve e soltando, câmera parada.",
+    "fala": "Barra puxada de leve. A marca do ponto aparece?",
+    "textoNaTela": "Barra puxada de leve"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Blusa segurada contra a janela, a luz passando pelo fio em close, a mão girando a peça devagar.",
+    "fala": "Contra a janela, dá para ver se o fio é ralo.",
+    "textoNaTela": "Contra a janela"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da etiqueta costurada por dentro da gola, a mão segurando a etiqueta para a câmera ler.",
+    "fala": "A composição está na etiqueta: [composição da peça].",
+    "textoNaTela": "Composição na etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A blusa é virada do lado certo e vestida no corpo, câmera na altura do busto mostrando a frente.",
+    "fala": "Vira de volta. Agora fica do jeito que vai usar.",
+    "textoNaTela": "Do lado certo"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Blusa dobrada no balcão, a lojista aponta para a câmera e olha direto para quem assiste.",
+    "fala": "Manda a cor no WhatsApp.",
+    "textoNaTela": "Manda a cor"
+   }
+  ],
+  "legenda": "Costura, barra, fio e etiqueta, com a peça virada do avesso como você veria na loja. Pergunta o que quiser no WhatsApp: [seu WhatsApp].",
+  "dica": "Apoie o celular num livro no balcão e faça o close da costura com a luz da janela de lado; se a janela escurecer no meio da gravação, regrave essa cena com luz de dia.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "prova",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Peça usada ao lado de uma nova",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close em duas peças lado a lado sobre o balcão, uma usada e outra nova.",
+    "fala": "Esta tem [tempo de uso] de uso. Ao lado, a nova.",
+    "textoNaTela": "Usada e nova, lado a lado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close das mãos puxando o punho da peça usada e soltando.",
+    "fala": "Puxo o punho da usada e solto. Ela [resultado do punho].",
+    "textoNaTela": "Punho da peça usada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close das mãos puxando o punho da peça nova e soltando, do mesmo jeito.",
+    "fala": "Agora o da nova, do mesmo jeito.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da gola das duas peças, com os dedos correndo pelo acabamento.",
+    "fala": "Se você tem pescoço sensível, encosta a gola aqui.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da barra das duas peças, virada para a câmera.",
+    "fala": "Na barra, vê se ela ainda cai reta.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mãos mostrando as duas peças dobradas sobre o balcão.",
+    "fala": "Me manda o tamanho e a cor que você quer.",
+    "textoNaTela": "Manda tamanho e cor"
+   }
+  ],
+  "legenda": "Peça usada há [tempo de uso] ao lado de uma nova, na gola, no punho e na barra. Olha os detalhes e decide com calma. Me manda o tamanho e a cor que você quer.",
+  "dica": "Use uma peça que alguém da loja realmente usou, não uma comprada só para o vídeo. Grave só as mãos, com o celular apoiado no balcão, e narre depois em lugar sem barulho. Se o punho não voltar ao lugar, não grave essa cena: fique só com a gola e a barra.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio com cardigan de tricot",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão passando um cardigan de tricot sobre a caixa aberta, na mesa de envio, com pilhas de caixas ao fundo.",
+    "fala": "Este cardigan de tricot sai daqui hoje.",
+    "textoNaTela": "Sai hoje da mesa de envio"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da mão encostando a gola do cardigan no próprio pescoço, depois dobrando a peça para a caixa.",
+    "fala": "Encosto a gola no pescoço antes de embalar. Pinicou, volta pra prateleira.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close de mãos dobrando a peça em três dobras e encaixando no saco plástico.",
+    "fala": "Dobro, confiro e coloco no saco.",
+    "textoNaTela": "Conferido antes de embalar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close da mão passando sobre o tecido do cardigan e os olhos chegando perto da trama.",
+    "fala": "Passo a mão no tecido e olho de perto. Se fizer bolinha, eu separo.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pan lento pela mesa mostrando as caixas fechadas, com os nomes dos clientes cobertos por fita preta.",
+    "fala": "Essas caixas já estão prontas pra sair.",
+    "textoNaTela": "Caixas fechadas para envio"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista olha para a câmera com uma caixa fechada ao lado.",
+    "fala": "Quer revender? Chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Cardigan de tricot separado na mesa de envio, com os nomes dos clientes cobertos. Passo a gola no pescoço e confiro cada peça antes de embalar. Quer revender? Chama no WhatsApp [seu número].",
+  "dica": "Grave só num dia com pedidos que vão mesmo sair, e teste a gola só numa peça que você vai enviar. Apoie o celular numa caixa de papelão na altura da mesa, para não precisar de ninguém segurando a câmera.",
+  "nota": 5.9
+ },
+ {
+  "tipo": "prova",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Mensagem da cliente na peça",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão segurando a peça dobrada. A lojista fala olhando para a câmera.",
+    "fala": "Uma cliente me mandou uma mensagem sobre esta peça.",
+    "textoNaTela": "Mensagem de cliente real"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close de um papel impresso com a mensagem, com o nome da cliente coberto por fita.",
+    "fala": "Ela escreveu isto, com o nome coberto: [mensagem da cliente].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da peça na mão, passando o tecido perto do pescoço.",
+    "fala": "Olha o ponto de perto. É aqui que ela repara.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close do punho esticado com dois dedos e depois solto.",
+    "fala": "Puxa o punho. Ele volta.",
+    "textoNaTela": "Punho volta ao lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Lojista segura a peça na frente do corpo, em close na altura do peito.",
+    "fala": "Tamanho e composição: [tamanho e composição].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Lojista olha para a câmera com a peça nas mãos.",
+    "fala": "Quer saber da peça? Me manda no privado.",
+    "textoNaTela": "Me chama no privado"
+   }
+  ],
+  "legenda": "Uma cliente me mandou uma mensagem sobre essa peça. Mostrei aqui, com o nome dela coberto. Quer saber tamanho e composição? Me chama no privado.",
+  "dica": "Se a mensagem estiver no celular da cliente, não filme a tela dela. Imprima ou copie a mensagem num papel com o nome coberto e grave o papel na mesa.",
+  "nota": 5.9
+ }
 ]

@@ -1,0 +1,631 @@
+[
+ {
+  "tipo": "oferta",
+  "destino": "grupo",
+  "estilo": "camera",
+  "titulo": "Fica ou vai no grupo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Pessoa de frente para a câmera segurando duas blusas parecidas, uma em cada mão, na altura do peito.",
+    "fala": "Esquerda ou direita? Você escolhe uma agora.",
+    "textoNaTela": "Esquerda ou direita?"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa levanta a blusa da esquerda e mostra a abertura lateral aparecendo no quadril.",
+    "fala": "A da esquerda tem abertura lateral e fecha com velcro.",
+    "textoNaTela": "Abertura lateral, velcro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close curto das mãos fechando o velcro da blusa da esquerda.",
+    "fala": "Esse velcro fecha com uma mão, sentada.",
+    "textoNaTela": "Fecha com uma mão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa levanta a blusa da direita e mostra a barra e o cós mais baixos.",
+    "fala": "A da direita tem cós e frente mais baixos.",
+    "textoNaTela": "Cós e frente baixos"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close curto da frente da blusa da direita com a mão puxando a barra para baixo.",
+    "fala": "Ela encosta menos na barriga de quem fica sentado.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Pessoa volta a olhar para a câmera com as duas peças lado a lado.",
+    "fala": "Pedido mínimo é [quantidade mínima] peças. Vale para as duas.",
+    "textoNaTela": "Condição: [condição]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa aponta para a esquerda, depois para a direita, e encosta as duas blusas na câmera.",
+    "fala": "Vota no grupo: esquerda ou direita.",
+    "textoNaTela": "Vota no grupo"
+   }
+  ],
+  "legenda": "Esquerda ou direita? Vota no grupo e conta o motivo. Pedido mínimo: [quantidade mínima] peças. Condição para as duas: [condição].",
+  "dica": "Com um celular só, apoie-o numa caixa para a fala e, para os closes, pare a gravação, aproxime a peça e grave de novo na mesma posição.",
+  "nota": 7
+ },
+ {
+  "tipo": "oferta",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Pedido montado na mesa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Plano médio da mesa cheia de peças dobradas. Uma mão pega a primeira blusa e a levanta para o quadro.",
+    "fala": "Mínimo é [quantidade mínima] peças. Olha como eu monto.",
+    "textoNaTela": "Mínimo: [quantidade mínima] peças"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close nas mãos fechando o velcro lateral da peça no quadril, depois soltando.",
+    "fala": "Abre do lado. Fecha com uma mão.",
+    "textoNaTela": "Abre do lado, fecha com uma mão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão coloca a peça na mesa ao lado de outra de modelo diferente e dobra as duas juntas.",
+    "fala": "Essa aqui, a cliente pede pelo cós baixo.",
+    "textoNaTela": "Cós baixo"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão puxa a parte de trás da peça para mostrar a costa alta e a encaixa na mesa com as outras.",
+    "fala": "E essa tem costas altas, não sobe na cintura.",
+    "textoNaTela": "Costas altas"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano de cima da mesa com as peças já montadas, a mão passa por elas uma a uma.",
+    "fala": "Quando chega no mínimo, o pedido fecha.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Close em um papel escrito à mão sobre a mesa, ao lado das peças.",
+    "fala": "Preço por peça é [seu preço].",
+    "textoNaTela": "Preço: [seu preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão pega o celular e mostra a tela com a conversa do WhatsApp aberta, depois volta para a mesa.",
+    "fala": "Chama no WhatsApp com o tamanho.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido de revenda: monte o seu com [quantidade mínima] peças. Preço por peça: [seu preço]. Chama no WhatsApp e manda o tamanho.",
+  "dica": "Apoie o celular numa caixa na altura da mesa e não mude de lugar durante a montagem, para que as peças entrem uma por uma no mesmo quadro.",
+  "nota": 6.4
+ },
+ {
+  "tipo": "oferta",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Costura por dentro, preço no fim",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Câmera fixa de cima. Só as mãos viram a peça do avesso sobre a mesa, sem rosto no quadro.",
+    "fala": "A costura encosta na pele? Olha por dentro.",
+    "textoNaTela": "Costura por dentro"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na costura interna. Um dedo passa devagar por ela de uma ponta à outra.",
+    "fala": "Passa o dedo e sente a costura por dentro.",
+    "textoNaTela": "Passa o dedo na costura"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão abre a abertura lateral, passa o velcro por cima e fecha no quadril.",
+    "fala": "Abre do lado. Fecha com uma mão, sentado na cadeira.",
+    "textoNaTela": "Abertura lateral, fecha com uma mão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão puxa as costas altas da peça para dentro da cintura e ajeita a frente. Uma cadeira de rodas aparece desfocada no fundo.",
+    "fala": "Costas altas seguram a cintura quando a pessoa senta.",
+    "textoNaTela": "Costas altas, cintura no lugar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close em um papel escrito à mão sobre a mesa, com a peça ao lado.",
+    "fala": "Sei que pesa no bolso. Por isso o preço fica aqui: [seu preço].",
+    "textoNaTela": "Preço: [seu preço]"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mãos dobram a peça e a colocam sobre o papel com o preço.",
+    "fala": "Manda o tamanho ou o modelo no WhatsApp.",
+    "textoNaTela": "Manda tamanho ou modelo"
+   }
+  ],
+  "legenda": "Peça com abertura lateral e velcro que fecha com uma mão. Preço: [seu preço]. Prazo: [prazo de envio]. Manda o tamanho ou o modelo no WhatsApp.",
+  "dica": "Prenda o celular num suporte ou numa caixa com câmera fixa e grave as falas depois, em outro cômodo silencioso, lendo cada frase com calma para a narração casar com as mãos.",
+  "nota": 6
+ },
+ {
+  "tipo": "humor",
+  "destino": "grupo",
+  "estilo": "dialogo",
+  "titulo": "Só vim ver se fecha sentado",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "A pessoa está de pé no corredor da loja, segurando uma calça. Ela senta na cadeira do provador e olha para a câmera. A ação começa no primeiro quadro.",
+    "fala": "Só vim ver se fecha sentado.",
+    "textoNaTela": "Só vim ver se fecha sentado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio da pessoa sentada. Ela mostra a abertura lateral da calça para a câmera e fecha o velcro no quadril com uma mão.",
+    "fala": "Abertura lateral, fecha com uma mão, sem levantar.",
+    "textoNaTela": "Fecha com uma mão, sem levantar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "A mão tira outra calça do cabide e mostra o cós baixo da frente. Sem outra pessoa em cena.",
+    "fala": "Essa tem cós baixo, senta sem puxar.",
+    "textoNaTela": "Cós baixo para sentar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "A pessoa coloca a calça numa sacola que já tem outra peça dentro. Plano médio da sacola aberta.",
+    "fala": "Só vim olhar, e já tô com três na sacola.",
+    "textoNaTela": "Só vim olhar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "A pessoa levanta a sacola cheia e olha para a câmera.",
+    "fala": "Mas a medida sentado eu ainda não sei.",
+    "textoNaTela": "Medida sentado ainda não sei"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A pessoa segura o celular de lado e aponta para a tela de texto com o número.",
+    "fala": "Me manda sua medida sentado no WhatsApp [seu número].",
+    "textoNaTela": "Manda sua medida sentado"
+   }
+  ],
+  "legenda": "Só vim olhar e saí com a sacola cheia. Pra quem compra para quem fica sentado, a medida sentado decide. Manda a sua no WhatsApp [seu número].",
+  "dica": "Grave sozinho, com o celular apoiado numa cadeira de frente para a prateleira. As peças e a sacola fazem o papel de vendedor, e não entra nenhuma outra pessoa em cena.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "humor",
+  "destino": "anuncio",
+  "estilo": "provador",
+  "titulo": "Comprei, sentei, não fechou",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na mão puxando a cintura da calça, que não fecha. A pessoa está sentada numa cadeira de escritório, e a ação aparece no primeiro quadro.",
+    "fala": "Comprei, sentei, e ela não fechou.",
+    "textoNaTela": "Comprei, sentei, não fechou"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Primeira tentativa. Plano médio da pessoa em pé diante do espelho, fechando o botão da calça. Ela sorri para o reflexo.",
+    "fala": "Em pé ficou ótima. Sentada, não.",
+    "textoNaTela": "Em pé, ótima. Sentada, não"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Segunda tentativa. Plano geral do sofá. Ao sentar, o velcro da calça pega o cobertor e puxa tudo junto.",
+    "fala": "Agora o velcro levou o cobertor.",
+    "textoNaTela": "Velcro pegou o cobertor"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Terceira tentativa, com calça de abertura lateral. Senta na cadeira, fecha o velcro no quadril com uma mão, sem levantar. Close na mão e depois corpo inteiro.",
+    "fala": "Ah. Sentei e fechei com uma mão.",
+    "textoNaTela": "Fechou sentada, com uma mão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 3,
+    "imagem": "Mão passa o velcro sobre a blusa de malha e ele não pega o tecido. Plano de detalhe.",
+    "fala": "O velcro passa pela blusa sem pegar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "A pessoa olha para a câmera, segura o celular de lado e aponta para a tela de texto.",
+    "fala": "Manda sua medida sentado no WhatsApp [seu número].",
+    "textoNaTela": "Manda sua medida sentado"
+   }
+  ],
+  "legenda": "Trocou de tamanho porque ninguém mediu sentado? Velcro que gruda no cobertor também é problema. Manda sua medida sentado no WhatsApp [seu número] e a gente confere junto.",
+  "dica": "Grave sozinho: apoie o celular numa caixa de papelão na altura do quadril, de frente para a cadeira, e troque só a calça entre as tentativas, sem cortar a cena.",
+  "nota": 6.2
+ },
+ {
+  "tipo": "humor",
+  "destino": "produto",
+  "estilo": "narrado",
+  "titulo": "Fita métrica sentada",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Só mãos. Uma fita métrica é esticada do quadril até a frente da cadeira, com a calça sentada por cima. A ação começa no primeiro quadro.",
+    "fala": "Mede sentado. Em pé engana.",
+    "textoNaTela": "Mede sentado, não em pé"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na mão puxando o cós da calça sentada, deixando a frente baixa perto do quadril.",
+    "fala": "Cós baixo deixa a frente livre pra quem fica sentado.",
+    "textoNaTela": "Cós baixo, frente livre"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão fecha a abertura lateral no quadril com uma mão, sem levantar da cadeira. Plano de detalhe.",
+    "fala": "Abertura lateral, fecha com uma mão, sem levantar.",
+    "textoNaTela": "Fecha com uma mão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mão passa o velcro sobre a blusa e ele não pega o tecido. Plano de detalhe.",
+    "fala": "O velcro passa pela blusa sem pegar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na etiqueta da calça, com a mão apontando para a letra.",
+    "fala": "Antes de levar, pergunta a composição do tecido.",
+    "textoNaTela": "Pergunta a composição"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Mão aponta para a tela de texto com o número. Sem mostrar rosto.",
+    "fala": "Manda sua medida sentado no WhatsApp [seu número].",
+    "textoNaTela": "Manda sua medida sentado"
+   }
+  ],
+  "legenda": "Mede sentado antes de comprar. Cós baixo, abertura lateral e velcro que fecha com uma mão. Manda sua medida sentado no WhatsApp [seu número].",
+  "dica": "Filme só as mãos: prenda o celular numa caixa de papelão apontada para a cadeira, de cima, e grave a fala depois num cômodo silencioso.",
+  "nota": 5.8
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "anuncio",
+  "estilo": "camera",
+  "titulo": "Antes de vender: o que eu testo",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de duas mãos virando a calça do avesso sobre a mesa do balcão, costura lateral à mostra.",
+    "fala": "Antes de vender calça adaptada, eu viro do avesso.",
+    "textoNaTela": "Viro do avesso antes"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close no velcro: a mão encosta o velcro numa malha de teste grossa, puxa e solta. Depois mostra o velcro grudado ou não na malha.",
+    "fala": "Primeiro o velcro, passo numa malha. Se prende, essa peça não sai.",
+    "textoNaTela": "Se prende na malha, não vende"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Close na abertura lateral: a pessoa fecha no quadril, depois puxa o tecido de lado para ver se a abertura aparece por fora.",
+    "fala": "Depois a abertura lateral. Fecho no quadril e vejo se aparece por fora.",
+    "textoNaTela": "Aparece por fora? Não sai"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Peça na mão, a pessoa puxa o tecido com força e solta, mostrando se ele volta ao lugar.",
+    "fala": "Por último, puxo o tecido. Se ele não volta, eu não vendo.",
+    "textoNaTela": "Puxa e volta?"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa de frente para a câmera segurando a peça dobrada, olhando para a lente.",
+    "fala": "Quer ver essa peça? Chama no WhatsApp [seu número] e fala o tamanho.",
+    "textoNaTela": "WhatsApp: [seu número]"
+   }
+  ],
+  "legenda": "Antes de vender, eu testo o velcro, a abertura e o tecido. Veja no vídeo. Chama no WhatsApp [seu número].",
+  "dica": "Apoie o celular numa caixa ou no tripé para deixar as duas mãos livres. Se alguém segurar o celular para você, peça para ficar fora do quadro.",
+  "nota": 7.4
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "produto",
+  "estilo": "provador",
+  "titulo": "Teste do dia a dia",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close na lateral da [nome da peça] vestida. Duas mãos abrem a lateral, fecham no quadril e a câmera fica parada sem cortar.",
+    "fala": "Abre do lado e fecha no quadril com uma mão.",
+    "textoNaTela": "Abre do lado, fecha com uma mão"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio em pé. Uma fita adesiva está colada no cós, na altura do umbigo, antes de sentar.",
+    "fala": "Essa é a fita antes de sentar.",
+    "textoNaTela": "Fita no cós, em pé"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Mesma pessoa sentada de lado numa cadeira, sem corte. A câmera fica no mesmo lugar e a fita aparece no cós.",
+    "fala": "Agora sentada. A fita continua na mesma linha.",
+    "textoNaTela": "Fita na mesma linha sentada"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano médio de lado. A pessoa abre a lateral e fecha no quadril, e a câmera mostra a lateral sem fecho aparente.",
+    "fala": "Olha a lateral: o fecho não aparece por fora.",
+    "textoNaTela": "Fecho não aparece por fora"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Plano médio. O velcro da cintura é fechado com uma mão, sem olhar para baixo, numa tomada só.",
+    "fala": "Velcro fechado com uma mão, sem olhar.",
+    "textoNaTela": "Uma mão, sem olhar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Pessoa de frente para a câmera, em pé, ainda com a [nome da peça] vestida.",
+    "fala": "Me manda o tamanho que você veste no WhatsApp [seu número].",
+    "textoNaTela": "WhatsApp: [seu número]"
+   }
+  ],
+  "legenda": "[nome da peça]: no vídeo você vê a fita no cós antes e depois de sentar, a abertura lateral fechando sem aparecer por fora e o velcro fechado com uma mão. Me manda o tamanho que você veste no WhatsApp [seu número].",
+  "dica": "Apoie o celular numa cadeira à sua frente e use o cronômetro de três segundos. Antes de gravar, cole a fita no cós na altura do umbigo, para ela aparecer nas duas cenas, e grave sem cortar.",
+  "nota": 6.9
+ },
+ {
+  "tipo": "diferenciais",
+  "destino": "grupo",
+  "estilo": "bastidor",
+  "titulo": "Do pedido à caixa",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de uma mão pegando a calça dobrada na pilha do estoque, em cima da mesa de separação.",
+    "fala": "Esse pedido vai para quem fica sentado.",
+    "textoNaTela": "Pedido para quem fica sentado"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Fita métrica no cós e na frente da calça, depois a peça sentada numa cadeira de escritório, de lado.",
+    "fala": "Eu meço e sento a peça na cadeira. Se a frente não sobe, não embala.",
+    "textoNaTela": "Mede e senta na cadeira"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mão vira a calça do avesso sobre a mesa e aponta a costura lateral com o dedo.",
+    "fala": "Viro do avesso pra ver a costura lateral. Ela não pode aparecer por fora.",
+    "textoNaTela": "Costura não aparece por fora"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Mãos fecham o velcro, dobram a calça e colocam no saquinho, sem cortar o gesto.",
+    "fala": "Fecho o velcro antes de dobrar, pra ele não agarrar em outra peça.",
+    "textoNaTela": "Velcro fechado antes de embalar"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Pessoa de frente para a câmera, em cima da caixa embalada, olhando para a lente.",
+    "fala": "Tem dúvida de tamanho? Me chama no grupo.",
+    "textoNaTela": "Dúvida? Chama no grupo"
+   }
+  ],
+  "legenda": "Pedido de hoje: medido sentado, costura conferida e velcro fechado antes de embalar. Tem dúvida de tamanho? Me chama no grupo.",
+  "dica": "Grave com o celular apoiado num pote ou suporte, de cima da mesa, filmando só as mãos. Se precisar de outra pessoa para segurar a peça, deixe ela fora do quadro.",
+  "nota": 6.5
+ },
+ {
+  "tipo": "detalhes",
+  "destino": "anuncio",
+  "estilo": "narrado",
+  "titulo": "Etiqueta antes do preço",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 3,
+    "imagem": "Close da etiqueta interna da calça entre dois dedos, com a mão girando a peça devagar contra a luz da loja.",
+    "fala": "Antes de pagar, vira a etiqueta.",
+    "textoNaTela": "Vira a etiqueta"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da etiqueta de composição com o dedo apontando para o texto impresso.",
+    "fala": "De que é feita? Está escrito aqui: [composição].",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close da mão passando pelo tecido da perna da calça, com a trama aparecendo de perto.",
+    "fala": "Passa a mão e sente a trama antes de levar.",
+    "textoNaTela": "Sente a trama"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Calça pendurada no encosto de uma cadeira da loja, câmera fixa na altura da frente da peça.",
+    "fala": "Pendurada na cadeira, a frente cai sem esticar.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Fita métrica passando pelo quadril de uma peça dobrada sobre a mesa, com a mão segurando a ponta.",
+    "fala": "Mede o quadril com fita. É isso que decide o tamanho.",
+    "textoNaTela": "Quadril decide o tamanho"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 6,
+    "imagem": "Mão segurando o celular ao lado da peça dobrada, com a tela mostrando a conversa do WhatsApp.",
+    "fala": "Quer saber mais do tecido? Chama no WhatsApp [número da loja].",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Antes de levar, vira a etiqueta e sente a trama. Dúvida sobre tecido ou caimento? Chama no WhatsApp [número da loja].",
+  "dica": "Grave com o celular apoiado numa caixa e a peça numa cadeira da loja, sem outra pessoa no quadro; a cadeira faz o papel de quem senta.",
+  "nota": 5.8
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio com pedidos reais",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Close de mãos fechando o velcro lateral de uma calça em cima da mesa de envio. Sem rosto, só mãos e caixas ao fundo.",
+    "fala": "Essa calça sai daqui hoje, já dobrada e etiquetada.",
+    "textoNaTela": "Saiu hoje da mesa"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Plano geral da mesa com caixas abertas e pedidos em cima. Os nomes das etiquetas estão tapados com fita.",
+    "fala": "Os nomes estão tapados. Isso aqui é pedido de verdade, do dia de envio.",
+    "textoNaTela": "Nomes tapados, pedido real"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mão conferindo a etiqueta de tamanho e cor contra a lista impressa, antes de fechar a caixa.",
+    "fala": "Antes de fechar, a gente confere tamanho e cor na lista.",
+    "textoNaTela": "Conferido antes de fechar"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 6,
+    "imagem": "Câmera passa pelas caixas fechadas empilhadas no canto da loja, depois para na fita sendo cortada.",
+    "fala": "Hoje saíram [quantidade de pedidos] pedidos. A câmera mostra o volume que saiu.",
+    "textoNaTela": ""
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 5,
+    "imagem": "Tela do celular mostrando o WhatsApp com o número [número do WhatsApp] já digitado, depois a mão apertando enviar.",
+    "fala": "Quer ver o que tem em estoque? Chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Mesa de envio de hoje, com nomes tapados. Peças conferidas antes de fechar a caixa. Chama no WhatsApp: [número do WhatsApp].",
+  "dica": "Grave só em dia de envio real, com caixas de pedidos de hoje na mesa. Se a mesa estiver vazia ou só com peças soltas, adie a gravação.",
+  "nota": 6.1
+ },
+ {
+  "tipo": "prova",
+  "destino": "anuncio",
+  "estilo": "bastidor",
+  "titulo": "Mesa de envio hoje",
+  "cenas": [
+   {
+    "bloco": "HOOK",
+    "segundos": 4,
+    "imagem": "Câmera de cima da mesa de envio. Mão fecha a caixa com fita, etiqueta virada para o lado com o nome tapado.",
+    "fala": "Essa caixa sai hoje para [tipo de cliente].",
+    "textoNaTela": "Pedido real saindo hoje"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Mãos dobrando calças de cós baixo ao lado de uma balança, pilha de peças em cima da mesa.",
+    "fala": "Conto cada peça antes de fechar a caixa.",
+    "textoNaTela": "Conferido peça por peça"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 5,
+    "imagem": "Close na mão fechando o velcro de uma calça com uma mão só, depois a peça ao lado mostrando que o fecho não prende na roupa.",
+    "fala": "Fecho com uma mão. Olha o velcro perto da roupa ao lado.",
+    "textoNaTela": "Velcro de uma mão só"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Close na abertura lateral fechando no quadril, enquanto a outra mão ajeita a peça dentro da caixa.",
+    "fala": "A abertura fica no quadril, sem levantar a pessoa.",
+    "textoNaTela": "Abertura lateral no quadril"
+   },
+   {
+    "bloco": "BODY",
+    "segundos": 4,
+    "imagem": "Caixa aberta com peças em fila, etiqueta com o nome da cliente coberta por fita.",
+    "fala": "Nome tapado, do jeito que vai para a cliente.",
+    "textoNaTela": "Nome coberto na etiqueta"
+   },
+   {
+    "bloco": "CTA",
+    "segundos": 4,
+    "imagem": "Mão segura o celular com a conversa do WhatsApp aberta, câmera fecha na tela.",
+    "fala": "Quer ver as peças? Me chama no WhatsApp.",
+    "textoNaTela": "Chama no WhatsApp"
+   }
+  ],
+  "legenda": "Pedido saindo da mesa de envio. Velcro de uma mão só e abertura lateral no quadril. Chama no WhatsApp para saber [seu preço] e [prazo de envio].",
+  "dica": "Grava só em dia de envio real, apoia o celular numa caixa ou prateleira e filma sozinho, sem pedir ajuda, cobrindo o nome em cada etiqueta antes de começar.",
+  "nota": 5.9
+ }
+]
