@@ -476,6 +476,10 @@ async function mergeCrmContacts(tx, { source, target, toUserId }) {
     where: { contactId: source.id },
     data: { contactId: target.id, userId: toUserId },
   })
+  await tx.crmOrcamento.updateMany({
+    where: { contactId: source.id },
+    data: { contactId: target.id, userId: toUserId },
+  })
   await tx.metaAttributionLead
     .updateMany({
       where: { contactId: source.id },

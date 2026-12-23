@@ -698,6 +698,7 @@ model CrmContact {
   reminders    CrmContactReminder[]
   conversation CrmConversation?
   importItems  ImportBatchItem[]
+  orcamentos   CrmOrcamento[]
 
   @@unique([userId, remoteJid])
   @@index([userId])
@@ -2157,4 +2158,63 @@ model CrmGamificacaoEnvio {
 
   @@unique([userId, chave])
   @@index([userId, tipo, dia])
+}
+
+/// Dados da empresa impressos no orçamento em PDF (um por empresa).
+model CrmOrcamentoConfig {
+  organizationId   String   @id
+  empresaNome      String?
+  documento        String?
+  telefone         String?
+  email            String?
+  endereco         String?
+  /// Logo já reprocessada (data URL PNG/JPEG).
+  logo             String?  @db.Text
+  cor              String   @default("#1d4836")
+  validadeDias     Int      @default(7)
+  pagamentoPadrao  String?
+  observacaoPadrao String?
+  /// Último número usado; incrementado de forma atômica ao criar.
+  ultimoNumero     Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+/// Orçamento com itens, enviado ao cliente em PDF. Valores em centavos.
+model CrmOrcamento {
+  id               String      @id @default(cuid())
+  organizationId   String
+  numero           Int
+  /// Conta dona do lead (mesmo escopo do CrmContact).
+  userId           String
+  criadoPorId      String
+  vendedorNome     String?
+  contactId        String?
+  contact          CrmContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  clienteNome      String
+  clienteTelefone  String?
+  clienteDocumento String?
+  clienteEndereco  String?
+  /// [{ descricao, detalhe, quantidade, valorUnitario, foto }]
+  itens            Json
+  descontoTipo     String      @default("valor") // valor | percentual
+  /// Centavos (valor) ou centésimos de % (percentual).
+  descontoEntrada  Int         @default(0)
+  subtotal         Int
+  desconto         Int         @default(0)
+  frete            Int         @default(0)
+  total            Int
+  pagamento        String?
+  prazoEntrega     String?
+  observacao       String?
+  status           String      @default("rascunho") // rascunho | enviado | aprovado | recusado
+  emitidoEm        DateTime    @default(now())
+  validoAte        DateTime
+  enviadoEm        DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  @@unique([organizationId, numero])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([contactId])
 }
