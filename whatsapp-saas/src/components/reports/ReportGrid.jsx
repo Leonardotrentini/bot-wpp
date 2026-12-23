@@ -67,7 +67,10 @@ export function ReportGrid({
   onPlace,
   funnelSteps,
   onFunnelStepsChange,
+  /** Dentro de outra seção: títulos um nível abaixo. */
+  nested = false,
 }) {
+  const Heading = nested ? 'h3' : 'h2'
   const [draggingId, setDraggingId] = useState(null)
   const [dragOverId, setDragOverId] = useState(null)
   const [dragOverGroup, setDragOverGroup] = useState(null)
@@ -151,8 +154,8 @@ export function ReportGrid({
             onDrop={(event) => dropOnSection(event, section.id)}
             className={`rounded-xl transition-shadow ${dragOverGroup === section.id ? 'shadow-[0_0_0_1px_var(--v-go),0_0_0_12px_var(--v-sel)]' : ''}`}
           >
-            <h2 className="mb-3 text-base font-semibold">{section.title}</h2>
-            <div className="grid min-h-[40px] grid-cols-2 gap-x-8 gap-y-5 max-lg:gap-x-5 lg:grid-cols-4">
+            <Heading className="mb-3 text-base font-semibold">{section.title}</Heading>
+            <div className={`grid min-h-[40px] grid-cols-2 gap-x-8 gap-y-5 max-lg:gap-x-5 lg:grid-cols-4 ${nested ? 'xl:grid-cols-5 xl:gap-x-6' : ''}`}>
               {items.map((widget, index) => (
                 <WidgetSlot
                   key={widget.id}
@@ -180,7 +183,7 @@ export function ReportGrid({
       })}
       {charts.length > 0 && (
         <section aria-label="Detalhes">
-          <h2 className="mb-3 text-base font-semibold">Detalhes</h2>
+          {nested ? null : <h2 className="mb-3 text-base font-semibold">Detalhes</h2>}
           <div className="grid grid-cols-1 gap-x-14 gap-y-7 sm:grid-cols-2">
             {charts.map((widget, index) => (
               <WidgetSlot

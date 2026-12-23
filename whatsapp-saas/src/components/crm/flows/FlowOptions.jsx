@@ -1,10 +1,10 @@
-import { Plus } from 'lucide-react'
-import { Button } from '../../common/Button.jsx'
+import { Plus, X } from 'lucide-react'
+import { Button, IconButton } from '../../common/Button.jsx'
 import { Input } from '../../common/Input.jsx'
 import { Toggle } from '../../common/Toggle.jsx'
 import { FlowExtraTriggerRow } from '../FlowExtraTriggerRow.jsx'
 import { NumberField, TagChecks } from './fields.jsx'
-import { extrasOf, inlineTag } from './flowText.js'
+import { extrasOf, inlineTag, serverOnly, serverOnlyText } from './flowText.js'
 import { emptyExtraTrigger } from '../../../lib/flowTriggers.js'
 import { normalizeFlowCooldown } from '../../../lib/flowMedia.js'
 
@@ -18,6 +18,7 @@ export function FlowOptions({ form, set, tags, stages, errors = {} }) {
   const setExtras = (extraTriggers) => set({ extraTriggers })
   const t = form.trigger
   const quiet = form.quietHours
+  const fixed = serverOnly(form)
   return (
     <div>
       <Block>
@@ -45,6 +46,15 @@ export function FlowOptions({ form, set, tags, stages, errors = {} }) {
               />
             ),
           )}
+          {fixed.map((c, i) => (
+            <div key={`${c.type}${i}`} className="flex items-center gap-2 border-t border-line py-2.5 first:border-t-0">
+              <span className="min-w-0 flex-1 text-sm">
+                {serverOnlyText(c).replace(/^./, (l) => l.toUpperCase())}
+                <span className="mt-0.5 block text-xs text-ink3">Regra criada fora desta tela. Você pode tirar, mas não criar de novo por aqui.</span>
+              </span>
+              <IconButton icon={X} size={18} label="Tirar condição" onClick={() => set({ conditions: form.conditions.filter((x) => x !== c) })} />
+            </div>
+          ))}
         </div>
         {extras.length < 10 ? (
           <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setExtras([...extras, emptyExtraTrigger('not_has_tag')])}>

@@ -61,19 +61,23 @@ export function SequencesTab({ cadences, sends, failures, busyId, onNew, onOpen,
             const items = itemsOf(sends, c.id)
             const on = c.status === 'ativa' && items.length > 0
             const next = items.filter((a) => a.status === 'ativa' && a.nextRunAt).sort((a, b) => a.nextRunAt.localeCompare(b.nextRunAt))[0]
+            const paused = items.filter((a) => a.status === 'pausada').length
+            const order = [...items].sort((a, b) => firstTime(a).localeCompare(firstTime(b))).map((a) => a.name).join(', ')
             const text = !sends.data ? '' : !items.length ? 'Vazia' : !on ? 'Pausada' : next ? sendState(next).text : 'Tudo enviado'
             return (
               <li key={c.id} className={`flex items-center gap-3 pl-4 pr-1.5 transition-colors duration-[120ms] max-lg:gap-1 max-lg:px-0 lg:hover:bg-s2 ${i ? 'border-t border-line' : ''}`}>
                 <button type="button" onClick={() => onOpen(c)} className="flex min-h-16 min-w-0 flex-1 items-center gap-4 py-2.5 text-left focus-visible:-outline-offset-2">
                   <ListOrdered size={20} strokeWidth={1.5} className="shrink-0 text-ink2 max-lg:hidden" aria-hidden />
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 lg:max-w-[440px]">
                     <span className="block truncate text-sm font-semibold leading-5 max-lg:text-[15px]">{c.name}</span>
                     <span className="block text-sm leading-5 text-ink2">
-                      {sends.data ? plural(items.length, 'envio', 'envios') : 'Envios não carregados'}
+                      {sends.data ? plural(items.length, 'envio', 'envios') : 'Envios não carregados'}{on && paused ? `, ${plural(paused, 'pausado', 'pausados')}` : ''}
                       <span className="lg:hidden">{text ? `, ${text.toLowerCase()}` : ''}</span>
                     </span>
+                    {order ? <span className="mt-0.5 block truncate text-[13px] leading-[18px] text-ink3 lg:hidden">{order}</span> : null}
                   </span>
-                  <span className="shrink-0 text-xs text-ink3 max-lg:hidden">{text}</span>
+                  <span className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-[18px] text-ink3 max-lg:hidden">{order}</span>
+                  <span className={`w-[190px] shrink-0 text-right text-sm max-lg:hidden ${on && next ? 'text-ink' : 'text-ink3'}`}>{text}</span>
                 </button>
                 {items.length ? (
                   <span className="grid h-11 shrink-0 place-items-center lg:pl-1">

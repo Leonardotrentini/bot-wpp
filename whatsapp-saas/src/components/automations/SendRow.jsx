@@ -2,7 +2,7 @@ import { CircleAlert, CircleX, Pause, Pencil, Play, Send, Trash2 } from 'lucide-
 import { Menu } from '../common/Menu.jsx'
 import { Skeleton } from '../common/Skeleton.jsx'
 import { Toggle } from '../common/Toggle.jsx'
-import { groupsText, sendSentence, whenText } from './sendForm.js'
+import { groupsText, messageLine, sendSentence, whenText } from './sendForm.js'
 
 const isDone = (a) => a.status === 'concluida' || a.frequency === 'now'
 
@@ -36,6 +36,7 @@ export function SendRow({ item: a, failed = 0, held, first, busy, onEdit, onTogg
   const on = a.status === 'ativa'
   const state = sendState(a, failed, held)
   const Body = done ? 'div' : 'button'
+  const message = messageLine(a)
   const stateText = (
     <>
       {state.bad ? <CircleAlert size={14} strokeWidth={1.8} className="shrink-0" aria-hidden /> : null}
@@ -46,12 +47,17 @@ export function SendRow({ item: a, failed = 0, held, first, busy, onEdit, onTogg
     <li className={`flex items-center gap-3 pl-4 pr-1.5 transition-colors duration-[120ms] max-lg:gap-1 max-lg:px-0 ${first ? '' : 'border-t border-line'} ${done ? '' : 'lg:hover:bg-s2'}`}>
       <Body {...(done ? {} : { type: 'button', onClick: () => onEdit(a), 'aria-label': `Editar ${a.name}` })} className="flex min-h-16 min-w-0 flex-1 items-center gap-4 py-2.5 text-left focus-visible:-outline-offset-2">
         <Send size={20} strokeWidth={1.5} className="shrink-0 text-ink2 max-lg:hidden" aria-hidden />
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1 lg:max-w-[440px]">
           <span className="block truncate text-sm font-semibold leading-5 max-lg:text-[15px]">{a.name}</span>
-          <span className="block text-sm leading-5 text-ink2 lg:truncate">{done && a.frequency === 'now' ? groupsText(a.groupNames?.length || 0) : sendSentence(a)}{note ? <span className="ml-3 text-xs text-ink3 max-lg:hidden">{note}</span> : null}</span>
+          <span className="block text-sm leading-5 text-ink2 lg:truncate">{done && a.frequency === 'now' ? groupsText(a.groupNames?.length || 0) : sendSentence(a)}</span>
+          {message ? <span className="mt-0.5 block truncate text-[13px] leading-[18px] text-ink3 lg:hidden">{message}</span> : null}
           <span className={`mt-0.5 flex items-center gap-1 text-xs lg:hidden ${state.bad ? 'text-err' : 'text-ink3'}`}>{stateText}</span>
         </span>
-        <span className={`flex shrink-0 items-center gap-1.5 text-xs max-lg:hidden ${state.bad ? 'text-err' : 'text-ink3'}`}>{stateText}</span>
+        <span className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-[18px] text-ink3 max-lg:hidden">{message}</span>
+        <span className={`w-[190px] shrink-0 text-right text-sm max-lg:hidden ${state.bad ? 'text-err' : on && !done && !held ? 'text-ink' : 'text-ink3'}`}>
+          <span className="flex items-center justify-end gap-1.5">{stateText}</span>
+          {note ? <span className="block truncate text-xs text-ink3">{note}</span> : null}
+        </span>
       </Body>
       {done ? null : (
         <span className="grid h-11 shrink-0 place-items-center lg:pl-1">

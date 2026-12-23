@@ -1,33 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { ChevronRight, CircleAlert, Clock, Columns3, MessageCirclePlus, MessageCircleReply, Pencil, Play, Plus, Tag, MessageSquareText, Trash2 } from 'lucide-react'
+import { ChevronRight, FileUp, Plus } from 'lucide-react'
 import { Button, IconButton } from '../../components/common/Button.jsx'
 import { Menu } from '../../components/common/Menu.jsx'
 import { ConfirmModal } from '../../components/common/Modal.jsx'
 import { EmptyState, ErrorState } from '../../components/common/States.jsx'
 import { Skeleton } from '../../components/common/Skeleton.jsx'
-import { Toggle } from '../../components/common/Toggle.jsx'
 import { AutomationsTabs } from '../../components/layout/AutomationsTabs.jsx'
 import { Page } from '../../components/layout/Page.jsx'
 import { FlowTestModal } from '../../components/crm/FlowTester.jsx'
 import { boardStageLabel, useQuadros } from '../../components/crm/Quadros.jsx'
 import { FlowEditor } from '../../components/crm/flows/FlowEditor.jsx'
-import { actionsSentence, blankFlow, flowModels, flowToForm, triggerSentence } from '../../components/crm/flows/flowText.js'
+import { FlowList } from '../../components/crm/flows/FlowList.jsx'
+import { blankFlow, flowModels, flowToForm } from '../../components/crm/flows/flowText.js'
+import { PackPanel } from '../../components/crm/funnel/PackPanel.jsx'
 import { serverMessage } from '../../components/crm/funnel/funnelHelpers.js'
 import { useFunnelMeta } from '../../components/crm/funnel/useFunnelMeta.js'
 import { useAttention } from '../../contexts/AttentionContext.jsx'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import { useSidebar } from '../../contexts/SidebarContext.jsx'
 import { useToast } from '../../contexts/ToastContext.jsx'
-import { dayTime } from '../../lib/relativeTime.js'
 import { deleteCrmFlow, getCrmAgents, getCrmFlowRuns, getCrmFlows, toggleCrmFlow } from '../../services/api.js'
 
-const ICON = { new_conversation: MessageCirclePlus, keyword: MessageSquareText, no_reply: Clock, stage_change: Columns3, tag_added: Tag, contact_reply: MessageCircleReply }
 const box = 'overflow-hidden rounded-xl border border-line bg-s1 max-lg:overflow-visible max-lg:rounded-none max-lg:border-x-0 max-lg:border-t-0 max-lg:bg-transparent'
 
 export function Flows() {
-  const { user } = useAuth()
-  return <FlowsScreen key={user?.id || 'anon'} userId={user?.id} />
+  const { user, isAdmin, isImpersonating } = useAuth()
+  return <FlowsScreen key={user?.id || 'anon'} userId={user?.id} canImport={isAdmin || isImpersonating} />
 }
 
 /** Última vez que cada fluxo ligado rodou. Poucas leituras por vez, e nenhuma trava a tela. */
@@ -58,50 +57,6 @@ function useLastRuns(flows) {
   return runs
 }
 
-function LastTime({ flow, run }) {
-  if (!flow.enabled) return 'Desligado'
-  if (!run) return ''
-  if (!run.at) return 'Ainda não rodou'
-  if (run.failed)
-    return (
-      <span className="inline-flex items-center gap-1 text-err">
-        <CircleAlert size={14} strokeWidth={1.8} aria-hidden /> Falhou {dayTime(run.at)}
-      </span>
-    )
-  return `Última vez ${dayTime(run.at)}`
-}
-
-function FlowRow({ flow, ctx, run, busy, onToggle, onEdit, onTest, onDelete }) {
-  const Icon = ICON[flow.trigger?.type] || MessageCirclePlus
-  return (
-    <li className="flex items-center gap-4 border-t border-line pl-4 pr-3 first:border-t-0 max-lg:gap-1.5 max-lg:px-0">
-      <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 items-center gap-4 rounded-lg py-3 text-left focus-visible:-outline-offset-2 max-lg:min-h-[59px] max-lg:py-2.5">
-        <Icon size={20} strokeWidth={1.6} className="shrink-0 text-ink2 max-lg:hidden" aria-hidden />
-        <span className="min-w-0 flex-1 text-sm leading-5 max-lg:text-[15px]">
-          <span className="block truncate font-semibold max-lg:line-clamp-2 max-lg:whitespace-normal">{triggerSentence(flow, ctx)}</span>
-          <span className="block truncate text-ink2 max-lg:text-sm">{actionsSentence(flow, ctx)}</span>
-          <span className="mt-0.5 block truncate text-xs text-ink3 lg:hidden"><LastTime flow={flow} run={run} /></span>
-        </span>
-        <span className="w-[230px] shrink-0 text-right text-xs leading-[18px] text-ink3 max-lg:hidden">
-          <span className="block truncate" title={flow.name}>{flow.name}</span>
-          <span className="block truncate"><LastTime flow={flow} run={run} /></span>
-        </span>
-      </button>
-      <Toggle checked={flow.enabled} disabled={busy} onChange={onToggle} ariaLabel={`Ligar o fluxo ${flow.name}`} />
-      <Menu
-        label={`Mais opções de ${flow.name}`}
-        title={flow.name}
-        items={[
-          { label: 'Testar', icon: Play, onSelect: onTest },
-          { label: 'Editar', icon: Pencil, onSelect: onEdit },
-          { divider: true },
-          { label: 'Excluir', icon: Trash2, danger: true, onSelect: onDelete },
-        ]}
-      />
-    </li>
-  )
-}
-
 function Models({ models, onPick }) {
   return (
     <section className="mt-9 max-lg:mt-7">
@@ -124,7 +79,7 @@ function Models({ models, onPick }) {
   )
 }
 
-function FlowsScreen({ userId }) {
+function FlowsScreen({ userId, canImport }) {
   const { isMobile: phone } = useSidebar()
   const { whatsapp } = useAttention()
   const toast = useToast()
@@ -142,6 +97,7 @@ function FlowsScreen({ userId }) {
   const [deleting, setDeleting] = useState(null)
   const [removing, setRemoving] = useState(false)
   const [busy, setBusy] = useState(null)
+  const [packing, setPacking] = useState(false)
   const runs = useLastRuns(flows)
 
   const load = useCallback(() => {
@@ -231,15 +187,18 @@ function FlowsScreen({ userId }) {
       title="Automações"
       tabs={<AutomationsTabs active="fluxos" />}
       actions={
-        phone ? (
-          <IconButton icon={Plus} label="Novo fluxo" onClick={() => open(blankFlow())} />
-        ) : (
-          <Button onClick={() => open(blankFlow())}>
-            <Plus size={18} strokeWidth={1.8} aria-hidden /> Novo fluxo
-          </Button>
-        )
+        <>
+          {canImport ? <Menu items={[{ label: 'Importar pacote', icon: FileUp, onSelect: () => setPacking(true) }]} /> : null}
+          {phone ? (
+            <IconButton icon={Plus} label="Novo fluxo" onClick={() => open(blankFlow())} />
+          ) : (
+            <Button onClick={() => open(blankFlow())}>
+              <Plus size={18} strokeWidth={1.8} aria-hidden /> Novo fluxo
+            </Button>
+          )}
+        </>
       }
-      contentClassName="lg:pt-[30px]"
+      contentClassName="pt-4 lg:pt-5"
     >
       {loading ? (
         <div role="status" aria-label="Carregando" className={box}>
@@ -266,29 +225,16 @@ function FlowsScreen({ userId }) {
         </ErrorState>
       ) : flows.length ? (
         <>
-          <ul className={box}>
-            {flows.map((flow) => (
-              <FlowRow
-                key={flow.id}
-                flow={flow}
-                ctx={ctx}
-                run={runs[flow.id]}
-                busy={busy === flow.id}
-                onToggle={(on) => toggle(flow, on)}
-                onEdit={() => open(flowToForm(flow))}
-                onTest={() => setTesting(flow)}
-                onDelete={() => setDeleting(flow)}
-              />
-            ))}
-          </ul>
-          <p className="mt-2.5 text-xs text-ink3">Cada fluxo vale para o que acontecer depois que você ligar.</p>
+          <FlowList flows={flows} ctx={ctx} runs={runs} busyId={busy} onToggle={toggle} onEdit={(flow) => open(flowToForm(flow))} onTest={setTesting} onDelete={setDeleting} />
+          <p className="mt-4 text-xs text-ink3">Cada fluxo vale para o que acontecer depois que você ligar.</p>
         </>
       ) : (
         <EmptyState title="Nenhum fluxo ainda" className="!py-8">Comece por um modelo; ele nasce desligado.</EmptyState>
       )}
-      {loading || state !== 'ready' ? null : <Models models={models} onPick={(m) => open(m.build())} />}
+      {loading || state !== 'ready' || flows.length > 3 ? null : <Models models={models} onPick={(m) => open(m.build())} />}
 
-      <FlowTestModal isOpen={Boolean(testing)} onClose={() => setTesting(null)} flow={testing} flowId={testing?.id} waConnected={waConnected} />
+      <FlowTestModal isOpen={Boolean(testing)} onClose={() => setTesting(null)} flow={testing} flowId={testing?.id} ctx={ctx} waConnected={waConnected} />
+      {canImport ? <PackPanel open={packing} onClose={() => setPacking(false)} onImported={() => { load(); meta.reload() }} /> : null}
       <ConfirmModal
         isOpen={Boolean(deleting)}
         onClose={() => (removing ? null : setDeleting(null))}

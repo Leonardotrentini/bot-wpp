@@ -4,6 +4,7 @@ import { Button, IconButton } from '../common/Button.jsx'
 import { FieldLabel } from '../common/Field.jsx'
 import { Input } from '../common/Input.jsx'
 import { ConfirmModal, Modal } from '../common/Modal.jsx'
+import { useMobileLayout } from '../../hooks/useMediaQuery.js'
 import { contactHasTag, tagNameKey } from '../../lib/crmTags.js'
 
 const COLORS = [
@@ -36,6 +37,7 @@ function ColorPicker({ value, onChange }) {
 
 /** Tags do contato: marcar, criar na hora e, em outro passo, editar ou excluir da conta. */
 export function TagDialog({ open, onClose, contact, tags, busyIds, onToggle, onCreate, onUpdate, onDelete }) {
+  const phone = useMobileLayout()
   const [view, setView] = useState('pick') // pick | manage | edit
   const [query, setQuery] = useState('')
   const [form, setForm] = useState(null)
@@ -104,7 +106,7 @@ export function TagDialog({ open, onClose, contact, tags, busyIds, onToggle, onC
           </form>
         ) : (
           <>
-            <Input icon={Search} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={view === 'pick' ? 'Buscar ou criar' : 'Buscar'} aria-label="Buscar tag" data-autofocus />
+            <Input icon={Search} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={view === 'pick' ? 'Buscar ou criar' : 'Buscar'} aria-label="Buscar tag" data-autofocus={phone ? undefined : ''} />
             <div className="vg-scrollbar -mx-2 mt-2 max-h-[min(46dvh,360px)] overflow-y-auto">
               {rows.map((t) => {
                 const on = contactHasTag(contact?.tags, t)
