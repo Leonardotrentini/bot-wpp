@@ -32,6 +32,16 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error?.response?.status === 401 && typeof window !== 'undefined') {
+      // Resposta atrasada de um token que já foi trocado (entrou/saiu da conta de um cliente): não derruba a sessão atual.
+      const current = localStorage.getItem('vg_auth_token')
+      const sent = String(error.config?.headers?.Authorization || '').replace(/^Bearer /, '')
+      if (sent && current && sent !== current) return Promise.reject(error)
+      // Acesso à conta do cliente expirou ou foi encerrado: volta para a sessão da equipe.
+      if (sessionStorage.getItem('vg_impersonating') && sessionStorage.getItem('vg_admin_token')) {
+        exitImpersonation()
+        window.location.href = '/dashboard/admin'
+        return Promise.reject(error)
+      }
       localStorage.removeItem('vg_auth_token')
       localStorage.removeItem('vg_auth')
       const path = window.location.pathname || ''
@@ -65,7 +75,12 @@ export async function login(email, password) {
   await delay()
   if (!email || !password) throw new Error('E-mail e senha são obrigatórios')
   const asAdmin = /admin/i.test(String(email))
-  sessionUser = { ...mockUser, email, role: asAdmin ? 'ADMIN' : mockUser.role }
+  sessionUser = {
+    ...mockUser,
+    email,
+    role: asAdmin ? 'ADMIN' : mockUser.role,
+    ...(asAdmin ? { staffLevel: 'SUPER', staffLabel: 'Dono da plataforma', permissions: ['overview.view', 'users.view', 'infra.view'] } : {}),
+  }
   localStorage.setItem('vg_auth', JSON.stringify(sessionUser))
   const { clearSessionScopedCaches } = await import('../lib/sessionIsolation.js')
   clearSessionScopedCaches()
@@ -366,10 +381,30 @@ export async function getAdminEvoHost(id) {
   return apiClient.get(`/admin/evo-hosts/${encodeURIComponent(id)}`)
 }
 
-export async function backfillAdminOrganizations() {
-  if (!resolveUseRealApi()) return { data: { scanned: 0, created: 0 } }
-  return apiClient.post('/admin/organizations/backfill')
+// Os indicadores varrem muitas mensagens na primeira carga; depois saem do cache do servidor.
+const ADMIN_METRICS_TIMEOUT = 90000
+
+function adminCall(run) {
+  if (!resolveUseRealApi()) return Promise.reject(new Error('Disponível apenas com API real.'))
+  return run()
 }
+
+export const getAdminOverview = (params) =>
+  adminCall(() => apiClient.get('/admin/overview', { params, timeout: ADMIN_METRICS_TIMEOUT }))
+export const getAdminCompanies = (params) =>
+  adminCall(() => apiClient.get('/admin/companies', { params, timeout: ADMIN_METRICS_TIMEOUT }))
+export const getAdminCompany = (id, params) =>
+  adminCall(() => apiClient.get(`/admin/companies/${encodeURIComponent(id)}`, { params, timeout: ADMIN_METRICS_TIMEOUT }))
+export const setAdminCompanySuspension = (id, body) =>
+  adminCall(() => apiClient.post(`/admin/companies/${encodeURIComponent(id)}/suspension`, body))
+export const setAdminUserSuspension = (id, body) =>
+  adminCall(() => apiClient.post(`/admin/users/${encodeURIComponent(id)}/suspension`, body))
+export const getAdminTeam = () => adminCall(() => apiClient.get('/admin/team'))
+export const addAdminTeamMember = (body) => adminCall(() => apiClient.post('/admin/team', body))
+export const setAdminTeamLevel = (id, level) =>
+  adminCall(() => apiClient.patch(`/admin/team/${encodeURIComponent(id)}`, { level }))
+export const removeAdminTeamMember = (id) => adminCall(() => apiClient.delete(`/admin/team/${encodeURIComponent(id)}`))
+export const getAdminAudit = (params) => adminCall(() => apiClient.get('/admin/audit', { params }))
 
 export async function getAdminOrganizations(params = {}) {
   if (!resolveUseRealApi()) {
@@ -438,6 +473,14 @@ export function getImpersonationInfo() {
   }
 }
 
+function readStashedStaffPermissions() {
+  try {
+    return JSON.parse(sessionStorage.getItem('vg_admin_auth') || '{}').permissions || []
+  } catch {
+    return []
+  }
+}
+
 function stashAdminSessionForImpersonation() {
   const token = localStorage.getItem('vg_auth_token')
   const auth = localStorage.getItem('vg_auth')
@@ -445,13 +488,20 @@ function stashAdminSessionForImpersonation() {
   if (auth) sessionStorage.setItem('vg_admin_auth', auth)
 }
 
-export async function impersonateAdminUser(userId) {
+/** mode: 'view' (só ver) | 'full' (controle total). */
+export async function impersonateAdminUser(userId, mode = 'view') {
   if (!resolveUseRealApi()) throw new Error('Disponível apenas com API real.')
-  const { data } = await apiClient.post(`/admin/users/${encodeURIComponent(userId)}/impersonate`)
+  const { data } = await apiClient.post(`/admin/users/${encodeURIComponent(userId)}/impersonate`, { mode })
   stashAdminSessionForImpersonation()
   sessionStorage.setItem(
     'vg_impersonating',
-    JSON.stringify({ userId: data.user.id, name: data.user.name, email: data.user.email }),
+    JSON.stringify({
+      userId: data.user.id,
+      name: data.user.name,
+      email: data.user.email,
+      mode: data.mode,
+      staffPermissions: readStashedStaffPermissions(),
+    }),
   )
   sessionUser = data.user
   localStorage.setItem('vg_auth', JSON.stringify(data.user))

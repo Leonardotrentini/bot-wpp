@@ -8,6 +8,7 @@
  */
 
 const { prisma } = require("../lib/prisma")
+const { can } = require("../lib/adminPermissions")
 const store = require("../lib/agents/store")
 const cfgLib = require("../lib/agents/config")
 const sim = require("../lib/agents/simulate")
@@ -316,8 +317,8 @@ function register(router, { wrap, requireOrg, requireOwner, actorOf, io }) {
   router.post(
     "/templates/from/:id",
     wrap(async (req, res) => {
-      const me = await prisma.user.findUnique({ where: { id: req.user.sub }, select: { role: true } })
-      if (me?.role !== "ADMIN") throw store.httpError(403, "FORBIDDEN", "Só administradores da plataforma salvam templates.")
+      const me = await prisma.user.findUnique({ where: { id: req.user.sub }, select: { role: true, staffLevel: true } })
+      if (!can(me, "templates.manage")) throw store.httpError(403, "FORBIDDEN", "Só administradores da plataforma salvam templates.")
       const orgId = requireOrg(req)
       const agent = await store.getAgentForOrg(prisma, req.params.id, orgId)
       const key = String(req.body?.key || "").trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_").slice(0, 40)

@@ -39,6 +39,14 @@ model User {
   scannerEnabledAt   DateTime?
   /** Feature flag: vários quadros (Kanbans) nesta conta. Desligada = um Kanban só, igual a antes. */
   quadrosHabilitado  Boolean             @default(false)
+  /// Nível da equipe da plataforma (só com role=ADMIN): ver src/lib/adminPermissions.js. null + ADMIN = dono (legado).
+  staffLevel         String?
+  /// Acesso ao painel suspenso pelo admin (reversível; dados e automações continuam).
+  suspendedAt        DateTime?
+  suspendedReason    String?
+  lastLoginAt        DateTime?
+  /// Última atividade no painel (gravada no máximo a cada 10 min).
+  lastSeenAt         DateTime?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   subscriptions      Subscription[]
@@ -50,6 +58,29 @@ model User {
   mcpOAuthAuthCodes  McpOAuthAuthCode[]
   mcpOAuthTokens     McpOAuthToken[]
   scannerAccessLogs  ScannerAccessLog[]  @relation("ScannerActor")
+}
+
+/// Trilha de auditoria do painel admin. Sem FK: o registro sobrevive à exclusão do alvo e do autor.
+model AdminAuditLog {
+  id             String   @id @default(cuid())
+  actorId        String
+  actorName      String
+  actorEmail     String
+  actorLevel     String?
+  /// ex.: empresa.suspender, usuario.editar, equipe.nivel, conta.entrar
+  action         String
+  targetType     String?
+  targetId       String?
+  targetLabel    String?
+  organizationId String?
+  detail         Json?
+  ip             String?
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([action, createdAt])
 }
 
 /** Auditoria de uso do MCP scanner (somente leitura, multi-conta). */
@@ -236,6 +267,9 @@ model PushSubscription {
 model Organization {
   id              String                      @id @default(cuid())
   name            String
+  /// Empresa suspensa: ninguém dela entra no painel (reversível).
+  suspendedAt     DateTime?
+  suspendedReason String?
   createdAt       DateTime                    @default(now())
   updatedAt       DateTime                    @updatedAt
   members         OrganizationMember[]
@@ -2052,4 +2086,75 @@ model WebhookInbox {
   @@index([instanceName, receivedAt])
   @@index([messageKey])
   @@index([status, processedAt])
+}
+
+/// Meta mensal da empresa. Guarda só o que o dono preenche; o funil (leads, qualificados, custos,
+/// investimento sugerido) é calculado em lib/metasCalculo.js. Dinheiro em centavos, taxas em %.
+model CrmMeta {
+  id                     String            @id @default(cuid())
+  organizationId         String
+  /// YYYY-MM (America/Sao_Paulo)
+  mes                    String
+  faturamento            Int
+  ticketNovo             Int
+  ticketRecorrente       Int?
+  /// % do faturamento que vem de quem já comprou.
+  pctRecorrente          Float             @default(0)
+  cpaNovo                Int
+  taxaQualificacao       Float
+  taxaOrcamento          Float?
+  taxaFechamento         Float
+  investimentoDisponivel Int?
+  /// Preenchido à mão: vale no lugar do gasto lido da Meta Ads.
+  investimentoManual     Int?
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+  vendedores             CrmMetaVendedor[]
+
+  @@unique([organizationId, mes])
+}
+
+model CrmMetaVendedor {
+  id          String  @id @default(cuid())
+  metaId      String
+  meta        CrmMeta @relation(fields: [metaId], references: [id], onDelete: Cascade)
+  userId      String
+  faturamento Int
+  participa   Boolean @default(true)
+
+  @@unique([metaId, userId])
+  @@index([userId])
+}
+
+/// Gamificação da empresa. Sem linha ou ativo=false: nenhum aviso novo é enviado.
+model CrmGamificacaoConfig {
+  organizationId  String   @id
+  ativo           Boolean  @default(false)
+  corrida         Boolean  @default(true)
+  avisarDono      Boolean  @default(true)
+  frasesIncentivo String[] @default([])
+  frasesCorrida   String[] @default([])
+  updatedAt       DateTime @updatedAt
+}
+
+/// Preferências de cada pessoa. Sem linha = tudo ligado.
+model CrmGamificacaoPref {
+  userId    String   @id
+  venda     Boolean  @default(true)
+  incentivo Boolean  @default(true)
+  corrida   Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}
+
+/// Avisos já enviados: a chave única impede repetir e sustenta o limite diário.
+model CrmGamificacaoEnvio {
+  id        String   @id @default(cuid())
+  userId    String
+  tipo      String // venda | incentivo | corrida
+  chave     String
+  dia       String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, chave])
+  @@index([userId, tipo, dia])
 }

@@ -139,9 +139,28 @@ async function warmInstanceHostCache(rows = []) {
   }
 }
 
+/** Rótulo do host para o painel. */
+function hostLabel(hostId) {
+  return normalizeHostId(hostId) === HOST_SECONDARY ? "Evo 2" : "Evo 1"
+}
+
+/** Hosts configurados por env (Evo3+ dinâmicos ainda não têm roteamento nesta base). */
+function listConfiguredHosts() {
+  return [
+    {
+      id: HOST_PRIMARY,
+      label: hostLabel(HOST_PRIMARY),
+      configured: Boolean(process.env.EVOLUTION_BASE_URL?.trim() && process.env.EVOLUTION_API_KEY?.trim()),
+    },
+    { id: HOST_SECONDARY, label: hostLabel(HOST_SECONDARY), configured: isSecondaryConfigured() },
+  ]
+}
+
 module.exports = {
   HOST_PRIMARY,
   HOST_SECONDARY,
+  hostLabel,
+  listConfiguredHosts,
   isSecondaryConfigured,
   getHostCreds,
   getDefaultHostForNewConnections,
