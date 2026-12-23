@@ -668,6 +668,17 @@ async function confirmContactPurchase(
     payload: purchasePayload,
     ...(at != null && at !== "" ? { at: confirmedAtDate } : {}),
   })
+  if (!suppressSideEffects) {
+    // lazy require evita ciclo; roda depois e nunca atrapalha o registro da venda
+    require("./gamificacao").aoRegistrarVenda(io, {
+      userId,
+      atividadeId: purchaseActivity.id,
+      valor: value,
+      customerType: normalizedCustomerType,
+      contatoNome: contact.name || contact.pushName || null,
+      quando: purchaseActivity.createdAt || confirmedAtDate,
+    })
+  }
 
   const updated = await reloadContact(prisma, contact.id)
   if (conversation && io) {

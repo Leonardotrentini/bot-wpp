@@ -356,6 +356,7 @@ app.use("/api/agents", require("./routes/crmAgentsV2").createAgentsV2Router({ io
   app.use("/api/reports", createReportsRouter())
   app.use("/api/integrations", createIntegrationsRouter())
   app.use("/api/push", createPushRouter())
+  app.use("/api/metas", require("./routes/metas").createMetasRouter({ io }))
 
 const { createMcpRouter, mountMcpOAuth } = require("./routes/mcp")
 mountMcpOAuth(app)

@@ -9,6 +9,7 @@ import { useSidebar } from '../../contexts/SidebarContext.jsx'
 import { useAuth } from '../../contexts/AuthContext.jsx'
 import { resolveUseRealApi } from '../../lib/runtimeEnv.js'
 import { syncWebPushIfGranted } from '../../lib/webPushClient.js'
+import { GamificacaoAvisos } from '../metas/GamificacaoAvisos.jsx'
 import { PushEnablePrompt } from '../pwa/PushEnablePrompt.jsx'
 import { Button } from '../common/Button.jsx'
 import { Eye } from 'lucide-react'
@@ -19,6 +20,7 @@ const titles = {
   '/dashboard/groups': 'Grupos',
   '/dashboard/chat': 'Conversas',
   '/dashboard/crm': 'CRM',
+  '/dashboard/metas': 'Metas',
   '/dashboard/sales': 'Vendas',
   '/dashboard/analysis': 'Análise IA',
   '/dashboard/messages': 'Mensagens',
@@ -97,6 +99,7 @@ export function DashboardLayout() {
         </main>
         </div>
         <PushEnablePrompt />
+        <GamificacaoAvisos />
       </div>
       </SdrDraftAlertsProvider>
     </ReminderAlertsProvider>

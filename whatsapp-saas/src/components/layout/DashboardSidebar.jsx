@@ -11,6 +11,7 @@ import {
   Shield,
   MessageSquare,
   Kanban,
+  Trophy,
   Plug,
   Receipt,
   Brain,
@@ -47,6 +48,7 @@ const navSections = [
     items: [
       { to: '/dashboard/chat', label: 'Conversas', icon: MessageSquare },
       { to: '/dashboard/crm', label: 'CRM', icon: Kanban },
+      { to: '/dashboard/metas', label: 'Metas', icon: Trophy },
       { to: '/dashboard/sales', label: 'Vendas', icon: Receipt },
       { to: '/dashboard/analysis', label: 'Análise IA', icon: Brain, adminOnly: true },
     ],
