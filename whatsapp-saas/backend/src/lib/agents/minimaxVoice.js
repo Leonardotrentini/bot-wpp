@@ -90,7 +90,7 @@ async function listVoices(apiKey, { fetchImpl = fetch } = {}) {
 }
 
 /** Gera um MP3. Devolve { base64, mime, model, chars, costUsd, durationMs }. */
-async function synthesize(apiKey, { voiceId, model, text, speed = 1 }, { fetchImpl = fetch } = {}) {
+async function synthesize(apiKey, { voiceId, model, text, speed = 1 }, { fetchImpl = fetch, timeoutMs = 60000 } = {}) {
   const json = await call(
     "/t2a_v2",
     apiKey,
@@ -103,7 +103,7 @@ async function synthesize(apiKey, { voiceId, model, text, speed = 1 }, { fetchIm
       voice_setting: { voice_id: voiceId, speed },
       audio_setting: { format: "mp3", sample_rate: 32000, bitrate: 128000, channel: 1 },
     },
-    { fetchImpl, timeoutMs: 60000 },
+    { fetchImpl, timeoutMs },
   )
   const audio = Buffer.from(String(json.data?.audio || ""), "hex")
   if (!audio.length) throw fail("EMPTY_AUDIO", "A MiniMax não devolveu áudio.")

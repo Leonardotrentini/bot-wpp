@@ -163,17 +163,15 @@ function checkFields() {
   const rest = [...all].filter((k) => !alive.has(k) && ![...alive].some((a) => a.startsWith(`${k}.[]`))).sort()
   const semLeitor = rest.filter((k) => !READERS[k])
   check("todo campo da configuração tem efeito no agente", semLeitor.length === 0, semLeitor)
-  const quebrados = rest.filter((k) => READERS[k] && !READERS[k].informativo && !READERS[k].pendente && !READERS[k].test(src(READERS[k].file)))
+  const quebrados = rest.filter((k) => READERS[k] && !READERS[k].informativo && !READERS[k].test(src(READERS[k].file)))
   check("os leitores dos campos continuam no motor", quebrados.length === 0, quebrados)
   const sobrando = Object.keys(READERS).filter((k) => !rest.includes(k))
   check("lista de leitores sem sobra", sobrando.length === 0, sobrando)
 
-  // Resposta em áudio: só configuração. Nada no motor pode ler enquanto o envio não for liberado.
-  const dir = path.join(__dirname, "../src/lib/agents")
-  const leem = fs.readdirSync(dir).filter((f) => f !== "config.js" && /midia\??\.voz/.test(fs.readFileSync(path.join(dir, f), "utf8")))
-  check("motor não usa a resposta em áudio (envio não liberado)", leem.length === 0, leem)
+  // Resposta em áudio: em teste. Liberar para todos os clientes exige mudar a trava, a tela e esta checagem.
+  check("áudio travado nos telefones do piloto", require("../src/lib/agents/voiceReply").SO_TELEFONES_DO_PILOTO === true)
   const telaVoz = fs.readFileSync(path.join(__dirname, "../../src/components/crm/agentsV2/VoiceReplyFields.jsx"), "utf8")
-  check("a tela avisa que o áudio ainda não é enviado", telaVoz.includes("ainda não envia áudio"))
+  check("a tela avisa que o áudio só sai para o piloto", telaVoz.includes("só para os números do piloto"))
   const vozCfg = (voz) => cfgLib.validateConfig({ ...base, midia: { ...base.midia, voz: { ...base.midia.voz, ...voz } } })
   const vozErros = (voz) => vozCfg(voz).errors.filter((e) => e.path.startsWith("midia.voz")).map((e) => e.path.split(".").pop())
   check("áudio nasce desligado, inclusive em agente antigo", cfgLib.blankConfig().midia.voz.ativo === false && base.midia.voz.ativo === false && cfgLib.normalizeConfig({ midia: { audio: { ativo: true } } }).midia.voz.ativo === false)
@@ -181,7 +179,8 @@ function checkFields() {
   check("desligado não exige voz", vozErros({}).length === 0)
   check("ligado sem voz: não publica", vozErros({ ativo: true }).join() === "vozId")
   const bom = vozCfg({ ativo: true, vozId: "Vesto_x1" })
-  check("ligado com voz: publica e avisa que o envio não está liberado", !bom.errors.some((e) => e.path.startsWith("midia.voz")) && bom.warnings.some((w) => w.path === "midia.voz.ativo" && /só em texto/.test(w.msg)), bom.errors)
+  const avisoVoz = (ativo) => cfgLib.validateConfig({ ...base, escopo: { ...base.escopo, piloto: { ...base.escopo.piloto, ativo } }, midia: { ...base.midia, voz: { ...base.midia.voz, ativo: true, vozId: "Vesto_x1" } } }).warnings.find((w) => w.path === "midia.voz.ativo")?.msg
+  check("ligado com voz: publica e avisa que é só para o piloto", !bom.errors.some((e) => e.path.startsWith("midia.voz")) && /só para os números do piloto/.test(avisoVoz(true)) && /só em texto/.test(avisoVoz(false)), [avisoVoz(true), avisoVoz(false)])
   for (const [campo, ruins] of Object.entries({ quando: ["x", null], modelo: ["x", null], velocidade: [0.4, 2.1, null], limiteConversaDia: [0, 51, 1.5, null], maxCaracteres: [49, 1001, null] })) {
     check(`áudio: ${campo} inválido é recusado`, ruins.every((v) => vozErros({ ativo: true, vozId: "Vesto_x1", [campo]: v }).join() === campo), ruins.map((v) => vozErros({ ativo: true, vozId: "Vesto_x1", [campo]: v })))
   }

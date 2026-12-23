@@ -20,6 +20,7 @@ const { buildHistory, composeReply, matchAdPhrase } = require("./compose")
 const { createExecutor } = require("./tools")
 const { stageByKey, fill, baseVars } = require("./prompt")
 const { inHourWindow, nextWindowOpen, dayKey, teamStatus } = require("./timeutil")
+const voiceReply = require("./voiceReply")
 
 const KIND = "agent"
 const KIND_FU = "agent_fu"
@@ -227,11 +228,24 @@ async function onInbound(deps, { conversation, message, now = new Date(), rand =
 
 // ───────────────────────────── envio ─────────────────────────────
 
-async function sendBalloons(deps, { conv, config, balloons, rand = Math.random }) {
+/** balloons: textos e, no máximo, um item { falar, baloes } (voiceReply.preparar) que sai como nota de voz. */
+async function sendBalloons(deps, { agent = null, conv, config, balloons, rand = Math.random, presenceMs = 0 }) {
   const { sendCrmTextMessage } = require("../mcpScheduledSend")
   const sent = []
-  for (let i = 0; i < balloons.length; i++) {
-    const body = String(balloons[i] || "").trim()
+  const fila = [...balloons]
+  for (let i = 0; i < fila.length; i++) {
+    if (fila[i]?.falar) {
+      recentSends.set(conv.id, Date.now())
+      const a = await voiceReply.enviar(deps, { agent, conv, config, item: fila[i], presenceMs })
+      recentSends.set(conv.id, Date.now())
+      if (a.ok) {
+        sent.push(fila[i].falar)
+        continue
+      }
+      if (!a.texto) return { ok: false, sent, error: a.error }
+      fila.splice(i, 1, ...fila[i].baloes)
+    }
+    const body = String(fila[i] || "").trim()
     if (!body) continue
     if (i > 0 && !deps.noTyping) {
       const ms = Math.round(randBetween(config.identidade.intervaloMinSeg, config.identidade.intervaloMaxSeg, rand) * 1000)
@@ -298,6 +312,13 @@ async function sendQuickReply(deps, { conv, quickReplyId, agentId = null, organi
   } catch (err) {
     return { ok: false, error: err?.message || String(err) }
   }
+}
+
+/** Resposta do agente já com a decisão de áudio. Telefone de piloto = piloto ligado E número na lista. */
+async function prepararVoz(deps, { agent, conv, config, balloons, audioDoLead, now }) {
+  const piloto = config.escopo.piloto || {}
+  const telefoneDePiloto = Boolean(piloto.ativo && phoneMatch(piloto.telefones, leadPhones(conv.contact, conv)))
+  return voiceReply.preparar(deps, { agent, conv, config, baloes: balloons, audioDoLead, telefoneDePiloto, now })
 }
 
 // ───────────────────────────── materializar entregas ─────────────────────────────
@@ -513,8 +534,15 @@ async function materializeLocked(deps, { delivery, agent, config, conv, now, ran
     }
   }
 
+  // Áudio só para a resposta escrita pelo modelo: mensagem de passagem e mensagem reserva vão em texto.
+  const podeFalar = config.midia.voz.ativo && res.ok && !res.effects.stop && res.balloons.length > 0
+  const audioDoLead = podeFalar ? await voiceReply.leadMandouAudio(prisma, conv, state) : false
+  const voz = podeFalar ? await prepararVoz(deps, { agent, conv, config, balloons: res.balloons, audioDoLead, now }) : { items: res.balloons, motivo: null }
+
   if (mode === "rascunho") {
-    await createDraft(deps, { agent, conv, balloons: res.balloons, actions: res.actions, model: res.model, costUsd: res.costUsd, extra: { fu: isFu ? payload : null } })
+    // Nada é gerado aqui: o áudio nasce na aprovação, com o texto final.
+    const extraVoz = podeFalar ? { voz: { audioDoLead, previsto: voz.items.some((x) => x?.falar) } } : {}
+    await createDraft(deps, { agent, conv, balloons: res.balloons, actions: res.actions, model: res.model, costUsd: res.costUsd, extra: { fu: isFu ? payload : null, ...extraVoz } })
     await finish(prisma, delivery, { status: "drafted", body: res.balloons.join("\n\n") })
     return null
   }
@@ -528,7 +556,8 @@ async function materializeLocked(deps, { delivery, agent, config, conv, now, ran
   await conversionByEffects(prisma, { agent, conv, config, state, fx })
 
   let sendRes = { ok: true, sent: [] }
-  if (res.balloons.length) sendRes = await sendBalloons(deps, { conv, config, balloons: res.balloons, rand })
+  if (voz.motivo) await voiceReply.registrarTexto(deps, { agent, conv, motivo: voz.motivo })
+  if (res.balloons.length) sendRes = await sendBalloons(deps, { agent, conv, config, balloons: voz.items, rand })
   if (sendRes.ok && fx.quickReply && !fx.stop) await sendQuickReply(deps, { conv, quickReplyId: fx.quickReply, agentId: agent.id, organizationId: agent.organizationId })
 
   const fresh = await prisma.crmAiAgentConvState.findUnique({ where: { conversationId: conv.id } })
@@ -629,7 +658,12 @@ async function approveDraft(deps, { draftId, organizationId, actor, editedText =
   }
   const { splitBalloons } = require("./compose")
   const balloons = editedText != null ? splitBalloons(editedText, config.identidade.maxBaloes + 1) : d.balloons || [d.text]
-  const s = await sendBalloons(deps, { conv, config, balloons, rand })
+  // Sugestão de antes do áudio (sem extra.voz) ou de passagem: sempre texto.
+  const pedidoVoz = d.actions?.extra?.voz
+  const voz = pedidoVoz && !exec.effects.stop ? await prepararVoz(deps, { agent, conv, config, balloons, audioDoLead: pedidoVoz.audioDoLead }) : { items: balloons, motivo: null }
+  if (voz.motivo) await voiceReply.registrarTexto(deps, { agent, conv, motivo: voz.motivo })
+  // Uma pessoa está esperando na tela: "gravando…" curto.
+  const s = await sendBalloons(deps, { agent, conv, config, balloons: voz.items, rand, presenceMs: 3000 })
   if (exec.effects.quickReply && s.ok) await sendQuickReply(deps, { conv, quickReplyId: exec.effects.quickReply, agentId: agent.id, organizationId: agent.organizationId })
   await prisma.crmAiAgentDraftReply.update({
     where: { id: d.id },

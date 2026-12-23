@@ -21,6 +21,8 @@ const EVENT_LABEL = {
   anti_loop: 'trava anti-loop',
   sem_chave: 'sem chave',
   ab_conversao: 'conversão A/B',
+  audio_enviado: 'enviou áudio',
+  audio_em_texto: 'texto no lugar do áudio',
 }
 
 function fmt(d) {
@@ -184,7 +186,7 @@ export function AgentV2ChatPanel({ conversationId, refreshKey, onSent, onChangeS
 
       {data.draft && (
         <div className="mt-2 space-y-1.5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-2">
-          <p className="text-[11px] text-amber-200">Sugestão do agente (não enviada){(data.draft.actions?.list || []).length ? ` · ${(data.draft.actions.list || []).length} ação(ões) junto` : ''}</p>
+          <p className="text-[11px] text-amber-200">Sugestão do agente (não enviada){(data.draft.actions?.list || []).length ? ` · ${(data.draft.actions.list || []).length} ação(ões) junto` : ''}{data.draft.actions?.extra?.voz?.previsto ? ' · ao enviar, sai em áudio o que puder ser falado' : ''}</p>
           <textarea value={draftText ?? ''} onChange={(e) => setDraftText(e.target.value)} rows={3} className="w-full rounded-lg border border-brand-700 bg-brand-950 px-2 py-1 text-sm text-stone-100" />
           <div className="flex gap-2">
             <button type="button" disabled={busy} onClick={approve} className={`${btn} border-emerald-500/40 text-emerald-200`}>

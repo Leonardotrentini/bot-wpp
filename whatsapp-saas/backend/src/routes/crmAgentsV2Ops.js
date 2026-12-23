@@ -207,7 +207,7 @@ function register(router, { wrap, requireOrg, requireOwner, actorOf, io }) {
       if (!d) throw store.httpError(404, "NOT_FOUND", "Sugestão não encontrada.")
       await scopedConversation(req, d.conversationId)
       const text = typeof req.body?.text === "string" && req.body.text.trim() && req.body.text.trim() !== String(d.text).trim() ? req.body.text : null
-      const out = await engine().approveDraft(makeDeps(io), { draftId: d.id, organizationId: orgId, actor: actorOf(req), editedText: text })
+      const out = await engine().approveDraft(sdrDeps(io), { draftId: d.id, organizationId: orgId, actor: actorOf(req), editedText: text })
       res.json(out)
     }),
   )
