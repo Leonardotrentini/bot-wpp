@@ -51,6 +51,13 @@ function requireOwner(req) {
   if (!req.dataScope.isOwner) throw store.httpError(403, "FORBIDDEN", "Só o dono da empresa configura agentes.")
 }
 
+/** Situação das chaves para o painel. Onde mais há chave conectada: só o dono vê. */
+async function keysPayload(req) {
+  const orgId = requireOrg(req)
+  const status = creds.maskedStatus(await creds.getRow(prisma, orgId))
+  return req.dataScope.isOwner ? { ...status, outras: await creds.keysElsewhere(prisma, orgId) } : status
+}
+
 async function agentPayload(agent) {
   const published = await store.publishedConfig(prisma, agent)
   const draft = agent.draftConfig ? cfgLib.normalizeDraft(agent.draftConfig) : published
@@ -155,8 +162,7 @@ function createAgentsV2Router({ io = null } = {}) {
   router.get(
     "/keys",
     wrap(async (req, res) => {
-      const orgId = requireOrg(req)
-      res.json(creds.maskedStatus(await creds.getRow(prisma, orgId)))
+      res.json(await keysPayload(req))
     }),
   )
   router.put(
@@ -249,7 +255,7 @@ function createAgentsV2Router({ io = null } = {}) {
           out.push({ id: a.id, name: a.name, engine: "legacy", status: "desligado", legacyEnabled: a.enabled })
         }
       }
-      res.json({ agents: out, keys: creds.maskedStatus(await creds.getRow(prisma, orgId)) })
+      res.json({ agents: out, keys: await keysPayload(req) })
     }),
   )
 

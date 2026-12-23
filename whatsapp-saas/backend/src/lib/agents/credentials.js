@@ -55,6 +55,26 @@ async function getRow(prisma, organizationId) {
 }
 
 /**
+ * Chaves já conectadas FORA deste cadastro, só para o painel mostrar onde estão (4 últimos dígitos).
+ * Os agentes v2 continuam sem usá-las. As do servidor (SDR) só aparecem para a empresa Vesto.
+ */
+async function keysElsewhere(prisma, organizationId, { env = process.env } = {}) {
+  const out = { anthropic: [], openai: [], minimax: [] }
+  if (!organizationId) return out
+  const legacy = await prisma.organizationAiConfig.findUnique({ where: { organizationId } })
+  if (legacy?.apiKeyEnc && /^https:\/\/api\.openai\.com(\/|$)/i.test(legacy.baseUrl || `${OPENAI_URL}/`)) {
+    out.openai.push({ onde: "agentes antigos", last4: legacy.apiKeyLast4 || null })
+  }
+  if (organizationId === require("../crmAiSdrConfig").VESTO_ORG_ID) {
+    for (const [provider, name] of [["anthropic", "ANTHROPIC_API_KEY"], ["openai", "OPENAI_API_KEY"]]) {
+      const key = String(env[name] || "").trim()
+      if (key) out[provider].push({ onde: "SDR Vesto", last4: last4(key) })
+    }
+  }
+  return out
+}
+
+/**
  * Chaves decifradas da empresa. Devolve { anthropic, openai, minimax } (string|null).
  * Nunca lê o ambiente.
  */
@@ -171,6 +191,7 @@ module.exports = {
   PROVIDERS,
   maskedStatus,
   getRow,
+  keysElsewhere,
   resolveOrgKeys,
   probeKey,
   saveKey,

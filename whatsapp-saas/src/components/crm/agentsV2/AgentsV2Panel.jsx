@@ -12,19 +12,25 @@ import { Field, TextInput, NumberInput, SelectInput, Callout } from './ui.jsx'
 import { AgentV2Editor } from './AgentV2Editor.jsx'
 import { VoicePreview } from './VoicePreview.jsx'
 
-function KeyRow({ provider, label, info, onSave, onRemove, busy }) {
+function KeyRow({ provider, label, info, outras = [], onSave, onRemove, busy }) {
   const [val, setVal] = useState('')
   const st = info || {}
-  const tone = !st.configured ? 'text-stone-500' : st.status === 'invalida' ? 'text-red-400' : 'text-emerald-300'
+  const tone = !st.configured ? (outras.length ? 'text-amber-300' : 'text-stone-500') : st.status === 'invalida' ? 'text-red-400' : 'text-emerald-300'
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-2 text-sm">
         <KeyRound className="h-4 w-4 text-stone-500" />
         <span className="text-stone-200">{label}</span>
         <span className={`text-xs ${tone}`}>
-          {!st.configured ? 'não conectada' : `•••• ${st.last4 || ''}${st.status === 'invalida' ? ' · inválida' : String(st.status || '').startsWith('sem_') || String(st.status || '').startsWith('erro_') ? ' · não verificada' : ' · ok'}`}
+          {!st.configured ? (outras.length ? 'conectada em outro lugar' : 'não conectada') : `•••• ${st.last4 || ''}${st.status === 'invalida' ? ' · inválida' : String(st.status || '').startsWith('sem_') || String(st.status || '').startsWith('erro_') ? ' · não verificada' : ' · ok'}`}
         </span>
       </div>
+      {outras.length > 0 && (
+        <p className="text-xs text-stone-400">
+          Em uso: {outras.map((o) => `${o.onde} (•••• ${o.last4 || ''})`).join(' · ')}.
+          {!st.configured && ' Os agentes novos não usam essa chave: para eles, salve uma aqui.'}
+        </p>
+      )}
       <div className="flex flex-col gap-2 sm:flex-row">
         <input
           type="password"
@@ -103,7 +109,7 @@ export function AgentsV2Panel({ isOwner, legacyAgents = [], onLegacyChanged }) {
     setBusy(true)
     try {
       const { data } = await agentsV2.saveKey(provider, apiKey)
-      setKeys(data)
+      setKeys((k) => ({ ...data, outras: k?.outras }))
       if (data.probe?.status === 'ok') toast.success('Chave salva e verificada.')
       else if (data.probe?.status === 'invalida') toast.error(provider === 'minimax' ? 'A MiniMax recusou esta chave (inválida).' : 'O provedor recusou esta chave (inválida). O agente não liga com ela.')
       else toast.info('Chave salva. Não deu para verificar agora; o status aparece aqui.')
@@ -238,9 +244,9 @@ export function AgentsV2Panel({ isOwner, legacyAgents = [], onLegacyChanged }) {
             <p className="text-sm font-medium text-stone-100">Chaves de IA desta empresa</p>
             <p className="text-xs text-stone-500">Cada empresa usa a própria conta de IA: respostas, follow-up, áudio e imagem. Sem a chave certa o agente não liga e o motivo aparece aqui. Nada usa a chave da Vesto.</p>
           </div>
-          <KeyRow provider="anthropic" label="Anthropic (Claude)" info={keys?.anthropic} onSave={saveKey} onRemove={removeKey} busy={busy} />
-          <KeyRow provider="openai" label="OpenAI (áudio, imagem e modelos GPT)" info={keys?.openai} onSave={saveKey} onRemove={removeKey} busy={busy} />
-          <KeyRow provider="minimax" label="MiniMax (voz do agente)" info={keys?.minimax} onSave={saveKey} onRemove={removeKey} busy={busy} />
+          <KeyRow provider="anthropic" label="Anthropic (Claude)" info={keys?.anthropic} outras={keys?.outras?.anthropic} onSave={saveKey} onRemove={removeKey} busy={busy} />
+          <KeyRow provider="openai" label="OpenAI (áudio, imagem e modelos GPT)" info={keys?.openai} outras={keys?.outras?.openai} onSave={saveKey} onRemove={removeKey} busy={busy} />
+          <KeyRow provider="minimax" label="MiniMax (voz do agente)" info={keys?.minimax} outras={keys?.outras?.minimax} onSave={saveKey} onRemove={removeKey} busy={busy} />
           {keys?.minimax?.configured && keys.minimax.status !== 'invalida' && <VoicePreview key={keys.minimax.checkedAt} />}
           <div className="flex flex-wrap items-end gap-3 border-t border-brand-800 pt-3">
             <Field label="Limite de gasto por mês (US$)" hint="Alerta em 80%. Vazio = sem limite.">
