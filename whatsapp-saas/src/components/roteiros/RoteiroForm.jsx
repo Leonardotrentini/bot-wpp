@@ -5,6 +5,7 @@ import { FieldError, FieldLabel } from '../common/Field.jsx'
 import { Select } from '../common/Select.jsx'
 import { Segmented } from '../common/Tabs.jsx'
 import { Textarea } from '../common/Textarea.jsx'
+import { Referencia } from './Referencia.jsx'
 import { Chip } from './Chip.jsx'
 import { FORMATO, destinosDe, pedidoProblems } from './roteiroText.js'
 
@@ -45,6 +46,7 @@ function Segmentos({ nichos, escolhidos, full, onFlip }) {
 /** Pedido do roteiro. O pai guarda o rascunho para não perder nada ao trocar de aba. */
 export function RoteiroForm({ opcoes, pedido, onChange, onSubmit, busy, disabled }) {
   const [tried, setTried] = useState(false)
+  const [lendo, setLendo] = useState(false)
   const bad = pedidoProblems(pedido)
   const { nichos, tipos, estilos = [], etapas = [] } = opcoes
   const video = pedido.formato === 'video'
@@ -58,10 +60,12 @@ export function RoteiroForm({ opcoes, pedido, onChange, onSubmit, busy, disabled
   const setFormato = (formato) => {
     const [first] = Object.keys(destinosDe(formato))
     const keep = pedido.destino !== Object.keys(destinos)[0] && destinosDe(formato)[pedido.destino]
+    setLendo(false)
     set({ formato, destino: keep ? pedido.destino : first })
   }
-  const n = pedido.tipos.length
-  const what = video ? (n === 1 ? 'roteiro' : 'roteiros') : n === 1 ? 'mensagem' : 'mensagens'
+  const what = !video ? 'mensagem' : pedido.referencia ? 'variação' : 'roteiro'
+  // O vídeo já diz o tipo e o jeito de gravar; a pessoa ainda pode trocar.
+  const setReferencia = (r) => onChange((p) => ({ ...p, referencia: r, ...(r ? { tipos: [r.angulo], estilo: r.estilo } : {}) }))
   const submit = (e) => {
     e.preventDefault()
     setTried(true)
@@ -83,6 +87,7 @@ export function RoteiroForm({ opcoes, pedido, onChange, onSubmit, busy, disabled
           {etapas.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
         </Select>
       ) : null}
+      {video ? <Referencia value={pedido.referencia} onChange={setReferencia} onBusy={setLendo} disabled={disabled} /> : null}
       {video && estilos.length ? (
         <fieldset className="min-w-0">
           <legend className="mb-1.5 text-sm font-semibold">Estilo do vídeo</legend>
@@ -93,10 +98,10 @@ export function RoteiroForm({ opcoes, pedido, onChange, onSubmit, busy, disabled
       ) : null}
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-sm font-semibold">
-          {video ? 'Quais roteiros' : 'Quais mensagens'} <span className="ml-1 font-normal text-ink3">{video ? 'sai um de cada' : 'sai uma de cada'}</span>
+          {video ? 'Tipo de roteiro' : 'Tipo de mensagem'}
         </legend>
         <div className="flex flex-wrap gap-2">
-          {tipos.map((x) => <Chip key={x.id} on={pedido.tipos.includes(x.id)} onChange={() => flip('tipos', x.id)}>{x.nome}</Chip>)}
+          {tipos.map((x) => <Chip key={x.id} type="radio" name="tipo" on={pedido.tipos.includes(x.id)} onChange={() => set({ tipos: [x.id] })}>{x.nome}</Chip>)}
         </div>
         <FieldError>{tried ? bad.tipos : ''}</FieldError>
       </fieldset>
@@ -132,8 +137,8 @@ export function RoteiroForm({ opcoes, pedido, onChange, onSubmit, busy, disabled
         <Textarea label="Prova que você pode mostrar" rows={2} maxLength={400} value={pedido.prova} placeholder="Ex.: vídeo de cliente recebendo, com autorização" onChange={(e) => set({ prova: e.target.value })} />
       </section>
       <div>
-        <Button type="submit" size="lg" loading={busy} disabled={disabled} className="max-lg:w-full">Gerar {n || ''} {what}</Button>
-        <p className="mt-2 text-xs text-ink3">Leva alguns minutos. Um juiz dá nota a cada um e manda refazer o que ficar fraco.</p>
+        <Button type="submit" size="lg" loading={busy} disabled={disabled || lendo} className="max-lg:w-full">Gerar {what}</Button>
+        <p className="mt-2 text-xs text-ink3">Sai um por vez. O texto aparece na tela assim que fica pronto, e um juiz ainda confere.</p>
       </div>
     </form>
   )

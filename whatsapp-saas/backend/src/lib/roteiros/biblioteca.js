@@ -6,6 +6,7 @@ const fs = require("fs")
 const path = require("path")
 const { TIPOS } = require("./tipos")
 const { duracaoDe, lacunasDe } = require("./regras")
+const { roteiroComFecho } = require("./fecho")
 
 const PASTA = path.join(__dirname, "biblioteca")
 const ORDEM = TIPOS.map((t) => t.id)
@@ -16,6 +17,7 @@ const BIBLIOTECA = fs
   .flatMap((f) => {
     const nicho = f.replace(/\.json$/, "")
     return JSON.parse(fs.readFileSync(path.join(PASTA, f), "utf8"))
+      .map(roteiroComFecho)
       .sort((a, b) => ORDEM.indexOf(a.tipo) - ORDEM.indexOf(b.tipo))
       .map((r, i) => ({ id: `${nicho}-${r.tipo}-${i}`, nicho, nome: TIPOS.find((t) => t.id === r.tipo)?.nome, ...r, duracao: duracaoDe(r), lacunas: lacunasDe(r) }))
   })

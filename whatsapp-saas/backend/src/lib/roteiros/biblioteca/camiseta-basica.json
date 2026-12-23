@@ -1038,7 +1038,7 @@
     "bloco": "BODY",
     "segundos": 5,
     "imagem": "Mão pega uma caixa da pilha de hoje e mostra a etiqueta com o endereço tapado.",
-    "fala": "O prazo muda conforme a cidade. Pergunta no WhatsApp.",
+    "fala": "O prazo muda conforme a cidade.",
     "textoNaTela": "Prazo: [prazo de envio]"
    },
    {

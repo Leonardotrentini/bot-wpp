@@ -35,15 +35,15 @@ const TIPOS = [
 const DESTINOS = {
   grupo: {
     nome: "Vídeo para o grupo",
-    regra: "Quem assiste já conhece a loja. Tom de conversa, sem apresentação longa. O CTA pede uma resposta simples no grupo ou no privado.",
+    regra: "Quem assiste já conhece a loja. Tom de conversa, sem apresentação longa.",
   },
   anuncio: {
     nome: "Anúncio",
-    regra: "Quem assiste nunca ouviu falar da loja e está rolando a tela. O gancho seleciona o público, o corpo reduz o medo de comprar de desconhecido e o CTA leva ao WhatsApp com uma ação só.",
+    regra: "Quem assiste nunca ouviu falar da loja e está rolando a tela. O gancho seleciona o público, e o corpo reduz o medo de comprar de desconhecido.",
   },
   produto: {
     nome: "Produto específico",
-    regra: "Quem assiste já tem interesse nesta peça. O roteiro gira só em torno dela, com os dados informados, e o CTA pede tamanho, cor ou quantidade.",
+    regra: "Quem assiste já tem interesse nesta peça. O roteiro gira só em torno dela, com os dados informados.",
   },
 }
 

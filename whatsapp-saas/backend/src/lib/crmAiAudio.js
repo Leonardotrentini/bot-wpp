@@ -60,7 +60,7 @@ async function transcribeAudioBase64({ apiKey, baseUrl, base64, mime, model }) {
   if (!buffer.length || buffer.length > MAX_AUDIO_BYTES) return ""
 
   const type = mime || "audio/ogg"
-  const ext = type.includes("mpeg") ? "mp3" : type.includes("mp4") || type.includes("m4a") ? "m4a" : "ogg"
+  const ext = type.includes("mpeg") ? "mp3" : type.includes("mp4") || type.includes("m4a") ? "m4a" : type.includes("wav") ? "wav" : "ogg"
   const form = new FormData()
   form.append("file", new Blob([buffer], { type }), `audio.${ext}`)
   form.append("model", String(model || TRANSCRIBE_MODEL))

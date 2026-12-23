@@ -3,6 +3,8 @@
  * O juiz de copy dá a nota; isto aqui decide se o roteiro pode ser gravado como está.
  */
 
+const { trechoCopiado } = require("./referencia")
+
 const MAX_SEGUNDOS = 50
 /** Fala de vídeo rápido em português: até 2,8 palavras por segundo ainda dá para entender. */
 const PALAVRAS_POR_SEGUNDO = 2.8
@@ -59,6 +61,9 @@ function conferirRoteiro(roteiro, pedido = {}) {
   })
   const gancho = cenas.filter((c) => c.bloco === "HOOK").reduce((s, c) => s + (Number(c.segundos) || 0), 0)
   if (gancho > MAX_GANCHO) erros.push(`O gancho dura ${gancho} s. Tem de prender em até ${MAX_GANCHO} s.`)
+
+  const copia = trechoCopiado(textoDoRoteiro(roteiro), pedido.referencia?.fala)
+  if (copia) erros.push(`Copiou a fala do vídeo de referência: "${copia}". Diga com outras palavras.`)
 
   return [...erros, ...errosDeFato(textoDoRoteiro(roteiro), pedido)]
 }

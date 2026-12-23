@@ -13,7 +13,7 @@ const CRITERIOS = [
   { id: "venda", peso: 20, nome: "Força de venda", pergunta: "Cada cena empurra para a próxima e derruba uma objeção de verdade? Cumpre a missão do ângulo?" },
   { id: "fala", peso: 15, nome: "Fala natural", pergunta: "Dá para falar em voz alta sem parecer texto escrito, locutor de rádio ou IA?" },
   { id: "cena", peso: 10, nome: "Cena filmável", pergunta: "Uma pessoa com celular, na loja ou no estoque, consegue gravar cada cena só lendo a instrução?" },
-  { id: "cta", peso: 10, nome: "CTA", pergunta: "Pede uma ação só, fácil, que combina com o destino e com o que acabou de ser mostrado?" },
+  { id: "cta", peso: 10, nome: "CTA", pergunta: "O fecho é sempre clicar em Saiba mais, de propósito. A cena anterior deixa vontade de clicar e nada disputa com esse pedido?" },
 ]
 
 const nota = { type: "number", description: "0 a 10, aceita meio ponto" }

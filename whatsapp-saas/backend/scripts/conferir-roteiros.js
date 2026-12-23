@@ -2,6 +2,7 @@
 const fs = require("fs")
 const path = require("path")
 const { conferirRoteiro, duracaoDe } = require("../src/lib/roteiros/regras")
+const { roteiroComFecho } = require("../src/lib/roteiros/fecho")
 const { pathToFileURL } = require("url")
 const { NICHOS } = require("../src/lib/roteiros/nichos")
 const { conferirMensagem } = require("../src/lib/roteiros/mensagens")
@@ -11,7 +12,8 @@ const completa = process.argv.length < 3
 const arquivos = completa ? fs.readdirSync(pasta).filter((f) => f.endsWith(".json")).map((f) => path.join(pasta, f)) : process.argv.slice(2)
 let erros = 0
 for (const f of arquivos) {
-  const xs = JSON.parse(fs.readFileSync(f, "utf8"))
+  // Confere como a pessoa vê: já com o fecho padrão.
+  const xs = JSON.parse(fs.readFileSync(f, "utf8")).map(roteiroComFecho)
   for (const t of TIPOS) if (!xs.some((r) => r.tipo === t.id)) { erros++; console.log(`${path.basename(f)}: falta ${t.id}`) }
   const titulos = xs.map((r) => `${r.tipo} ${r.titulo.trim().toLowerCase()}`)
   for (const t of titulos.filter((t, i) => titulos.indexOf(t) !== i)) { erros++; console.log(`${path.basename(f)}: título repetido, ${t}`) }

@@ -36,7 +36,7 @@ export function roteiroAsText(r, gaps = {}) {
 export function pedidoProblems(p) {
   const out = {}
   if (!p.nichos.length) out.nichos = 'Escolha pelo menos um segmento.'
-  if (!p.tipos.length) out.tipos = 'Escolha pelo menos um.'
+  if (!p.tipos.length) out.tipos = 'Escolha um.'
   if (p.destino === 'produto' && !p.produto.nome.trim()) out.produto = 'Diga qual é o produto.'
   return out
 }
