@@ -56,13 +56,14 @@ test("ack: só READ e PLAYED viram lida", () => {
   assert.strictEqual(mapEvolutionAckToCrmStatus("SERVER_ACK"), "sent")
 })
 
-test("lista leva o status da última mensagem enviada e sobrevive a erro", async () => {
-  const rows = [{ id: "a", lastMessageFromMe: true }, { id: "b", lastMessageFromMe: false }]
+test("lista leva o status da última mensagem enviada, mesmo com resposta do cliente, e sobrevive a erro", async () => {
+  const rows = [{ id: "a", lastMessageFromMe: true }, { id: "b", lastMessageFromMe: false }, { id: "c", lastMessageFromMe: false }]
   let ids
-  const ok = await withLastMessageStatus({ $queryRaw: async (_sql, v) => ((ids = v), [{ id: "a", messageId: "M1", status: "delivered" }]) }, rows)
-  assert.deepStrictEqual(ids, ["a"])
+  const ok = await withLastMessageStatus({ $queryRaw: async (_sql, v) => ((ids = v), [{ id: "a", messageId: "M1", status: "delivered" }, { id: "b", messageId: "M2", status: "read" }]) }, rows)
+  assert.deepStrictEqual(ids, ["a", "b", "c"])
   assert.strictEqual(formatConversationRow(ok[0]).lastMessageStatus, "delivered")
-  assert.strictEqual(formatConversationRow(ok[1]).lastMessageStatus, undefined)
+  assert.strictEqual(formatConversationRow(ok[1]).lastMessageStatus, "read")
+  assert.strictEqual(formatConversationRow(ok[2]).lastMessageStatus, undefined)
   const falhou = await withLastMessageStatus({ $queryRaw: async () => { throw new Error("teste") } }, rows)
   assert.strictEqual(falhou, rows)
 })
