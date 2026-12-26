@@ -85,8 +85,21 @@ export function contactNeedsIdentification(contact) {
 }
 
 /** Mantém o nome salvo no CRM quando um evento em tempo real chega sem `savedName`. */
+/** Status da última mensagem: o aviso em tempo real não traz, então vale o que já se sabia se ela não mudou. */
+export function keepLastStatus(prev, next) {
+  if (!prev?.lastMessageId || !next || next.lastMessageId || !next.lastMessageFromMe || prev.lastMessageAt !== next.lastMessageAt) return next
+  return { ...next, lastMessageId: prev.lastMessageId, lastMessageStatus: prev.lastMessageStatus }
+}
+
+/** Conversa que chegou junto com uma mensagem nossa: a última mensagem é ela. */
+export function withLastMessage(conversation, message) {
+  if (!conversation?.lastMessageFromMe || !message?.fromMe) return conversation
+  return { ...conversation, lastMessageId: message.messageId, lastMessageStatus: message.status }
+}
+
 export function mergeIncomingConversation(prev, incoming) {
   if (!prev) return incoming
+  const { lastMessageId, lastMessageStatus } = keepLastStatus(prev, incoming) || {}
   const prevContact = prev.contact || {}
   const nextContact = incoming?.contact || {}
   const incomingSaved = String(nextContact.savedName || '').trim()
@@ -100,6 +113,8 @@ export function mergeIncomingConversation(prev, incoming) {
   return {
     ...prev,
     ...incoming,
+    lastMessageId,
+    lastMessageStatus,
     contact: {
       ...prevContact,
       ...nextContact,

@@ -45,6 +45,7 @@ const mediaDownloadSemaphore = createSemaphore(Number(process.env.MEDIA_DOWNLOAD
 const {
   formatContactRow,
   formatConversationRow,
+  withLastMessageStatus,
   formatMessageRow,
   previewFromBody,
   emitCrmEvent,
@@ -517,8 +518,9 @@ function createCrmRouter({ io }) {
           })
         : new Map()
 
+    const comStatus = await withLastMessageStatus(prisma, rows)
     return res.json({
-      conversations: rows.map((r) => applyViewerStageRemap(formatConversationRow(r), stageRemap)),
+      conversations: comStatus.map((r) => applyViewerStageRemap(formatConversationRow(r), stageRemap)),
       total: total ?? rows.length,
       limit,
       offset,
@@ -528,7 +530,8 @@ function createCrmRouter({ io }) {
   router.get("/conversations/:id", async (req, res) => {
     const convo = await findScopedConversation(req, req.params.id)
     if (!convo) return res.status(404).json({ error: "NOT_FOUND", message: "Conversa não encontrada." })
-    let row = formatConversationRow(convo)
+    const [comStatus] = await withLastMessageStatus(prisma, [convo])
+    let row = formatConversationRow(comStatus)
     if (req.dataScope?.isOwner && convo.userId !== req.user.sub && convo.kanbanStageId) {
       const remap = await buildViewerStageRemap(prisma, {
         viewerUserId: req.user.sub,

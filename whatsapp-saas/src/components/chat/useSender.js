@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { sendCrmMessage, sendMessage } from '../../services/api.js'
 import { onSocketEvent } from '../../services/socket.js'
 import { isGroupChatId, parseGroupChatId } from '../../lib/chatGroups.js'
+import { withLastMessage } from '../../lib/contactDisplay.js'
 import { getCachedConversationMessages } from '../../lib/conversationMessagesCache.js'
 import { revokeAudioPreview } from '../../lib/audioRecorder.js'
 import { primeCrmMessageMediaCache } from '../crm/ChatMessageContent.jsx'
@@ -52,7 +53,7 @@ export function useSender({ userId, thread, inbox }) {
       t.confirm(id, item.mediaDuration && !message.mediaDuration ? { ...message, mediaDuration: item.mediaDuration } : message)
     }
     removeOutbox(id, item.id)
-    if (conversation) box.upsert(conversation, { merge: true })
+    if (conversation) box.upsert(withLastMessage(conversation, message), { merge: true })
     pushMoment()
   }, [])
 

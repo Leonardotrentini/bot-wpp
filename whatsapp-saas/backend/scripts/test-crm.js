@@ -3,7 +3,7 @@
  * Uso: node scripts/test-crm.js
  */
 const assert = require("assert")
-const { isIndividualJid, isLidJid, phoneFromJid, previewFromBody, formatContactRow, computeShouldDispatchFlows } = require("../src/lib/crmCore")
+const { isIndividualJid, isLidJid, phoneFromJid, previewFromBody, formatContactRow, computeShouldDispatchFlows, mapEvolutionAckToCrmStatus, withLastMessageStatus, formatConversationRow } = require("../src/lib/crmCore")
 const {
   normalizeTrigger,
   keywordMatches,
@@ -49,6 +49,23 @@ function test(name, fn) {
 console.log("\ncrm — testes unitários\n")
 
 // ---------------- crmCore
+
+test("ack: só READ e PLAYED viram lida", () => {
+  for (const s of ["READ", "PLAYED", "4", "5"]) assert.strictEqual(mapEvolutionAckToCrmStatus(s), "read")
+  assert.strictEqual(mapEvolutionAckToCrmStatus("DELIVERY_ACK"), "delivered")
+  assert.strictEqual(mapEvolutionAckToCrmStatus("SERVER_ACK"), "sent")
+})
+
+test("lista leva o status da última mensagem enviada e sobrevive a erro", async () => {
+  const rows = [{ id: "a", lastMessageFromMe: true }, { id: "b", lastMessageFromMe: false }]
+  let ids
+  const ok = await withLastMessageStatus({ $queryRaw: async (_sql, v) => ((ids = v), [{ id: "a", messageId: "M1", status: "delivered" }]) }, rows)
+  assert.deepStrictEqual(ids, ["a"])
+  assert.strictEqual(formatConversationRow(ok[0]).lastMessageStatus, "delivered")
+  assert.strictEqual(formatConversationRow(ok[1]).lastMessageStatus, undefined)
+  const falhou = await withLastMessageStatus({ $queryRaw: async () => { throw new Error("teste") } }, rows)
+  assert.strictEqual(falhou, rows)
+})
 
 test("isIndividualJid aceita @s.whatsapp.net e @lid, rejeita grupos", () => {
   assert.strictEqual(isIndividualJid("5511999999999@s.whatsapp.net"), true)

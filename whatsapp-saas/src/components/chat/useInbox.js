@@ -3,7 +3,7 @@ import { fetchOrgMembers, getCrmConversations, getGroups } from '../../services/
 import { onSocketEvent, onSocketReconnect } from '../../services/socket.js'
 import { dedupeGroupsByJid, groupToListItem, isMonitoredGroup } from '../../lib/chatGroups.js'
 import { getCachedConversationsList, mirrorConversationsListCache } from '../../lib/conversationsListCache.js'
-import { mergeIncomingConversation } from '../../lib/contactDisplay.js'
+import { keepLastStatus, mergeIncomingConversation, withLastMessage } from '../../lib/contactDisplay.js'
 import { isConversationInScope } from '../../lib/crmConversationScope.js'
 
 /** Reserva para quando o tempo real cai. */
@@ -158,7 +158,7 @@ export function useInbox({ user, isOrgOwner, query, filters, archived }) {
     if (!conv?.id) return
     setState((s) => ({
       ...s,
-      byId: { ...s.byId, [conv.id]: merge ? mergeIncomingConversation(s.byId[conv.id], conv) : conv },
+      byId: { ...s.byId, [conv.id]: merge ? mergeIncomingConversation(s.byId[conv.id], conv) : keepLastStatus(s.byId[conv.id], conv) },
       ids: !list || live.current.narrow || s.ids.includes(conv.id) ? s.ids : [conv.id, ...s.ids],
     }))
   }, [])
@@ -186,16 +186,19 @@ export function useInbox({ user, isOrgOwner, query, filters, archived }) {
   const patchGroup = useCallback((jid, data) => setAllGroups((prev) => prev.map((g) => (g.id === jid ? { ...g, ...data } : g))), [])
 
   useEffect(() => {
-    const onConversation = ({ conversation }) => conversation && isConversationInScope(conversation, live.current.scope) && upsert(conversation, { merge: true })
+    const onConversation = ({ conversation, message }) => conversation && isConversationInScope(conversation, live.current.scope) && upsert(withLastMessage(conversation, message), { merge: true })
     const offs = [
       onSocketEvent('crm:message', onConversation),
       onSocketEvent('crm:conversation', onConversation),
+      onSocketEvent('crm:message_status', ({ conversationId, messageId, status }) =>
+        patch(conversationId, (c) => (c.lastMessageId === messageId ? { ...c, lastMessageStatus: status } : c)),
+      ),
       onSocketEvent('crm:conversation_removed', ({ conversationId, contactId }) => remove((c) => c.id === conversationId || (contactId && c.contact?.id === contactId))),
       onSocketEvent('crm:handoff', () => load()),
       onSocketReconnect(() => load()),
     ]
     return () => offs.forEach((off) => off?.())
-  }, [upsert, remove, load])
+  }, [upsert, patch, remove, load])
 
   const groups = useMemo(() => allGroups.filter((g) => !filters.sellerUserId || g.ownerUserId === filters.sellerUserId).map(groupToListItem), [allGroups, filters.sellerUserId])
   const conversations = useMemo(() => state.ids.map((id) => state.byId[id]).filter(Boolean), [state.ids, state.byId])

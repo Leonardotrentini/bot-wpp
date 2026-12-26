@@ -1,5 +1,7 @@
 import { memo, useRef } from 'react'
-import { CheckCheck, CircleAlert, FileText, Film, Image as ImageIcon, Mic, Users } from 'lucide-react'
+import { CircleAlert, FileText, Film, Image as ImageIcon, Mic, Users } from 'lucide-react'
+import { Dot } from '../crm/funnel/pieces.jsx'
+import { MessageDeliveryIcon } from '../crm/MessageDeliveryIcon.jsx'
 import { UserAvatar } from '../common/UserAvatar.jsx'
 import { CountBadge } from '../layout/Bell.jsx'
 import { contactTitle } from '../../lib/contactDisplay.js'
@@ -7,6 +9,7 @@ import { listTime } from '../../lib/relativeTime.js'
 import { previewParts } from './chatHelpers.js'
 import { useListHint } from './conversationStore.js'
 
+const MAX_TAGS = 2
 const KIND = { audio: Mic, image: ImageIcon, video: Film, document: FileText }
 
 function Preview({ conversation: c, hint }) {
@@ -28,9 +31,27 @@ function Preview({ conversation: c, hint }) {
   const Icon = KIND[kind]
   return (
     <span className="flex min-w-0 flex-1 items-center gap-1">
-      {c.lastMessageFromMe ? <CheckCheck size={15} strokeWidth={1.6} className="shrink-0 text-go" role="img" aria-label="Você enviou" /> : null}
+      {c.lastMessageFromMe ? <MessageDeliveryIcon status={c.lastMessageStatus} /> : null}
       {Icon ? <Icon size={15} strokeWidth={1.6} className="shrink-0" aria-hidden /> : null}
       <span className="truncate">{text || 'Sem mensagens'}</span>
+    </span>
+  )
+}
+
+/** Tags do contato numa linha só. As que não cabem viram "+N", com os nomes ao passar o mouse. */
+function Tags({ tags }) {
+  const rest = tags.slice(MAX_TAGS)
+  const more = rest.map((t) => t.name).join(', ')
+  return (
+    <span className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-ink2">
+      <span className="sr-only">Tags:</span>
+      {tags.slice(0, MAX_TAGS).map((t) => (
+        <span key={t.id} title={t.name} className="flex min-w-0 items-center gap-1.5 rounded-md border border-line px-1.5 py-0.5">
+          <Dot color={t.color} />
+          <span className="truncate">{t.name}</span>
+        </span>
+      ))}
+      {rest.length ? <span title={more} className="v-num shrink-0 text-ink3">+{rest.length}<span className="sr-only">: {more}</span></span> : null}
     </span>
   )
 }
@@ -43,6 +64,7 @@ export const ConversationRow = memo(function ConversationRow({ conversation: c, 
   const group = c.kind === 'group'
   const title = group ? c.contact?.name || 'Grupo' : contactTitle(c.contact)
   const unread = c.unreadCount || 0
+  const tags = c.contact?.tags || []
   const stop = () => clearTimeout(hold.current)
   const selectable = !group && c.contact?.id
 
@@ -89,6 +111,7 @@ export const ConversationRow = memo(function ConversationRow({ conversation: c, 
           <Preview conversation={c} hint={active && hint !== 'failed' ? '' : hint} />
           <CountBadge value={unread} />
         </span>
+        {tags.length ? <Tags tags={tags} /> : null}
       </span>
     </button>
   )

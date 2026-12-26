@@ -364,6 +364,7 @@ function formatConversationRow(convo) {
     lastMessageAt: convo.lastMessageAt ? convo.lastMessageAt.toISOString() : null,
     lastMessagePreview: convo.lastMessagePreview || "",
     lastMessageFromMe: Boolean(convo.lastMessageFromMe),
+    ...(convo.lastMessageId ? { lastMessageId: convo.lastMessageId, lastMessageStatus: convo.lastMessageStatus } : {}),
     assignedTo: convo.assignedTo,
     aiEnabled: Boolean(convo.aiEnabled),
     aiAgentId: convo.aiAgentId || null,
@@ -374,6 +375,31 @@ function formatConversationRow(convo) {
     oldestSyncedAt: convo.oldestSyncedAt ? convo.oldestSyncedAt.toISOString() : null,
     createdAt: convo.createdAt ? convo.createdAt.toISOString() : null,
     contact: formatContactRow(convo.contact),
+  }
+}
+
+/** Junta às conversas o status (enviada, entregue, lida) da última mensagem que saiu daqui. */
+async function withLastMessageStatus(prisma, rows) {
+  const ids = rows.filter((r) => r?.lastMessageFromMe).map((r) => r.id)
+  if (!ids.length) return rows
+  try {
+    const last = await prisma.$queryRaw`
+      SELECT c.id, m."messageId", m.status
+      FROM unnest(${ids}::text[]) AS c(id)
+      JOIN LATERAL (
+        SELECT "messageId", status FROM "CrmMessage"
+        WHERE "conversationId" = c.id AND "fromMe" = true
+        ORDER BY timestamp DESC LIMIT 1
+      ) m ON true`
+    const byId = new Map(last.map((m) => [m.id, m]))
+    return rows.map((r) => {
+      const m = byId.get(r?.id)
+      return m ? { ...r, lastMessageId: m.messageId, lastMessageStatus: m.status } : r
+    })
+  } catch (err) {
+    // Sem o status a lista continua abrindo; o sinal aparece como "Enviada".
+    console.warn("[crm] status da última mensagem:", err?.message || err)
+    return rows
   }
 }
 
@@ -1041,7 +1067,8 @@ const CRM_MSG_STATUS_RANK = { failed: 0, sent: 1, delivered: 2, read: 3 }
 /** Mapeia ACK do webhook Evolution → status do CrmMessage. */
 function mapEvolutionAckToCrmStatus(statusRaw) {
   const s = String(statusRaw || "").toUpperCase()
-  if (s.includes("READ") || s === "4") return "read"
+  // PLAYED (5): áudio ouvido, também é lida.
+  if (s.includes("READ") || s.includes("PLAYED") || s === "4" || s === "5") return "read"
   if (s.includes("DELIVERY") || s === "3") return "delivered"
   if (s.includes("ERROR") || s.includes("FAIL")) return "failed"
   if (s.includes("SERVER") || s === "2") return "sent"
@@ -1100,6 +1127,7 @@ module.exports = {
   formatContactMetaFunnel,
   formatContactRow,
   formatConversationRow,
+  withLastMessageStatus,
   formatMessageRow,
   normalizeMessageMediaKind,
   ensureContactAndConversation,
