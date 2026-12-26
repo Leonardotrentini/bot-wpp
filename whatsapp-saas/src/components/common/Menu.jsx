@@ -25,9 +25,13 @@ export function Popover({ anchor, open, onClose, align = 'end', side = 'bottom',
       setPos({ top, left })
     }
     place()
+    // O conteúdo pode crescer com o painel aberto: reposiciona para não sair da tela.
+    const grow = new ResizeObserver(place)
+    if (ref.current) grow.observe(ref.current)
     window.addEventListener('resize', place)
     window.addEventListener('scroll', place, true)
     return () => {
+      grow.disconnect()
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }

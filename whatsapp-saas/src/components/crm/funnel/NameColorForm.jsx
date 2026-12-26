@@ -5,9 +5,9 @@ import { Input } from '../../common/Input.jsx'
 import { ColorField } from './pieces.jsx'
 
 /** Nome + cor: criar ou editar etapa e tag. Só limpa depois que o servidor confirma. */
-export function NameColorForm({ initial, placeholder, submitLabel, colorLabel, onSubmit, onCancel, nextColor, maxLength = 40 }) {
+export function NameColorForm({ initial, placeholder, submitLabel, colorLabel, onSubmit, onCancel, nextColor, maxLength = 40, initialColor, autoFocus = false }) {
   const [name, setName] = useState(initial?.name || '')
-  const [color, setColor] = useState(initial?.color || '#38bdf8')
+  const [color, setColor] = useState(initial?.color || initialColor || '#38bdf8')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const submit = async (e) => {
@@ -42,7 +42,7 @@ export function NameColorForm({ initial, placeholder, submitLabel, colorLabel, o
             e.stopPropagation()
             onCancel()
           }}
-          {...(initial ? { 'data-autofocus': '', autoFocus: true } : null)}
+          {...(initial || autoFocus ? { 'data-autofocus': '', autoFocus: true } : null)}
         />
       </div>
       {onCancel ? (

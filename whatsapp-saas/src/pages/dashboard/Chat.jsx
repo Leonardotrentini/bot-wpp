@@ -42,6 +42,7 @@ import { onSocketEvent } from '../../services/socket.js'
 import {
   addCrmContactTag,
   bulkDeleteCrmContacts,
+  createCrmStage,
   createCrmTag,
   deleteCrmMessage,
   deleteCrmTag,
@@ -104,7 +105,7 @@ export function Chat() {
   const inbox = useInbox({ user, isOrgOwner, query, filters, archived })
   const { byId, upsert, patch, patchContact, patchAllContacts, remove, load, groups, members } = inbox
   const catalogs = useCatalogs(userId)
-  const { stages, quadros, agents, tags, setTags } = catalogs
+  const { stages, quadros, agents, tags, setTags, setStages } = catalogs
   const thread = useThread({ activeId, userId, inbox, toast })
   const { confirm, patchMessage, refresh, prefetch } = thread
   const { send, retry, discard } = useSender({ userId, thread, inbox })
@@ -248,6 +249,22 @@ export function Chat() {
     [activeId, onConversation, toast],
   )
   const setStage = useCallback((stageId) => updateConversation({ kanbanStageId: stageId || null }, { fallback: 'Não deu para mudar a etapa.' }), [updateConversation])
+
+  /** Cria a etapa e já põe a conversa nela. Devolve o erro para o formulário, ou ''. */
+  const createStage = useCallback(
+    async (form) => {
+      let stage
+      try {
+        stage = (await createCrmStage(form)).data.stage
+      } catch (err) {
+        return apiMessage(err, 'Não deu para criar a etapa.')
+      }
+      setStages((prev) => [...prev, stage])
+      if (await setStage(stage.id)) toast.success(`Etapa ${stage.name} criada. A conversa já está nela.`)
+      return ''
+    },
+    [setStage, setStages, toast],
+  )
 
   const setStatus = useCallback(
     async (status) => {
@@ -549,6 +566,7 @@ export function Chat() {
       focus={panelFocus}
       busyTags={busyTags}
       onStage={setStage}
+      onCreateStage={createStage}
       onContact={onContact}
       onSaveName={saveName}
       onSaveNotes={saveNotes}
@@ -611,6 +629,7 @@ export function Chat() {
             onDialog={openDialog}
             onStatus={setStatus}
             onStage={setStage}
+            onCreateStage={createStage}
             onRefreshAvatar={refreshAvatar}
           />
           <MessageList

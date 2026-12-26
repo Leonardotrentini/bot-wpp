@@ -60,7 +60,7 @@ export function stagePosition(conversation, stages, quadros) {
   const current = stages.find((s) => s.id === conversation?.kanbanStageId) || null
   const board = current ? boardOf(current) : padraoId
   const path = stages.filter((s) => boardOf(s) === board).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
-  return { path, current, index: current ? path.findIndex((s) => s.id === current.id) : -1, total: path.length }
+  return { path, current, index: current ? path.findIndex((s) => s.id === current.id) : -1, total: path.length, boardId: board }
 }
 
 const EMOJI_MEDIA = /^(?:🎤|🎵|📷|🖼️?|🎬|🎥|📄|📎)\s*/u
