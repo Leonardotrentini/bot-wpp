@@ -4,8 +4,6 @@ import { Link } from 'react-router-dom'
 import { Accordion } from '../components/common/Accordion.jsx'
 import { LandingFooter } from '../components/layout/LandingFooter.jsx'
 import { LandingHeader, linkButton } from '../components/layout/LandingHeader.jsx'
-import { homePathFor } from '../components/layout/navItems.js'
-import { useAuth } from '../contexts/AuthContext.jsx'
 import { useIsLight } from '../hooks/useTheme.js'
 import { mockFaq, mockPlans } from '../utils/mockData.js'
 
@@ -19,12 +17,11 @@ const FEATURES = [
 ]
 
 export function Landing() {
-  const { user } = useAuth()
   const light = useIsLight()
   useEffect(() => {
     document.title = 'Vesto · Do primeiro oi à venda'
   }, [])
-  const cta = user ? { to: homePathFor(user), label: 'Abrir painel' } : { to: '/register', label: 'Criar conta' }
+  const cta = { to: '/register', label: 'Criar conta' }
   const theme = light ? 'claro' : 'escuro'
   return (
     <div className="min-h-dvh bg-bg text-ink max-md:pb-[calc(76px+env(safe-area-inset-bottom))]">
