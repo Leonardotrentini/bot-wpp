@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getCrmConversations } from '../../../services/api.js'
 import { onSocketEvent, onSocketReconnect } from '../../../services/socket.js'
-import { mergeIncomingConversation } from '../../../lib/contactDisplay.js'
+import { mergeIncomingConversation, withLastMessage } from '../../../lib/contactDisplay.js'
 import { isConversationInScope } from '../../../lib/crmConversationScope.js'
 import { CRM_CONVERSATIONS_LIST_PARAMS, mirrorConversationsListCache } from '../../../lib/conversationsListCache.js'
 
@@ -229,7 +229,8 @@ export function useBoardConversations({ userId, params, unstagedParams, enabled,
   )
 
   useEffect(() => {
-    const onConversation = ({ conversation }) => {
+    const onConversation = ({ conversation: incoming, message }) => {
+      const conversation = withLastMessage(incoming, message)
       if (!conversation || !isConversationInScope(conversation, scopeRef.current)) return
       if (isGone(conversation)) {
         remove((c) => c.id === conversation.id)
@@ -247,6 +248,9 @@ export function useBoardConversations({ userId, params, unstagedParams, enabled,
     const offs = [
       onSocketEvent('crm:conversation', onConversation),
       onSocketEvent('crm:message', onConversation),
+      onSocketEvent('crm:message_status', ({ conversationId, messageId, status }) =>
+        update((s) => (s.rows.some((c) => c.id === conversationId && c.lastMessageId === messageId) ? { ...s, rows: s.rows.map((c) => (c.id === conversationId ? { ...c, lastMessageStatus: status } : c)) } : s)),
+      ),
       onSocketEvent('crm:conversation_removed', ({ conversationId, contactId }) => remove((c) => c.id === conversationId || (contactId && c.contact?.id === contactId))),
     ]
     return () => offs.forEach((off) => off?.())

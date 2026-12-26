@@ -1,7 +1,8 @@
 import { memo, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Bot, Camera, Check, CheckCheck, Clock, FileText, Mic, Video } from 'lucide-react'
+import { ArrowRight, Bot, Camera, Check, Clock, FileText, Mic, Video } from 'lucide-react'
 import { Menu } from '../../common/Menu.jsx'
+import { MessageDeliveryIcon } from '../MessageDeliveryIcon.jsx'
 import { UserAvatar } from '../../common/UserAvatar.jsx'
 import { contactTitle } from '../../../lib/contactDisplay.js'
 import { fullDate, money, shortSince } from '../../../lib/relativeTime.js'
@@ -15,7 +16,7 @@ function Preview({ c }) {
   const Icon = MEDIA[kind]
   return (
     <span className={`flex min-w-0 flex-1 items-center gap-1.5 ${c.unreadCount > 0 ? 'text-ink' : 'text-ink2'}`}>
-      {c.lastMessageFromMe ? <CheckCheck size={16} strokeWidth={1.6} className="shrink-0 text-go" aria-label="Você enviou" /> : null}
+      {c.lastMessageFromMe ? <MessageDeliveryIcon status={c.lastMessageStatus} /> : null}
       {Icon ? <Icon size={15} strokeWidth={1.6} className="shrink-0" aria-hidden /> : null}
       <span className="truncate">{text || 'Sem mensagens'}</span>
     </span>
