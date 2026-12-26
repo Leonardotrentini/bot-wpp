@@ -378,9 +378,9 @@ function formatConversationRow(convo) {
   }
 }
 
-/** Junta às conversas o status (enviada, entregue, lida) da última mensagem que saiu daqui. */
+/** Junta às conversas o status (enviada, entregue, lida) da última mensagem que saiu daqui, mesmo que o cliente já tenha respondido. */
 async function withLastMessageStatus(prisma, rows) {
-  const ids = rows.filter((r) => r?.lastMessageFromMe).map((r) => r.id)
+  const ids = rows.filter(Boolean).map((r) => r.id)
   if (!ids.length) return rows
   try {
     const last = await prisma.$queryRaw`

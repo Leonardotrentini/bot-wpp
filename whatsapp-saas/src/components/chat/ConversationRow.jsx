@@ -31,7 +31,8 @@ function Preview({ conversation: c, hint }) {
   const Icon = KIND[kind]
   return (
     <span className="flex min-w-0 flex-1 items-center gap-1">
-      {c.lastMessageFromMe ? <MessageDeliveryIcon status={c.lastMessageStatus} /> : null}
+      {/* Situação da nossa última mensagem, mesmo quando o cliente já respondeu. */}
+      {c.lastMessageFromMe || c.lastMessageId ? <MessageDeliveryIcon status={c.lastMessageStatus} /> : null}
       {Icon ? <Icon size={15} strokeWidth={1.6} className="shrink-0" aria-hidden /> : null}
       <span className="truncate">{text || 'Sem mensagens'}</span>
     </span>

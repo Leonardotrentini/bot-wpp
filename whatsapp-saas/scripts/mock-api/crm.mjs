@@ -24,8 +24,9 @@ export const contactView = (c) => {
 export const convView = (v) => {
   const list = messages[v.id] || []
   const last = list[list.length - 1]
+  const sent = list.findLast((m) => m.fromMe)
   const { contactId, ...rest } = v
-  return { ...rest, syncedCount: list.length, lastMessageAt: last?.timestamp || v.createdAt, lastMessagePreview: S.previewOf(last), lastMessageFromMe: Boolean(last?.fromMe), ...(last?.fromMe ? { lastMessageId: last.messageId || last.id, lastMessageStatus: last.status } : {}), contact: contactView(contactById(contactId)) }
+  return { ...rest, syncedCount: list.length, lastMessageAt: last?.timestamp || v.createdAt, lastMessagePreview: S.previewOf(last), lastMessageFromMe: Boolean(last?.fromMe), ...(sent ? { lastMessageId: sent.messageId || sent.id, lastMessageStatus: sent.status } : {}), contact: contactView(contactById(contactId)) }
 }
 export const allSales = () => contacts.flatMap((c) => (activities[c.id] || []).filter((a) => a.type === 'purchase_confirmed').map((a) => {
   const u = users.find((x) => x.id === c.userId) || { id: c.userId, name: 'Vendedor removido', email: '' }
