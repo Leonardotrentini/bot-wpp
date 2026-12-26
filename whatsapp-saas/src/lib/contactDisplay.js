@@ -86,7 +86,7 @@ export function contactNeedsIdentification(contact) {
 
 /** Status da nossa última mensagem: o aviso em tempo real não traz, então vale o que já se sabia, menos quando saiu outra mensagem nossa. */
 export function keepLastStatus(prev, next) {
-  if (!prev?.lastMessageId || !next || next.lastMessageId || (next.lastMessageFromMe && prev.lastMessageAt !== next.lastMessageAt)) return next
+  if (!prev?.lastMessageId || !next || next.lastMessageId || (next.lastMessageFromMe && (!prev.lastMessageFromMe || prev.lastMessageAt !== next.lastMessageAt))) return next
   return { ...next, lastMessageId: prev.lastMessageId, lastMessageStatus: prev.lastMessageStatus }
 }
 
