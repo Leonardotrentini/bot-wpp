@@ -39,7 +39,7 @@ export function useCatalogs(userId) {
       }
       if (alive) setCrmBootstrapCache(next, userId)
       // Com quadros ligados, a conversa pode estar em qualquer um: busca as etapas de todos.
-      const quadros = b.status === 'fulfilled' && b.value.data?.habilitado ? (b.value.data.quadros || []).filter((x) => !x.arquivado) : []
+      const quadros = b.status === 'fulfilled' && b.value.data?.habilitado ? (b.value.data.quadros || []).filter((x) => !x.arquivado).map((x) => ({ ...x, etapasSoDoDono: Boolean(!x.padrao && x.daEmpresa && !b.value.data.podeGerenciar && x.permissao !== 'editar_etapas') })) : []
       if (!quadros.length) return patch(next)
       try {
         const all = await getCrmStages({ quadroId: 'all' })
@@ -54,6 +54,7 @@ export function useCatalogs(userId) {
   }, [userId])
 
   const setTags = useCallback((fn) => setData((d) => ({ ...d, tags: fn(d.tags) })), [])
+  const setStages = useCallback((fn) => setData((d) => ({ ...d, stages: fn(d.stages) })), [])
   const setQuickReplies = useCallback(
     (fn) =>
       setData((d) => {
@@ -71,7 +72,7 @@ export function useCatalogs(userId) {
     return data.stages.filter((s) => name.has(s.quadroId || padrao)).map((s) => ({ ...s, name: `${name.get(s.quadroId || padrao)}: ${s.name}` }))
   }, [data.stages, data.quadros])
 
-  return { ...data, stageOptions, setTags, setQuickReplies }
+  return { ...data, stageOptions, setTags, setStages, setQuickReplies }
 }
 
 const RUNNING = ['running', 'rate_limited']

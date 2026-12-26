@@ -9,7 +9,7 @@ import { stageName, stagePosition } from './chatHelpers.js'
 import { StagePicker } from './StagePicker.jsx'
 
 /** Cabeçalho da conversa: quem é, em que etapa está e o que dá para registrar. */
-export function ThreadHeader({ conversation: c, phone, sellerName, stages, quadros, freshSale, panelOpen, onBack, onPanel, onDialog, onStatus, onStage, onRefreshAvatar }) {
+export function ThreadHeader({ conversation: c, phone, sellerName, stages, quadros, freshSale, panelOpen, onBack, onPanel, onDialog, onStatus, onStage, onCreateStage, onRefreshAvatar }) {
   const navigate = useNavigate()
   const group = c?.kind === 'group'
   const contact = c?.contact
@@ -64,7 +64,7 @@ export function ThreadHeader({ conversation: c, phone, sellerName, stages, quadr
           {menu}
         </div>
         {pos ? (
-          <StagePicker value={c.kanbanStageId} stages={stages} quadros={quadros} onChange={onStage}>
+          <StagePicker value={c.kanbanStageId} stages={stages} quadros={quadros} onChange={onStage} onCreate={onCreateStage}>
             {(props) => (
               <button type="button" {...props} className="flex min-h-11 w-full items-center gap-3 px-3.5 text-left text-sm focus-visible:-outline-offset-2 active:bg-s2">
                 <Trilho total={pos.total} index={pos.index} won={won} fresh={freshSale} lost={lost} className="flex-1" />
@@ -108,7 +108,7 @@ export function ThreadHeader({ conversation: c, phone, sellerName, stages, quadr
       {pos ? (
         <div className="flex items-center gap-3.5 pt-1">
           <Trilho total={pos.total} index={pos.index} won={won} fresh={freshSale} lost={lost} className="flex-1" />
-          <StagePicker value={c.kanbanStageId} stages={stages} quadros={quadros} onChange={onStage}>
+          <StagePicker value={c.kanbanStageId} stages={stages} quadros={quadros} onChange={onStage} onCreate={onCreateStage}>
             {(props) => (
               <button type="button" {...props} className="inline-flex min-h-7 max-w-[60%] shrink-0 items-center gap-1.5 rounded-md text-sm text-ink2 hover:text-ink">
                 <b className="truncate font-semibold text-ink">{stageName(c, pos)}</b>

@@ -163,7 +163,7 @@ function AdOrigin({ contact }) {
 }
 
 /** Dados do contato: coluna no computador, folha no celular. Use com `key` por contato. */
-export function ContactPanel({ conversation: c, phone, ai, stages, quadros, agents, members, isOrgOwner, focus, onStage, onContact, onSaveName, onSaveNotes, onTags, onToggleTag, busyTags, onAgent, onReassign, onDialog, onRefreshAvatar }) {
+export function ContactPanel({ conversation: c, phone, ai, stages, quadros, agents, members, isOrgOwner, focus, onStage, onCreateStage, onContact, onSaveName, onSaveNotes, onTags, onToggleTag, busyTags, onAgent, onReassign, onDialog, onRefreshAvatar }) {
   const contact = c.contact
   const [folds, setFolds] = useState(() => new Set())
   const [renaming, setRenaming] = useState(false)
@@ -237,7 +237,7 @@ export function ContactPanel({ conversation: c, phone, ai, stages, quadros, agen
       {next}
 
       <Block title="Negócio">
-        <StagePicker value={c.kanbanStageId} stages={stages} quadros={quadros} onChange={onStage}>
+        <StagePicker value={c.kanbanStageId} stages={stages} quadros={quadros} onChange={onStage} onCreate={onCreateStage}>
           {(props) => phone ? (
             <button type="button" {...props} className="mb-1.5 flex min-h-[60px] w-full items-center gap-3 rounded-xl border border-field bg-bg px-3.5 py-2.5 text-left active:bg-s2">
               <span className="min-w-0 flex-1">
